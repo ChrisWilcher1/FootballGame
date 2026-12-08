@@ -1,0 +1,267 @@
+using System;
+using System.Collections.Generic;
+using FootballGame.Sim.Core;
+using FootballGame.Sim.Movement;
+using FootballGame.Sim.Players;
+using FootballGame.Sim.Rules;
+using FootballGame.Sim.Teams;
+
+namespace FootballGame.Sim.Matches
+{
+    /// <summary>
+    /// A full 7-on-7 game: play calling, the snap, the live play (routes, protection, coverage, the pass,
+    /// the catch, the run after it, tackling), and the rules between plays. Runs at a fixed tick in the
+    /// offense's frame: the offense always attacks +z, its own goal line is z = 0 and the target is z = 100.
+    /// Pure C#: no Unity types, deterministic for a seed.
+    /// </summary>
+    public sealed partial class Match
+    {
+        public readonly AttributeModel Attr;
+        public readonly MovementSystem Move;
+        public readonly SimRandom Rng;
+        public readonly TeamInfo[] Teams = new TeamInfo[2];
+
+        /// <summary>The team the local player controls (0 home, 1 away), or -1 for CPU vs CPU.</summary>
+        public int Human = 0;
+
+        public readonly Player[] Off = new Player[Roles.Count];
+        public readonly Player[] Def = new Player[Roles.Count];
+        public readonly List<Player> All = new List<Player>(14);
+        readonly List<Body> _bodies = new List<Body>(14);
+        public readonly BallState Ball = new BallState();
+        public readonly List<MatchEvent> Events = new List<MatchEvent>();
+
+        // game state
+        public Phase Phase { get; private set; } = Phase.PlayCall;
+        public double PhaseT { get; private set; }
+        public int Poss { get; private set; }
+        public double Los { get; private set; } = ArcadeRules.DriveStart;
+        public double FirstDown { get; private set; } = 50;
+        public int Down { get; private set; } = 1;
+        public ConvType Conv { get; private set; }
+        public bool ConvPending { get; private set; }  // a touchdown was scored: the offense picks 1 or 2
+        public Score Score;
+        public int Half { get; private set; } = 1;
+        public double Clock { get; private set; } = ArcadeRules.PeriodSec;
+        public bool ClockRunning { get; private set; }
+        public OTState Ot;
+        public string ResultText { get; private set; } = "";
+        public string WhyFinal { get; private set; } = "";
+        int _firstPoss;
+
+        // the current play
+        public OffPlay Play { get; private set; }
+        public DefCall Call { get; private set; }
+        public double PlayT { get; private set; }
+        public double Bx { get; private set; }
+        public double Flip { get; private set; } = 1;
+        public Player Ctrl { get; private set; }
+        public Player Target { get; private set; }  // the receiver the last pass went to
+        public bool Thrown { get; private set; }
+        public bool Handed { get; private set; }
+        public bool Scramble { get; private set; }
+        public PendingThrow PThrow { get; private set; }
+        public bool Returning => Ball.Holder != null && !Ball.Holder.Offense; // defense has the ball
+        public double LastGainLine { get; private set; }
+        MatchInput _in;
+        string _offPick, _defPick;
+        double _aiSnapT;
+
+        public bool HumanOnOffense => Human >= 0 && Poss == Human;
+        public bool HumanOnDefense => Human >= 0 && Poss != Human;
+        public TeamInfo OffTeam => Teams[Poss];
+        public TeamInfo DefTeam => Teams[1 - Poss];
+        public bool NeedOffenseCall => Phase == Phase.PlayCall && HumanOnOffense && _offPick == null && !ConvPending;
+        public bool NeedDefenseCall => Phase == Phase.PlayCall && HumanOnDefense && _defPick == null;
+        public bool NeedConvChoice => Phase == Phase.PlayCall && ConvPending && HumanOnOffense;
+
+        public Match(TeamInfo home, TeamInfo away, uint seed, Difficulty difficulty = Difficulty.Pro, int human = 0)
+        {
+            Attr = new AttributeModel { Difficulty = difficulty };
+            Move = new MovementSystem(Attr);
+            Rng = new SimRandom(seed);
+            Teams[0] = home; Teams[1] = away;
+            Human = human;
+            int id = 0;
+            for (int i = 0; i < Roles.Count; i++) { Off[i] = new Player(id++, true, i); All.Add(Off[i]); }
+            for (int i = 0; i < Roles.Count; i++) { Def[i] = new Player(id++, false, i); All.Add(Def[i]); }
+            foreach (var p in All) _bodies.Add(p.B);
+            _firstPoss = Rng.Next() < 0.5 ? 0 : 1;
+            StartDrive(_firstPoss, ArcadeRules.DriveStart);
+        }
+
+        public Player O(OffRole r) => Off[(int)r];
+        public Player D(DefRole r) => Def[(int)r];
+        public Player QB => Off[(int)OffRole.QB];
+        public bool IsHuman(Player p) => p != null && p == Ctrl && Human >= 0;
+        AttrContext Ctx(Player p) => new AttrContext { Cpu = Human >= 0 && p.TeamIdx != Human };
+        double Eff(Player p, Rating r) => Attr.Eff(p.A, r, Ctx(p));
+
+        void Emit(EvKind k, string text, double x = 0, double z = 0, double power = 0) =>
+            Events.Add(new MatchEvent { Kind = k, Text = text, X = x, Z = z, Power = power });
+
+        // ================================================================ flow
+
+        public void Tick(in MatchInput input, double dt)
+        {
+            _in = input;
+            PhaseT += dt;
+            switch (Phase)
+            {
+                case Phase.PlayCall: TickPlayCall(); break;
+                case Phase.PreSnap: TickPreSnap(dt); break;
+                case Phase.Live: TickLive(dt); break;
+                case Phase.Dead: TickDead(dt); break;
+                case Phase.Halftime: if (PhaseT > 3) StartSecondHalf(); break;
+            }
+        }
+
+        void SetPhase(Phase p) { Phase = p; PhaseT = 0; }
+
+        void StartDrive(int side, double start)
+        {
+            Poss = side;
+            Los = start;
+            Down = 1;
+            FirstDown = ArcadeRules.FirstDownLine(Los);
+            Conv = ConvType.None;
+            ConvPending = false;
+            BeginPlayCall();
+        }
+
+        void BeginPlayCall()
+        {
+            _offPick = null; _defPick = null;
+            SetPhase(Phase.PlayCall);
+            LoadUnits();
+            if (!HumanOnOffense) { if (ConvPending) ChooseConversion(Rng.Next() < 0.3); _offPick = CpuOffCall(); }
+            if (!HumanOnDefense) _defPick = CpuDefCall();
+        }
+
+        /// <summary>Human offense after a touchdown: true = go for 2 from the 10, false = 1 from the 3.</summary>
+        public void ChooseConversion(bool two)
+        {
+            if (!ConvPending) return;
+            ConvPending = false;
+            if (ArcadeRules.ConvForcedTwo(Ot)) two = true;
+            Conv = two ? ConvType.Two : ConvType.One;
+            Los = two ? ArcadeRules.ConvTwo : ArcadeRules.ConvOne;
+            FirstDown = 100;
+            Down = 1;
+        }
+
+        public void ChooseOffense(string playId) { if (Phase == Phase.PlayCall && !ConvPending) _offPick = playId; }
+        public void ChooseDefense(string callId) { if (Phase == Phase.PlayCall) _defPick = callId; }
+
+        string CpuOffCall()
+        {
+            var opts = Playbook.Plays;
+            double togo = FirstDown - Los;
+            // short yardage and the goal line lean on quick throws and runs; long yardage on the deeper concepts
+            for (int tries = 0; tries < 6; tries++)
+            {
+                var p = opts[(int)(Rng.Next() * opts.Length)];
+                if (togo > 12 && p.Type == PlayType.Run && Rng.Next() < 0.7) continue;
+                if (Los > 88 && (p.Id == "verts" || p.Id == "post") && Rng.Next() < 0.7) continue;
+                return p.Id;
+            }
+            return "slant";
+        }
+
+        string CpuDefCall()
+        {
+            bool late = Half == 2 && Clock < 40;
+            bool leading = Score[1 - Poss] > Score[Poss];
+            return DefenseCalls.Pick(Down, Los, FirstDown, late, leading, Rng.Next()).Id;
+        }
+
+        void TickPlayCall()
+        {
+            if (ConvPending) return;
+            if (_offPick != null && _defPick != null) SetupPlay(Playbook.ById(_offPick), DefenseCalls.ById(_defPick));
+        }
+
+        /// <summary>Puts each team's units on the field for this possession.</summary>
+        void LoadUnits()
+        {
+            var o = Teams[Poss]; var d = Teams[1 - Poss];
+            for (int i = 0; i < Roles.Count; i++)
+            {
+                Off[i].Spot = o.Offense[i]; Off[i].TeamIdx = Poss; Off[i].B.Athlete = o.Offense[i].Athlete; Off[i].B.Team = Poss;
+                Def[i].Spot = d.Defense[i]; Def[i].TeamIdx = 1 - Poss; Def[i].B.Athlete = d.Defense[i].Athlete; Def[i].B.Team = 1 - Poss;
+            }
+        }
+
+        // ================================================================ dead ball / rules
+
+        double _deadDur;
+        AfterResult? _after;
+        bool _halfOver;
+
+        void TickDead(double dt)
+        {
+            if (ClockRunning && !Ot.Active && Clock > 0) Clock = Math.Max(0, Clock - dt);
+            foreach (var p in All) { p.B.Vx *= 0.9; p.B.Vz *= 0.9; if (p.ActT > 0) p.ActT -= dt; }
+            Move.Integrate(_bodies, dt);
+            if (PhaseT < _deadDur) return;
+            NextAfterPlay();
+        }
+
+        void NextAfterPlay()
+        {
+            if (_after.HasValue)
+            {
+                var a = _after.Value;
+                _after = null;
+                Score = a.Score;
+                Ot = a.Ot;
+                if (a.Final) { Final(a.Why); return; }
+                if (a.Next == NextKind.Conv)
+                {
+                    Poss = a.NextSide; ConvPending = true; Conv = ConvType.None; Los = ArcadeRules.ConvOne;
+                    if (ArcadeRules.ConvForcedTwo(Ot)) { ConvPending = false; Conv = ConvType.Two; Los = ArcadeRules.ConvTwo; FirstDown = 100; Down = 1; }
+                    BeginPlayCall();
+                    return;
+                }
+                if (a.Next == NextKind.Drive)
+                {
+                    if (_halfOver || (Clock <= 0 && !Ot.Active)) { EndHalf(); return; }
+                    StartDrive(a.NextSide, a.NextStart);
+                    return;
+                }
+            }
+            if (_halfOver || (Clock <= 0 && !Ot.Active)) { EndHalf(); return; }
+            BeginPlayCall();
+        }
+
+        void EndHalf()
+        {
+            _halfOver = false;
+            ClockRunning = false;
+            if (Half == 1) { SetPhase(Phase.Halftime); Emit(EvKind.Big, "HALFTIME"); return; }
+            if (Score.H != Score.A) { Final("regulation"); return; }
+            if (!Ot.Active)
+            {
+                var (ot, side, start) = ArcadeRules.Overtime(_firstPoss, Score);
+                Ot = ot;
+                Emit(EvKind.Big, "OVERTIME");
+                StartDrive(side, start);
+            }
+        }
+
+        void StartSecondHalf()
+        {
+            Half = 2;
+            Clock = ArcadeRules.PeriodSec;
+            ClockRunning = false;
+            StartDrive(1 - _firstPoss, ArcadeRules.DriveStart);
+        }
+
+        void Final(string why)
+        {
+            WhyFinal = why;
+            SetPhase(Phase.Final);
+            Emit(EvKind.Big, "FINAL");
+        }
+    }
+}

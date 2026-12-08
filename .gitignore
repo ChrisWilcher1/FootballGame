@@ -37,3 +37,4 @@ sysinfo.txt
 mono_crash.*
 # Node (reference tools)
 node_modules/
+*.slnx

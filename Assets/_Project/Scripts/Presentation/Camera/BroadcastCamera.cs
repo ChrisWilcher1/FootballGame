@@ -15,12 +15,16 @@ namespace FootballGame.Presentation.CameraRig
         public float Smooth = 4f;
         [Range(20f, 70f)] public float FieldOfView = 45f;
 
+        /// <summary>Which way the camera looks down the field: 0 = toward +Z, 180 = toward -Z (behind the offense).</summary>
+        public float Yaw;
+        private float _yaw;
         private Vector3 _focus;
         private Vector3 _lastTarget;
 
         private void Start()
         {
             if (Target != null) { _focus = Target.position; _lastTarget = Target.position; }
+            _yaw = Yaw;
             var cam = GetComponent<Camera>();
             if (cam != null) cam.fieldOfView = FieldOfView;
             Snap();
@@ -36,12 +40,21 @@ namespace FootballGame.Presentation.CameraRig
             if (lead.magnitude > LookAhead) lead = lead.normalized * LookAhead;
             Vector3 want = Target.position + lead;
             _focus = Vector3.Lerp(_focus, want, 1f - Mathf.Exp(-Smooth * dt));
+            _yaw = Mathf.LerpAngle(_yaw, Yaw, 1f - Mathf.Exp(-5f * dt));
+            Snap();
+        }
+
+        /// <summary>Jump to the target with no smoothing (new play).</summary>
+        public void Cut()
+        {
+            if (Target == null) return;
+            _focus = Target.position; _lastTarget = Target.position; _yaw = Yaw;
             Snap();
         }
 
         private void Snap()
         {
-            transform.position = _focus + new Vector3(0f, Height, -Back);
+            transform.position = _focus + Quaternion.Euler(0f, _yaw, 0f) * new Vector3(0f, Height, -Back);
             transform.LookAt(_focus + Vector3.up * 1f);
         }
     }

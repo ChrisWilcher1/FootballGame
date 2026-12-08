@@ -29,6 +29,7 @@ namespace FootballGame.EditorTools
             ConfigureRenderPipeline();
             ConfigurePlayer();
             BuildMovementLab();
+            MatchSceneBuilder.Build();
             AssetDatabase.SaveAssets();
             Debug.Log("[FootballGame] Setup complete.");
         }
@@ -78,14 +79,14 @@ namespace FootballGame.EditorTools
             }
         }
 
-        private static Material Mat(string name, Color color, float smoothness)
+        internal static Material Mat(string name, Color color, float smoothness, bool unlit = false)
         {
             Directory.CreateDirectory(MatFolder);
             string path = $"{MatFolder}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null)
             {
-                var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                var shader = (unlit ? Shader.Find("Universal Render Pipeline/Unlit") : Shader.Find("Universal Render Pipeline/Lit")) ?? Shader.Find("Standard");
                 m = new Material(shader);
                 AssetDatabase.CreateAsset(m, path);
             }

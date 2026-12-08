@@ -1,0 +1,144 @@
+using System;
+using FootballGame.Sim.Core;
+using FootballGame.Sim.Teams;
+
+namespace FootballGame.Sim.Matches
+{
+    public sealed partial class Match
+    {
+        static double Clampx(double x) => SimMath.Clamp(x, -22, 22);
+
+        void Place(Player p, double x, double z, double face)
+        {
+            var b = p.B;
+            b.X = x; b.Z = z; b.Vx = 0; b.Vz = 0; b.Face = face; b.Down = false; b.InContact = false; b.Carrying = false;
+            b.Pedal = false; b.FaceAt = null; b.Gait = 0;
+            Move.RefreshCaps(b);
+            Move.ResetForSnap(b);
+            p.Route.Clear(); p.Ri = 0; p.End = RouteEnd.Continue; p.BrkT = 0; p.BrkK = 1; p.Wobble = 0; p.JamT = 0; p.SpeedMul = 1;
+            p.BlockOn = null; p.Eng = null; p.EngT = 0; p.Shed = 0;
+            p.Stun = 0; p.TackleCd = 0; p.Lunge = false; p.Diving = false; p.Imm = 0; p.MoveCd = 0;
+            p.SeenVx = 0; p.SeenVz = 0; p.FlightId = -1;
+            p.Act = Act.None; p.ActT = 0;
+        }
+
+        /// <summary>Lines both teams up for the called play (setForm7 in the reference game).</summary>
+        void SetupPlay(OffPlay pl, DefCall call)
+        {
+            Play = pl; Call = call;
+            PlayT = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
+            Flip = Rng.Next() < 0.5 ? -1 : 1;
+            // ball on the hash nearest the last spot (field center on the first play of a drive)
+            Bx = SimMath.Clamp(Bx, -Field.HashHalf, Field.HashHalf);
+            if (Down == 1 && Conv == ConvType.None) Bx = 0;
+            double L = Los, bx = Bx, s = Flip;
+            var fm = Playbook.Formations.TryGetValue(pl.Form, out var f) ? f : Playbook.Formations["gun"];
+            double pXx = Clampx(bx + s * fm.Xx), pXz = L + fm.Xz, pZx = Clampx(bx + s * fm.Zx), pZz = L + fm.Zz, pRx = Clampx(bx + s * fm.RBx), pRz = L + fm.RBz;
+
+            Place(O(OffRole.C), bx, L - 0.9, 0);
+            Place(O(OffRole.LG), bx + s * 1.15, L - 0.9, 0);
+            Place(O(OffRole.RG), bx - s * 1.15, L - 0.9, 0);
+            Place(QB, bx, L + fm.QB, 0);
+            Place(O(OffRole.RB), pRx, pRz, 0);
+            Place(O(OffRole.X), pXx, pXz, 0);
+            Place(O(OffRole.Z), pZx, pZz, 0);
+            foreach (var p in new[] { O(OffRole.C), O(OffRole.LG), O(OffRole.RG) }) p.SetAct(Act.Stance, 99);
+
+            var ctx = new AlignCtx { Bx = bx, L = L, S = s, Xx = pXx, Zx = pZx };
+            var recX = new double[Roles.Count]; var recZ = new double[Roles.Count];
+            recX[(int)OffRole.X] = pXx; recZ[(int)OffRole.X] = pXz;
+            recX[(int)OffRole.Z] = pZx; recZ[(int)OffRole.Z] = pZz;
+            recX[(int)OffRole.RB] = pRx; recZ[(int)OffRole.RB] = pRz;
+            for (int i = 0; i < Roles.Count; i++)
+            {
+                var d = Def[i];
+                var job = call.Jobs[i];
+                var al = DefenseCalls.Align((DefRole)i, job, ctx, recX, recZ, call);
+                Place(d, al.X, al.Z, Math.PI);
+                d.Job = job;
+                if (al.Stance) d.SetAct(Act.Stance, 99);
+            }
+
+            // protection: guards on the tackles, the center on the blitzing backer if there is one
+            O(OffRole.LG).BlockOn = D(DefRole.DT2);
+            O(OffRole.RG).BlockOn = D(DefRole.DL);
+            O(OffRole.C).BlockOn = call[DefRole.LB].Type == JobType.Rush ? D(DefRole.LB) : call[DefRole.OLBL].Type == JobType.Rush ? D(DefRole.OLBL) : D(DefRole.DL);
+
+            if (pl.Type == PlayType.Pass)
+            {
+                SetRoute(O(OffRole.X), pl.X, pXx, pXz, bx, s, false); O(OffRole.X).End = pl.EndX;
+                SetRoute(O(OffRole.Z), pl.Z, pZx, pZz, bx, s, false); O(OffRole.Z).End = pl.EndZ;
+                SetRoute(O(OffRole.RB), pl.RB, pRx, pRz, bx, s, !fm.RbWide); O(OffRole.RB).End = pl.EndRB;
+                if (pl.PlayAction) O(OffRole.RB).Route.Insert(0, (bx + 0.3, L - 3.2));
+            }
+            else
+            {
+                // run: the receivers block the corners, the back follows his path
+                O(OffRole.X).BlockOn = D(DefRole.CBX);
+                O(OffRole.Z).BlockOn = D(DefRole.CBZ);
+                double sd = s * pl.Side;
+                foreach (var leg in pl.RunPath) O(OffRole.RB).Route.Add((bx + sd * leg.In, L + leg.Fwd));
+            }
+
+            // wobble and release per receiver
+            foreach (var r in new[] { O(OffRole.X), O(OffRole.Z), O(OffRole.RB) })
+                r.Wobble = Rng.Range(-1, 1) * Attr.RoutePrecision(r.A, Ctx(r)) * 0.5;
+            // press coverage jams the release
+            for (int i = 0; i < Roles.Count; i++)
+            {
+                var d = Def[i];
+                if (d.Job.Type == JobType.Man && d.Job.Press && pl.Type == PlayType.Pass)
+                {
+                    var w = Off[(int)d.Job.On];
+                    w.JamT = Attr.PressDelay(w.A, d.A, Ctx(w));
+                }
+            }
+
+            Ball.Reset(bx, L);
+            Ball.Holder = null;
+            Ball.X = bx; Ball.Z = L; Ball.Y = 0.25;
+
+            // who the human controls
+            if (HumanOnOffense) Ctrl = QB;
+            else if (HumanOnDefense) Ctrl = D(DefRole.LB);
+            else Ctrl = null;
+            _aiSnapT = Rng.Range(1.4, 2.4);
+            SetPhase(Phase.PreSnap);
+            Emit(EvKind.Info, pl.Name + " vs " + call.Name);
+        }
+
+        /// <summary>Route legs are (inward, forward) offsets from the receiver; RB backfield legs are (outward on the play side, forward).</summary>
+        void SetRoute(Player r, Leg[] legs, double px, double pz, double bx, double s, bool backfield)
+        {
+            r.Route.Clear(); r.Ri = 0;
+            if (legs == null) return;
+            double inw = Math.Abs(px - bx) < 0.5 ? s : Math.Sign(bx - px);
+            foreach (var l in legs)
+            {
+                double x = backfield ? px + s * l.In : px + inw * l.In;
+                r.Route.Add((SimMath.Clamp(x, -Field.HalfWidth + 0.6, Field.HalfWidth - 0.6), pz + l.Fwd));
+            }
+        }
+
+        void TickPreSnap(double dt)
+        {
+            if (ClockRunning && !Ot.Active && Clock > 0) Clock = Math.Max(0, Clock - dt);
+            if (HumanOnDefense && _in.Switch) SwitchDefender(true);
+            if (HumanOnOffense) { if (_in.Snap || PhaseT > 12) Snap(); }
+            else if (PhaseT > _aiSnapT) Snap();
+        }
+
+        void Snap()
+        {
+            SetPhase(Phase.Live);
+            PlayT = 0;
+            foreach (var p in All) if (p.Act == Act.Stance) p.SetAct(Act.None, 0);
+            Ball.Holder = QB;
+            QB.B.Carrying = true;
+            if (!Ot.Active) ClockRunning = true;
+            // the CPU's read of each defender's reaction lag
+            foreach (var d in Def) { d.NoiseX = Rng.Range(-1, 1); d.NoiseZ = Rng.Range(-1, 1); }
+            Emit(EvKind.Snap, "HIKE");
+        }
+    }
+}
