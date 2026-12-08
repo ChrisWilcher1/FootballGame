@@ -1,0 +1,14 @@
+{
+    "name": "FootballGame.Editor",
+    "rootNamespace": "FootballGame.EditorTools",
+    "references": [ "FootballGame.Sim", "FootballGame.Presentation", "FootballGame.Game" ],
+    "includePlatforms": [ "Editor" ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

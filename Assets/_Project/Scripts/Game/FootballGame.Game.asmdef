@@ -1,0 +1,14 @@
+{
+    "name": "FootballGame.Game",
+    "rootNamespace": "FootballGame.Game",
+    "references": [ "FootballGame.Sim", "FootballGame.Presentation", "Unity.InputSystem", "UnityEngine.UI" ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
