@@ -150,7 +150,7 @@ namespace FootballGame.Sim.Matches
                 if (sc > bestSc) { bestSc = sc; best = w; }
             }
             if (best != null) Fire(best);
-            else if (t > 5.2 && any != null) Fire(any);
+            else if (any != null && (t > 4.2 || (pres > 0.75 && t > 2.4))) Fire(any); // get rid of it before the sack
         }
 
         void Fire(Player r)
@@ -359,7 +359,7 @@ namespace FootballGame.Sim.Matches
                 var bl = p.Eng;
                 double rate = p.Offense ? 1 : 1;
                 if (IsHuman(p) && SimMath.Hypot(_in.MoveX, _in.MoveZ) > 0.5) rate = 1.5; // fighting the block
-                if (!p.Offense && p.Job.Type == JobType.Rush && !Handed && !Thrown && Play.Type == PlayType.Pass && Rng.Next() < dt / 1.3 * Attr.RushWin(p.A, bl.A, false, Ctx(p)))
+                if (!p.Offense && p.Job.Type == JobType.Rush && !Handed && !Thrown && Play.Type == PlayType.Pass && Rng.Next() < dt / 2.6 * Attr.RushWin(p.A, bl.A, false, Ctx(p)))
                 {
                     p.EngT = 0; // won with a move
                     if (HumanOnOffense) Emit(EvKind.Toast, "BEAT HIS MAN");
