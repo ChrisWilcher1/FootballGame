@@ -96,7 +96,7 @@ namespace FootballGame.Presentation.Players
             if (isDown) _fallT += dt; else _riseT += dt;
             _jolt = Damp(_jolt, 0f, 6f, dt);
             float fallA = isDown ? FallAngle(_fallT, vr) : _lieAngle * (1f - Seg(_riseT, 0.05f, 0.45f));
-            float rising = isDown ? 0f : 1f - Seg(_riseT, 0.25f, 0.75f);          // on a knee on the way up
+            float rising = isDown ? 0f : (1f - Seg(_riseT, 0.25f, 0.75f)) * (1f - Mathf.Clamp01(fallA / 70f));   // folds onto a knee only as the body comes up off the turf
             float buckle = isDown ? Mathf.Clamp01(_fallT / 0.2f) * (1f - Seg(_fallT, 0.5f, 0.9f)) : 0f;
             _down = isDown ? Mathf.Clamp01(fallA / 88f) : Mathf.Clamp01(fallA / 88f);
             _crouch = Damp(_crouch, stance ? 1f : pose == Pose.Block ? 0.55f : 0f, 10f, dt);
@@ -187,7 +187,8 @@ namespace FootballGame.Presentation.Players
             float lieKnee = _fallPitchDir >= 0f ? 4f : 0f;   // face down a hint of bend; face up, straight (a bend would dig in)
             kneeL = Mathf.Lerp(kneeL, lieKnee, _down); kneeR = Mathf.Lerp(kneeR, lieKnee * 2f, _down);
             // standing: an athletic soft knee
-            if (!moving && !stance) { kneeL += 14f * (1f - _down); kneeR += 14f * (1f - _down); thighL -= 7f * (1f - _down); thighR -= 7f * (1f - _down); }
+            float ready = !moving && !stance ? 1f - _down : 0f;
+            kneeL += 24f * ready; kneeR += 24f * ready; thighL -= 12f * ready; thighR -= 12f * ready;
             // the knees give as he goes down; on the way up one knee is on the ground and the other foot plants
             kneeL += buckle * 40f * (1f - _down); kneeR += buckle * 28f * (1f - _down); thighL -= buckle * 18f * (1f - _down);
             thighL = Mathf.Lerp(thighL, -85f, rising); kneeL = Mathf.Lerp(kneeL, 90f, rising);
@@ -201,11 +202,12 @@ namespace FootballGame.Presentation.Players
             float armAmp = moving ? Mathf.Lerp(30f, 62f, gait) * (back ? 0.5f : shuffle ? 0.4f : 1f) : 0f;   // arms drive hip to chin
             float armL = -s * armAmp, armR = s * armAmp;
             armL *= armL < 0 ? 1.15f : 0.75f; armR *= armR < 0 ? 1.15f : 0.75f;   // hand to the chin in front, short behind
-            float elbow = Mathf.Lerp(30f, 85f, gait);
-            float elbowL = elbow + Mathf.Max(0f, s) * 30f - Mathf.Max(0f, -s) * 15f, elbowR = elbow + Mathf.Max(0f, -s) * 30f - Mathf.Max(0f, s) * 15f, rollL = -8f, rollR = 8f;
+            float elbow = Mathf.Lerp(70f, 88f, gait);
+            float elbowL = elbow + s * 8f, elbowR = elbow - s * 8f,   // the elbow holds near 90 and the whole arm swings from the shoulder
+                  rollL = -8f, rollR = 8f;
             // idle: hang loose, breathe
             float breath = Mathf.Sin(_idleT * 1.7f + vr * 5f);
-            if (!moving) { armL += -4f + breath * 2f; armR += -4f - breath * 2f; elbowL = 18f; elbowR = 18f; }
+            if (!moving) { armL += -10f + breath * 2f; armR += -10f - breath * 2f; elbowL = 30f; elbowR = 30f; rollL = -12f; rollR = 12f; }
             // carry: ball tucked high and tight on the right; the left arm still pumps
             armR = Mathf.Lerp(armR, -28f, _carry); elbowR = Mathf.Lerp(elbowR, 115f, _carry); rollR = Mathf.Lerp(rollR, -6f, _carry);
             // passer: ball at the chest in both hands
@@ -277,7 +279,7 @@ namespace FootballGame.Presentation.Players
                 - _stance0 * 0.40f - _stance1 * 0.22f - _stance2 * 0.12f - _pedal * 0.2f
                 - _block * 0.2f * (1f - _crouch) - _lunge * 0.3f - _dive * 0.2f
                 + _cele * hop * 0.18f - _sad * 0.02f + (moving ? 0f : breath * 0.006f)
-                - rising * 0.5f - buckle * 0.15f;
+                - rising * 0.5f - buckle * 0.15f - (!moving && !stance ? 0.035f * (1f - _down) : 0f);
             r.Pelvis.localPosition = new Vector3(sway + _juke * 0.12f, hip, 0);
             float hipTwist = s * 9f * gait;
             r.Pelvis.localRotation = Quaternion.Euler(0, hipTwist + Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(0f, -25f, load), 15f, whip), 25f, follow) * _throw, -sway * 120f);

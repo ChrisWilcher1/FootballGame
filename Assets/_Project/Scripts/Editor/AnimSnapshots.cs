@@ -51,8 +51,8 @@ namespace FootballGame.EditorTools
 
             var clips = new List<Clip>
             {
-                new Clip { Name = "run side", Pose = Pose.Normal, Vel = new Vector3(0, 0, 8f), Dur = 0.5f, Carry = true },
-                new Clip { Name = "run 3/4", Pose = Pose.Normal, Vel = new Vector3(0, 0, 8f), Dur = 0.5f, Carry = true, Yaw = 45f },
+                new Clip { Name = "run side (ball tucked)", Pose = Pose.Normal, Vel = new Vector3(0, 0, 8f), Dur = 0.5f, Carry = true },
+                new Clip { Name = "sprint no ball 3/4", Pose = Pose.Normal, Vel = new Vector3(0, 0, 8f), Dur = 0.5f, Yaw = 45f },
                 new Clip { Name = "jog", Pose = Pose.Normal, Vel = new Vector3(0, 0, 3.5f), Dur = 0.6f },
                 new Clip { Name = "backpedal", Pose = Pose.Normal, Vel = new Vector3(0, 0, -3.5f), Dur = 0.5f },
                 new Clip { Name = "tackled fwd", Pose = Pose.Down, Vel = new Vector3(0, 0, 6f), Dur = 0.9f, Carry = true },
