@@ -1,5 +1,6 @@
 using FootballGame.Presentation.Players;
 using FootballGame.Sim.Core;
+using FootballGame.Sim.Teams;
 using UnityEngine;
 
 namespace FootballGame.Game.Art
@@ -14,9 +15,9 @@ namespace FootballGame.Game.Art
         const float Y = PlayerView.YardsToMeters;
         const float X0 = -32f, X1 = 32f, Z0 = -14f, Z1 = 114f; // painted area, yards
 
-        public static void Build(Transform parent, Material template, Material postMat, Color homeEz, Color awayEz, Color logo, int texW = 1024, int texH = 2048)
+        public static void Build(Transform parent, Material template, Material postMat, TeamStyle home, TeamStyle away, int texW = 1024, int texH = 2048)
         {
-            var tex = Paint(texW, texH, homeEz, awayEz, logo);
+            var tex = Paint(texW, texH, home, away);
             var m = new Material(template);
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
@@ -52,8 +53,16 @@ namespace FootballGame.Game.Art
             GoalPost(root, 110f, 1, postMat);
         }
 
-        static Texture2D Paint(int W, int H, Color homeEz, Color awayEz, Color logo)
+        static Texture2D Paint(int W, int H, TeamStyle home, TeamStyle away)
         {
+            Color homeEz = LogoPainter.C(home.Primary), awayEz = LogoPainter.C(away.Primary);
+            var homePal = LogoPainter.Colors(home);
+            string homeName = home.Name.ToUpperInvariant(), awayName = away.Name.ToUpperInvariant();
+            float hH = Mathf.Min(5.6f, 44f / BlockFont.Aspect(homeName)), hW = hH * BlockFont.Aspect(homeName);
+            float aH = Mathf.Min(5.6f, 44f / BlockFont.Aspect(awayName)), aW = aH * BlockFont.Aspect(awayName);
+            Color homeTxt = LogoPainter.Contrast(homeEz, Color.white, LogoPainter.C(home.Secondary)), awayTxt = LogoPainter.Contrast(awayEz, Color.white, LogoPainter.C(away.Secondary));
+            Color homeOut = LogoPainter.Contrast(homeTxt, LogoPainter.C(home.Secondary), LogoPainter.C(home.Accent), Color.black);
+            Color awayOut = LogoPainter.Contrast(awayTxt, LogoPainter.C(away.Secondary), LogoPainter.C(away.Accent), Color.black);
             var px = new Color32[W * H];
             float hw = (float)Field.HalfWidth, hash = (float)Field.HashHalf;
             float ypx = (X1 - X0) / W, zpx = (Z1 - Z0) / H; // yards per pixel
@@ -106,13 +115,30 @@ namespace FootballGame.Game.Art
                             paint = Mathf.Max(paint, BlockDigits.Coverage(num, u, v, zpx / 3.8f, ypx / 2f));
                         }
                     }
-                    // midfield disc
-                    float dm = Mathf.Sqrt(x * x + (z - 50f) * (z - 50f));
-                    if (inField && dm < 4.2f)
+                    // end zone lettering: bottoms toward the goal line, readable from the field
+                    if (inField && z < 0)
                     {
-                        float ring = Cover(Mathf.Abs(dm - 4.0f), 0.2f, ypx);
-                        if (dm < 3.8f) c = Color.Lerp(c, logo, 0.9f);
-                        paint = Mathf.Max(paint, ring);
+                        float u = (-x) / hW + 0.5f, v = ((-5f + hH * 0.5f) - z) / hH;
+                        if (BlockFont.NearText(homeName, u, v, 0.18f / hW, 0.18f / hH))
+                        {
+                            c = homeOut;
+                            c = Color.Lerp(c, homeTxt, BlockFont.TextCoverage(homeName, u, v, ypx / hW, zpx / hH));
+                        }
+                    }
+                    else if (inField && z > 100)
+                    {
+                        float u = x / aW + 0.5f, v = (z - (105f - aH * 0.5f)) / aH;
+                        if (BlockFont.NearText(awayName, u, v, 0.18f / aW, 0.18f / aH))
+                        {
+                            c = awayOut;
+                            c = Color.Lerp(c, awayTxt, BlockFont.TextCoverage(awayName, u, v, ypx / aW, zpx / aH));
+                        }
+                    }
+                    // midfield logo
+                    if (inField && Mathf.Abs(x) < 6f && Mathf.Abs(z - 50f) < 6f)
+                    {
+                        var lc = LogoPainter.Sample(home, homePal, x / 5.5f, (z - 50f) / 5.5f, ypx / 5.5f);
+                        if (lc.a > 0f) { c = Color.Lerp(c, new Color(lc.r, lc.g, lc.b), lc.a); paint *= 1f - lc.a; }
                     }
                     c = Color.Lerp(c, white, paint);
                     px[j * W + i] = c;

@@ -8,6 +8,7 @@ using FootballGame.Sim.Players;
 using FootballGame.Sim.Rules;
 using FootballGame.Sim.Teams;
 using UnityEngine;
+using Pose = FootballGame.Presentation.Players.Pose;
 
 namespace FootballGame.Game
 {
@@ -45,7 +46,8 @@ namespace FootballGame.Game
         Transform _focus, _los, _fd;
         int _drawnPoss = -1;
         Phase _lastPhase = Phase.Final;
-        bool _menuShown;
+        bool _menuShown, _attract, _paused;
+        float _attractEnd;
 
         void Awake()
         {
@@ -56,23 +58,25 @@ namespace FootballGame.Game
         void Start()
         {
             uint seed = Seed != 0 ? Seed : (uint)System.Environment.TickCount;
-            var home = RosterFactory.Make("Home", "Home", "HOME", 0x1E4FA0, 0xF2F2F2, 80, seed ^ 0x51u);
-            var away = RosterFactory.Make("Away", "Away", "AWAY", 0xB3262C, 0xF2F2F2, 77, seed ^ 0xA7u);
-            _m = new Match(home, away, seed, Difficulty, CpuOnly ? -1 : 0);
+            // front end: until the player picks teams, a CPU-vs-CPU game plays behind the title screen
+            _attract = !GameSetup.Started && !CpuOnly;
+            int n = League.Teams.Length;
+            int hi = GameSetup.Home, ai = GameSetup.Away;
+            if (_attract) { hi = (int)(seed % (uint)n); ai = (hi + 1 + (int)((seed >> 8) % (uint)(n - 1))) % n; }
+            var home = League.Build(hi, seed ^ 0x51u);
+            var away = League.Build(ai, seed ^ 0xA7u);
+            var difficulty = GameSetup.Started ? GameSetup.Difficulty : Difficulty;
+            _m = new Match(home, away, seed, difficulty, CpuOnly || _attract ? -1 : 0);
             _clock = new SimClock();
 
             Color hc = ToColor(home.Primary), ac = ToColor(away.Primary);
-            Art.FieldPainter.Build(transform, FieldMaterial, PostMaterial != null ? PostMaterial : LineMaterial, hc * 0.8f, ac * 0.8f, hc);
+            Art.FieldPainter.Build(transform, FieldMaterial, PostMaterial != null ? PostMaterial : LineMaterial, home.Style, away.Style);
             StadiumBuilder.Build(transform, StandsMaterial, WallMaterial, GlowMaterial != null ? GlowMaterial : LineMaterial, hc, ac);
             _los = Line("LineOfScrimmage", LosMaterial);
             _fd = Line("FirstDownLine", FirstDownMaterial);
 
             // one model per roster spot: each team has an offensive and a defensive unit of seven
-            var uniforms = new[]
-            {
-                Uniform.Make(HomeMaterial, ToColor(home.Primary), new Color(0.92f, 0.92f, 0.9f), ToColor(home.Primary), new Color(0.75f, 0.75f, 0.78f), Color.white, new Color(0.55f, 0.38f, 0.27f)),
-                Uniform.Make(HomeMaterial, new Color(0.95f, 0.95f, 0.95f), ToColor(away.Primary) * 0.9f, ToColor(away.Primary), new Color(0.15f, 0.15f, 0.17f), ToColor(away.Primary), new Color(0.78f, 0.6f, 0.47f)),
-            };
+            var uniforms = new[] { Uniform.ForTeam(HomeMaterial, home.Style, true), Uniform.ForTeam(HomeMaterial, away.Style, false) };
             for (int t = 0; t < 2; t++)
                 for (int unit = 0; unit < 2; unit++)
                     for (int slot = 0; slot < Roles.Count; slot++)
@@ -80,7 +84,7 @@ namespace FootballGame.Game
                         var team = t == 0 ? home : away;
                         var spot = unit == 0 ? team.Offense[slot] : team.Defense[slot];
                         float bulk = spot.Group == PositionGroup.OL || spot.Group == PositionGroup.DL ? 1.18f : spot.Group == PositionGroup.LB ? 1.06f : 1f;
-                        var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk);
+                        var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk, t * 97 + unit * 13 + slot);
                         go.transform.SetParent(transform, false);
                         var v = go.AddComponent<MatchPlayerView>();
                         var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -110,11 +114,29 @@ namespace FootballGame.Game
             _ctl = gameObject.AddComponent<MatchControls>();
             _hud = gameObject.AddComponent<MatchHud>();
             _audio = gameObject.AddComponent<GameAudio>();
+            _hud.SetTeams(home.Style, away.Style);
+            _hud.OnPause = Pause;
+            if (_attract)
+            {
+                gameObject.AddComponent<FrontEnd>();
+                _hud.ShowGameUi(false);
+            }
             PushAll(true);
         }
 
         void Update()
         {
+            if (_paused)
+            {
+                // frozen: keep drawing the last frame, no sim time passes
+                _ctl.Consume();
+                return;
+            }
+            if (_attract && _m.Phase == Phase.Final)
+            {
+                _attractEnd += Time.deltaTime;
+                if (_attractEnd > 4f) UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+            }
             // menus first: play calling pauses nothing in the sim (the play clock is not running)
             UpdateMenus();
 
@@ -266,8 +288,10 @@ namespace FootballGame.Game
         void UpdateHud()
         {
             var h = _m.Teams[0]; var aw = _m.Teams[1];
-            string clock = _m.Ot.Active ? "OT" : $"{(int)(_m.Clock / 60)}:{(int)(_m.Clock % 60):00}  {(_m.Half == 1 ? "1ST" : "2ND")}";
-            _hud.SetScore(h.Abbr, aw.Abbr, ToColor(h.Primary), ToColor(aw.Primary), _m.Score.H, _m.Score.A, _m.Poss, _m.DownText() + "  ·  " + _m.SpotText(), clock);
+            string half = _m.Ot.Active ? "OT" : _m.Half == 1 ? "1ST" : "2ND";
+            string time = _m.Ot.Active ? "--" : $"{(int)(_m.Clock / 60)}:{(int)(_m.Clock % 60):00}";
+            bool red = _m.Los >= 80 && _m.Conv == ConvType.None && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.PlayCall);
+            _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, _m.DownText() + "  ·  " + _m.SpotText(), half, time, red);
             bool showResult = _m.Phase == Phase.Dead || _m.Phase == Phase.PlayCall;
             _hud.Result(showResult ? _m.ResultText : "");
 
@@ -287,13 +311,20 @@ namespace FootballGame.Game
 
         void UpdateMenus()
         {
+            if (_attract) return;
             if (_m.Phase == Phase.Final)
             {
                 if (!_menuShown)
                 {
                     _menuShown = true;
-                    var items = new List<(string, string, string)> { ("PLAY AGAIN", $"FINAL {_m.Score.H}-{_m.Score.A}", "again") };
-                    _hud.ShowMenu(_m.Score.H > _m.Score.A ? "YOU WIN" : _m.Score.H < _m.Score.A ? "YOU LOSE" : "FINAL", items, _ => UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name));
+                    var hs = _m.Teams[0].Style; var aws = _m.Teams[1].Style;
+                    var items = new List<MenuItem>
+                    {
+                        new MenuItem("REMATCH", "Same teams, new game", "again"),
+                        new MenuItem("MAIN MENU", "Pick new teams", "menu"),
+                    };
+                    string head = (_m.Score.H > _m.Score.A ? "YOU WIN  " : _m.Score.H < _m.Score.A ? "YOU LOSE  " : "FINAL  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
+                    _hud.ShowCards(head, $"{hs.City} {hs.Name} vs {aws.City} {aws.Name}", items, Leave);
                 }
                 return;
             }
@@ -312,9 +343,13 @@ namespace FootballGame.Game
                 if (!_menuShown)
                 {
                     _menuShown = true;
-                    var items = new List<(string, string, string)>();
-                    foreach (var p in Playbook.Plays) items.Add((p.Name, p.Desc, p.Id));
-                    _hud.ShowMenu("OFFENSE · " + _m.DownText() + " · " + _m.SpotText(), items, id => { _m.ChooseOffense(id); _menuShown = false; _hud.HideMenu(); });
+                    var items = new List<MenuItem>();
+                    foreach (var p in Playbook.Plays)
+                    {
+                        string form = Playbook.Formations.TryGetValue(p.Form, out var fm) ? fm.Name : "SHOTGUN";
+                        items.Add(new MenuItem(p.Name, p.Desc, p.Id, Art.PlayArt.Offense(p), p.Type == PlayType.Run ? "RUN" : form));
+                    }
+                    _hud.ShowCards("OFFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), items, id => { _m.ChooseOffense(id); _menuShown = false; _hud.HideMenu(); });
                 }
                 return;
             }
@@ -323,13 +358,45 @@ namespace FootballGame.Game
                 if (!_menuShown)
                 {
                     _menuShown = true;
-                    var items = new List<(string, string, string)>();
-                    foreach (var c in DefenseCalls.Calls) items.Add((c.Name, c.Desc, c.Id));
-                    _hud.ShowMenu("DEFENSE · " + _m.DownText() + " · " + _m.SpotText(), items, id => { _m.ChooseDefense(id); _menuShown = false; _hud.HideMenu(); });
+                    var items = new List<MenuItem>();
+                    foreach (var c in DefenseCalls.Calls) items.Add(new MenuItem(c.Name, c.Desc, c.Id, Art.PlayArt.Defense(c), string.IsNullOrEmpty(c.Cat) ? null : c.Cat.ToUpperInvariant()));
+                    _hud.ShowCards("DEFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), items, id => { _m.ChooseDefense(id); _menuShown = false; _hud.HideMenu(); });
                 }
                 return;
             }
             if (_menuShown) { _menuShown = false; _hud.HideMenu(); }
+        }
+
+        string Situation()
+        {
+            var h = _m.Teams[0]; var a = _m.Teams[1];
+            string clock = _m.Ot.Active ? "OVERTIME" : $"{(_m.Half == 1 ? "1ST" : "2ND")} HALF  {(int)(_m.Clock / 60)}:{(int)(_m.Clock % 60):00}";
+            return $"{h.Abbr} {_m.Score.H}  -  {a.Abbr} {_m.Score.A}   ·   {clock}";
+        }
+
+        void Pause()
+        {
+            if (_attract || _paused || _hud.MenuOpen || _m.Phase == Phase.Final) return;
+            _paused = true;
+            Time.timeScale = 0f;
+            var items = new List<MenuItem>
+            {
+                new MenuItem("RESUME", "Back to the game", "resume"),
+                new MenuItem("RESTART", "Same teams, from kickoff", "again"),
+                new MenuItem("MAIN MENU", "Quit to team select", "menu"),
+            };
+            _hud.ShowCards("PAUSED", Situation(), items, id =>
+            {
+                if (id == "resume") { _paused = false; Time.timeScale = 1f; _hud.HideMenu(); return; }
+                Leave(id);
+            });
+        }
+
+        void Leave(string id)
+        {
+            Time.timeScale = 1f;
+            if (id == "menu") GameSetup.Started = false;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
 
         void UpdateControlsMode()

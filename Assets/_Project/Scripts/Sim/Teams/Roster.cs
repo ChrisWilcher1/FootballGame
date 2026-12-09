@@ -18,6 +18,7 @@ namespace FootballGame.Sim.Teams
         public string City, Name, Abbr;
         public uint Primary, Secondary; // 0xRRGGBB
         public int Overall;
+        public TeamStyle Style;
         public RosterSpot[] Offense = new RosterSpot[Roles.Count]; // indexed by OffRole
         public RosterSpot[] Defense = new RosterSpot[Roles.Count]; // indexed by DefRole
     }

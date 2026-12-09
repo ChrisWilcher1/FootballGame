@@ -21,11 +21,11 @@ namespace FootballGame.Game
             return rt;
         }
 
-        public static Text Label(RectTransform parent, string text, int size, Color color, TextAnchor anchor = TextAnchor.MiddleCenter)
+        public static Text Label(RectTransform parent, string text, int size, Color color, TextAnchor anchor = TextAnchor.MiddleCenter, FontStyle style = FontStyle.Bold)
         {
             var t = new GameObject("Label", typeof(Text)).GetComponent<Text>();
             t.transform.SetParent(parent, false);
-            t.text = text; t.font = Font; t.fontStyle = FontStyle.Bold; t.fontSize = size;
+            t.text = text; t.font = Font; t.fontStyle = style; t.fontSize = size;
             t.alignment = anchor; t.color = color; t.raycastTarget = false;
             t.resizeTextForBestFit = true; t.resizeTextMinSize = 8; t.resizeTextMaxSize = size;
             var r = t.rectTransform;
@@ -41,6 +41,66 @@ namespace FootballGame.Game
             float cx = Mathf.Clamp(x + 0.5f, radius, size - radius), cy = Mathf.Clamp(y + 0.5f, radius, size - radius);
             return Mathf.Clamp01(radius - Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy)) + 0.5f);
         }, radius);
+
+        /// <summary>A parallelogram (slanted ends), for broadcast-style banners and tabs.</summary>
+        public static Sprite Slant(int w = 256, int h = 64, float slant = 0.25f)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[w * h];
+            float off = h * slant;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float left = (y + 0.5f) / h * off, right = w - off + (y + 0.5f) / h * off;
+                    float a = Mathf.Clamp01(x + 0.5f - left + 0.5f) * Mathf.Clamp01(right - (x + 0.5f) + 0.5f);
+                    px[y * w + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100);
+        }
+
+        /// <summary>Vertical gradient from transparent (bottom) to opaque (top), tinted by the Image color.</summary>
+        public static Sprite Fade(int h = 64, bool up = true)
+        {
+            var tex = new Texture2D(4, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[4 * h];
+            for (int y = 0; y < h; y++)
+            {
+                float a = (y + 0.5f) / h; if (!up) a = 1 - a;
+                a = a * a * (3 - 2 * a);
+                for (int x = 0; x < 4; x++) px[y * 4 + x] = new Color32(255, 255, 255, (byte)(a * 255));
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, 4, h), new Vector2(0.5f, 0.5f), 100);
+        }
+
+        public static RawImage Raw(Transform parent, string name, Texture tex)
+        {
+            var go = new GameObject(name, typeof(RawImage));
+            go.transform.SetParent(parent, false);
+            var r = go.GetComponent<RawImage>();
+            r.texture = tex; r.raycastTarget = false;
+            r.rectTransform.anchorMin = r.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            return r;
+        }
+
+        /// <summary>Places a rect by anchor point, position offset and size.</summary>
+        public static RectTransform Place(RectTransform rt, Vector2 anchor, Vector2 pos, Vector2 size, Vector2? pivot = null)
+        {
+            rt.anchorMin = rt.anchorMax = anchor; rt.pivot = pivot ?? new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos; rt.sizeDelta = size;
+            return rt;
+        }
+
+        /// <summary>Stretches a rect over its parent with insets (left, bottom, right, top).</summary>
+        public static RectTransform Fill(RectTransform rt, float l = 0, float b = 0, float r = 0, float t = 0)
+        {
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.offsetMin = new Vector2(l, b); rt.offsetMax = new Vector2(-r, -t);
+            return rt;
+        }
 
         static Sprite Make(int size, System.Func<int, int, float, float> alpha, float border = 0)
         {

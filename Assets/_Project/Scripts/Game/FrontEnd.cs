@@ -1,0 +1,176 @@
+using FootballGame.Game.Art;
+using FootballGame.Sim.Players;
+using FootballGame.Sim.Teams;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace FootballGame.Game
+{
+    /// <summary>
+    /// Title and team select, drawn over a CPU-vs-CPU game running in the stadium behind it. Pick your team and
+    /// the opponent from the league (arrows or swipe on a card), choose a difficulty and tap PLAY; the scene
+    /// reloads into the real game with those choices (<see cref="GameSetup"/>).
+    /// </summary>
+    public sealed class FrontEnd : MonoBehaviour
+    {
+        static readonly Color Gold = new Color(1f, 0.8f, 0.18f);
+        static readonly Color Ink = new Color(0.035f, 0.045f, 0.075f, 0.94f);
+
+        Canvas _canvas;
+        Sprite _round, _slant, _fade, _circle;
+        readonly TeamCard[] _cards = new TeamCard[2];
+        readonly Image[] _diff = new Image[3];
+        RectTransform _root, _play;
+        float _t;
+
+        sealed class TeamCard
+        {
+            public RectTransform Root;
+            public Image Bg, Logo, Stripe;
+            public Text City, Name, Ovr, Role;
+            public int Index;
+        }
+
+        void Start()
+        {
+            var go = new GameObject("FrontEndCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            go.transform.SetParent(transform, false);
+            _canvas = go.GetComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 90;
+            var scaler = go.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 1f;
+            _round = UiKit.RoundRect(64, 16); _slant = UiKit.Slant(512, 96, 0.35f); _fade = UiKit.Fade(64, false); _circle = UiKit.Circle(64);
+
+            _root = go.GetComponent<RectTransform>();
+            var dim = Img(_root, "Dim", _fade, new Color(0.01f, 0.02f, 0.04f, 0.9f)); UiKit.Fill(dim);
+            var dim2 = Img(_root, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.45f)); UiKit.Fill(dim2);
+
+            // title
+            var title = Txt(_root, new Vector2(0.5f, 1f), new Vector2(0, -105), new Vector2(1200, 150), 140, FontStyle.BoldAndItalic);
+            title.text = "7 ON 7";
+            title.GetComponent<Shadow>().effectDistance = new Vector2(6, -6);
+            var bar = Img(_root, "TitleBar", _slant, Gold); UiKit.Place(bar, new Vector2(0.5f, 1f), new Vector2(0, -190), new Vector2(560, 14));
+            var sub = Txt(_root, new Vector2(0.5f, 1f), new Vector2(0, -228), new Vector2(1000, 50), 36, FontStyle.BoldAndItalic);
+            sub.text = "ARCADE  FOOTBALL"; sub.color = new Color(0.82f, 0.88f, 1f);
+
+            _cards[0] = MakeCard(new Vector2(-430, 20), "YOU", GameSetup.Home);
+            _cards[1] = MakeCard(new Vector2(430, 20), "CPU", GameSetup.Away);
+            var vs = Txt(_root, new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(200, 140), 96, FontStyle.BoldAndItalic);
+            vs.text = "VS"; vs.color = Gold;
+
+            // difficulty
+            string[] names = { "ROOKIE", "PRO", "ALL-PRO" };
+            for (int i = 0; i < 3; i++)
+            {
+                int k = i;
+                var b = Img(_root, "Diff" + i, _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
+                UiKit.Place(b, new Vector2(0.5f, 0f), new Vector2((i - 1) * 250, 215), new Vector2(240, 66));
+                var img = b.GetComponent<Image>(); img.raycastTarget = true;
+                b.gameObject.AddComponent<Button>().onClick.AddListener(() => { GameSetup.Difficulty = (Difficulty)k; Refresh(); });
+                var t = Txt(b, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(220, 56), 30, FontStyle.BoldAndItalic); t.text = names[i];
+                _diff[i] = img;
+            }
+            // play
+            _play = Img(_root, "Play", _slant, Gold);
+            UiKit.Place(_play, new Vector2(0.5f, 0f), new Vector2(0, 105), new Vector2(520, 110));
+            _play.GetComponent<Image>().raycastTarget = true;
+            _play.gameObject.AddComponent<Button>().onClick.AddListener(Play);
+            var pt = Txt(_play, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(480, 96), 72, FontStyle.BoldAndItalic); pt.text = "PLAY"; pt.color = Ink;
+            pt.GetComponent<Shadow>().enabled = false;
+            var tip = Txt(_root, new Vector2(0.5f, 0f), new Vector2(0, 32), new Vector2(1500, 40), 24, FontStyle.Bold);
+            tip.text = "LEFT THUMB: MOVE   ·   RIGHT THUMB: THROW, JUKE, SPIN, TACKLE   ·   HOLD TURBO TO SPRINT";
+            tip.color = new Color(1, 1, 1, 0.6f);
+            Refresh();
+        }
+
+        TeamCard MakeCard(Vector2 pos, string role, int index)
+        {
+            var c = new TeamCard { Index = index };
+            c.Root = Img(_root, "Team" + role, _round, Ink);
+            UiKit.Place(c.Root, new Vector2(0.5f, 0.5f), pos, new Vector2(620, 560));
+            var bg = Img(c.Root, "Bg", _round, Color.blue); UiKit.Fill(bg, 8, 8, 8, 8); c.Bg = bg.GetComponent<Image>();
+            var sheen = Img(bg, "Sheen", UiKit.Fade(64, true), new Color(1, 1, 1, 0.14f)); UiKit.Fill(sheen, 0, 300, 0, 0);
+            var shade = Img(bg, "Shade", UiKit.Fade(64, false), new Color(0, 0, 0, 0.55f)); UiKit.Fill(shade, 0, 0, 0, 260);
+            var roleTag = Img(c.Root, "Role", _slant, Gold); UiKit.Place(roleTag, new Vector2(0.5f, 1f), new Vector2(0, 0), new Vector2(170, 48));
+            c.Role = Txt(roleTag, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(150, 40), 30, FontStyle.BoldAndItalic); c.Role.text = role; c.Role.color = Ink;
+            c.Role.GetComponent<Shadow>().enabled = false;
+            var logo = Img(c.Root, "Logo", null, Color.white); UiKit.Place(logo, new Vector2(0.5f, 1f), new Vector2(0, -200), new Vector2(290, 290));
+            c.Logo = logo.GetComponent<Image>(); c.Logo.preserveAspect = true;
+            c.City = Txt(c.Root, new Vector2(0.5f, 0f), new Vector2(0, 170), new Vector2(560, 44), 34, FontStyle.Bold); c.City.color = new Color(1, 1, 1, 0.85f);
+            c.Name = Txt(c.Root, new Vector2(0.5f, 0f), new Vector2(0, 118), new Vector2(560, 74), 66, FontStyle.BoldAndItalic);
+            var stripe = Img(c.Root, "Stripe", _slant, Color.white); UiKit.Place(stripe, new Vector2(0.5f, 0f), new Vector2(0, 74), new Vector2(330, 8)); c.Stripe = stripe.GetComponent<Image>();
+            c.Ovr = Txt(c.Root, new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(400, 44), 32, FontStyle.Bold);
+            for (int d = -1; d <= 1; d += 2)
+            {
+                int dir = d;
+                var arrow = Img(c.Root, d < 0 ? "Prev" : "Next", _circle, new Color(0, 0, 0, 0.5f));
+                UiKit.Place(arrow, new Vector2(d < 0 ? 0f : 1f, 0.5f), new Vector2(d * -2, 40), new Vector2(96, 96));
+                arrow.GetComponent<Image>().raycastTarget = true;
+                arrow.gameObject.AddComponent<Button>().onClick.AddListener(() => Cycle(c, dir));
+                var at = Txt(arrow, new Vector2(0.5f, 0.5f), new Vector2(0, 4), new Vector2(80, 80), 64, FontStyle.Bold); at.text = d < 0 ? "<" : ">";
+            }
+            return c;
+        }
+
+        void Cycle(TeamCard c, int dir)
+        {
+            int n = League.Teams.Length;
+            var other = c == _cards[0] ? _cards[1] : _cards[0];
+            do c.Index = (c.Index + dir + n) % n; while (c.Index == other.Index);
+            Refresh();
+        }
+
+        void Refresh()
+        {
+            foreach (var c in _cards)
+            {
+                var s = League.Teams[c.Index];
+                Color p = LogoPainter.C(s.Primary);
+                c.Bg.color = LogoPainter.Luma(p) < 0.12f ? Color.Lerp(p, Color.white, 0.1f) : p;
+                c.Logo.sprite = LogoPainter.Sprite(s, 256);
+                c.City.text = s.City.ToUpperInvariant();
+                c.Name.text = s.Name.ToUpperInvariant();
+                c.Stripe.color = LogoPainter.Contrast(p, LogoPainter.C(s.Secondary), LogoPainter.C(s.Accent));
+                c.Ovr.text = "OVERALL  " + s.Overall;
+            }
+            for (int i = 0; i < 3; i++)
+                _diff[i].color = (int)GameSetup.Difficulty == i ? new Color(0.25f, 0.5f, 1f, 0.98f) : new Color(0.12f, 0.15f, 0.22f, 0.95f);
+        }
+
+        void Update()
+        {
+            _t += Time.unscaledDeltaTime;
+            if (_play != null) _play.localScale = Vector3.one * (1f + 0.035f * Mathf.Sin(_t * 4f));
+            // gently bob the logos
+            for (int i = 0; i < 2; i++)
+                if (_cards[i] != null) _cards[i].Logo.rectTransform.anchoredPosition = new Vector2(0, -200 + 6f * Mathf.Sin(_t * 2f + i * 1.7f));
+        }
+
+        void Play()
+        {
+            GameSetup.Home = _cards[0].Index;
+            GameSetup.Away = _cards[1].Index;
+            GameSetup.Started = true;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+        }
+
+        static RectTransform Img(Transform parent, string name, Sprite sprite, Color c)
+        {
+            var rt = UiKit.Img(parent, name, sprite, c);
+            var img = rt.GetComponent<Image>();
+            if (sprite != null && sprite.border != Vector4.zero) img.type = Image.Type.Sliced;
+            return rt;
+        }
+
+        static Text Txt(RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, int fontSize, FontStyle style)
+        {
+            var holder = new GameObject("Text", typeof(RectTransform)).GetComponent<RectTransform>();
+            holder.SetParent(parent, false);
+            UiKit.Place(holder, anchor, pos, size);
+            return UiKit.Label(holder, "", fontSize, Color.white, TextAnchor.MiddleCenter, style);
+        }
+    }
+}
