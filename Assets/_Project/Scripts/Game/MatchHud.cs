@@ -350,9 +350,9 @@ namespace FootballGame.Game
 
             bool art = false; foreach (var it in items) if (it.Art != null) art = true;
             int n = items.Count;
-            int cols = art ? (n > 10 ? 5 : n > 8 ? 5 : Math.Max(2, Math.Min(5, n))) : Math.Min(n, 4);
+            int cols = art ? (n > 15 ? 6 : Math.Max(2, Math.Min(5, n))) : Math.Min(n, 4);
             int rows = (n + cols - 1) / cols;
-            float cw = art ? 316 : 360, ch = art ? (rows >= 3 ? 268 : 300) : 170, gx = 18, gy = 18;
+            float cw = art ? (cols >= 6 ? 290 : 316) : 360, ch = art ? (rows >= 3 ? 268 : 300) : 170, gx = 18, gy = 18;
             float gridTop = rows * ch + (rows - 1) * gy;
             for (int i = 0; i < n; i++)
             {
