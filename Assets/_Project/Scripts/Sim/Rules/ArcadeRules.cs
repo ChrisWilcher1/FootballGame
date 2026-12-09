@@ -41,6 +41,8 @@ namespace FootballGame.Sim.Rules
     {
         public const int TD = 6, One = 1, Two = 2, SafetyPts = 2;
         public const double DriveStart = 20, ConvOne = 97, ConvTwo = 90, OtStart = 50;
+        /// <summary>How far past his body a carrier going forward can stretch the ball at the goal line (yards).</summary>
+        public const double GoalReach = 0.7;
         public const int Mercy = 28, Periods = 2;
         public const double PeriodSec = 120, OobStopLast = 30;
         public const double TackleMult = 0.87;   // arcade: a few more broken tackles and yards after contact

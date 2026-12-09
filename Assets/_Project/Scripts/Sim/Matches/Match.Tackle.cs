@@ -117,7 +117,13 @@ namespace FootballGame.Sim.Matches
                 }
                 if (car == QB && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los) Emit(EvKind.Big, "SACKED!", cb.X, cb.Z);
                 PThrow = null;
-                if (car.Offense) EndPlay(tz <= 0 ? End.Safety : End.Tackled, cb.X, tz);
+                if (car.Offense)
+                {
+                    // the ball, not the body, has to break the plane: a carrier going forward near the goal line reaches it out
+                    double ballZ = tz + (cb.Vz > 0.5 && tz > 98 ? ArcadeRules.GoalReach : 0);
+                    if (ballZ >= 100 && Math.Abs(cb.X) <= Field.HalfWidth) { Emit(EvKind.Toast, "BREAKS THE PLANE!", cb.X, 100); EndPlay(End.Touchdown, cb.X, 100.2); }
+                    else EndPlay(tz <= 0 ? End.Safety : End.Tackled, cb.X, Math.Min(tz, 99.9));
+                }
                 else EndPlay(End.DefDowned, cb.X, tz);
                 return true;
             }
