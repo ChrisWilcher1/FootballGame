@@ -12,6 +12,14 @@ namespace FootballGame.Presentation.BallViews
         public void Push(Vector3 pos, Quaternion rot) { _prev = _curr; _prevR = _currR; _curr = pos; _currR = rot; }
         public void Snap() { _prev = _curr; _prevR = _currR; }
 
+        /// <summary>Put the ball in a carrier's hands as his body is actually posed (w blends from the drawn spot).</summary>
+        public void Attach(Vector3 pos, Quaternion rot, float w)
+        {
+            transform.position = Vector3.Lerp(transform.position, pos, w);
+            transform.rotation = Quaternion.Slerp(transform.rotation, rot, w);
+            if (Shadow != null) { var p = transform.position; Shadow.position = new Vector3(p.x, 0.02f, p.z); }
+        }
+
         public void Draw(float alpha)
         {
             transform.position = Vector3.LerpUnclamped(_prev, _curr, alpha);

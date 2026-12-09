@@ -109,7 +109,7 @@ namespace FootballGame.Game
             if (!Active) return;
             if (m.Phase == Phase.Live || m.Phase == Phase.PreSnap || _scorer >= views.Length || views[_scorer] == null) { Stop(); return; }
             var v = views[_scorer];
-            if (m.All[_scorer].B.Down) { Stop(); return; }   // went down in the end zone: the plain celebration
+            // (a scorer tackled as he crossed is drawn up on his feet celebrating: PoseOf puts the team in Celebrate)
             float prev = _t;
             _t += dt;
             if (_t >= _len) { Stop(); return; }   // rally teammates stay put until the next play takes them

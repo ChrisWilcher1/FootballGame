@@ -189,6 +189,7 @@ namespace FootballGame.Game
             _contacts.Tick(_m, _views, _ball.transform, Time.deltaTime);
             _td.Tick(_m, _views, _cam, Time.deltaTime);
             if (_td.Active) _celeT = Mathf.Max(_celeT, _td.Remaining);
+            BallInHands();
             UpdateHud();
             UpdateControlsMode();
         }
@@ -320,7 +321,8 @@ namespace FootballGame.Game
             if (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)
             {
                 int c = _m.All.IndexOf(_m.O(OffRole.LG));
-                if (c >= 0 && _views[c] != null) GameplayLog.Note("presnap_stance", _views[c].transform.position);
+                int cc = _m.All.IndexOf(_m.O(OffRole.C));
+                if (c >= 0 && cc >= 0 && _views[c] != null) { GameplayLog.Aux = _views[cc].transform.position; GameplayLog.Note("presnap_stance", _views[c].transform.position); }
             }
             _lastPhase = _m.Phase;
         }
@@ -536,6 +538,38 @@ namespace FootballGame.Game
         }
 
         bool _turboHinted;
+        /// <summary>
+        /// The held ball follows the carrier's real hands (tucked in the right arm, or both hands for a passer), so it
+        /// goes down with him in a tackle or a dive instead of hanging at running height where the sim keeps it.
+        /// </summary>
+        void BallInHands()
+        {
+            var h = _m.Ball.Holder;
+            if (h == null || _m.PitchU >= 0 || _xferT < 0.18f) return;
+            int i = _m.All.IndexOf(h);
+            if (i < 0 || _views[i] == null || _views[i].Rig == null) return;
+            var r = _views[i].Rig;
+            if (r.ForearmR == null || r.ForearmL == null) return;
+            Vector3 handR = r.ForearmR.position + r.ForearmR.rotation * new Vector3(0f, -0.27f, 0f);
+            Vector3 handL = r.ForearmL.position + r.ForearmL.rotation * new Vector3(0f, -0.27f, 0f);
+            bool passer = (h == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble) || h.IsAct(Act.Catch);   // a fresh catch: still in both hands
+            Vector3 pos; Quaternion rot;
+            if (passer)
+            {
+                pos = (handL + handR) * 0.5f + r.Torso.forward * 0.04f;
+                rot = Quaternion.LookRotation(r.Torso.forward, r.Torso.up) * Quaternion.Euler(-20f, 0f, 0f);
+            }
+            else
+            {
+                // tucked: nose in the palm, the back point in the crook of the elbow, against the ribs
+                Vector3 elbow = r.ForearmR.position;
+                pos = Vector3.Lerp(elbow, handR, 0.62f) - r.Torso.right * 0.03f;
+                Vector3 along = handR - elbow;
+                rot = along.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(along.normalized, r.Torso.up) : r.Torso.rotation;
+            }
+            _ball.Attach(pos, rot, 1f);
+        }
+
         Sim.Matches.Player _xferHolder; Vector3 _xferFrom, _lastBp; float _xferT = 9f;
 
         /// <summary>Footsteps from the run animation: the ball carrier and the nearest man chasing him only.</summary>

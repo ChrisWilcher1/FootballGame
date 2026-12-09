@@ -24,7 +24,7 @@ namespace FootballGame.Game
         // one pending PA line (waits for silence)
         string _paEvent; float _paAge;
         // the scorer's line: right after the touchdown call, before the analyst
-        string _plVoice, _plEvent; float _plAge;
+        string _plVoice, _plEvent; float _plAge; bool _plWaitCall;
 
         /// <summary>Any voice (booth or PA) is talking: the crowd and field sounds dip under it.</summary>
         public bool Speaking => (_booth != null && _booth.isPlaying) || (_pa != null && _pa.isPlaying) || (_field != null && _field.isPlaying);
@@ -45,7 +45,7 @@ namespace FootballGame.Game
         public void PlayerLine(string voice, string ev)
         {
             if (_bank == null || !_bank.HasLine(voice, ev)) return;
-            _plVoice = voice; _plEvent = ev; _plAge = 0f;
+            _plVoice = voice; _plEvent = ev; _plAge = 0f; _plWaitCall = true;   // only once the touchdown call has been heard
         }
 
         /// <summary>A new snap: the per-play line budget resets.</summary>
@@ -58,6 +58,8 @@ namespace FootballGame.Game
         public void Call(string ev, int prio, float color = 0f, float chance = 1f)
         {
             if (_bank == null || !_bank.HasCommentary) return;
+            // the scorer's line is next: nothing else from the booth until he has said it
+            if (_plEvent != null && !(_plWaitCall && prio >= 5)) return;
             if (Random.value > chance) return;
             if (!_bank.HasLine("pbp", ev)) { if (prio >= 2 && _bank.HasLine("color", ev)) Color(ev); return; }
             // small stuff stays quiet: one call per play, and room after the last line
@@ -105,6 +107,7 @@ namespace FootballGame.Game
             _curPrio = prio;
             Caption = text;
             if (voice == "pbp") _playLines++;
+            if (voice == "pbp" && prio >= 5) _plWaitCall = false;
         }
 
         void Update()
@@ -130,7 +133,7 @@ namespace FootballGame.Game
             {
                 _plAge += dt;
                 if (_plAge > 8f) _plEvent = null;
-                else if (_plAge >= 0.5f && _now >= _lastEnd + 0.25f)
+                else if (!_plWaitCall && _now >= _lastEnd + 0.25f)
                 {
                     string said = _plVoice + ":" + _plEvent;
                     var clip = _bank.Line(_plVoice, _plEvent, out var text);

@@ -31,7 +31,7 @@ namespace FootballGame.Tests
         const int PerKind = 2, Cell = 256;
         static readonly float[] Close = { 0.12f, 0.4f, 0.8f };
 
-        struct Shot { public string Kind; public int N; public Vector3 At; public float When; public int Idx; public bool Broadcast; }
+        struct Shot { public string Kind; public int N; public Vector3 At, Aux; public float When; public int Idx; public bool Broadcast; }
 
         readonly List<Shot> _pending = new List<Shot>();
         readonly Dictionary<string, int> _taken = new Dictionary<string, int>();
@@ -46,11 +46,10 @@ namespace FootballGame.Tests
             GameplayLog.Clear();
             GameplayLog.OnEvent += OnEvent;
             MatchRunner.Autoplay = true;
-            Time.captureDeltaTime = 1f / 30f;
             float wallStart = Time.realtimeSinceStartup;
             try
             {
-                for (int game = 0; game < 6 && !AllDone() && Time.realtimeSinceStartup - wallStart < 1500f; game++)
+                for (int game = 0; game < 6 && !AllDone() && Time.realtimeSinceStartup - wallStart < 2400f; game++)
                 {
                     MatchRunner.SeedOverride = (uint)(4242 + game * 7919);
                     _timeline.AppendLine($"--- game {game + 1}, seed {MatchRunner.SeedOverride}");
@@ -59,7 +58,7 @@ namespace FootballGame.Tests
                     var runner = Object.FindFirstObjectByType<MatchRunner>();
                     Assert.IsNotNull(runner, "Match scene has no MatchRunner");
                     float gameStart = _now;
-                    while (!AllDone() && _now - gameStart < 900f && Time.realtimeSinceStartup - wallStart < 1500f)
+                    while (!AllDone() && _now - gameStart < 900f && Time.realtimeSinceStartup - wallStart < 2400f)
                     {
                         yield return null;
                         _now += Time.deltaTime;
@@ -73,7 +72,6 @@ namespace FootballGame.Tests
                 GameplayLog.OnEvent -= OnEvent;
                 MatchRunner.Autoplay = false;
                 MatchRunner.SeedOverride = 0;
-                Time.captureDeltaTime = 0f;
             }
             WriteSheet();
             WriteReport();
@@ -97,9 +95,9 @@ namespace FootballGame.Tests
             if (n >= PerKind) return;
             _taken[key] = n + 1;
             bool td = key.StartsWith("td_");
-            float[] times = key == "presnap_stance" ? new[] { 0.8f, 1.1f, 1.4f } : td ? new[] { 1.2f, 2.6f, 4.0f } : Close;
-            for (int i = 0; i < times.Length; i++) _pending.Add(new Shot { Kind = key, N = n, At = at, When = _now + times[i], Idx = i });
-            _pending.Add(new Shot { Kind = key, N = n, At = at, When = _now + times[1], Idx = 3, Broadcast = true });
+            float[] times = key == "presnap_stance" ? new[] { 0.8f, 1.1f, 1.4f } : td ? new[] { 1.5f, 3.2f, 4.8f } : Close;
+            for (int i = 0; i < times.Length; i++) _pending.Add(new Shot { Kind = key, N = n, At = at, Aux = GameplayLog.Aux, When = _now + times[i], Idx = i });
+            _pending.Add(new Shot { Kind = key, N = n, At = at, Aux = GameplayLog.Aux, When = _now + (td ? 0.4f : times[1]), Idx = 3, Broadcast = true });
         }
 
         void TakeDueShots()
@@ -109,7 +107,7 @@ namespace FootballGame.Tests
                 var s = _pending[i];
                 if (_now < s.When) continue;
                 _pending.RemoveAt(i);
-                var tex = s.Broadcast || s.Kind.StartsWith("td_") ? RenderMain() : RenderClose(s.At, s.Kind == "presnap_stance");
+                var tex = s.Broadcast || s.Kind.StartsWith("td_") ? RenderMain() : s.Kind == "presnap_stance" ? RenderStance(s.At, s.Aux) : RenderClose(s.At, false);
                 if (tex == null) continue;
                 File.WriteAllBytes($"Logs/gameplay/{s.Kind}_{s.N + 1}_{(s.Broadcast ? "broadcast" : "close" + (s.Idx + 1))}.png", tex.EncodeToPNG());
                 if (s.N == 0)
@@ -138,9 +136,20 @@ namespace FootballGame.Tests
                 _closeCam.enabled = false;
                 _closeCam.fieldOfView = 40f;
             }
-            Vector3 off = side ? new Vector3(5.5f, 1.6f, 0.6f) : new Vector3(4.2f, 2.4f, 3.4f);
+            Vector3 off = side ? new Vector3(5.5f, 1.6f, 0.6f) : new Vector3(3.2f, 1.7f, 2.6f);
             _closeCam.transform.position = at + off;
             _closeCam.transform.LookAt(at + Vector3.up * (side ? 0.6f : 0.9f));
+            return Render(_closeCam);
+        }
+
+        // the end lineman from outside the line, side-on and low, so nothing stands between camera and stance
+        static Texture2D RenderStance(Vector3 guard, Vector3 center)
+        {
+            RenderClose(guard, false);   // makes sure the camera exists
+            Vector3 outward = guard - center; outward.y = 0f;
+            outward = outward.sqrMagnitude > 1e-4f ? outward.normalized : Vector3.right;
+            _closeCam.transform.position = guard + outward * 3.4f + Vector3.up * 0.9f;
+            _closeCam.transform.LookAt(guard + Vector3.up * 0.55f);
             return Render(_closeCam);
         }
 

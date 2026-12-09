@@ -12,6 +12,8 @@ namespace FootballGame.Game
     public static class GameplayLog
     {
         public static event Action<string, Vector3> OnEvent;
+        /// <summary>A second point for the event when it helps the capture camera (presnap: the center, so the camera can stand outside the line).</summary>
+        public static Vector3 Aux;
         public static readonly Dictionary<string, int> Counts = new Dictionary<string, int>();
 
         public static void Note(string kind, Vector3 where)

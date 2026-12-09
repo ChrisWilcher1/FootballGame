@@ -435,9 +435,9 @@ namespace FootballGame.Game
                 Vector3 reachPt = Vector3.Lerp(r.Pelvis.position, r.Head.position, 0.8f) + r.Torso.forward * 0.3f;
                 float d = Vector3.Distance(reachPt, ball.position);
                 w = 1f - Mathf.Clamp01((d - 0.5f) / 1.3f);
-                if (w > 0.6f && _handsNoted != f) { _handsNoted = f; GameplayLog.Note("catch_hands", ball.position); }
                 if (w > 0f) Hands(r, ball.position, w);
-                Contest(m, views, ri, ball, w);
+                bool contested = Contest(m, views, ri, ball, w);
+                if (w > 0.6f && !contested && _handsNoted != f) { _handsNoted = f; GameplayLog.Note("catch_hands", ball.position); }
             }
             else if (m.Ball.Holder != null && m.Ball.Holder.IsAct(Act.Catch))
             {
@@ -456,9 +456,9 @@ namespace FootballGame.Game
             ContactIK.Arm(r, false, ball + side * 0.09f, r.Torso.rotation * new Vector3(1f, -0.4f, -0.4f), w);
         }
 
-        void Contest(Match m, MatchPlayerView[] views, int ri, Transform ball, float w)
+        bool Contest(Match m, MatchPlayerView[] views, int ri, Transform ball, float w)
         {
-            if (w <= 0f) return;
+            if (w <= 0f) return false;
             int best = -1; float bd = 1.8f;
             for (int j = 0; j < m.All.Count; j++)
             {
@@ -467,13 +467,14 @@ namespace FootballGame.Game
                 float dd = Vector3.Distance(views[j].transform.position, views[ri].transform.position);
                 if (dd < bd) { bd = dd; best = j; }
             }
-            if (best < 0 || views[best].Rig == null) return;
+            if (best < 0 || views[best].Rig == null) return false;
             if (w > 0.6f && _contestNoted != m.Ball.Fl) { _contestNoted = m.Ball.Fl; GameplayLog.Note("catch_contested", ball.position); }
             Rig(views[best], out var k);
             bool left = (k.ArmL.position - ball.position).sqrMagnitude < (k.ArmR.position - ball.position).sqrMagnitude;
             Vector3 toward = ball.position - k.Torso.position;
             Vector3 late = ball.position - toward.normalized * 0.12f;     // a beat behind the ball
             ContactIK.Arm(k, left, late, k.Torso.rotation * new Vector3(left ? -1f : 1f, -0.3f, -0.5f), w * 0.9f);
+            return true;
         }
 
         /// <summary>Breakup: the defender's hand goes through the spot where the ball was knocked loose and follows through.</summary>
