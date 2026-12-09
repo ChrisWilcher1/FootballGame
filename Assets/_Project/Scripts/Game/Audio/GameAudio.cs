@@ -3,9 +3,9 @@ using UnityEngine;
 namespace FootballGame.Game
 {
     /// <summary>
-    /// Stadium sound made at load from synthesis (no audio files yet): a crowd bed that swells on big plays,
-    /// the referee's whistle, pad-on-pad hits scaled by power, a catch thump and the snap. Placeholder until
-    /// recorded crowd, commentary and foley arrive.
+    /// Stadium sound: a crowd bed that swells on big plays and dips under the commentators, crowd reactions,
+    /// the referee's whistle, pad-on-pad hits scaled by power, catches, the snap count and cuts. Uses the
+    /// recorded bank (Resources/Audio) when it is bundled and falls back to synthesis for anything missing.
     /// </summary>
     public sealed class GameAudio : MonoBehaviour
     {
@@ -17,14 +17,24 @@ namespace FootballGame.Game
 
         float Rnd() { _seed = _seed * 1664525u + 1013904223u; return (_seed >> 8) / 8388608f - 1f; }
 
+        /// <summary>Recorded sounds and commentary (empty when none are bundled).</summary>
+        public AudioBank Bank { get; private set; }
+        public Commentary Booth { get; private set; }
+        AudioSource _crowdFx;
+
         void Awake()
         {
+            Bank = AudioBank.Load();
+            Booth = gameObject.AddComponent<Commentary>();
+            Booth.Init(Bank);
             _crowd = gameObject.AddComponent<AudioSource>();
-            _crowd.clip = Crowd();
+            _crowd.clip = Bank.HasSfx("crowd_bed") ? Bank.Sfx("crowd_bed") : Crowd();
             _crowd.loop = true;
             _crowd.volume = _base;
             _crowd.Play();
             _sfx = gameObject.AddComponent<AudioSource>();
+            _crowdFx = gameObject.AddComponent<AudioSource>();
+            _crowdFx.volume = 0.8f;
             _whistle = Whistle();
             _hit = Hit(0.22f, 0.7f);
             _bigHit = Hit(0.38f, 1f);
@@ -35,16 +45,46 @@ namespace FootballGame.Game
         void Update()
         {
             _excite = Mathf.MoveTowards(_excite, 0f, Time.deltaTime * 0.25f);
-            _crowd.volume = Mathf.Clamp01(_base + _excite * 0.6f);
+            float duck = Booth != null && Booth.Speaking ? 0.7f : 1f;   // the crowd dips under the booth
+            _crowd.volume = Mathf.Clamp01(_base + _excite * 0.6f) * duck;
             _crowd.pitch = 1f + _excite * 0.08f;
         }
 
         /// <summary>Crowd reaction 0..1 (a first down is small, a touchdown or a pick is 1).</summary>
         public void Roar(float amount) { _excite = Mathf.Max(_excite, Mathf.Clamp01(amount)); }
-        public void PlayWhistle() => _sfx.PlayOneShot(_whistle, 0.55f);
-        public void PlayHit(float power) => _sfx.PlayOneShot(power > 0.9f ? _bigHit : _hit, Mathf.Lerp(0.5f, 1f, Mathf.Clamp01(power)));
-        public void PlayCatch() => _sfx.PlayOneShot(_catch, 0.7f);
-        public void PlaySnap() => _sfx.PlayOneShot(_snap, 0.6f);
+        public void PlayWhistle() { if (!Key("whistle", 0.6f, 0.03f)) _sfx.PlayOneShot(_whistle, 0.55f); }
+        public void PlayHit(float power, bool gang = false)
+        {
+            if (gang && Key("gang_tackle", 1f, 0.06f)) return;
+            if (Key("hit_tackle", Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(power)), 0.08f)) return;
+            _sfx.PlayOneShot(power > 0.9f ? _bigHit : _hit, Mathf.Lerp(0.5f, 1f, Mathf.Clamp01(power)));
+        }
+        public void PlayCatch() { if (!Key("catch", 0.75f, 0.06f)) _sfx.PlayOneShot(_catch, 0.7f); }
+        public void PlaySnap() { if (!Key("snap_cadence", 0.7f, 0.02f)) _sfx.PlayOneShot(_snap, 0.6f); }
+        public void PlayCut() => Key("juke_cut", 0.8f, 0.08f);
+        public void PlayHorn() => Key("horn", 0.6f, 0f);
+
+        /// <summary>
+        /// A recorded crowd reaction on top of the bed: td (touchdown roar), ooh (near miss), groan (home team
+        /// hurt), boo, int (turnover roar), defense (third-down chant). Swells the bed as well.
+        /// </summary>
+        public void Crowd(string kind, float amount)
+        {
+            Roar(amount);
+            var clip = Bank.Sfx("crowd_" + kind);
+            if (clip == null) return;
+            _crowdFx.pitch = 1f + Rnd() * 0.03f;
+            _crowdFx.PlayOneShot(clip, Mathf.Lerp(0.5f, 1f, amount));
+        }
+
+        bool Key(string key, float vol, float pitchVar)
+        {
+            var clip = Bank.Sfx(key);
+            if (clip == null) return false;
+            _sfx.pitch = 1f + Rnd() * pitchVar;
+            _sfx.PlayOneShot(clip, vol);
+            return true;
+        }
 
         // ------------------------------------------------------------ synthesis
 

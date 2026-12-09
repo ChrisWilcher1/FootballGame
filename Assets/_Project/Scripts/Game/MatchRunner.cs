@@ -48,6 +48,7 @@ namespace FootballGame.Game
         Phase _lastPhase = Phase.Final;
         bool _menuShown, _attract, _paused;
         float _celeT;
+        BroadcastDirector _director;
         int _celeTeam, _seenH, _seenA;
         float _attractEnd;
 
@@ -121,6 +122,7 @@ namespace FootballGame.Game
             _ctl = gameObject.AddComponent<MatchControls>();
             _hud = gameObject.AddComponent<MatchHud>();
             _audio = gameObject.AddComponent<GameAudio>();
+            if (!_attract && !CpuOnly) _director = new BroadcastDirector(_audio);
             _hud.SetTeams(home.Style, away.Style);
             _hud.OnPause = Pause;
             if (_attract)
@@ -164,6 +166,7 @@ namespace FootballGame.Game
                 PushAll(false);
             }
             if (_celeT > 0) _celeT -= Time.deltaTime;
+            _director?.Tick(_m, Time.deltaTime);
             float a = (float)_clock.Alpha;
             foreach (var v in _views) v.Draw(a);
             _ball.Draw(a);
@@ -278,6 +281,7 @@ namespace FootballGame.Game
         {
             foreach (var e in _m.Events)
             {
+                _director?.OnEvent(e, _m);
                 switch (e.Kind)
                 {
                     case EvKind.Big:
