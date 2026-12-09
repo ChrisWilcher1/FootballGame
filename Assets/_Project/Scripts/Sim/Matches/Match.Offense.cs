@@ -105,12 +105,12 @@ namespace FootballGame.Sim.Matches
             var b = e.B;
             double t = PlayT;
             double dropX = Play.PlayAction ? Bx - Flip * 6.5 : b.X, dropZ = Play.PlayAction ? Los - 6.2 : Play.Screen ? Los - 8.5 : Los - 7.2;
-            // feel the rush before it arrives: tackles reach about 4 yards, so pressure builds from 6
-            Player pr = null; double prD = 6.0;
+            // feel the rush before it arrives: tackles reach about 4 yards, so pressure builds from 5
+            Player pr = null; double prD = 5.0;
             foreach (var d in Def) { if (d.B.Down || d.Eng != null) continue; double k = Dist(d, e); if (k < prD) { prD = k; pr = d; } }
-            double pres = pr != null ? SimMath.Clamp((6.0 - prD) / 3.2, 0, 1) : 0;
+            double pres = pr != null ? SimMath.Clamp((5.0 - prD) / 2.8, 0, 1) : 0;
             if (t < 1.05) Move.MoveToward(b, dropX, dropZ, 4.8, dt);
-            else if (pr != null && prD < 4.6) Move.MoveToward(b, b.X + (b.X > pr.B.X ? 3 : -3), Math.Min(Los - 1.5, b.Z + 0.5), 4.2, dt);
+            else if (pr != null && prD < 3.8) Move.MoveToward(b, b.X + (b.X > pr.B.X ? 3 : -3), Math.Min(Los - 1.5, b.Z + 0.5), 4.2, dt);
             else Move.MoveToward(b, b.X, b.Z, 0, dt);
 
             if (PThrow != null) return;
