@@ -286,11 +286,11 @@ namespace FootballGame.Presentation.Players
             if (_pitch > 0.001f)
             {
                 float sw = Seg(poseT, 0.1f, 0.55f);
-                float side = dir >= 0 ? 1f : -1f;
+                float pitchSide = dir >= 0 ? 1f : -1f;
                 float a = Mathf.Lerp(5f, -75f, sw);
                 armL = Mathf.Lerp(armL, a, _pitch); armR = Mathf.Lerp(armR, a, _pitch);
                 elbowL = Mathf.Lerp(elbowL, 20f, _pitch); elbowR = Mathf.Lerp(elbowR, 20f, _pitch);
-                rollL = Mathf.Lerp(rollL, side > 0 ? 25f : -10f, _pitch); rollR = Mathf.Lerp(rollR, side > 0 ? 10f : -25f, _pitch);
+                rollL = Mathf.Lerp(rollL, pitchSide > 0 ? 25f : -10f, _pitch); rollR = Mathf.Lerp(rollR, pitchSide > 0 ? 10f : -25f, _pitch);
             }
             // dejected: hands on hips
             armL = Mathf.Lerp(armL, 10f, _sad); armR = Mathf.Lerp(armR, 10f, _sad);
