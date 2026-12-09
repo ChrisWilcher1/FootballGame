@@ -110,7 +110,8 @@ namespace FootballGame.Sim.Matches
             Player pr = null; double prD = 5.0;
             foreach (var d in Def) { if (d.B.Down || d.Eng != null) continue; double k = Dist(d, e); if (k < prD) { prD = k; pr = d; } }
             double pres = pr != null ? SimMath.Clamp((5.0 - prD) / 2.8, 0, 1) : 0;
-            if (t < 1.05) Move.MoveToward(b, dropX, dropZ, 4.8, dt);
+            if (Play.PlayAction && t < PaMeshEnd) PlayActionFake(e, dt);
+            else if (t < 1.05 || (Play.PlayAction && t < 1.45)) Move.MoveToward(b, dropX, dropZ, Play.PlayAction ? 5.4 : 4.8, dt);
             else if (pr != null && prD < 3.8) Move.MoveToward(b, b.X + (b.X > pr.B.X ? 3 : -3), Math.Min(Los - 1.5, b.Z + 0.5), 4.2, dt);
             else Move.MoveToward(b, b.X, b.Z, 0, dt);
 
@@ -169,6 +170,31 @@ namespace FootballGame.Sim.Matches
             }
             else if (any != null && t > 4.2) Fire(any);
         }
+
+        // ================================================================ play action
+        public const double PaMeshStart = 0.3, PaMeshEnd = 0.8;
+
+        /// <summary>
+        /// The play-action fake: the passer opens to the back, rides the ball out into his belly, pulls it back
+        /// and only then boots out. The back runs through the mesh selling the run; the defense reads it (see DefenseAI).
+        /// </summary>
+        void PlayActionFake(Player qb, double dt)
+        {
+            var b = qb.B;
+            var rb = O(OffRole.RB);
+            // meet the back on his left side of the mesh point
+            double mx = Bx - 0.55, mz = Los - 3.4;
+            Move.MoveToward(b, mx, mz, 4.2, dt);
+            b.Face = Math.Atan2(rb.B.X - b.X, rb.B.Z - b.Z);
+            if (PlayT >= PaMeshStart && !qb.IsAct(Act.Fake) && !_paFaked)
+            {
+                _paFaked = true;
+                qb.SetAct(Act.Fake, PaMeshEnd - PaMeshStart);
+                rb.SetAct(Act.Fake, PaMeshEnd - PaMeshStart + 0.1);
+                Emit(EvKind.Info, "PLAY ACTION");
+            }
+        }
+        bool _paFaked;
 
         void Fire(Player r)
         {

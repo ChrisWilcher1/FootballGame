@@ -245,7 +245,10 @@ namespace FootballGame.Game
             if (bs.Holder != null)
             {
                 var h = bs.Holder.B;
-                bp = World(h.X + System.Math.Sin(h.Face) * 0.35 + System.Math.Cos(h.Face) * 0.25, h.Z + System.Math.Cos(h.Face) * 0.35 - System.Math.Sin(h.Face) * 0.25, 1.15);
+                // play-action: the ball rides out to the back's belly and comes back
+                double ride = bs.Holder.IsAct(Act.Fake) ? System.Math.Sin(System.Math.PI * (1 - bs.Holder.ActT / System.Math.Max(0.01, bs.Holder.ActDur))) : 0;
+                double fwdO = 0.35 + ride * 0.25, sideO = 0.25 + ride * 0.3;
+                bp = World(h.X + System.Math.Sin(h.Face) * fwdO + System.Math.Cos(h.Face) * sideO, h.Z + System.Math.Cos(h.Face) * fwdO - System.Math.Sin(h.Face) * sideO, 1.15 - ride * 0.1);
                 rot = Quaternion.Euler(-20f, Yaw(h.Face), 0f);
             }
             else bp = World(bs.X, bs.Z, bs.Y);
@@ -612,6 +615,7 @@ namespace FootballGame.Game
                 case Act.Dive: if (on) return Pose.Dive; break;
                 case Act.Juke: if (on) return Pose.Juke; break;
                 case Act.Spin: if (on) return Pose.Spin; break;
+                case Act.Fake: if (on) return Pose.Fake; break;
             }
             if (p.Eng != null) return Pose.Block;
             // reach for the ball as it arrives: the target, and any defender close to where it comes down

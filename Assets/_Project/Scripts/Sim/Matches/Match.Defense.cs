@@ -62,6 +62,20 @@ namespace FootballGame.Sim.Matches
                 }
             }
 
+            // play action: underneath defenders step up to the run fake, deep ones freeze a beat; better
+            // readers (Awareness) recover sooner
+            if (Play.PlayAction && car == QB && !Thrown && !rushing)
+            {
+                double aw = SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1);
+                double bite = Match.PaMeshStart + SimMath.Lerp(0.75, 0.3, aw);
+                bool under = job.Type == JobType.Spy || (job.Type == JobType.Zone && !job.Deep) || (job.Type == JobType.Man && job.On == OffRole.RB);
+                if (PlayT < bite)
+                {
+                    if (under) { Move.MoveToward(b, SimMath.Lerp(b.X, Bx, 0.4), Los + 1.2, top * 0.75, dt); return; }
+                    if (job.Deep && PlayT < Match.PaMeshStart + SimMath.Lerp(0.35, 0.1, aw)) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
+                }
+            }
+
             switch (job.Type)
             {
                 case JobType.Man: CoverMan(d, dt); break;

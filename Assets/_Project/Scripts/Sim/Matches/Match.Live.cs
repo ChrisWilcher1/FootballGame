@@ -176,7 +176,8 @@ namespace FootballGame.Sim.Matches
             {
                 if (inPocket)
                 {
-                    if (Play.PlayAction && PlayT < 1.3) Move.MoveToward(b, Bx - Flip * 6.5, Los - 6.2, 5.2, dt);
+                    if (Play.PlayAction && PlayT < PaMeshEnd) PlayActionFake(e, dt);
+                    else if (Play.PlayAction && PlayT < 1.6) Move.MoveToward(b, Bx - Flip * 6.5, Los - 6.2, 5.4, dt);
                     else if (Play.Screen && PlayT < 1.1) Move.MoveToward(b, b.X, Los - 8.5, 4.5, dt);
                     else if (PlayT < 1.0) Move.MoveToward(b, b.X, Los - 7.2, 4.5, dt);
                     else Move.MoveToward(b, b.X, b.Z, 0, dt);

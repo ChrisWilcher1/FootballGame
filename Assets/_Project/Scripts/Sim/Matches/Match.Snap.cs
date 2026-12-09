@@ -27,7 +27,7 @@ namespace FootballGame.Sim.Matches
         void SetupPlay(OffPlay pl, DefCall call)
         {
             Play = pl; Call = call;
-            PlayT = 0; _qbRunT = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
+            PlayT = 0; _qbRunT = 0; _paFaked = false; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
             Flip = Rng.Next() < 0.5 ? -1 : 1;
             // ball on the hash nearest the last spot (field center on the first play of a drive)
             Bx = SimMath.Clamp(Bx, -Field.HashHalf, Field.HashHalf);
@@ -70,7 +70,7 @@ namespace FootballGame.Sim.Matches
                 SetRoute(O(OffRole.X), pl.X, pXx, pXz, bx, s, false); O(OffRole.X).End = pl.EndX;
                 SetRoute(O(OffRole.Z), pl.Z, pZx, pZz, bx, s, false); O(OffRole.Z).End = pl.EndZ;
                 SetRoute(O(OffRole.RB), pl.RB, pRx, pRz, bx, s, !fm.RbWide); O(OffRole.RB).End = pl.EndRB;
-                if (pl.PlayAction) O(OffRole.RB).Route.Insert(0, (bx + 0.3, L - 3.2));
+                if (pl.PlayAction) { O(OffRole.RB).Route.Insert(0, (bx + 0.3, L - 3.2)); O(OffRole.RB).Route.Insert(1, (bx + 0.6, L - 0.6)); }   // through the mesh and into the line, selling the run
             }
             else
             {

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace FootballGame.Presentation.Players
 {
-    public enum Pose { Normal, Stance, Throw, Catch, Lunge, Dive, Block, Down, Juke, Spin, Celebrate, Dejected }
+    public enum Pose { Normal, Stance, Throw, Catch, Lunge, Dive, Block, Down, Juke, Spin, Celebrate, Dejected, Fake }
 
     /// <summary>
     /// Joint pivots of a player body. Built by the player model builder (procedural placeholder now, the rigged
@@ -43,7 +43,7 @@ namespace FootballGame.Presentation.Players
     {
         readonly PlayerRig _r;
         float _phase, _down, _lean, _bank, _crouch, _throw, _catch, _lunge, _dive, _block, _spinYaw, _carry, _passer, _cele, _sad, _idleT;
-        float _stance0, _stance1, _stance2, _headYaw, _headPitch, _juke, _pedal;
+        float _stance0, _stance1, _stance2, _headYaw, _headPitch, _juke, _pedal, _fake;
         // falls and get-ups: a real fall accelerates (gravity) toward the side he was moving, lands with a small
         // bounce, and getting up goes through a knee instead of a plank swinging upright
         bool _wasDown; float _fallT, _riseT = 9f, _fallPitchDir = 1f, _fallRollDir, _lieAngle, _jolt;
@@ -111,6 +111,7 @@ namespace FootballGame.Presentation.Players
             _carry = Damp(_carry, ctx.Carrying && !ctx.Passer && pose != Pose.Throw ? 1f : 0f, 12f, dt);
             _passer = Damp(_passer, ctx.Passer && pose != Pose.Throw ? 1f : 0f, 12f, dt);
             _cele = Damp(_cele, pose == Pose.Celebrate ? 1f : 0f, 6f, dt);
+            _fake = Damp(_fake, pose == Pose.Fake ? 1f : 0f, 16f, dt);
             _sad = Damp(_sad, pose == Pose.Dejected ? 1f : 0f, 3f, dt);
             _juke = Damp(_juke, pose == Pose.Juke ? Mathf.Sin(Mathf.Clamp01(poseT) * Mathf.PI) * dir : 0f, 25f, dt);
             float accelLean = Mathf.Clamp(ctx.Accel * 1.6f, -8f, 10f);
@@ -263,6 +264,23 @@ namespace FootballGame.Presentation.Players
             armL = Mathf.Lerp(armL, -170f + wave, _cele); armR = Mathf.Lerp(armR, -165f - wave, _cele);
             elbowL = Mathf.Lerp(elbowL, 15f, _cele); elbowR = Mathf.Lerp(elbowR, 15f, _cele);
             rollL = Mathf.Lerp(rollL, -20f, _cele); rollR = Mathf.Lerp(rollR, 20f, _cele);
+            // play-action fake. The passer rides the ball out with both hands into the back's belly (on his right)
+            // and pulls it back to the chest; the back forms the pocket, one arm over, one under, and closes on air.
+            if (_fake > 0.001f)
+            {
+                float ride = Mathf.Sin(Mathf.Clamp01(poseT) * Mathf.PI);   // out and back
+                if (ctx.Passer || ctx.Carrying)
+                {
+                    armR = Mathf.Lerp(armR, Mathf.Lerp(-38f, -62f, ride), _fake); elbowR = Mathf.Lerp(elbowR, Mathf.Lerp(105f, 25f, ride), _fake); rollR = Mathf.Lerp(rollR, Mathf.Lerp(-18f, 28f, ride), _fake);
+                    armL = Mathf.Lerp(armL, Mathf.Lerp(-38f, -55f, ride), _fake); elbowL = Mathf.Lerp(elbowL, Mathf.Lerp(105f, 60f, ride), _fake); rollL = Mathf.Lerp(rollL, Mathf.Lerp(18f, 45f, ride), _fake);
+                }
+                else
+                {
+                    float close = Seg(poseT, 0.45f, 0.7f);
+                    armL = Mathf.Lerp(armL, -75f, _fake); elbowL = Mathf.Lerp(elbowL, Mathf.Lerp(80f, 110f, close), _fake); rollL = Mathf.Lerp(rollL, 35f, _fake);
+                    armR = Mathf.Lerp(armR, -25f, _fake); elbowR = Mathf.Lerp(elbowR, Mathf.Lerp(70f, 105f, close), _fake); rollR = Mathf.Lerp(rollR, -30f, _fake);
+                }
+            }
             // dejected: hands on hips
             armL = Mathf.Lerp(armL, 10f, _sad); armR = Mathf.Lerp(armR, 10f, _sad);
             elbowL = Mathf.Lerp(elbowL, 95f, _sad); elbowR = Mathf.Lerp(elbowR, 95f, _sad);
@@ -283,7 +301,7 @@ namespace FootballGame.Presentation.Players
             r.Pelvis.localPosition = new Vector3(sway + _juke * 0.12f, hip, 0);
             float hipTwist = s * 9f * gait;
             r.Pelvis.localRotation = Quaternion.Euler(0, hipTwist + Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(0f, -25f, load), 15f, whip), 25f, follow) * _throw, -sway * 120f);
-            float torsoPitch = _lean + _stance0 * 85f + _stance1 * 30f + _pedal * 24f + _catch * Seg(poseT, 0.6f, 1f) * 10f + _stance2 * 18f + _block * 28f * (1f - _crouch)
+            float torsoPitch = _lean + _fake * (ctx.Passer || ctx.Carrying ? 8f : 22f) + _stance0 * 85f + _stance1 * 30f + _pedal * 24f + _catch * Seg(poseT, 0.6f, 1f) * 10f + _stance2 * 18f + _block * 28f * (1f - _crouch)
                 + _lunge * 40f + _dive * 25f + _carry * 6f + _sad * 22f - _cele * 8f + (moving ? 0f : 3f + breath * 1.5f);
             float throwTwist = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(0f, -35f, load), 25f, whip), 30f, follow) * _throw;
             float torsoYaw = -hipTwist * 1.6f + throwTwist + _catch * 0f;
