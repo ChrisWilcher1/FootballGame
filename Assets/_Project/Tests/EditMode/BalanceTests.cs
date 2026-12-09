@@ -51,6 +51,8 @@ namespace FootballGame.Tests
             sb.AppendLine($"points/game {points / (float)games:0.0}  TD/game {tds / (float)games:0.00}  snaps/game {snaps / (float)games:0.0}");
             sb.AppendLine($"completion {(attempts > 0 ? caught / attempts * 100 : 0):0.0}%  attempts/game {attempts / games:0.0}");
             sb.AppendLine($"sack rate {(snaps > 0 ? sacks / (float)snaps * 100 : 0):0.0}% of snaps  INT/game {picks / (float)games:0.00}");
+            int good = Get("Big:GOOD!"), bad = Get("Big:NO GOOD");
+            sb.AppendLine($"tries {good + bad}, good {(good + bad > 0 ? good * 100f / (good + bad) : 0):0.0}%");
             sb.AppendLine("-- all events --");
             var keys = new List<string>(tot.Keys); keys.Sort();
             foreach (var k in keys) sb.AppendLine($"{k} {tot[k]}");

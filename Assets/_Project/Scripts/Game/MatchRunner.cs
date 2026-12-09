@@ -47,7 +47,7 @@ namespace FootballGame.Game
         int _drawnPoss = -1;
         Phase _lastPhase = Phase.Final;
         bool _menuShown, _attract, _paused;
-        float _celeT;
+        float _celeT, _hitStop;
         BroadcastDirector _director;
         StadiumDressing _dressing;
         int _celeTeam, _seenH, _seenA;
@@ -160,7 +160,10 @@ namespace FootballGame.Game
             // menus first: play calling pauses nothing in the sim (the play clock is not running)
             UpdateMenus();
 
-            int n = _clock.Accumulate(Time.deltaTime);
+            // hit-stop: a big hit freezes the action for a few frames so the impact lands
+            float simDt = Time.deltaTime;
+            if (_hitStop > 0f) { _hitStop -= Time.unscaledDeltaTime; simDt *= 0.08f; }
+            int n = _clock.Accumulate(simDt);
             // presses wait for a frame that runs a tick (at 120 fps half the frames run none)
             var presses = n > 0 ? _ctl.Consume() : default;
             for (int i = 0; i < n; i++)
@@ -309,7 +312,7 @@ namespace FootballGame.Game
                         _hud.Toast(e.Text);
                         _audio.PlayHit((float)e.Power);
                         if (_cam != null) _cam.Shake(e.Power > 0.9 ? 0.9f : 0.3f);
-                        if (e.Power > 0.9) { Haptics.Heavy(); _audio.Roar(0.6f); } else Haptics.Medium();
+                        if (e.Power > 0.9) { Haptics.Heavy(); _audio.Roar(0.6f); _hitStop = 0.09f; } else Haptics.Medium();
                         break;
                     case EvKind.Catch:
                         if (e.Text != "CAUGHT") _hud.Toast(e.Text);

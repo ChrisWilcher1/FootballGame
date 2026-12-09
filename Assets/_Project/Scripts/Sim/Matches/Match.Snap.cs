@@ -117,7 +117,8 @@ namespace FootballGame.Sim.Matches
             foreach (var l in legs)
             {
                 double x = backfield ? px + s * l.In : px + inw * l.In;
-                r.Route.Add((SimMath.Clamp(x, -Field.HalfWidth + 0.6, Field.HalfWidth - 0.6), pz + l.Fwd));
+                // near the goal, routes flatten out inside the end zone instead of running off the back of it
+                r.Route.Add((SimMath.Clamp(x, -Field.HalfWidth + 0.6, Field.HalfWidth - 0.6), Math.Min(pz + l.Fwd, 108.3)));
             }
         }
 

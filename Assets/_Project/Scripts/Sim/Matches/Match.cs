@@ -158,6 +158,12 @@ namespace FootballGame.Sim.Matches
             var opts = Playbook.Plays;
             double togo = FirstDown - Los;
             // short yardage and the goal line lean on quick throws and runs; long yardage on the deeper concepts
+            if (Los >= 85 || Conv != ConvType.None)
+            {
+                // red zone and tries: quick, high-percentage concepts and runs that fit a short field
+                string[] rz = { "slant", "fades", "smash7", "stick", "snag", "mesh", "curl", "dive", "counter", "toss", "flood7" };
+                return rz[(int)(Rng.Next() * rz.Length)];
+            }
             for (int tries = 0; tries < 6; tries++)
             {
                 var p = opts[(int)(Rng.Next() * opts.Length)];
