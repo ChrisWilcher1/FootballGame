@@ -315,7 +315,7 @@ namespace FootballGame.Presentation.Players
             float bob = (Mathf.Abs(s) * 0.07f - 0.035f) * gait;
             float sway = c * 0.03f * gait * (shuffle ? 0.3f : 1f);
             float hip = r.HipHeight + bob
-                - _stance0 * 0.40f - _stance1 * 0.22f - _stance2 * 0.12f - _pedal * 0.2f
+                - _stance0 * 0.31f - _stance1 * 0.22f - _stance2 * 0.12f - _pedal * 0.2f
                 - _block * 0.2f * (1f - _crouch) - _lunge * 0.3f - _dive * 0.2f
                 + _cele * hop * 0.18f - _sad * 0.02f + (moving ? 0f : breath * 0.006f)
                 - rising * 0.5f - buckle * 0.15f - (!moving && !stance ? 0.06f * (1f - _down) : 0f);
@@ -349,6 +349,13 @@ namespace FootballGame.Presentation.Players
             float jukeRoll = _juke * 16f;
             r.Root.localRotation = Quaternion.Euler(fallPitch + _lunge * 18f + _dive * 55f, _spinYaw + _down * (vr - 0.5f) * 30f, _bank - jukeRoll + fallRoll);
             r.Root.localPosition = new Vector3(0, Mathf.Sin(fallA * Mathf.Deg2Rad) * 0.15f + _dive * 0.25f * (1f - _down), _dive * 0.3f);
+            // three-point stance: hips at about knee height above it with a flat back, feet planted shoulder-width
+            // with the down hand's side staggered back (leg IK so it reads as a stance, not a deep squat)
+            if (_stance0 > 0.01f && _down < 0.01f)
+            {
+                ContactIK.Leg(r, true, r.Root.TransformPoint(new Vector3(-0.21f, 0.169f, 0.08f)), r.Root.forward, _stance0);
+                ContactIK.Leg(r, false, r.Root.TransformPoint(new Vector3(0.23f, 0.169f, -0.22f)), r.Root.forward, _stance0);
+            }
             if (r.Skin != null) r.Skin.Apply();
         }
     }

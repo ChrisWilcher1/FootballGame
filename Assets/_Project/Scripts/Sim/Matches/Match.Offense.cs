@@ -345,7 +345,13 @@ namespace FootballGame.Sim.Matches
                     if (d < 2.4 && front > 0.5)
                     {
                         double agi = Eff(e, Rating.AGI);
-                        if (Rng.Next() < SimMath.Clamp((agi - 55) / 90, 0.08, 0.45)) DoCarrierMove(e, Rng.Next() < 0.7, o.B.X > b.X ? -1 : 1);
+                        if (Rng.Next() < SimMath.Clamp((agi - 55) / 90, 0.08, 0.45))
+                        {
+                            bool juke = Rng.Next() < 0.7;
+                            // a strong runner meets a man from the side with a stiff arm instead of spinning
+                            if (!juke && Eff(e, Rating.STR) >= 70 && Math.Abs(o.B.X - b.X) > 0.6) DoStiffArm(e);
+                            else DoCarrierMove(e, juke, o.B.X > b.X ? -1 : 1);
+                        }
                         else e.MoveCd = 0.6;
                         break;
                     }
