@@ -26,11 +26,20 @@ namespace FootballGame.Game
         public static AudioBank Load()
         {
             var bank = new AudioBank();
-            var ta = Resources.Load<TextAsset>("Audio/bank");
-            if (ta == null) return bank;
+            bank.Add("Audio/bank");
+            bank.Add("Audio/players");     // players' touchdown lines (voice player_<name>, event = celebration)
+            Debug.Log($"[FootballGame] audio bank: {bank._sfx.Count} sound groups, {bank._lines.Count} commentary events");
+            return bank;
+        }
+
+        void Add(string resource)
+        {
+            var bank = this;
+            var ta = Resources.Load<TextAsset>(resource);
+            if (ta == null) return;
             Root root;
             try { root = JsonUtility.FromJson<Root>(ta.text); }
-            catch (Exception e) { Debug.LogWarning("[FootballGame] audio bank unreadable: " + e.Message); return bank; }
+            catch (Exception e) { Debug.LogWarning("[FootballGame] audio bank unreadable: " + e.Message); return; }
             if (root.sfx != null)
                 foreach (var s in root.sfx)
                 {
@@ -46,8 +55,6 @@ namespace FootballGame.Game
                     if (!bank._lines.TryGetValue(key, out var list)) bank._lines[key] = list = new List<(AudioClip, string)>();
                     list.Add((null, l.clip + "\n" + l.text));   // clips load lazily
                 }
-            Debug.Log($"[FootballGame] audio bank: {bank._sfx.Count} sound groups, {bank._lines.Count} commentary events");
-            return bank;
         }
 
         public bool HasSfx(string key) => _sfx.ContainsKey(key);

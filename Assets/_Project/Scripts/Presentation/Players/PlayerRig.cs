@@ -18,6 +18,7 @@ namespace FootballGame.Presentation.Players
         public Transform ArmL, ForearmL, ArmR, ForearmR;
         public float HipHeight = 0.98f;
         public PlayerSkin Skin;     // the rigged body that follows these pivots (null for the procedural body)
+        public int Tone = -1;       // skin tone index (0..6, see Uniform.SkinTones); picks the player's voice
     }
 
     /// <summary>Per-frame context for the animator beyond pose and velocity.</summary>

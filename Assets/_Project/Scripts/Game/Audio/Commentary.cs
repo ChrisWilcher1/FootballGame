@@ -13,7 +13,7 @@ namespace FootballGame.Game
     public sealed class Commentary : MonoBehaviour
     {
         AudioBank _bank;
-        AudioSource _booth, _pa;
+        AudioSource _booth, _pa, _field;
         int _curPrio = -1;
         float _now, _lastEnd = -99f, _quietUntil, _colorCd, _paCd;
         int _playLines;            // booth lines since the last snap
@@ -23,9 +23,11 @@ namespace FootballGame.Game
         string _followEvent; float _followDelay = -1;
         // one pending PA line (waits for silence)
         string _paEvent; float _paAge;
+        // the scorer's line: right after the touchdown call, before the analyst
+        string _plVoice, _plEvent; float _plAge;
 
         /// <summary>Any voice (booth or PA) is talking: the crowd and field sounds dip under it.</summary>
-        public bool Speaking => (_booth != null && _booth.isPlaying) || (_pa != null && _pa.isPlaying);
+        public bool Speaking => (_booth != null && _booth.isPlaying) || (_pa != null && _pa.isPlaying) || (_field != null && _field.isPlaying);
         public string Caption { get; private set; }
 
         public void Init(AudioBank bank)
@@ -35,6 +37,15 @@ namespace FootballGame.Game
             _booth.playOnAwake = false; _booth.volume = 1f; _booth.priority = 0;
             _pa = gameObject.AddComponent<AudioSource>();
             _pa.playOnAwake = false; _pa.volume = 0.6f; _pa.pitch = 0.98f;
+            _field = gameObject.AddComponent<AudioSource>();
+            _field.playOnAwake = false; _field.volume = 0.95f;
+        }
+
+        /// <summary>The scorer shouts his line once the touchdown call has finished, and before the analyst follows up.</summary>
+        public void PlayerLine(string voice, string ev)
+        {
+            if (_bank == null || !_bank.HasLine(voice, ev)) return;
+            _plVoice = voice; _plEvent = ev; _plAge = 0f;
         }
 
         /// <summary>A new snap: the per-play line budget resets.</summary>
@@ -108,17 +119,29 @@ namespace FootballGame.Game
             }
             _wasTalking = talking;
             if (talking) return;
-            if (_followEvent != null)
-            {
-                _followDelay -= dt;
-                if (_followDelay <= 0f) { Play("color", _followEvent, 2); _followEvent = null; _colorCd = 20f; return; }
-                return;
-            }
             if (_qPrio >= 0)
             {
                 _qAge += dt;
                 if (_qAge >= (_qPrio >= 3 ? 4f : 1.5f)) _qPrio = -1;            // stale: drop it
                 else if (_now >= _lastEnd + 0.35f) { Play(_qVoice, _qEvent, _qPrio); _qPrio = -1; return; }
+            }
+            if (_plEvent != null)
+            {
+                _plAge += dt;
+                if (_plAge > 8f) _plEvent = null;
+                else if (_plAge >= 0.5f && _now >= _lastEnd + 0.25f)
+                {
+                    var clip = _bank.Line(_plVoice, _plEvent, out var text);
+                    _plEvent = null;
+                    if (clip != null) { _field.clip = clip; _field.Play(); Caption = text; if (_followEvent != null) _followDelay = 0.4f; return; }
+                }
+                return;
+            }
+            if (_followEvent != null)
+            {
+                _followDelay -= dt;
+                if (_followDelay <= 0f) { Play("color", _followEvent, 2); _followEvent = null; _colorCd = 20f; return; }
+                return;
             }
             if (_paEvent != null)
             {

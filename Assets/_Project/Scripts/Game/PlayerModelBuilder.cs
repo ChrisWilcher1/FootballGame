@@ -207,7 +207,8 @@ namespace FootballGame.Game
                 if (sgn < 0) { rig.ArmL = sh; rig.ForearmL = fore; } else { rig.ArmR = sh; rig.ForearmR = fore; }
             }
             rig.Head = Pivot("Head", rig.Torso, new Vector3(0, neck.y - spine.y, 0));
-            PlayerSkin.Build(go, rig, a, u.BodyMaterial(a, Uniform.ToneFor(skinSeed * 31 + number)));
+            rig.Tone = Uniform.ToneFor(skinSeed * 31 + number);
+            PlayerSkin.Build(go, rig, a, u.BodyMaterial(a, rig.Tone));
             var chest = go.GetComponentInChildren<SkinnedMeshRenderer>().bones[a.Index("Spine01")];
             float cy = J("Spine01").y;
             Number(chest, u.NumberMaterial(number), new Vector3(0, 1.31f - cy, 0.152f), 180f, 0.22f);
@@ -220,6 +221,7 @@ namespace FootballGame.Game
             var skin = u.SkinFor(skinSeed * 31 + number);
             var go = new GameObject(name);
             var rig = go.AddComponent<PlayerRig>();
+            rig.Tone = Uniform.ToneFor(skinSeed * 31 + number);
             rig.Root = Pivot("Root", go.transform, Vector3.zero);
             rig.Pelvis = Pivot("Pelvis", rig.Root, new Vector3(0, rig.HipHeight, 0));
             float w = bulk;

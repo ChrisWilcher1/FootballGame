@@ -50,6 +50,7 @@ namespace FootballGame.Game
         float _celeT, _hitStop;
         BroadcastDirector _director;
         readonly ContactDirector _contacts = new ContactDirector();
+        readonly TouchdownDirector _td = new TouchdownDirector();
         StadiumDressing _dressing;
         int _celeTeam, _seenH, _seenA;
         float _attractEnd;
@@ -164,6 +165,7 @@ namespace FootballGame.Game
             // hit-stop: a big hit freezes the action for a few frames so the impact lands
             float simDt = Time.deltaTime;
             if (_hitStop > 0f) { _hitStop -= Time.unscaledDeltaTime; simDt *= 0.08f; }
+            if (_td.Holding(_m)) simDt = 0f;   // the dead-ball pause waits for the scorer's dance
             int n = _clock.Accumulate(simDt);
             // presses wait for a frame that runs a tick (at 120 fps half the frames run none)
             var presses = n > 0 ? _ctl.Consume() : default;
@@ -182,6 +184,8 @@ namespace FootballGame.Game
             Footsteps();
             _ball.Draw(a);
             _contacts.Tick(_m, _views, _ball.transform, Time.deltaTime);
+            _td.Tick(_m, _views, _cam, Time.deltaTime);
+            if (_td.Active) _celeT = Mathf.Max(_celeT, _td.Remaining);
             UpdateHud();
             UpdateControlsMode();
         }
@@ -330,6 +334,7 @@ namespace FootballGame.Game
                         _hud.Banner(e.Text, 2.2f); _audio.Roar(1f); Haptics.Heavy();
                         _celeTeam = _m.Score.H != _seenH ? 0 : _m.Score.A != _seenA ? 1 : _m.Poss;
                         _celeT = 3.2f;
+                        if (e.Text == "TOUCHDOWN!") _td.Begin(_m, _views, _celeTeam, e.X, e.Z, _director != null ? _audio.Booth : null);
                         break;
                     case EvKind.Turnover: _hud.Banner(e.Text); _audio.Roar(0.9f); Haptics.Heavy(); break;
                     case EvKind.FirstDown: _hud.Banner(e.Text, 1.2f); _audio.Roar(0.35f); break;
