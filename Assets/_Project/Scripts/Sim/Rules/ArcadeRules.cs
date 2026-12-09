@@ -43,7 +43,7 @@ namespace FootballGame.Sim.Rules
         public const double DriveStart = 20, ConvOne = 97, ConvTwo = 90, OtStart = 50;
         public const int Mercy = 28, Periods = 2;
         public const double PeriodSec = 120, OobStopLast = 30;
-        public const double TackleMult = 0.92;
+        public const double TackleMult = 0.87;   // arcade: a few more broken tackles and yards after contact
 
         public static double FirstDownLine(double los) => los < 50 ? 50 : 100;
         public static bool CatchInBounds(double x, double z, double halfWidth) => Math.Abs(x) <= halfWidth && z <= 110;

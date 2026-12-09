@@ -55,7 +55,8 @@ namespace FootballGame.Game
 
         void Awake()
         {
-            Application.targetFrameRate = 60;
+            // ProMotion phones run at up to 120 Hz: the sim stays at 60 and the views interpolate between ticks
+            Application.targetFrameRate = Mathf.Clamp(Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value), 60, 120);
             QualitySettings.vSyncCount = 0;
         }
 
