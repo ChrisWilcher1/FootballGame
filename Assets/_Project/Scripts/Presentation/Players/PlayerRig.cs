@@ -43,7 +43,7 @@ namespace FootballGame.Presentation.Players
     {
         readonly PlayerRig _r;
         float _phase, _down, _lean, _bank, _crouch, _throw, _catch, _lunge, _dive, _block, _spinYaw, _carry, _passer, _cele, _sad, _idleT;
-        float _stance0, _stance1, _stance2, _headYaw, _headPitch, _juke;
+        float _stance0, _stance1, _stance2, _headYaw, _headPitch, _juke, _pedal;
         // falls and get-ups: a real fall accelerates (gravity) toward the side he was moving, lands with a small
         // bounce, and getting up goes through a knee instead of a plank swinging upright
         bool _wasDown; float _fallT, _riseT = 9f, _fallPitchDir = 1f, _fallRollDir, _lieAngle, _jolt;
@@ -114,7 +114,7 @@ namespace FootballGame.Presentation.Players
             _sad = Damp(_sad, pose == Pose.Dejected ? 1f : 0f, 3f, dt);
             _juke = Damp(_juke, pose == Pose.Juke ? Mathf.Sin(Mathf.Clamp01(poseT) * Mathf.PI) * dir : 0f, 25f, dt);
             float accelLean = Mathf.Clamp(ctx.Accel * 1.6f, -8f, 10f);
-            float leanTarget = gait * 13f * Mathf.Max(0f, fwd) - gait * 7f * Mathf.Max(0f, -fwd) + accelLean * (moving ? 1f : 0f);
+            float leanTarget = gait * 17f * Mathf.Max(0f, fwd) - gait * 2f * Mathf.Max(0f, -fwd) + accelLean * (moving ? 1f : 0f);
             _lean = Damp(_lean, leanTarget, 6f, dt);
             float bankTarget = moving ? Mathf.Clamp(-ctx.TurnRate * 0.045f * gait, -16f, 16f) : 0f;
             _bank = Damp(_bank, bankTarget, 8f, dt);
@@ -139,12 +139,21 @@ namespace FootballGame.Presentation.Players
             // ---- legs: knee drive in front, push-off behind; the swing leg folds
             float thighL = s * amp, thighR = -s * amp;
             thighL *= thighL < 0 ? 1.15f : 0.8f; thighR *= thighR < 0 ? 1.15f : 0.8f;
-            float kneeL = Mathf.Max(0f, -c) * amp * 1.4f + 5f, kneeR = Mathf.Max(0f, c) * amp * 1.4f + 5f;
-            if (back) { thighL = -thighL * 0.8f; thighR = -thighR * 0.8f; }
+            // knee: flexion peaks early in the swing, just after toe-off (the heel kicks up behind), and the
+            // support leg keeps a soft bend instead of locking; at a jog the stride is short, so no splits
+            float swingL = Mathf.Max(0f, -Mathf.Cos(_phase - 0.7f)), swingR = Mathf.Max(0f, Mathf.Cos(_phase - 0.7f));
+            float kneeL = swingL * amp * 1.9f + 12f * gait + 6f, kneeR = swingR * amp * 1.9f + 12f * gait + 6f;
+            if (back)
+            {
+                // backpedal: sit low, chest over the toes, short quick steps under the hips
+                thighL = -38f + s * amp * 0.6f; thighR = -38f - s * amp * 0.6f;
+                kneeL = 62f + Mathf.Max(0f, c) * amp * 0.8f; kneeR = 62f + Mathf.Max(0f, -c) * amp * 0.8f;
+            }
+            _pedal = Damp(_pedal, back && moving ? 1f : 0f, 10f, dt);
             float splay = shuffle ? s * 14f * Mathf.Sign(side) : side * 6f;
             // stances
-            thighL = Mathf.Lerp(thighL, -62f, _stance0); thighR = Mathf.Lerp(thighR, -30f, _stance0);
-            kneeL = Mathf.Lerp(kneeL, 95f, _stance0); kneeR = Mathf.Lerp(kneeR, 65f, _stance0);
+            thighL = Mathf.Lerp(thighL, -75f, _stance0); thighR = Mathf.Lerp(thighR, -55f, _stance0);
+            kneeL = Mathf.Lerp(kneeL, 125f, _stance0); kneeR = Mathf.Lerp(kneeR, 125f, _stance0);
             thighL = Mathf.Lerp(thighL, -38f, _stance1); thighR = Mathf.Lerp(thighR, -18f, _stance1);
             kneeL = Mathf.Lerp(kneeL, 55f, _stance1); kneeR = Mathf.Lerp(kneeR, 40f, _stance1);
             thighL = Mathf.Lerp(thighL, -22f, _stance2); thighR = Mathf.Lerp(thighR, -22f, _stance2);
@@ -154,8 +163,9 @@ namespace FootballGame.Presentation.Players
             thighL = Mathf.Lerp(thighL, -30f + chop, _block * (1f - _crouch * 0.5f)); thighR = Mathf.Lerp(thighR, -10f - chop, _block * (1f - _crouch * 0.5f));
             kneeL = Mathf.Lerp(kneeL, 50f, _block); kneeR = Mathf.Lerp(kneeR, 45f, _block);
             // lunge / dive: legs drive then trail
-            thighL = Mathf.Lerp(thighL, 20f, _lunge); thighR = Mathf.Lerp(thighR, -30f, _lunge);
-            kneeL = Mathf.Lerp(kneeL, 40f, _lunge); kneeR = Mathf.Lerp(kneeR, 60f, _lunge);
+            float drive = Mathf.Sin(_idleT * 17f + vr * 3f);
+            thighL = Mathf.Lerp(thighL, 15f + drive * 22f, _lunge); thighR = Mathf.Lerp(thighR, -35f - drive * 22f, _lunge);
+            kneeL = Mathf.Lerp(kneeL, 35f + Mathf.Max(0, drive) * 40f, _lunge); kneeR = Mathf.Lerp(kneeR, 55f + Mathf.Max(0, -drive) * 40f, _lunge);
             thighL = Mathf.Lerp(thighL, 30f, _dive); thighR = Mathf.Lerp(thighR, 40f, _dive);
             kneeL = Mathf.Lerp(kneeL, 25f, _dive); kneeR = Mathf.Lerp(kneeR, 15f, _dive);
             // juke: plant the outside foot wide
@@ -164,8 +174,21 @@ namespace FootballGame.Presentation.Players
             float hop = _cele * Mathf.Abs(Mathf.Sin(_idleT * (7f + vr * 2f)));
             thighL = Mathf.Lerp(thighL, -20f * hop, _cele); thighR = Mathf.Lerp(thighR, -20f * hop, _cele);
             kneeL = Mathf.Lerp(kneeL, 35f * hop, _cele); kneeR = Mathf.Lerp(kneeR, 35f * hop, _cele);
+            // throw: stride toward the target with the front (left) foot, back leg pushes and turns over
+            {
+                float ld = Seg(poseT, 0f, 0.3f), wh = Seg(poseT, 0.3f, 0.6f), fo = Seg(poseT, 0.6f, 1f);
+                float tL = Mathf.Lerp(Mathf.Lerp(-10f, -32f, ld), -22f, wh), kL = Mathf.Lerp(Mathf.Lerp(10f, 25f, ld), 18f, wh);
+                float tR = Mathf.Lerp(Mathf.Lerp(5f, 12f, ld), 25f, wh) - fo * 20f, kR = Mathf.Lerp(Mathf.Lerp(20f, 30f, ld), 45f, wh) + fo * 20f;
+                thighL = Mathf.Lerp(thighL, tL, _throw); kneeL = Mathf.Lerp(kneeL, kL, _throw);
+                thighR = Mathf.Lerp(thighR, tR, _throw); kneeR = Mathf.Lerp(kneeR, kR, _throw);
+            }
+            // lying on the turf: legs lie out long (no scorpion fold), a little knee bend
+            thighL = Mathf.Lerp(thighL, -4f + (vr - 0.5f) * 10f, _down); thighR = Mathf.Lerp(thighR, 6f, _down);
+            kneeL = Mathf.Lerp(kneeL, 14f, _down); kneeR = Mathf.Lerp(kneeR, 22f, _down);
+            // standing: an athletic soft knee
+            if (!moving && !stance) { kneeL += 8f; kneeR += 8f; thighL -= 4f; thighR -= 4f; }
             // the knees give as he goes down; on the way up one knee is on the ground and the other foot plants
-            kneeL += buckle * 45f; kneeR += buckle * 30f; thighL -= buckle * 20f;
+            kneeL += buckle * 40f * (1f - _down); kneeR += buckle * 28f * (1f - _down); thighL -= buckle * 18f * (1f - _down);
             thighL = Mathf.Lerp(thighL, -85f, rising); kneeL = Mathf.Lerp(kneeL, 90f, rising);
             thighR = Mathf.Lerp(thighR, 10f, rising); kneeR = Mathf.Lerp(kneeR, 100f, rising);
             r.ThighL.localRotation = Quaternion.Euler(thighL, 0, -splay - Mathf.Max(0, -plant) - 4f * _block);
@@ -174,10 +197,11 @@ namespace FootballGame.Presentation.Players
             r.ShinR.localRotation = Quaternion.Euler(kneeR, 0, 0);
 
             // ---- arms
-            float armAmp = amp * 0.95f;
+            float armAmp = amp * 1.15f;
             float armL = -s * armAmp, armR = s * armAmp;
-            float elbow = Mathf.Lerp(25f, 95f, gait);
-            float elbowL = elbow, elbowR = elbow, rollL = -8f, rollR = 8f;
+            armL *= armL < 0 ? 1.15f : 0.75f; armR *= armR < 0 ? 1.15f : 0.75f;   // hand to the chin in front, short behind
+            float elbow = Mathf.Lerp(30f, 85f, gait);
+            float elbowL = elbow + Mathf.Max(0f, s) * 20f * gait, elbowR = elbow + Mathf.Max(0f, -s) * 20f * gait, rollL = -8f, rollR = 8f;
             // idle: hang loose, breathe
             float breath = Mathf.Sin(_idleT * 1.7f + vr * 5f);
             if (!moving) { armL += -4f + breath * 2f; armR += -4f - breath * 2f; elbowL = 18f; elbowR = 18f; }
@@ -188,7 +212,7 @@ namespace FootballGame.Presentation.Players
             elbowL = Mathf.Lerp(elbowL, 105f, _passer); elbowR = Mathf.Lerp(elbowR, 105f, _passer);
             rollL = Mathf.Lerp(rollL, 18f, _passer); rollR = Mathf.Lerp(rollR, -18f, _passer);
             // stances: lineman's hand in the dirt, skill hands on the thighs ready, QB hands out for the snap
-            armR = Mathf.Lerp(armR, -62f, _stance0); elbowR = Mathf.Lerp(elbowR, 0f, _stance0);
+            armR = Mathf.Lerp(armR, -80f, _stance0); elbowR = Mathf.Lerp(elbowR, 2f, _stance0);
             armL = Mathf.Lerp(armL, -30f, _stance0); elbowL = Mathf.Lerp(elbowL, 70f, _stance0);
             armL = Mathf.Lerp(armL, -22f, _stance1); armR = Mathf.Lerp(armR, -22f, _stance1);
             elbowL = Mathf.Lerp(elbowL, 35f, _stance1); elbowR = Mathf.Lerp(elbowR, 35f, _stance1);
@@ -202,29 +226,32 @@ namespace FootballGame.Presentation.Players
             rollL = Mathf.Lerp(rollL, 14f, _block); rollR = Mathf.Lerp(rollR, -14f, _block);
             // throw: load (ball back by the ear), whip, follow through across the body
             float load = Seg(poseT, 0f, 0.3f), whip = Seg(poseT, 0.3f, 0.6f), follow = Seg(poseT, 0.6f, 1f);
-            float tArm = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(-40f, -150f, load), -95f, whip), -25f, follow);
-            float tElbow = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(105f, 100f, load), 10f, whip), 40f, follow);
-            float tRoll = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(-10f, 25f, load), 5f, whip), -30f, follow);
+            float tArm = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(-40f, -150f, load), -95f, whip), -45f, follow);
+            float tElbow = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(105f, 100f, load), 10f, whip), 15f, follow);
+            float tRoll = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(-10f, 25f, load), 5f, whip), -12f, follow);
             armR = Mathf.Lerp(armR, tArm, _throw); elbowR = Mathf.Lerp(elbowR, tElbow, _throw); rollR = Mathf.Lerp(rollR, tRoll, _throw);
             armL = Mathf.Lerp(armL, Mathf.Lerp(-80f, -20f, whip), _throw); elbowL = Mathf.Lerp(elbowL, 40f, _throw); rollL = Mathf.Lerp(rollL, -10f, _throw);
             // catch: reach up and out toward the ball, then pull it in
             float secure = Seg(poseT, 0.65f, 1f);
-            armL = Mathf.Lerp(armL, Mathf.Lerp(-155f, -45f, secure), _catch); armR = Mathf.Lerp(armR, Mathf.Lerp(-155f, -45f, secure), _catch);
+            armL = Mathf.Lerp(armL, Mathf.Lerp(-125f, -45f, secure), _catch); armR = Mathf.Lerp(armR, Mathf.Lerp(-125f, -45f, secure), _catch);
             elbowL = Mathf.Lerp(elbowL, Mathf.Lerp(12f, 110f, secure), _catch); elbowR = Mathf.Lerp(elbowR, Mathf.Lerp(12f, 110f, secure), _catch);
-            rollL = Mathf.Lerp(rollL, Mathf.Lerp(-12f, 15f, secure), _catch); rollR = Mathf.Lerp(rollR, Mathf.Lerp(12f, -15f, secure), _catch);
+            rollL = Mathf.Lerp(rollL, Mathf.Lerp(14f, 15f, secure), _catch); rollR = Mathf.Lerp(rollR, Mathf.Lerp(-14f, -15f, secure), _catch);
             // tackle: arms out wide to wrap, then close
             float wrap = Seg(poseT, 0.4f, 0.9f);
             armL = Mathf.Lerp(armL, -95f, _lunge); armR = Mathf.Lerp(armR, -95f, _lunge);
-            elbowL = Mathf.Lerp(elbowL, Mathf.Lerp(15f, 75f, wrap), _lunge); elbowR = Mathf.Lerp(elbowR, Mathf.Lerp(15f, 75f, wrap), _lunge);
-            rollL = Mathf.Lerp(rollL, Mathf.Lerp(-40f, 20f, wrap), _lunge); rollR = Mathf.Lerp(rollR, Mathf.Lerp(40f, -20f, wrap), _lunge);
+            elbowL = Mathf.Lerp(elbowL, Mathf.Lerp(15f, 105f, wrap), _lunge); elbowR = Mathf.Lerp(elbowR, Mathf.Lerp(15f, 105f, wrap), _lunge);
+            rollL = Mathf.Lerp(rollL, Mathf.Lerp(-40f, 50f, wrap), _lunge); rollR = Mathf.Lerp(rollR, Mathf.Lerp(40f, -50f, wrap), _lunge);
             armL = Mathf.Lerp(armL, -170f, _dive); armR = Mathf.Lerp(armR, -170f, _dive);
             elbowL = Mathf.Lerp(elbowL, 8f, _dive); elbowR = Mathf.Lerp(elbowR, 8f, _dive);
             // juke: arms fly out for balance
-            rollL = Mathf.Lerp(rollL, -35f, Mathf.Abs(_juke)); rollR = Mathf.Lerp(rollR, 35f, Mathf.Abs(_juke) * (1f - _carry));
+            rollL = Mathf.Lerp(rollL, -18f, Mathf.Abs(_juke)); rollR = Mathf.Lerp(rollR, 18f, Mathf.Abs(_juke) * (1f - _carry));
             // down: brace with the hands
             // brace with the hands toward the ground he's falling to (forward: out in front; backward: behind)
-            float brace = _fallPitchDir >= 0f ? -120f : 35f;
-            armL = Mathf.Lerp(armL, brace, _down * 0.8f); armR = Mathf.Lerp(armR, brace * (1f - _carry), _down * 0.8f);
+            bool fwdFall = _fallPitchDir >= 0f;
+            float brace = fwdFall ? -150f : -20f, braceRoll = fwdFall ? 22f : 70f;
+            armL = Mathf.Lerp(armL, brace, _down); armR = Mathf.Lerp(armR, _carry > 0.5f ? -30f : brace, _down);
+            elbowL = Mathf.Lerp(elbowL, fwdFall ? 40f : 30f, _down); elbowR = Mathf.Lerp(elbowR, _carry > 0.5f ? 115f : (fwdFall ? 40f : 30f), _down);
+            rollL = Mathf.Lerp(rollL, -braceRoll, _down); rollR = Mathf.Lerp(rollR, _carry > 0.5f ? -6f : braceRoll, _down);
             // getting up: a hand pushes off the front knee
             armL = Mathf.Lerp(armL, -40f, rising); elbowL = Mathf.Lerp(elbowL, 20f, rising);
             // celebrate: both arms up (the scorer points at the sky)
@@ -245,14 +272,14 @@ namespace FootballGame.Presentation.Players
             float bob = (Mathf.Abs(s) * 0.07f - 0.035f) * gait;
             float sway = c * 0.03f * gait * (shuffle ? 0.3f : 1f);
             float hip = r.HipHeight + bob
-                - _stance0 * 0.42f - _stance1 * 0.22f - _stance2 * 0.12f
+                - _stance0 * 0.49f - _stance1 * 0.22f - _stance2 * 0.12f - _pedal * 0.2f
                 - _block * 0.2f * (1f - _crouch) - _lunge * 0.3f - _dive * 0.2f
                 + _cele * hop * 0.18f - _sad * 0.02f + (moving ? 0f : breath * 0.006f)
                 - rising * 0.5f - buckle * 0.15f;
             r.Pelvis.localPosition = new Vector3(sway + _juke * 0.12f, hip, 0);
             float hipTwist = s * 9f * gait;
-            r.Pelvis.localRotation = Quaternion.Euler(0, hipTwist, -sway * 120f);
-            float torsoPitch = _lean + _stance0 * 62f + _stance1 * 30f + _stance2 * 18f + _block * 28f * (1f - _crouch)
+            r.Pelvis.localRotation = Quaternion.Euler(0, hipTwist + Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(0f, -25f, load), 15f, whip), 25f, follow) * _throw, -sway * 120f);
+            float torsoPitch = _lean + _stance0 * 75f + _stance1 * 30f + _pedal * 24f + _catch * Seg(poseT, 0.6f, 1f) * 10f + _stance2 * 18f + _block * 28f * (1f - _crouch)
                 + _lunge * 40f + _dive * 25f + _carry * 6f + _sad * 22f - _cele * 8f + (moving ? 0f : 3f + breath * 1.5f);
             float throwTwist = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(0f, -35f, load), 25f, whip), 30f, follow) * _throw;
             float torsoYaw = -hipTwist * 1.6f + throwTwist + _catch * 0f;
@@ -278,7 +305,7 @@ namespace FootballGame.Presentation.Players
             float fallRoll = fallA * _fallRollDir * 0.9f + _down * (vr - 0.5f) * 12f;
             float jukeRoll = _juke * 16f;
             r.Root.localRotation = Quaternion.Euler(fallPitch + _lunge * 18f + _dive * 55f, _spinYaw + _down * (vr - 0.5f) * 30f, _bank - jukeRoll + fallRoll);
-            r.Root.localPosition = new Vector3(0, -_down * 0.05f + _dive * 0.25f * (1f - _down), _dive * 0.3f);
+            r.Root.localPosition = new Vector3(0, Mathf.Sin(fallA * Mathf.Deg2Rad) * 0.15f + _dive * 0.25f * (1f - _down), _dive * 0.3f);
         }
     }
 }

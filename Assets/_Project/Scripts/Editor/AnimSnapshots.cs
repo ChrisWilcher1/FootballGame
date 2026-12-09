@@ -36,7 +36,7 @@ namespace FootballGame.EditorTools
             ground.GetComponent<Renderer>().sharedMaterial = new Material(shader) { color = new Color(0.2f, 0.42f, 0.2f) };
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional; sun.intensity = 1.4f; sun.shadows = LightShadows.Soft;
-            sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            sun.transform.rotation = Quaternion.Euler(78f, -20f, 0f);   // high sun: shadows under the feet
             RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.5f, 0.52f, 0.56f);
 
             var u = Uniform.ForTeam(mat, League.Teams[0], true);
@@ -65,6 +65,9 @@ namespace FootballGame.EditorTools
                 new Clip { Name = "stance 3pt", Pose = Pose.Stance, Vel = Vector3.zero, Dur = 0.4f, Stance = 0 },
             };
 
+            // warm-up render so the first cell isn't drawn before the materials are ready
+            cam.transform.position = new Vector3(6.2f, 1.1f, 0.4f); cam.transform.LookAt(new Vector3(0, 0.85f, 0.4f));
+            cam.Render(); cam.Render();
             int rows = clips.Count;
             var sheet = new Texture2D(Cell * Cols, Cell * rows, TextureFormat.RGB24, false);
             var read = new Texture2D(Cell, Cell, TextureFormat.RGB24, false);
@@ -77,11 +80,11 @@ namespace FootballGame.EditorTools
                 for (int i = 0; i < 40; i++) anim.Tick(dt, Vector3.zero, Pose.Normal, 0, 0, Ctx(c, 0));
                 if (c.BeforeT > 0) for (float t = 0; t < c.BeforeT; t += dt) anim.Tick(dt, new Vector3(0, 0, 5f), c.Before, 0, 0, Ctx(c, 0));
                 if (c.Pose == Pose.Normal && c.Vel.sqrMagnitude > 0) for (int i = 0; i < 60; i++) anim.Tick(dt, c.Vel, c.Pose, 0, c.Dir, Ctx(c, 0));
-                float tt = 0f; int frame = 0;
+                float tt = 0f;
                 for (int col = 0; col < Cols; col++)
                 {
                     float target = c.Dur * col / (Cols - 1);
-                    while (tt < target - 1e-4f) { tt += dt; frame++; anim.Tick(dt, c.Vel, c.Pose, Mathf.Clamp01(tt / c.Dur), c.Dir, Ctx(c, 0)); }
+                    while (tt < target - 1e-4f) { tt += dt; anim.Tick(dt, c.Vel, c.Pose, Mathf.Clamp01(tt / c.Dur), c.Dir, Ctx(c, 0)); }
                     if (col == 0) anim.Tick(dt, c.Vel, c.Pose, 0, c.Dir, Ctx(c, 0));
                     go.transform.rotation = Quaternion.Euler(0, c.Yaw, 0);
                     // camera side-on (from the player's right), framing the whole body
