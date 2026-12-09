@@ -38,8 +38,8 @@ namespace FootballGame.Game
         MatchHud _hud;
         BroadcastCamera _cam;
         Camera _camera;
-        readonly List<MatchPlayerView> _views = new List<MatchPlayerView>();
-        readonly List<MeshRenderer[]> _renderers = new List<MeshRenderer[]>();
+        readonly MatchPlayerView[,,] _models = new MatchPlayerView[2, 2, Roles.Count]; // team, unit (0 offense, 1 defense), slot
+        readonly MatchPlayerView[] _views = new MatchPlayerView[Roles.Count * 2];      // current view per match player
         BallView _ball;
         Transform _focus, _los, _fd;
         int _drawnPoss = -1;
@@ -65,28 +65,35 @@ namespace FootballGame.Game
             _los = Line("LineOfScrimmage", LosMaterial);
             _fd = Line("FirstDownLine", FirstDownMaterial);
 
-            foreach (var p in _m.All)
+            // one model per roster spot: each team has an offensive and a defensive unit of seven
+            var uniforms = new[]
             {
-                var go = PlayerPlaceholder.Create(p.Offense ? "Off" + p.Slot : "Def" + p.Slot, HomeMaterial);
-                go.transform.SetParent(transform, false);
-                var v = go.AddComponent<MatchPlayerView>();
-                v.Visual = go.transform.Find("Body");
-                // put the facing marker on the body so it leans and falls with it
-                var nose = go.transform.Find("Facing");
-                if (nose != null && v.Visual != null) nose.SetParent(v.Visual, true);
-                var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                Destroy(ring.GetComponent<Collider>());
-                ring.name = "YouRing";
-                ring.transform.SetParent(go.transform, false);
-                ring.transform.localPosition = new Vector3(0, 0.02f, 0);
-                ring.transform.localScale = new Vector3(1.3f, 0.01f, 1.3f);
-                ring.GetComponent<MeshRenderer>().sharedMaterial = RingMaterial;
-                ring.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                v.Ring = ring;
-                ring.SetActive(false);
-                _views.Add(v);
-                _renderers.Add(go.GetComponentsInChildren<MeshRenderer>());
-            }
+                Uniform.Make(HomeMaterial, ToColor(home.Primary), new Color(0.92f, 0.92f, 0.9f), ToColor(home.Primary), new Color(0.75f, 0.75f, 0.78f), Color.white, new Color(0.55f, 0.38f, 0.27f)),
+                Uniform.Make(HomeMaterial, new Color(0.95f, 0.95f, 0.95f), ToColor(away.Primary) * 0.9f, ToColor(away.Primary), new Color(0.15f, 0.15f, 0.17f), ToColor(away.Primary), new Color(0.78f, 0.6f, 0.47f)),
+            };
+            for (int t = 0; t < 2; t++)
+                for (int unit = 0; unit < 2; unit++)
+                    for (int slot = 0; slot < Roles.Count; slot++)
+                    {
+                        var team = t == 0 ? home : away;
+                        var spot = unit == 0 ? team.Offense[slot] : team.Defense[slot];
+                        float bulk = spot.Group == PositionGroup.OL || spot.Group == PositionGroup.DL ? 1.18f : spot.Group == PositionGroup.LB ? 1.06f : 1f;
+                        var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk);
+                        go.transform.SetParent(transform, false);
+                        var v = go.AddComponent<MatchPlayerView>();
+                        var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        Destroy(ring.GetComponent<Collider>());
+                        ring.name = "YouRing";
+                        ring.transform.SetParent(go.transform, false);
+                        ring.transform.localPosition = new Vector3(0, 0.02f, 0);
+                        ring.transform.localScale = new Vector3(1.3f, 0.01f, 1.3f);
+                        ring.GetComponent<MeshRenderer>().sharedMaterial = RingMaterial;
+                        ring.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        v.Ring = ring;
+                        ring.SetActive(false);
+                        _models[t, unit, slot] = v;
+                        go.SetActive(false);
+                    }
             _ball = MakeBall();
             _focus = new GameObject("CameraFocus").transform;
             _focus.SetParent(transform, false);
@@ -152,18 +159,22 @@ namespace FootballGame.Game
             if (possChanged)
             {
                 _drawnPoss = _m.Poss;
+                foreach (var mv in _models) mv.gameObject.SetActive(false);
                 for (int i = 0; i < _m.All.Count; i++)
                 {
-                    var mat = _m.All[i].TeamIdx == 0 ? HomeMaterial : AwayMaterial;
-                    foreach (var r in _renderers[i]) if (r.name != "YouRing") r.sharedMaterial = mat;
+                    var p = _m.All[i];
+                    _views[i] = _models[p.TeamIdx, p.Offense ? 0 : 1, p.Slot];
+                    _views[i].gameObject.SetActive(true);
                 }
             }
+            bool mirror = _m.Poss == 1;
             for (int i = 0; i < _m.All.Count; i++)
             {
                 var p = _m.All[i];
                 var b = p.B;
-                float lean = p.Lunge ? 35f : p.IsAct(Act.Juke) ? 8f : 0f;
-                _views[i].Push(World(b.X, b.Z), Yaw(b.Face), (float)b.Gait, b.Down, lean);
+                Vector3 vel = new Vector3((float)(mirror ? -b.Vx : b.Vx), 0f, (float)(mirror ? -b.Vz : b.Vz)) * Y;
+                Pose pose = PoseOf(p, out float poseT, out int dir);
+                _views[i].Push(World(b.X, b.Z), Yaw(b.Face), vel, pose, poseT, dir);
                 _views[i].SetControlled(p == _m.Ctrl && _m.Human >= 0 && _m.Phase != Phase.PlayCall);
                 if (snap || possChanged) _views[i].Snap();
             }
@@ -337,6 +348,33 @@ namespace FootballGame.Game
             var v = go.AddComponent<BallView>();
             v.Shadow = shadow.transform;
             return v;
+        }
+
+        Pose PoseOf(Sim.Matches.Player p, out float t, out int dir)
+        {
+            t = p.ActDur > 0 ? Mathf.Clamp01(1f - (float)(p.ActT / p.ActDur)) : 0f;
+            dir = p.ActDir;
+            if (p.B.Down) return Pose.Down;
+            bool on = p.ActT > 0;
+            switch (p.Act)
+            {
+                case Act.Stance: return Pose.Stance;
+                case Act.Throw: if (on) return Pose.Throw; break;
+                case Act.Catch: if (on) return Pose.Catch; break;
+                case Act.Tackle: if (on) return Pose.Lunge; break;
+                case Act.Dive: if (on) return Pose.Dive; break;
+                case Act.Juke: if (on) return Pose.Juke; break;
+                case Act.Spin: if (on) return Pose.Spin; break;
+            }
+            if (p.Eng != null) return Pose.Block;
+            // reach for the ball as it arrives: the target, and any defender close to where it comes down
+            var f = _m.Ball.Fl;
+            if (f != null && f.T - f.t < 0.4)
+            {
+                double dx = p.B.X - f.Ex, dz = p.B.Z - f.Ez;
+                if (p == f.Tgt || dx * dx + dz * dz < 4) return Pose.Catch;
+            }
+            return Pose.Normal;
         }
 
         static Color ToColor(uint rgb) => new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);

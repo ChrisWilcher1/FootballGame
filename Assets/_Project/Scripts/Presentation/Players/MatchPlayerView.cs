@@ -4,27 +4,28 @@ namespace FootballGame.Presentation.Players
 {
     /// <summary>
     /// Draws one man in a match. The match runner pushes his world pose after each simulation tick; the view
-    /// interpolates between the last two ticks and adds simple body language (lean, stride bob, going down)
-    /// until the rigged, animated player model replaces the placeholder.
+    /// interpolates between the last two ticks and the animator poses the body (run cycle, stance, tackle, fall).
     /// </summary>
     public sealed class MatchPlayerView : MonoBehaviour
     {
-        public Transform Visual;        // the placeholder body (leans and falls)
         public GameObject Ring;         // the "you" ring under the controlled player
+        public PlayerRig Rig;
 
-        Vector3 _prev, _curr;
+        PlayerAnimator _anim;
+        Vector3 _prev, _curr, _vel;
         float _prevYaw, _currYaw;
-        float _gait, _down, _lean;
-        float _phase;
+        Pose _pose;
+        float _poseT;
+        int _dir;
 
-        /// <summary>World pose after a tick. yawDeg: facing, degrees around Y. gait 0..1, down: on the ground.</summary>
-        public void Push(Vector3 pos, float yawDeg, float gait, bool down, float lean)
+        void Awake() { if (Rig == null) Rig = GetComponent<PlayerRig>(); }
+
+        /// <summary>World pose after a tick. vel: world velocity (m/s). poseT: 0..1 progress of a timed action.</summary>
+        public void Push(Vector3 pos, float yawDeg, Vector3 vel, Pose pose, float poseT, int dir)
         {
             _prev = _curr; _prevYaw = _currYaw;
-            _curr = pos; _currYaw = yawDeg;
-            _gait = gait;
-            _down = Mathf.MoveTowards(_down, down ? 1f : 0f, 0.12f);
-            _lean = lean;
+            _curr = pos; _currYaw = yawDeg; _vel = vel;
+            _pose = pose; _poseT = poseT; _dir = dir;
         }
 
         /// <summary>Jump straight to the current pose (a new play, or a change of possession).</summary>
@@ -35,13 +36,12 @@ namespace FootballGame.Presentation.Players
         public void Draw(float alpha)
         {
             transform.position = Vector3.LerpUnclamped(_prev, _curr, alpha);
-            transform.rotation = Quaternion.Euler(0f, Mathf.LerpAngle(_prevYaw, _currYaw, alpha), 0f);
-            if (Visual == null) return;
-            _phase += Time.deltaTime * Mathf.Lerp(0f, 13f, _gait);
-            float bob = Mathf.Abs(Mathf.Sin(_phase)) * 0.07f * _gait;
-            float pitch = Mathf.Lerp(_gait * 12f + _lean, 82f, _down);
-            Visual.localPosition = new Vector3(0f, bob - _down * 0.55f, 0f);
-            Visual.localRotation = Quaternion.Euler(pitch, 0f, Mathf.Sin(_phase) * 3f * _gait);
+            float yaw = Mathf.LerpAngle(_prevYaw, _currYaw, alpha);
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            if (Rig == null) return;
+            if (_anim == null) _anim = new PlayerAnimator(Rig);
+            Vector3 local = Quaternion.Euler(0f, -yaw, 0f) * _vel;
+            _anim.Tick(Time.deltaTime, local, _pose, _poseT, _dir);
         }
     }
 }
