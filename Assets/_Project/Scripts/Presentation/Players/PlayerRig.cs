@@ -44,11 +44,25 @@ namespace FootballGame.Presentation.Players
         readonly PlayerRig _r;
         float _phase, _down, _lean, _bank, _crouch, _throw, _catch, _lunge, _dive, _block, _spinYaw, _carry, _passer, _cele, _sad, _idleT;
         float _stance0, _stance1, _stance2, _headYaw, _headPitch, _juke;
+        // falls and get-ups: a real fall accelerates (gravity) toward the side he was moving, lands with a small
+        // bounce, and getting up goes through a knee instead of a plank swinging upright
+        bool _wasDown; float _fallT, _riseT = 9f, _fallPitchDir = 1f, _fallRollDir, _lieAngle, _jolt;
         public PlayerAnimator(PlayerRig r) { _r = r; }
 
         static float Damp(float a, float b, float rate, float dt) => Mathf.Lerp(a, b, 1f - Mathf.Exp(-rate * dt));
         static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
         static float Seg(float t, float a, float b) => Ease((t - a) / (b - a));
+
+        /// <summary>Fall angle (degrees from upright) t seconds after going down: accelerates like a falling body,
+        /// lands at about 0.42 s, bounces once and settles.</summary>
+        static float FallAngle(float t, float vr)
+        {
+            const float land = 0.42f;
+            float full = 84f + vr * 6f;
+            if (t < land) { float u = t / land; return full * u * u; }
+            float k = t - land;
+            return full - 7f * Mathf.Exp(-k * 9f) * Mathf.Abs(Mathf.Sin(k * 16f));
+        }
 
         public void Tick(float dt, Vector3 localVel, Pose pose, float poseT, int dir) => Tick(dt, localVel, pose, poseT, dir, default);
 
@@ -65,7 +79,23 @@ namespace FootballGame.Presentation.Players
             _idleT += dt;
 
             bool stance = pose == Pose.Stance;
-            _down = Damp(_down, pose == Pose.Down ? 1f : 0f, pose == Pose.Down ? 9f : 3.5f, dt);
+            bool isDown = pose == Pose.Down;
+            if (isDown && !_wasDown)
+            {
+                // fall the way his momentum carries him; standing still, each man goes his own way
+                float sp = new Vector2(localVel.x, localVel.z).magnitude;
+                Vector2 d = sp > 1.2f ? new Vector2(localVel.x, localVel.z) / sp : new Vector2(vr - 0.5f, vr > 0.35f ? 1f : -1f).normalized;
+                _fallPitchDir = d.y; _fallRollDir = -d.x; _fallT = 0f; _jolt = Mathf.Clamp01(sp / 6f);
+            }
+            if (!isDown && _wasDown) { _riseT = 0f; _lieAngle = FallAngle(_fallT, vr); }
+            if (stance) _riseT = 9f;   // a new play: he's already up
+            _wasDown = isDown;
+            if (isDown) _fallT += dt; else _riseT += dt;
+            _jolt = Damp(_jolt, 0f, 6f, dt);
+            float fallA = isDown ? FallAngle(_fallT, vr) : _lieAngle * (1f - Seg(_riseT, 0.05f, 0.45f));
+            float rising = isDown ? 0f : 1f - Seg(_riseT, 0.25f, 0.75f);          // on a knee on the way up
+            float buckle = isDown ? Mathf.Clamp01(_fallT / 0.2f) * (1f - Seg(_fallT, 0.5f, 0.9f)) : 0f;
+            _down = isDown ? Mathf.Clamp01(fallA / 88f) : Mathf.Clamp01(fallA / 88f);
             _crouch = Damp(_crouch, stance ? 1f : pose == Pose.Block ? 0.55f : 0f, 10f, dt);
             _stance0 = Damp(_stance0, stance && ctx.Stance == 0 ? 1f : 0f, 10f, dt);
             _stance1 = Damp(_stance1, stance && ctx.Stance == 1 ? 1f : 0f, 10f, dt);
@@ -88,7 +118,8 @@ namespace FootballGame.Presentation.Players
             _spinYaw = pose == Pose.Spin ? 360f * Ease(poseT) * (dir < 0 ? -1f : 1f) : Damp(_spinYaw, 0f, 20f, dt);
 
             // stride: about 1.6 steps a second at a walk up to 4.6 at full speed, a touch quicker for small men
-            float freq = Mathf.Lerp(1.6f, 4.6f, gait) * (1f + vr * 0.08f) * Mathf.PI;
+            float stepLen = Mathf.Lerp(0.55f, 1.75f, gait) * (1f - vr * 0.06f);      // meters per step
+            float freq = Mathf.Clamp(speed / stepLen, 1.4f, 4.8f) * Mathf.PI;          // half a cycle per step
             if (moving) _phase += dt * freq;
             float s = Mathf.Sin(_phase), c = Mathf.Cos(_phase);
             float amp = moving ? Mathf.Lerp(10f, 50f, gait) : 0f;
@@ -124,6 +155,10 @@ namespace FootballGame.Presentation.Players
             float hop = _cele * Mathf.Abs(Mathf.Sin(_idleT * (7f + vr * 2f)));
             thighL = Mathf.Lerp(thighL, -20f * hop, _cele); thighR = Mathf.Lerp(thighR, -20f * hop, _cele);
             kneeL = Mathf.Lerp(kneeL, 35f * hop, _cele); kneeR = Mathf.Lerp(kneeR, 35f * hop, _cele);
+            // the knees give as he goes down; on the way up one knee is on the ground and the other foot plants
+            kneeL += buckle * 45f; kneeR += buckle * 30f; thighL -= buckle * 20f;
+            thighL = Mathf.Lerp(thighL, -85f, rising); kneeL = Mathf.Lerp(kneeL, 90f, rising);
+            thighR = Mathf.Lerp(thighR, 10f, rising); kneeR = Mathf.Lerp(kneeR, 100f, rising);
             r.ThighL.localRotation = Quaternion.Euler(thighL, 0, -splay - Mathf.Max(0, -plant) - 4f * _block);
             r.ThighR.localRotation = Quaternion.Euler(thighR, 0, -splay + Mathf.Max(0, plant) + 4f * _block);
             r.ShinL.localRotation = Quaternion.Euler(kneeL, 0, 0);
@@ -178,7 +213,11 @@ namespace FootballGame.Presentation.Players
             // juke: arms fly out for balance
             rollL = Mathf.Lerp(rollL, -35f, Mathf.Abs(_juke)); rollR = Mathf.Lerp(rollR, 35f, Mathf.Abs(_juke) * (1f - _carry));
             // down: brace with the hands
-            armL = Mathf.Lerp(armL, -120f, _down * 0.8f); armR = Mathf.Lerp(armR, -120f * (1f - _carry), _down * 0.8f);
+            // brace with the hands toward the ground he's falling to (forward: out in front; backward: behind)
+            float brace = _fallPitchDir >= 0f ? -120f : 35f;
+            armL = Mathf.Lerp(armL, brace, _down * 0.8f); armR = Mathf.Lerp(armR, brace * (1f - _carry), _down * 0.8f);
+            // getting up: a hand pushes off the front knee
+            armL = Mathf.Lerp(armL, -40f, rising); elbowL = Mathf.Lerp(elbowL, 20f, rising);
             // celebrate: both arms up (the scorer points at the sky)
             float wave = Mathf.Sin(_idleT * 6f + vr * 3f) * 12f;
             armL = Mathf.Lerp(armL, -170f + wave, _cele); armR = Mathf.Lerp(armR, -165f - wave, _cele);
@@ -199,7 +238,8 @@ namespace FootballGame.Presentation.Players
             float hip = r.HipHeight + bob
                 - _stance0 * 0.42f - _stance1 * 0.22f - _stance2 * 0.12f
                 - _block * 0.2f * (1f - _crouch) - _lunge * 0.3f - _dive * 0.2f
-                + _cele * hop * 0.18f - _sad * 0.02f + (moving ? 0f : breath * 0.006f);
+                + _cele * hop * 0.18f - _sad * 0.02f + (moving ? 0f : breath * 0.006f)
+                - rising * 0.5f - buckle * 0.15f;
             r.Pelvis.localPosition = new Vector3(sway + _juke * 0.12f, hip, 0);
             float hipTwist = s * 9f * gait;
             r.Pelvis.localRotation = Quaternion.Euler(0, hipTwist, -sway * 120f);
@@ -219,14 +259,14 @@ namespace FootballGame.Presentation.Players
                 hp = Mathf.Clamp(-Mathf.Atan2(ctx.Look.y - 1.7f, Mathf.Max(flat, 0.5f)) * Mathf.Rad2Deg, -45f, 35f);
             }
             hp -= (torsoPitch + _lean * 0f) * 0.6f * (1f - _down);   // look up the field from a crouch
-            hp += _sad * 35f;
+            hp += _sad * 35f - _jolt * 25f;   // the head snaps back on a hard hit
             _headYaw = Damp(_headYaw, hy * (1f - _down) * (1f - _cele), 10f, dt);
             _headPitch = Damp(_headPitch, hp, 10f, dt);
             r.Head.localRotation = Quaternion.Euler(_headPitch, _headYaw, 0);
 
-            // root: bank into cuts, lunge forward, dive out, fall (each man falls a little differently)
-            float fallPitch = _down * (80f + vr * 8f);
-            float fallRoll = _down * (vr - 0.5f) * 40f;
+            // root: bank into cuts, lunge forward, dive out, fall the way he was going (each man a little differently)
+            float fallPitch = fallA * _fallPitchDir;
+            float fallRoll = fallA * _fallRollDir * 0.9f + _down * (vr - 0.5f) * 12f;
             float jukeRoll = _juke * 16f;
             r.Root.localRotation = Quaternion.Euler(fallPitch + _lunge * 18f + _dive * 55f, _spinYaw + _down * (vr - 0.5f) * 30f, _bank - jukeRoll + fallRoll);
             r.Root.localPosition = new Vector3(0, -_down * 0.05f + _dive * 0.25f * (1f - _down), _dive * 0.3f);
