@@ -120,6 +120,12 @@ namespace FootballGame.Sim.Matches
                 // near the goal, routes flatten out inside the end zone instead of running off the back of it
                 r.Route.Add((SimMath.Clamp(x, -Field.HalfWidth + 0.6, Field.HalfWidth - 0.6), Math.Min(pz + l.Fwd, 108.3)));
             }
+            // goal to go: every route finishes across the goal line, so a catch at the break is a score
+            if ((Conv != ConvType.None || Los >= 92) && r.Route.Count > 0)
+            {
+                var last = r.Route[r.Route.Count - 1];
+                if (last.Z < 101.5) r.Route[r.Route.Count - 1] = (last.X, 101.5 + Rng.Range(0, 2.5));
+            }
         }
 
         void TickPreSnap(double dt)
