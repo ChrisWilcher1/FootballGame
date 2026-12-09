@@ -81,7 +81,7 @@ namespace FootballGame.Game
             var dressGo = new GameObject("StadiumDressing");
             dressGo.transform.SetParent(transform, false);
             _dressing = dressGo.AddComponent<StadiumDressing>();
-            _dressing.Build(HomeMaterial, home.Style, away.Style);
+            _dressing.Build(HomeMaterial, GlowMaterial, home.Style, away.Style);
             _los = Line("LineOfScrimmage", LosMaterial);
             _fd = Line("FirstDownLine", FirstDownMaterial);
 
