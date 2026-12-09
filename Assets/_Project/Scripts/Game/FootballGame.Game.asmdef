@@ -1,7 +1,14 @@
 {
     "name": "FootballGame.Game",
     "rootNamespace": "FootballGame.Game",
-    "references": [ "FootballGame.Sim", "FootballGame.Presentation", "Unity.InputSystem", "UnityEngine.UI" ],
+    "references": [
+        "FootballGame.Sim",
+        "FootballGame.Presentation",
+        "Unity.InputSystem",
+        "UnityEngine.UI",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

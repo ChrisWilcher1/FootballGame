@@ -117,6 +117,7 @@ namespace FootballGame.Game
                 if (_cam == null) _cam = _camera.gameObject.AddComponent<BroadcastCamera>();
                 _cam.Target = _focus;
             }
+            BroadcastLook.Apply(transform, _camera);
             _ctl = gameObject.AddComponent<MatchControls>();
             _hud = gameObject.AddComponent<MatchHud>();
             _audio = gameObject.AddComponent<GameAudio>();
