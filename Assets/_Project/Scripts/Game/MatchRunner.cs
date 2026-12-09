@@ -49,6 +49,7 @@ namespace FootballGame.Game
         bool _menuShown, _attract, _paused;
         float _celeT;
         BroadcastDirector _director;
+        StadiumDressing _dressing;
         int _celeTeam, _seenH, _seenA;
         float _attractEnd;
 
@@ -76,6 +77,10 @@ namespace FootballGame.Game
             Color hc = ToColor(home.Primary), ac = ToColor(away.Primary);
             Art.FieldPainter.Build(transform, FieldMaterial, PostMaterial != null ? PostMaterial : LineMaterial, home.Style, away.Style);
             StadiumBuilder.Build(transform, StandsMaterial, WallMaterial, GlowMaterial != null ? GlowMaterial : LineMaterial, hc, ac);
+            var dressGo = new GameObject("StadiumDressing");
+            dressGo.transform.SetParent(transform, false);
+            _dressing = dressGo.AddComponent<StadiumDressing>();
+            _dressing.Build(HomeMaterial, home.Style, away.Style);
             _los = Line("LineOfScrimmage", LosMaterial);
             _fd = Line("FirstDownLine", FirstDownMaterial);
 
@@ -324,6 +329,7 @@ namespace FootballGame.Game
             string time = _m.Ot.Active ? "--" : $"{(int)(_m.Clock / 60)}:{(int)(_m.Clock % 60):00}";
             bool red = _m.Los >= 80 && _m.Conv == ConvType.None && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.PlayCall);
             _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, _m.DownText() + "  ·  " + _m.SpotText(), half, time, red);
+            _dressing.UpdateState(_los.position, _fd.position, _fd.gameObject.activeSelf, _m.Down, _m.Score.H, _m.Score.A, _m.Poss, half + "  " + time, _m.DownText().ToUpperInvariant());
             bool showResult = _m.Phase == Phase.Dead || _m.Phase == Phase.PlayCall;
             _hud.Result(showResult ? _m.ResultText : "");
 
