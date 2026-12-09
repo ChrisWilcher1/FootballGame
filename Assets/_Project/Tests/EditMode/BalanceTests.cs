@@ -19,6 +19,7 @@ namespace FootballGame.Tests
         {
             const int games = 24;
             var tot = new Dictionary<string, int>();
+            var tryEv = new Dictionary<string, int>();
             int points = 0, snaps = 0, finals = 0, tds = 0;
             for (int g = 0; g < games; g++)
             {
@@ -32,6 +33,11 @@ namespace FootballGame.Tests
                     {
                         string k = e.Kind + ":" + e.Text;
                         tot[k] = tot.TryGetValue(k, out int n) ? n + 1 : 1;
+                        if (m.Conv != FootballGame.Sim.Rules.ConvType.None && e.Kind != EvKind.Hit)
+                        {
+                            string tk = m.Conv + " " + k;
+                            tryEv[tk] = tryEv.TryGetValue(tk, out int tn) ? tn + 1 : 1;
+                        }
                     }
                     m.Events.Clear();
                 }
@@ -53,6 +59,9 @@ namespace FootballGame.Tests
             sb.AppendLine($"sack rate {(snaps > 0 ? sacks / (float)snaps * 100 : 0):0.0}% of snaps  INT/game {picks / (float)games:0.00}");
             int good = Get("Big:GOOD!"), bad = Get("Big:NO GOOD");
             sb.AppendLine($"tries {good + bad}, good {(good + bad > 0 ? good * 100f / (good + bad) : 0):0.0}%");
+            sb.AppendLine("-- events during tries --");
+            var tkeys = new List<string>(tryEv.Keys); tkeys.Sort();
+            foreach (var k in tkeys) sb.AppendLine($"{k} {tryEv[k]}");
             sb.AppendLine("-- all events --");
             var keys = new List<string>(tot.Keys); keys.Sort();
             foreach (var k in keys) sb.AppendLine($"{k} {tot[k]}");
