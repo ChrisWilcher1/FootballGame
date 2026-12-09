@@ -13,6 +13,8 @@ namespace FootballGame.Game
         public bool HasHelmetArt;
         public Color NumberColor, JerseyColor;
         public Material Template;
+        // flat colors for the rigged model's baked body texture
+        public Color BodyJersey, BodyPants, BodySocks, BodyHelmet, BodyMask, BodyGloves, BodyShoes;
         readonly Dictionary<int, Material> _numbers = new Dictionary<int, Material>();
 
         /// <summary>Jersey material with the number printed on it (cached per number).</summary>
@@ -46,7 +48,9 @@ namespace FootballGame.Game
                 Jersey = Tint(template, jersey, 0.25f), Pants = Tint(template, pants, 0.3f), Helmet = Tint(template, helmet, 0.85f), Mask = Tint(template, mask, 0.6f),
                 Skin = Tint(template, skin, 0.35f), Socks = Tint(template, jersey * 0.85f, 0.2f), Shoes = Tint(template, new Color(0.06f, 0.06f, 0.07f), 0.5f),
                 Trim = Tint(template, mask, 0.3f), Trim2 = Tint(template, number, 0.3f),
-                NumberColor = number, JerseyColor = jersey, Template = template
+                NumberColor = number, JerseyColor = jersey, Template = template,
+                BodyJersey = jersey, BodyPants = pants, BodySocks = jersey * 0.85f, BodyHelmet = helmet, BodyMask = mask,
+                BodyGloves = new Color(0.08f, 0.08f, 0.09f), BodyShoes = new Color(0.06f, 0.06f, 0.07f)
             };
         }
 
@@ -71,7 +75,10 @@ namespace FootballGame.Game
                 Jersey = Tint(template, jersey, 0.28f), Pants = Tint(template, pants, 0.42f), Mask = Tint(template, LogoPainter.C(s.Mask), 0.55f),
                 Socks = Tint(template, socks, 0.2f), Shoes = Tint(template, home ? new Color(0.06f, 0.06f, 0.07f) : new Color(0.92f, 0.92f, 0.92f), 0.5f),
                 Trim = Tint(template, trimA, 0.3f), Trim2 = Tint(template, trimB, 0.3f),
-                NumberColor = number, JerseyColor = jersey, Template = template, HasHelmetArt = true
+                NumberColor = number, JerseyColor = jersey, Template = template, HasHelmetArt = true,
+                BodyJersey = jersey, BodyPants = pants, BodySocks = socks, BodyHelmet = p, BodyMask = LogoPainter.C(s.Mask),
+                BodyGloves = home ? new Color(0.08f, 0.08f, 0.09f) : new Color(0.9f, 0.9f, 0.9f),
+                BodyShoes = home ? new Color(0.06f, 0.06f, 0.07f) : new Color(0.92f, 0.92f, 0.92f)
             };
             Color stripe = LogoPainter.Contrast(p, sec, acc, Color.white);
             Color edge = LogoPainter.Contrast(stripe, acc, p, Color.white);
@@ -93,11 +100,64 @@ namespace FootballGame.Game
         };
         static readonly Dictionary<int, Material> SkinMats = new Dictionary<int, Material>();
 
+        readonly Dictionary<int, Material> _body = new Dictionary<int, Material>();
+
+        /// <summary>Skin tone index for a roster seed.</summary>
+        public static int ToneFor(int seed) => (int)(((uint)seed * 2654435761u) >> 16) % SkinTones.Length;
+
+        /// <summary>
+        /// The rigged model's material in this uniform for one skin tone: a body texture baked from the model's part
+        /// map (jersey, pants, socks, helmet, face mask, gloves, cleats in team colors, keeping the cloth shading)
+        /// and its own skin texels tinted to the tone. Nothing of the generated texture's original paint is kept
+        /// except skin, so no stray marks carry over. Baked at half size (512) for the phone.
+        /// </summary>
+        public Material BodyMaterial(PlayerMeshAsset a, int tone)
+        {
+            if (_body.TryGetValue(tone, out var m) && m != null) return m;
+            var parts = a.Parts.GetPixels32(); var skin = a.Skin.GetPixels32();
+            int W = a.Parts.width, H = a.Parts.height, w = W / 2, h = H / 2;
+            Color t = SkinTones[tone];
+            var src = new Color32(158, 94, 66, 255);   // mean of the model's skin texels
+            float kr = t.r * 255f / src.r, kg = t.g * 255f / src.g, kb = t.b * 255f / src.b;
+            Color[] pal = { Color.white, BodyJersey, BodyPants, BodySocks, BodyHelmet, BodyMask, BodyGloves, BodyShoes };
+            var outPx = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float r = 0, g = 0, b = 0;
+                    for (int dy = 0; dy < 2; dy++)
+                        for (int dx = 0; dx < 2; dx++)
+                        {
+                            int i = (y * 2 + dy) * W + x * 2 + dx;
+                            int part = Mathf.Min(parts[i].r / 32, 7);
+                            if (part == 0) { r += skin[i].r * kr; g += skin[i].g * kg; b += skin[i].b * kb; }
+                            else
+                            {
+                                float sh = parts[i].g / 255f * 1.05f * 255f;
+                                var c = pal[part];
+                                r += c.r * sh; g += c.g * sh; b += c.b * sh;
+                            }
+                        }
+                    outPx[y * w + x] = new Color32((byte)Mathf.Clamp(r * 0.25f, 0, 255), (byte)Mathf.Clamp(g * 0.25f, 0, 255), (byte)Mathf.Clamp(b * 0.25f, 0, 255), 255);
+                }
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "PlayerBody", wrapMode = TextureWrapMode.Clamp, anisoLevel = 2 };
+            tex.SetPixels32(outPx);
+            tex.Apply(true, true);
+            m = new Material(Template);
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.32f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            _body[tone] = m;
+            return m;
+        }
+
         /// <summary>A skin tone for a player, varied by roster seed so a team isn't one color.</summary>
         public Material SkinFor(int seed)
         {
             if (Skin != null && !HasHelmetArt) return Skin;
-            int k = (int)(((uint)seed * 2654435761u) >> 16) % SkinTones.Length;
+            int k = ToneFor(seed);
             if (!SkinMats.TryGetValue(k, out var m) || m == null) { m = Tint(Template, SkinTones[k], 0.35f); SkinMats[k] = m; }
             return m;
         }
@@ -110,7 +170,52 @@ namespace FootballGame.Game
     /// </summary>
     public static class PlayerModelBuilder
     {
+        /// <summary>Use the rigged model when its files are present (false: always the procedural stand-in).</summary>
+        public static bool UseRiggedModel = true;
+
         public static GameObject Create(string name, Uniform u, int number, float bulk = 1f, int skinSeed = 0)
+        {
+            var asset = UseRiggedModel ? PlayerMeshAsset.Get() : null;
+            if (asset != null) return CreateRigged(name, u, number, skinSeed, asset);
+            return CreateProcedural(name, u, number, bulk, skinSeed);
+        }
+
+        /// <summary>
+        /// The rigged player model: invisible rig pivots placed at the model's own joints (so the procedural
+        /// animation keeps the body's real proportions), the skinned body following them, and the jersey numbers
+        /// riding the chest bone.
+        /// </summary>
+        static GameObject CreateRigged(string name, Uniform u, int number, int skinSeed, PlayerMeshAsset a)
+        {
+            Vector3 J(string n) => a.Rest[a.Index(n)];
+            var go = new GameObject(name);
+            var rig = go.AddComponent<PlayerRig>();
+            Vector3 hips = J("Hips"), spine = J("Spine02"), neck = J("neck");
+            rig.HipHeight = hips.y;
+            rig.Root = Pivot("Root", go.transform, Vector3.zero);
+            rig.Pelvis = Pivot("Pelvis", rig.Root, new Vector3(0, hips.y, 0));
+            foreach (int sgn in new[] { -1, 1 })
+            {
+                string side = sgn < 0 ? "Left" : "Right";
+                Vector3 up = J(side + "UpLeg"), knee = J(side + "Leg"), arm = J(side + "Arm"), elbow = J(side + "ForeArm");
+                var thigh = Pivot(sgn < 0 ? "ThighL" : "ThighR", rig.Pelvis, new Vector3(up.x, up.y - hips.y, 0));
+                var shin = Pivot("Shin", thigh, new Vector3(0, -(knee - up).magnitude, 0));
+                if (sgn < 0) { rig.ThighL = thigh; rig.ShinL = shin; } else { rig.ThighR = thigh; rig.ShinR = shin; }
+                if (sgn < 0) rig.Torso = Pivot("Torso", rig.Pelvis, new Vector3(0, spine.y - hips.y, 0));
+                var sh = Pivot(sgn < 0 ? "ArmL" : "ArmR", rig.Torso, new Vector3(arm.x, arm.y - spine.y, 0));
+                var fore = Pivot("Forearm", sh, new Vector3(0, -(elbow - arm).magnitude, 0));
+                if (sgn < 0) { rig.ArmL = sh; rig.ForearmL = fore; } else { rig.ArmR = sh; rig.ForearmR = fore; }
+            }
+            rig.Head = Pivot("Head", rig.Torso, new Vector3(0, neck.y - spine.y, 0));
+            PlayerSkin.Build(go, rig, a, u.BodyMaterial(a, Uniform.ToneFor(skinSeed * 31 + number)));
+            var chest = go.GetComponentInChildren<SkinnedMeshRenderer>().bones[a.Index("Spine01")];
+            float cy = J("Spine01").y;
+            Number(chest, u.NumberMaterial(number), new Vector3(0, 1.31f - cy, 0.152f), 180f, 0.22f);
+            Number(chest, u.NumberMaterial(number), new Vector3(0, 1.33f - cy, -0.178f), 0f, 0.26f);
+            return go;
+        }
+
+        static GameObject CreateProcedural(string name, Uniform u, int number, float bulk, int skinSeed)
         {
             var skin = u.SkinFor(skinSeed * 31 + number);
             var go = new GameObject(name);

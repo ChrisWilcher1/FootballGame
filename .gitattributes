@@ -33,3 +33,6 @@
 
 # Bundled game audio is small; keep it as plain git objects (no LFS on the build Mac)
 Assets/_Project/Resources/Audio/** -filter -diff -merge binary
+
+# Player model data (small, generated from the rigged model; plain git objects)
+Assets/_Project/Resources/Players/** -filter -diff -merge binary

@@ -17,6 +17,7 @@ namespace FootballGame.Presentation.Players
         public Transform ThighL, ShinL, ThighR, ShinR;
         public Transform ArmL, ForearmL, ArmR, ForearmR;
         public float HipHeight = 0.98f;
+        public PlayerSkin Skin;     // the rigged body that follows these pivots (null for the procedural body)
     }
 
     /// <summary>Per-frame context for the animator beyond pose and velocity.</summary>
@@ -339,6 +340,7 @@ namespace FootballGame.Presentation.Players
             float jukeRoll = _juke * 16f;
             r.Root.localRotation = Quaternion.Euler(fallPitch + _lunge * 18f + _dive * 55f, _spinYaw + _down * (vr - 0.5f) * 30f, _bank - jukeRoll + fallRoll);
             r.Root.localPosition = new Vector3(0, Mathf.Sin(fallA * Mathf.Deg2Rad) * 0.15f + _dive * 0.25f * (1f - _down), _dive * 0.3f);
+            if (r.Skin != null) r.Skin.Apply();
         }
     }
 }
