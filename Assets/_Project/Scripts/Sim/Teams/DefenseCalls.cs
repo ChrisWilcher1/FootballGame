@@ -138,7 +138,7 @@ namespace FootballGame.Sim.Teams
             double togo = firstDown - los;
             string Of(params string[] a) => a[Math.Min(a.Length - 1, (int)Math.Floor(r * a.Length))];
             string id;
-            if (los >= 96 || (togo <= 1 && down >= 3)) id = Of("goal", "goal", "cover1", "blitz");
+            if (los >= 96 || (togo <= 1 && down >= 3)) id = Of("goal", "cover1", "zone", "man", "cover2", "blitz");
             else if (leading && late && togo >= 8) id = Of("prevent", "cover2", "zone");
             else if (togo >= 10 && down >= 3) id = Of("cover2", "zone", "firezone", "prevent", "rush3");
             else if (togo <= 3) id = Of("cover1", "blitz", "man", "lbblitz", "zone");
