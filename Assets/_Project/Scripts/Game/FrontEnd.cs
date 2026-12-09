@@ -81,7 +81,7 @@ namespace FootballGame.Game
             var pt = Txt(_play, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(480, 96), 72, FontStyle.BoldAndItalic); pt.text = "PLAY"; pt.color = Ink;
             pt.GetComponent<Shadow>().enabled = false;
             var tip = Txt(_root, new Vector2(0.5f, 0f), new Vector2(0, 32), new Vector2(1500, 40), 24, FontStyle.Bold);
-            tip.text = "LEFT THUMB: MOVE   ·   RIGHT THUMB: THROW, JUKE, SPIN, TACKLE   ·   HOLD TURBO TO SPRINT";
+            tip.text = "LEFT THUMB: MOVE (PUSH ALL THE WAY OUT FOR TURBO)   ·   RIGHT THUMB: THROW, JUKE, SPIN, TACKLE";
             tip.color = new Color(1, 1, 1, 0.6f);
             Refresh();
         }

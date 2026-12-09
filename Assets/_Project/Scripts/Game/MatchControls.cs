@@ -91,7 +91,10 @@ namespace FootballGame.Game
         float _pt = 1;          // pixels per point
         Rect _safe;
         Canvas _canvas;
-        RectTransform _base, _knob, _rim, _aimMark;
+        RectTransform _base, _knob, _rim, _aimMark, _turboRing;
+        Image _turboRingImg; Text _turboTag;
+        /// <summary>The controlled player's turbo bar, 0..1, pushed in each frame by the match.</summary>
+        public float TurboEnergy = 1f;
         Image _baseImg, _knobImg, _rimImg, _aimImg;
         Text _tackleLabel;
 
@@ -458,6 +461,15 @@ namespace FootballGame.Game
             _knob = UiKit.Img(_canvas.transform, "StickKnob", ControlArt.Circle, new Color(1, 1, 1, 0.5f)); _knobImg = _knob.GetComponent<Image>();
             _aimMark = UiKit.Img(_canvas.transform, "AimSpot", ControlArt.Ring, Color.white); _aimImg = _aimMark.GetComponent<Image>();
             _aimMark.gameObject.SetActive(false);
+            // turbo meter: a ring around the stick that drains while sprinting, and a tag that lights up
+            _turboRing = UiKit.Img(_canvas.transform, "TurboRing", ControlArt.Ring, new Color(1f, 0.55f, 0.1f, 0.6f));
+            _turboRingImg = _turboRing.GetComponent<Image>();
+            _turboRingImg.type = Image.Type.Filled; _turboRingImg.fillMethod = Image.FillMethod.Radial360;
+            _turboRingImg.fillOrigin = (int)Image.Origin360.Top; _turboRingImg.fillClockwise = false;
+            _turboRing.SetSiblingIndex(_rim.GetSiblingIndex() + 1);
+            var tagRt = UiKit.Img(_canvas.transform, "TurboTag", null, new Color(0, 0, 0, 0));
+            tagRt.sizeDelta = new Vector2(220, 40);
+            _turboTag = UiKit.Label(tagRt, "TURBO", 20, new Color(1, 1, 1, 0.5f));
 
             Add("snap", "SNAP", new Color(0.2f, 0.8f, 0.35f), Slot.A, ControlArt.Circle);
             Add("t1", "1", TargetColors[0], Slot.A, ControlArt.Shape(0));
@@ -513,6 +525,18 @@ namespace FootballGame.Game
             _baseImg.color = new Color(1, 1, 1, 0.16f * a);
             _knobImg.color = new Color(1, 1, 1, 0.55f * a);
             _rimImg.color = Turbo ? new Color(1f, 0.55f, 0.1f, 0.95f) : new Color(1, 1, 1, 0.3f * a);
+            _turboRing.gameObject.SetActive(stickOn); _turboTag.transform.parent.gameObject.SetActive(stickOn);
+            _turboRing.sizeDelta = _base.sizeDelta * 1.16f; _turboRing.position = origin;
+            _turboRingImg.fillAmount = Mathf.Clamp01(TurboEnergy);
+            bool low = TurboEnergy < 0.2f;
+            float pulse = Turbo ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 18f) : 1f;
+            _turboRingImg.color = low ? new Color(1f, 0.25f, 0.2f, 0.8f * a) : new Color(1f, 0.55f, 0.1f, (Turbo ? 1f : 0.55f) * a * pulse);
+            var tag = (RectTransform)_turboTag.transform.parent;
+            tag.position = origin + new Vector2(0, -radiusPx * 1.16f - 16 * _pt);
+            tag.localScale = Vector3.one * (_pt * (Turbo ? 1.15f : 1f));
+            bool arcade = ControlSettings.Scheme == ControlScheme.Arcade;
+            _turboTag.text = Turbo ? "TURBO!" : low ? "TURBO LOW" : arcade ? "PUSH TO EDGE = TURBO" : "TURBO";
+            _turboTag.color = Turbo ? new Color(1f, 0.7f, 0.2f, 1f) : new Color(1, 1, 1, (arcade && !active ? 0.6f : 0.4f) * a);
 
             float now = Time.unscaledTime;
             foreach (var b in _btn.Values)

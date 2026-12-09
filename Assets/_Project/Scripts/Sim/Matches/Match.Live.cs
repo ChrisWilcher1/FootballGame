@@ -67,6 +67,15 @@ namespace FootballGame.Sim.Matches
                 Emit(EvKind.Toast, "SCRAMBLE!");
             }
 
+            // how long the passer has been running with it (out of the pocket, moving), for defenders' pass-to-run read
+            if (Ball.Holder == QB && !Thrown && !Handed && !Scramble && PlayT > 1.0)
+            {
+                double qs = SimMath.Hypot(QB.B.Vx, QB.B.Vz);
+                bool running = qs > 3.2 && (QB.B.Vz > 1.2 || Math.Abs(QB.B.X - Bx) > 4.5);
+                _qbRunT = running ? _qbRunT + dt : Math.Max(0, _qbRunT - dt * 2);
+            }
+            else if (Ball.Holder != QB) _qbRunT = 0;
+
             var car = Ball.Holder;
             foreach (var p in Off) { if (IsHuman(p)) HumanMove(p, dt); else OffenseAI(p, dt); }
             foreach (var d in Def) { if (IsHuman(d)) HumanMove(d, dt); else DefenseAI(d, dt); }
@@ -257,7 +266,8 @@ namespace FootballGame.Sim.Matches
             var car = Ball.Holder;
             if (car == null) return Ball.Fl != null && (p == Target || (!p.Offense && Dist(p, Ball.Fl.Ex, Ball.Fl.Ez) < 10));
             if (p == car) return !(p == QB && !Scramble && !Handed);
-            if (car.Offense != p.Offense) return Dist(p, car) < 14 && (car != QB || Scramble || Handed);
+            // chasing a runner: always sprint once he's past the line (a 14-yard cutoff let breakaways go untouched)
+            if (car.Offense != p.Offense) return (car != QB || Scramble || Handed) && (Dist(p, car) < 14 || (car.Offense ? car.B.Z > Los : car.B.Z < Los));
             return false;
         }
 

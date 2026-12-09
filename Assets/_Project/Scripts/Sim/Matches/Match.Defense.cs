@@ -46,8 +46,13 @@ namespace FootballGame.Sim.Matches
                 }
             }
 
+            // QB on the run behind the line: underneath zone defenders read pass-to-run and come up;
+            // man defenders stay on their man and deep zones stay deep until he crosses the line
+            bool readRun = car == QB && !Scramble && !Thrown && !Handed && job.Type == JobType.Zone && !job.Deep
+                           && _qbRunT > react * 0.8 + SimMath.Lerp(0.55, 0.15, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1))
+                           && Dist(d, car) < 16;
             // a ball carrier other than the passer in the pocket: pursue, once he has read it
-            if (car != null && car.Offense && (car != QB || Scramble || rushing || job.Type == JobType.Spy))
+            if (car != null && car.Offense && (car != QB || Scramble || rushing || job.Type == JobType.Spy || readRun))
             {
                 double since = Handed || Thrown ? PlayT - _possT : 0;
                 if (car == QB || since > react)
@@ -67,6 +72,7 @@ namespace FootballGame.Sim.Matches
         }
 
         double _possT; // when the current carrier got the ball (catch / handoff)
+        double _qbRunT; // how long the passer has been on the move behind the line
 
         /// <summary>Pursuit angle: the intercept point at his own speed; a contain rusher keeps outside leverage on the passer.</summary>
         void PursueCarrier(Player d, Player car, double dt, bool passRush)
@@ -82,8 +88,19 @@ namespace FootballGame.Sim.Matches
             }
             else
             {
-                var ip = ContactMath.InterceptPoint(car.B.X, car.B.Z, car.B.Vx, car.B.Vz, b.X, b.Z, sp, 2);
+                // take a deeper angle than the straight intercept: plan for him to be a step faster than he is now,
+                // and a defender already downfield never turns back toward the line (no over-pursuit, no cutback lane)
+                double cs = SimMath.Hypot(car.B.Vx, car.B.Vz);
+                double k = cs > 0.5 ? 1.15 : 1;
+                var ip = ContactMath.InterceptPoint(car.B.X, car.B.Z, car.B.Vx * k, car.B.Vz * k, b.X, b.Z, sp, 2);
                 tx = ip.X; tz = ip.Z;
+                double ahead = car.Offense ? b.Z - car.B.Z : car.B.Z - b.Z;     // + = the defender is between him and the goal
+                if (ahead > 1.5 && Dist(d, car) > 3)
+                {
+                    tz = car.Offense ? Math.Max(tz, car.B.Z + 1.2) : Math.Min(tz, car.B.Z - 1.2);
+                    // squeeze toward his line rather than chase across the field
+                    tx = SimMath.Lerp(tx, car.B.X, 0.35);
+                }
             }
             Move.MoveToward(b, tx, tz, sp, dt, 9);
             if (!IsHuman(d) && Dist(d, car) < WrapReach && d.TackleCd <= 0 && car.Imm <= 0) StartLunge(d, car, false);

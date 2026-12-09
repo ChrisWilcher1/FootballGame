@@ -493,6 +493,8 @@ namespace FootballGame.Game
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
 
+        bool _turboHinted;
+
         void UpdateControlsMode()
         {
             ControlMode mode = ControlMode.Hidden;
@@ -509,7 +511,22 @@ namespace FootballGame.Game
                     else mode = c.Offense ? ControlMode.OffenseNoBall : ControlMode.Defense;
                 }
             }
-            if (mode != _ctl.Mode) _ctl.SetMode(mode);
+            if (mode != _ctl.Mode)
+            {
+                _ctl.SetMode(mode);
+                // the first few times he has the ball or is chasing it, say how turbo works
+                if ((mode == ControlMode.Carrier || mode == ControlMode.Defense) && !_turboHinted)
+                {
+                    int seen = PlayerPrefs.GetInt("hint.turbo", 0);
+                    if (seen < 3)
+                    {
+                        _turboHinted = true; PlayerPrefs.SetInt("hint.turbo", seen + 1);
+                        _hud.Toast(Controls.ControlSettings.Scheme == Controls.ControlScheme.Arcade
+                            ? "TURBO: PUSH THE STICK ALL THE WAY OUT" : "TURBO: HOLD THE TURBO BUTTON", 2.4f);
+                    }
+                }
+            }
+            _ctl.TurboEnergy = _m.Ctrl != null ? (float)_m.Ctrl.B.TurboEnergy : 1f;
             _ctl.SetBallInAir(_m.Phase == Phase.Live && _m.Ball.Fl != null);
         }
 

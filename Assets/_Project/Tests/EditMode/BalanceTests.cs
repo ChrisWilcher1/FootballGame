@@ -21,14 +21,33 @@ namespace FootballGame.Tests
             var tot = new Dictionary<string, int>();
             var tryEv = new Dictionary<string, int>();
             int points = 0, snaps = 0, finals = 0, tds = 0;
+            int runs = 0, runs20 = 0, runs40 = 0, scr = 0, scrGain = 0; double runYds = 0;
             for (int g = 0; g < games; g++)
             {
                 int hi = g % League.Teams.Length, ai = (g * 3 + 1) % League.Teams.Length;
                 if (ai == hi) ai = (ai + 1) % League.Teams.Length;
                 var m = new Match(League.Build(hi, (uint)(g * 7 + 1)), League.Build(ai, (uint)(g * 13 + 5)), (uint)(1000 + g * 77), human: -1);
+                double curMax = -99; bool curRun = false, curScr = false, curHad = false;
                 for (int i = 0; i < 60 * 60 * 30 && m.Phase != Phase.Final; i++)
                 {
+                    bool wasLive = m.Phase == Phase.Live;
                     m.Tick(default, 1.0 / 60);
+                    if (m.Phase == Phase.Live)
+                    {
+                        var h = m.Ball.Holder;
+                        if (h != null && h.Offense && (h != m.QB || m.Scramble)) { double gn = h.B.Z - m.Los; if (gn > curMax) curMax = gn; curRun = curRun || m.Play.Type == PlayType.Run || m.Scramble && h == m.QB; curScr = curScr || m.Scramble; curHad = true; }
+                    }
+                    else if (wasLive)
+                    {
+                        if (curHad && curRun)
+                        {
+                            runs++; runYds += curMax;
+                            if (curMax >= 20) runs20++;
+                            if (curMax >= 40) runs40++;
+                            if (curScr) { scr++; scrGain += (int)curMax; }
+                        }
+                        curMax = -99; curRun = false; curScr = false; curHad = false;
+                    }
                     foreach (var e in m.Events)
                     {
                         string k = e.Kind + ":" + e.Text;
@@ -57,6 +76,7 @@ namespace FootballGame.Tests
             sb.AppendLine($"points/game {points / (float)games:0.0}  TD/game {tds / (float)games:0.00}  snaps/game {snaps / (float)games:0.0}");
             sb.AppendLine($"completion {(attempts > 0 ? caught / attempts * 100 : 0):0.0}%  attempts/game {attempts / games:0.0}");
             sb.AppendLine($"sack rate {(snaps > 0 ? sacks / (float)snaps * 100 : 0):0.0}% of snaps  INT/game {picks / (float)games:0.00}");
+            sb.AppendLine($"runs {runs}  avg {(runs > 0 ? runYds / runs : 0):0.0} yd  20+ yd {runs20}  40+ yd {runs40}  scrambles {scr} avg {(scr > 0 ? scrGain / (float)scr : 0):0.0}");
             int good = Get("Big:GOOD!"), bad = Get("Big:NO GOOD");
             sb.AppendLine($"tries {good + bad}, good {(good + bad > 0 ? good * 100f / (good + bad) : 0):0.0}%");
             sb.AppendLine("-- events during tries --");

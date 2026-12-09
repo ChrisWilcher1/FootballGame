@@ -72,7 +72,7 @@ namespace FootballGame.Sim.Matches
                     double dl = PlayT - _pressT, W = ContactMath.TackleWindow(tak, btk) + 0.25;
                     qt = dl <= W ? 1 : SimMath.Clamp(1 - (dl - W) / 0.35, 0.5, 1);
                 }
-                else { qt = 0.5; passive = true; }
+                else { qt = 0.6; passive = true; }   // running into him without pressing still usually wraps
             }
             else qt = SimMath.Clamp(0.6 + 0.35 * SimMath.Clamp((Eff(d, Rating.AWR) - 55) / 40, 0, 1) + (Rng.Next() - 0.5) * 0.1, 0.45, 0.97);
 
@@ -84,7 +84,7 @@ namespace FootballGame.Sim.Matches
                 MoveTired = false, CAgi = Eff(car, Rating.AGI), CStr = Eff(car, Rating.STR), TStr = Eff(d, Rating.STR),
                 TSmall = d.Group == PositionGroup.CB || d.Group == PositionGroup.S
             });
-            double help = hum && Human >= 0 ? 0.07 : 0;
+            double help = hum && Human >= 0 ? 0.11 : 0;
             bool hs = hum && _hitStick && qt >= 1;     // hit stick: timed right, it lands harder but misses more
             if (hs) help -= 0.05;
             double p = (odds.P + help) * ArcadeRules.TackleMult;
