@@ -19,6 +19,16 @@ namespace FootballGame.Sim.Matches
             var r = pt.To;
             Thrown = true;
             QB.B.Carrying = false;
+            if (r == null)
+            {
+                double side = QB.B.X >= 0 ? 1 : -1;
+                double ex = side * (Field.HalfWidth + 4), ez = Math.Max(Los + 2, QB.B.Z + 6);
+                double dd = SimMath.Hypot(ex - QB.B.X, ez - QB.B.Z), T0 = dd / Attr.ThrowVelocity(QB.A, AttributeModel.ThrowType.Lob, Ctx(QB)) + 0.1;
+                Ball.Holder = null;
+                Ball.Fl = new Flight { Sx = QB.B.X, Sz = QB.B.Z, Sy = 2.1, Ex = ex, Ez = ez, Ix = ex, Iz = ez, T = T0, H = ContactMath.ArcHeight(T0), T0 = PlayT, Type = AttributeModel.ThrowType.Lob, Away = true };
+                Emit(EvKind.Toast, "THROWN AWAY");
+                return;
+            }
             double sx = QB.B.X, sz = QB.B.Z;
             double spd = Attr.ThrowVelocity(QB.A, pt.Type, Ctx(QB));
             double px = r.B.X, pz = r.B.Z, TT = 0.5;
@@ -86,6 +96,7 @@ namespace FootballGame.Sim.Matches
         void ResolveFlight(Flight f)
         {
             Ball.Fl = null;
+            if (f.Away) { LoosePass("INCOMPLETE"); return; }
             double px = f.Ex, pz = f.Ez;
             Player rec = null; double rd = 1.75;
             foreach (var role in Roles.Eligible)

@@ -150,13 +150,26 @@ namespace FootballGame.Sim.Matches
                 if (sc > bestSc) { bestSc = sc; best = w; }
             }
             if (best != null) Fire(best);
-            else if (any != null && (t > 4.2 || (pres > 0.75 && t > 2.4))) Fire(any); // get rid of it before the sack
+            else if (pres > 0.6 && t > 1.6)
+            {
+                // heat: take the best look if it's close to open, otherwise throw it away rather than eat the sack
+                if (any != null && anySc > need - 0.7) Fire(any);
+                else if (Rng.Next() < SimMath.Clamp((iq - 45) / 50, 0.2, 0.9)) ThrowAway();
+            }
+            else if (any != null && t > 4.2) Fire(any);
         }
 
         void Fire(Player r)
         {
             var type = Dist(r, QB) < 15 ? AttributeModel.ThrowType.Bullet : AttributeModel.ThrowType.Lob;
             PThrow = new PendingThrow { To = r, Type = type, Delay = QB.A.HasTrait(Traits.QuickRelease) ? 0.11 : 0.17 };
+            QB.SetAct(Act.Throw, 0.42);
+        }
+
+        /// <summary>Throws the ball out of bounds past the nearest sideline, short of the line to gain.</summary>
+        void ThrowAway()
+        {
+            PThrow = new PendingThrow { To = null, Type = AttributeModel.ThrowType.Lob, Delay = 0.15 };
             QB.SetAct(Act.Throw, 0.42);
         }
 
@@ -342,7 +355,7 @@ namespace FootballGame.Sim.Matches
         void Release(Player man)
         {
             var bl = man.Eng;
-            man.Eng = null; man.B.InContact = false; man.Shed = 1.4;
+            man.Eng = null; man.B.InContact = false; man.Shed = 0.8;
             if (bl != null)
             {
                 bl.Eng = null; bl.BlockOn = null; bl.B.InContact = false;

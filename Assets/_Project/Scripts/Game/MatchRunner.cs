@@ -36,6 +36,7 @@ namespace FootballGame.Game
         SimClock _clock;
         MatchControls _ctl;
         MatchHud _hud;
+        GameAudio _audio;
         BroadcastCamera _cam;
         Camera _camera;
         readonly MatchPlayerView[,,] _models = new MatchPlayerView[2, 2, Roles.Count]; // team, unit (0 offense, 1 defense), slot
@@ -108,6 +109,7 @@ namespace FootballGame.Game
             }
             _ctl = gameObject.AddComponent<MatchControls>();
             _hud = gameObject.AddComponent<MatchHud>();
+            _audio = gameObject.AddComponent<GameAudio>();
             PushAll(true);
         }
 
@@ -199,10 +201,26 @@ namespace FootballGame.Game
             if (_cam != null)
             {
                 Vector3 f;
-                if (_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) f = World(_m.Bx, _m.Los - 4);
-                else if (bs.Holder != null) f = World(bs.Holder.B.X, bs.Holder.B.Z);
+                float zoom = 1f, up = 0f;
+                if (_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) { f = World(_m.Bx, _m.Los - 3); zoom = 0.82f; }
+                else if (bs.Holder != null)
+                {
+                    f = World(bs.Holder.B.X, bs.Holder.B.Z);
+                    zoom = bs.Holder.B.Breakaway ? 1.12f : bs.Holder == _m.QB && !_m.Thrown && !_m.Handed ? 0.95f : 1.02f;
+                }
+                else if (bs.Fl != null)
+                {
+                    // ride with the ball, widen for a deep throw and look up at it
+                    var fl = bs.Fl;
+                    double u = System.Math.Min(1, fl.t / fl.T);
+                    f = World(fl.Sx + (fl.Ex - fl.Sx) * (0.35 + 0.65 * u), fl.Sz + (fl.Ez - fl.Sz) * (0.35 + 0.65 * u));
+                    double dist = System.Math.Sqrt((fl.Ex - fl.Sx) * (fl.Ex - fl.Sx) + (fl.Ez - fl.Sz) * (fl.Ez - fl.Sz));
+                    zoom = 1f + Mathf.Clamp01((float)(dist - 10) / 30f) * 0.35f;
+                    up = (float)bs.Y * Y * 0.6f;
+                }
                 else f = World(bs.X, bs.Z);
                 _focus.position = f;
+                _cam.Zoom = zoom; _cam.LookUp = up;
                 _cam.Yaw = _m.Poss == 1 ? 180f : 0f;
                 if (possChanged || (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)) _cam.Cut();
             }
@@ -217,10 +235,29 @@ namespace FootballGame.Game
             {
                 switch (e.Kind)
                 {
-                    case EvKind.Big: case EvKind.Score: case EvKind.Turnover: _hud.Banner(e.Text); break;
-                    case EvKind.FirstDown: _hud.Banner(e.Text, 1.2f); break;
-                    case EvKind.Toast: case EvKind.Hit: _hud.Toast(e.Text); break;
-                    case EvKind.Catch: if (e.Text != "CAUGHT") _hud.Toast(e.Text); break;
+                    case EvKind.Big:
+                        _hud.Banner(e.Text);
+                        if (e.Text == "SACKED!") { _audio.Roar(0.5f); Haptics.Medium(); }
+                        break;
+                    case EvKind.Score: _hud.Banner(e.Text, 2.2f); _audio.Roar(1f); Haptics.Heavy(); break;
+                    case EvKind.Turnover: _hud.Banner(e.Text); _audio.Roar(0.9f); Haptics.Heavy(); break;
+                    case EvKind.FirstDown: _hud.Banner(e.Text, 1.2f); _audio.Roar(0.35f); break;
+                    case EvKind.Toast:
+                        _hud.Toast(e.Text);
+                        if (e.Text == "JUKED!" || e.Text == "SPUN AWAY!" || e.Text == "BROKEN TACKLE") { _audio.Roar(0.45f); Haptics.Light(); }
+                        break;
+                    case EvKind.Hit:
+                        _hud.Toast(e.Text);
+                        _audio.PlayHit((float)e.Power);
+                        if (_cam != null) _cam.Shake(e.Power > 0.9 ? 0.9f : 0.3f);
+                        if (e.Power > 0.9) { Haptics.Heavy(); _audio.Roar(0.6f); } else Haptics.Medium();
+                        break;
+                    case EvKind.Catch:
+                        if (e.Text != "CAUGHT") _hud.Toast(e.Text);
+                        _audio.PlayCatch(); Haptics.Light();
+                        break;
+                    case EvKind.Whistle: _audio.PlayWhistle(); break;
+                    case EvKind.Snap: _audio.PlaySnap(); break;
                 }
             }
             _m.Events.Clear();
