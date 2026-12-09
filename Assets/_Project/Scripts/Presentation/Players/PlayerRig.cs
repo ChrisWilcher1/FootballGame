@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace FootballGame.Presentation.Players
 {
-    public enum Pose { Normal, Stance, Throw, Catch, Lunge, Dive, Block, Down, Juke, Spin }
+    public enum Pose { Normal, Stance, Throw, Catch, Lunge, Dive, Block, Down, Juke, Spin, Celebrate, Dejected }
 
     /// <summary>
     /// Joint pivots of a player body. Built by the player model builder (procedural placeholder now, the rigged
@@ -19,85 +19,217 @@ namespace FootballGame.Presentation.Players
         public float HipHeight = 0.98f;
     }
 
+    /// <summary>Per-frame context for the animator beyond pose and velocity.</summary>
+    public struct AnimCtx
+    {
+        public bool Carrying;       // has the ball (tucks it on the right side, or holds it at the chest as a passer)
+        public bool Passer;         // the QB before the throw: two hands on the ball
+        public int Stance;          // 0 three-point (linemen), 1 two-point (skill players, backers, DBs), 2 shotgun QB
+        public float TurnRate;      // deg/s, + = turning right
+        public float Accel;         // forward acceleration, m/s^2
+        public Vector3 Look;        // where to look, in the player's local frame (zero = straight ahead)
+        public float Variation;     // 0..1, a per-player constant so a group never moves in lockstep
+    }
+
     /// <summary>
-    /// Procedural animation for the placeholder bodies: a run cycle whose stride follows speed, backpedal and
-    /// shuffle, a three-point stance, blocking, throwing, catching, tackle lunges and dives, jukes, spins and
-    /// going to the ground. Smoothly blends between poses. Replaced by authored clips with the rigged model.
+    /// Procedural animation for the procedural bodies, built to read from every camera angle:
+    /// a run cycle with knee drive, hip/shoulder counter-rotation, lateral weight shift and banking into cuts;
+    /// a tucked carry; backpedal and shuffle; three-point, two-point and shotgun stances; blocking with hand
+    /// punches; a full throwing motion (load, whip, follow-through); catch reach and secure; wrap tackles,
+    /// dives; jukes with a plant, spins; falling with per-player variety; celebrations and dejection; idle
+    /// breathing; and a head that tracks the ball. All channels blend smoothly.
     /// </summary>
     public sealed class PlayerAnimator
     {
         readonly PlayerRig _r;
-        float _phase, _down, _lean, _crouch, _throw, _catch, _lunge, _block, _spinYaw;
+        float _phase, _down, _lean, _bank, _crouch, _throw, _catch, _lunge, _dive, _block, _spinYaw, _carry, _passer, _cele, _sad, _idleT;
+        float _stance0, _stance1, _stance2, _headYaw, _headPitch, _juke;
         public PlayerAnimator(PlayerRig r) { _r = r; }
 
         static float Damp(float a, float b, float rate, float dt) => Mathf.Lerp(a, b, 1f - Mathf.Exp(-rate * dt));
+        static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
+        static float Seg(float t, float a, float b) => Ease((t - a) / (b - a));
+
+        public void Tick(float dt, Vector3 localVel, Pose pose, float poseT, int dir) => Tick(dt, localVel, pose, poseT, dir, default);
 
         /// <param name="localVel">velocity in the player's own frame (x right, z forward), meters/sec</param>
-        public void Tick(float dt, Vector3 localVel, Pose pose, float poseT, int dir)
+        public void Tick(float dt, Vector3 localVel, Pose pose, float poseT, int dir, in AnimCtx ctx)
         {
             var r = _r;
+            float vr = ctx.Variation;
             float speed = new Vector2(localVel.x, localVel.z).magnitude;
+            bool moving = speed > 0.3f;
             float fwd = speed > 0.2f ? localVel.z / speed : 1f;        // 1 forward, -1 backpedal
             float side = speed > 0.2f ? localVel.x / speed : 0f;
             float gait = Mathf.Clamp01(speed / 7.5f);
+            _idleT += dt;
 
-            _down = Damp(_down, pose == Pose.Down ? 1f : 0f, pose == Pose.Down ? 9f : 4f, dt);
-            _crouch = Damp(_crouch, pose == Pose.Stance ? 1f : pose == Pose.Block ? 0.55f : 0f, 10f, dt);
-            _throw = Damp(_throw, pose == Pose.Throw ? 1f : 0f, 14f, dt);
-            _catch = Damp(_catch, pose == Pose.Catch ? 1f : 0f, 14f, dt);
-            _lunge = Damp(_lunge, pose == Pose.Lunge ? 0.7f : pose == Pose.Dive ? 1f : 0f, 12f, dt);
+            bool stance = pose == Pose.Stance;
+            _down = Damp(_down, pose == Pose.Down ? 1f : 0f, pose == Pose.Down ? 9f : 3.5f, dt);
+            _crouch = Damp(_crouch, stance ? 1f : pose == Pose.Block ? 0.55f : 0f, 10f, dt);
+            _stance0 = Damp(_stance0, stance && ctx.Stance == 0 ? 1f : 0f, 10f, dt);
+            _stance1 = Damp(_stance1, stance && ctx.Stance == 1 ? 1f : 0f, 10f, dt);
+            _stance2 = Damp(_stance2, stance && ctx.Stance == 2 ? 1f : 0f, 10f, dt);
+            _throw = Damp(_throw, pose == Pose.Throw ? 1f : 0f, 18f, dt);
+            _catch = Damp(_catch, pose == Pose.Catch ? 1f : 0f, 16f, dt);
+            _lunge = Damp(_lunge, pose == Pose.Lunge ? 1f : 0f, 14f, dt);
+            _dive = Damp(_dive, pose == Pose.Dive ? 1f : 0f, 12f, dt);
             _block = Damp(_block, pose == Pose.Block ? 1f : 0f, 10f, dt);
-            float leanTarget = gait * 14f * Mathf.Max(0f, fwd) - gait * 6f * Mathf.Max(0f, -fwd);
+            _carry = Damp(_carry, ctx.Carrying && !ctx.Passer && pose != Pose.Throw ? 1f : 0f, 12f, dt);
+            _passer = Damp(_passer, ctx.Passer && pose != Pose.Throw ? 1f : 0f, 12f, dt);
+            _cele = Damp(_cele, pose == Pose.Celebrate ? 1f : 0f, 6f, dt);
+            _sad = Damp(_sad, pose == Pose.Dejected ? 1f : 0f, 3f, dt);
+            _juke = Damp(_juke, pose == Pose.Juke ? Mathf.Sin(Mathf.Clamp01(poseT) * Mathf.PI) * dir : 0f, 25f, dt);
+            float accelLean = Mathf.Clamp(ctx.Accel * 1.6f, -8f, 10f);
+            float leanTarget = gait * 13f * Mathf.Max(0f, fwd) - gait * 7f * Mathf.Max(0f, -fwd) + accelLean * (moving ? 1f : 0f);
             _lean = Damp(_lean, leanTarget, 6f, dt);
-            _spinYaw = pose == Pose.Spin ? 360f * Mathf.Clamp01(poseT) : Damp(_spinYaw, 0f, 20f, dt);
+            float bankTarget = moving ? Mathf.Clamp(-ctx.TurnRate * 0.045f * gait, -16f, 16f) : 0f;
+            _bank = Damp(_bank, bankTarget, 8f, dt);
+            _spinYaw = pose == Pose.Spin ? 360f * Ease(poseT) * (dir < 0 ? -1f : 1f) : Damp(_spinYaw, 0f, 20f, dt);
 
-            // stride: about 2.4 steps a second at a jog up to 4.5 at full speed
-            float freq = Mathf.Lerp(1.6f, 4.6f, gait) * Mathf.PI;
-            _phase += dt * freq * (speed > 0.3f ? 1f : 0f);
+            // stride: about 1.6 steps a second at a walk up to 4.6 at full speed, a touch quicker for small men
+            float freq = Mathf.Lerp(1.6f, 4.6f, gait) * (1f + vr * 0.08f) * Mathf.PI;
+            if (moving) _phase += dt * freq;
             float s = Mathf.Sin(_phase), c = Mathf.Cos(_phase);
-            float amp = Mathf.Lerp(8f, 48f, gait) * (speed > 0.3f ? 1f : 0f);
-            if (fwd < -0.3f) amp *= 0.55f; // backpedal: short quick steps
+            float amp = moving ? Mathf.Lerp(10f, 50f, gait) : 0f;
+            bool back = fwd < -0.3f, shuffle = Mathf.Abs(side) > 0.7f;
+            if (back) amp *= 0.55f;                       // backpedal: short quick steps
+            if (shuffle) amp *= 0.5f;                     // side shuffle
 
-            // legs
+            // ---- legs: knee drive in front, push-off behind; the swing leg folds
             float thighL = s * amp, thighR = -s * amp;
-            float kneeL = Mathf.Max(0f, -c) * amp * 1.3f + 6f, kneeR = Mathf.Max(0f, c) * amp * 1.3f + 6f;
-            if (fwd < -0.3f) { thighL = -thighL; thighR = -thighR; }
-            // stance: knees bent, hips low
-            thighL = Mathf.Lerp(thighL, -55f, _crouch); thighR = Mathf.Lerp(thighR, -35f, _crouch);
-            kneeL = Mathf.Lerp(kneeL, 80f, _crouch); kneeR = Mathf.Lerp(kneeR, 70f, _crouch);
-            // lunge/dive: legs trail behind
-            thighL = Mathf.Lerp(thighL, 25f, _lunge); thighR = Mathf.Lerp(thighR, 35f, _lunge);
-            kneeL = Mathf.Lerp(kneeL, 30f, _lunge); kneeR = Mathf.Lerp(kneeR, 20f, _lunge);
-            r.ThighL.localRotation = Quaternion.Euler(thighL, 0, side * 6f);
-            r.ThighR.localRotation = Quaternion.Euler(thighR, 0, side * 6f);
+            thighL *= thighL < 0 ? 1.15f : 0.8f; thighR *= thighR < 0 ? 1.15f : 0.8f;
+            float kneeL = Mathf.Max(0f, -c) * amp * 1.4f + 5f, kneeR = Mathf.Max(0f, c) * amp * 1.4f + 5f;
+            if (back) { thighL = -thighL * 0.8f; thighR = -thighR * 0.8f; }
+            float splay = shuffle ? s * 14f * Mathf.Sign(side) : side * 6f;
+            // stances
+            thighL = Mathf.Lerp(thighL, -62f, _stance0); thighR = Mathf.Lerp(thighR, -30f, _stance0);
+            kneeL = Mathf.Lerp(kneeL, 95f, _stance0); kneeR = Mathf.Lerp(kneeR, 65f, _stance0);
+            thighL = Mathf.Lerp(thighL, -38f, _stance1); thighR = Mathf.Lerp(thighR, -18f, _stance1);
+            kneeL = Mathf.Lerp(kneeL, 55f, _stance1); kneeR = Mathf.Lerp(kneeR, 40f, _stance1);
+            thighL = Mathf.Lerp(thighL, -22f, _stance2); thighR = Mathf.Lerp(thighR, -22f, _stance2);
+            kneeL = Mathf.Lerp(kneeL, 35f, _stance2); kneeR = Mathf.Lerp(kneeR, 35f, _stance2);
+            // block: wide base, knees bent, short choppy steps
+            float chop = Mathf.Sin(_idleT * 14f + vr * 6f) * 10f * _block;
+            thighL = Mathf.Lerp(thighL, -30f + chop, _block * (1f - _crouch * 0.5f)); thighR = Mathf.Lerp(thighR, -10f - chop, _block * (1f - _crouch * 0.5f));
+            kneeL = Mathf.Lerp(kneeL, 50f, _block); kneeR = Mathf.Lerp(kneeR, 45f, _block);
+            // lunge / dive: legs drive then trail
+            thighL = Mathf.Lerp(thighL, 20f, _lunge); thighR = Mathf.Lerp(thighR, -30f, _lunge);
+            kneeL = Mathf.Lerp(kneeL, 40f, _lunge); kneeR = Mathf.Lerp(kneeR, 60f, _lunge);
+            thighL = Mathf.Lerp(thighL, 30f, _dive); thighR = Mathf.Lerp(thighR, 40f, _dive);
+            kneeL = Mathf.Lerp(kneeL, 25f, _dive); kneeR = Mathf.Lerp(kneeR, 15f, _dive);
+            // juke: plant the outside foot wide
+            float plant = _juke * 22f;
+            // celebrate: knees pump with the hop
+            float hop = _cele * Mathf.Abs(Mathf.Sin(_idleT * (7f + vr * 2f)));
+            thighL = Mathf.Lerp(thighL, -20f * hop, _cele); thighR = Mathf.Lerp(thighR, -20f * hop, _cele);
+            kneeL = Mathf.Lerp(kneeL, 35f * hop, _cele); kneeR = Mathf.Lerp(kneeR, 35f * hop, _cele);
+            r.ThighL.localRotation = Quaternion.Euler(thighL, 0, -splay - Mathf.Max(0, -plant) - 4f * _block);
+            r.ThighR.localRotation = Quaternion.Euler(thighR, 0, -splay + Mathf.Max(0, plant) + 4f * _block);
             r.ShinL.localRotation = Quaternion.Euler(kneeL, 0, 0);
             r.ShinR.localRotation = Quaternion.Euler(kneeR, 0, 0);
 
-            // arms swing opposite the legs; blockers punch out, a passer cocks the right arm, catchers reach up
-            float armAmp = amp * 0.9f;
+            // ---- arms
+            float armAmp = amp * 0.95f;
             float armL = -s * armAmp, armR = s * armAmp;
-            float elbow = 70f * gait + 15f;
-            armL = Mathf.Lerp(armL, -75f, _block); armR = Mathf.Lerp(armR, -75f, _block);
-            armR = Mathf.Lerp(armR, -150f, _throw);
-            armL = Mathf.Lerp(armL, -160f, _catch); armR = Mathf.Lerp(armR, -160f, _catch);
-            armL = Mathf.Lerp(armL, -100f, _lunge); armR = Mathf.Lerp(armR, -100f, _lunge);
-            armL = Mathf.Lerp(armL, -60f, _crouch * (1f - _block));
-            float elbowL = Mathf.Lerp(elbow, 10f, Mathf.Max(_catch, _lunge));
-            float elbowR = Mathf.Lerp(Mathf.Lerp(elbow, 10f, Mathf.Max(_catch, _lunge)), 95f, _throw);
-            r.ArmL.localRotation = Quaternion.Euler(armL, 0, -8f);
-            r.ArmR.localRotation = Quaternion.Euler(armR, 0, 8f);
+            float elbow = Mathf.Lerp(25f, 95f, gait);
+            float elbowL = elbow, elbowR = elbow, rollL = -8f, rollR = 8f;
+            // idle: hang loose, breathe
+            float breath = Mathf.Sin(_idleT * 1.7f + vr * 5f);
+            if (!moving) { armL += -4f + breath * 2f; armR += -4f - breath * 2f; elbowL = 18f; elbowR = 18f; }
+            // carry: ball tucked high and tight on the right; the left arm still pumps
+            armR = Mathf.Lerp(armR, -28f, _carry); elbowR = Mathf.Lerp(elbowR, 115f, _carry); rollR = Mathf.Lerp(rollR, -6f, _carry);
+            // passer: ball at the chest in both hands
+            armL = Mathf.Lerp(armL, -38f, _passer); armR = Mathf.Lerp(armR, -38f, _passer);
+            elbowL = Mathf.Lerp(elbowL, 105f, _passer); elbowR = Mathf.Lerp(elbowR, 105f, _passer);
+            rollL = Mathf.Lerp(rollL, 18f, _passer); rollR = Mathf.Lerp(rollR, -18f, _passer);
+            // stances: lineman's hand in the dirt, skill hands on the thighs ready, QB hands out for the snap
+            armR = Mathf.Lerp(armR, -62f, _stance0); elbowR = Mathf.Lerp(elbowR, 0f, _stance0);
+            armL = Mathf.Lerp(armL, -30f, _stance0); elbowL = Mathf.Lerp(elbowL, 70f, _stance0);
+            armL = Mathf.Lerp(armL, -22f, _stance1); armR = Mathf.Lerp(armR, -22f, _stance1);
+            elbowL = Mathf.Lerp(elbowL, 35f, _stance1); elbowR = Mathf.Lerp(elbowR, 35f, _stance1);
+            armL = Mathf.Lerp(armL, -55f, _stance2); armR = Mathf.Lerp(armR, -55f, _stance2);
+            elbowL = Mathf.Lerp(elbowL, 60f, _stance2); elbowR = Mathf.Lerp(elbowR, 60f, _stance2);
+            rollL = Mathf.Lerp(rollL, 12f, _stance2); rollR = Mathf.Lerp(rollR, -12f, _stance2);
+            // block: alternating hand punches into the chest of the man across
+            float punch = 0.5f + 0.5f * Mathf.Sin(_idleT * 9f + vr * 4f);
+            armL = Mathf.Lerp(armL, -80f - punch * 10f, _block); armR = Mathf.Lerp(armR, -80f - (1 - punch) * 10f, _block);
+            elbowL = Mathf.Lerp(elbowL, 30f + (1 - punch) * 40f, _block); elbowR = Mathf.Lerp(elbowR, 30f + punch * 40f, _block);
+            rollL = Mathf.Lerp(rollL, 14f, _block); rollR = Mathf.Lerp(rollR, -14f, _block);
+            // throw: load (ball back by the ear), whip, follow through across the body
+            float load = Seg(poseT, 0f, 0.3f), whip = Seg(poseT, 0.3f, 0.6f), follow = Seg(poseT, 0.6f, 1f);
+            float tArm = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(-40f, -150f, load), -95f, whip), -25f, follow);
+            float tElbow = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(105f, 100f, load), 10f, whip), 40f, follow);
+            float tRoll = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(-10f, 25f, load), 5f, whip), -30f, follow);
+            armR = Mathf.Lerp(armR, tArm, _throw); elbowR = Mathf.Lerp(elbowR, tElbow, _throw); rollR = Mathf.Lerp(rollR, tRoll, _throw);
+            armL = Mathf.Lerp(armL, Mathf.Lerp(-80f, -20f, whip), _throw); elbowL = Mathf.Lerp(elbowL, 40f, _throw); rollL = Mathf.Lerp(rollL, -10f, _throw);
+            // catch: reach up and out toward the ball, then pull it in
+            float secure = Seg(poseT, 0.65f, 1f);
+            armL = Mathf.Lerp(armL, Mathf.Lerp(-155f, -45f, secure), _catch); armR = Mathf.Lerp(armR, Mathf.Lerp(-155f, -45f, secure), _catch);
+            elbowL = Mathf.Lerp(elbowL, Mathf.Lerp(12f, 110f, secure), _catch); elbowR = Mathf.Lerp(elbowR, Mathf.Lerp(12f, 110f, secure), _catch);
+            rollL = Mathf.Lerp(rollL, Mathf.Lerp(-12f, 15f, secure), _catch); rollR = Mathf.Lerp(rollR, Mathf.Lerp(12f, -15f, secure), _catch);
+            // tackle: arms out wide to wrap, then close
+            float wrap = Seg(poseT, 0.4f, 0.9f);
+            armL = Mathf.Lerp(armL, -95f, _lunge); armR = Mathf.Lerp(armR, -95f, _lunge);
+            elbowL = Mathf.Lerp(elbowL, Mathf.Lerp(15f, 75f, wrap), _lunge); elbowR = Mathf.Lerp(elbowR, Mathf.Lerp(15f, 75f, wrap), _lunge);
+            rollL = Mathf.Lerp(rollL, Mathf.Lerp(-40f, 20f, wrap), _lunge); rollR = Mathf.Lerp(rollR, Mathf.Lerp(40f, -20f, wrap), _lunge);
+            armL = Mathf.Lerp(armL, -170f, _dive); armR = Mathf.Lerp(armR, -170f, _dive);
+            elbowL = Mathf.Lerp(elbowL, 8f, _dive); elbowR = Mathf.Lerp(elbowR, 8f, _dive);
+            // juke: arms fly out for balance
+            rollL = Mathf.Lerp(rollL, -35f, Mathf.Abs(_juke)); rollR = Mathf.Lerp(rollR, 35f, Mathf.Abs(_juke) * (1f - _carry));
+            // down: brace with the hands
+            armL = Mathf.Lerp(armL, -120f, _down * 0.8f); armR = Mathf.Lerp(armR, -120f * (1f - _carry), _down * 0.8f);
+            // celebrate: both arms up (the scorer points at the sky)
+            float wave = Mathf.Sin(_idleT * 6f + vr * 3f) * 12f;
+            armL = Mathf.Lerp(armL, -170f + wave, _cele); armR = Mathf.Lerp(armR, -165f - wave, _cele);
+            elbowL = Mathf.Lerp(elbowL, 15f, _cele); elbowR = Mathf.Lerp(elbowR, 15f, _cele);
+            rollL = Mathf.Lerp(rollL, -20f, _cele); rollR = Mathf.Lerp(rollR, 20f, _cele);
+            // dejected: hands on hips
+            armL = Mathf.Lerp(armL, 10f, _sad); armR = Mathf.Lerp(armR, 10f, _sad);
+            elbowL = Mathf.Lerp(elbowL, 95f, _sad); elbowR = Mathf.Lerp(elbowR, 95f, _sad);
+            rollL = Mathf.Lerp(rollL, -42f, _sad); rollR = Mathf.Lerp(rollR, 42f, _sad);
+            r.ArmL.localRotation = Quaternion.Euler(armL, 0, rollL);
+            r.ArmR.localRotation = Quaternion.Euler(armR, 0, rollR);
             r.ForearmL.localRotation = Quaternion.Euler(-elbowL, 0, 0);
             r.ForearmR.localRotation = Quaternion.Euler(-elbowR, 0, 0);
 
-            // body: lean with speed, bob with the stride, crouch, lunge forward, fall to the ground
-            float bob = Mathf.Abs(s) * 0.06f * gait;
-            float hip = r.HipHeight - _crouch * 0.38f - _lunge * 0.35f + bob;
-            r.Pelvis.localPosition = new Vector3(0, hip, 0);
-            r.Torso.localRotation = Quaternion.Euler(_lean + _crouch * 40f + _lunge * 45f, s * 6f * gait - _throw * 20f, 0);
-            float jukeRoll = pose == Pose.Juke ? Mathf.Sin(Mathf.Clamp01(poseT) * Mathf.PI) * 18f * dir : 0f;
-            float fallPitch = _down * 84f;
-            r.Root.localRotation = Quaternion.Euler(fallPitch + _lunge * 20f, _spinYaw, -jukeRoll);
-            r.Root.localPosition = new Vector3(0, -_down * 0.05f, 0);
+            // ---- body
+            float bob = (Mathf.Abs(s) * 0.07f - 0.035f) * gait;
+            float sway = c * 0.03f * gait * (shuffle ? 0.3f : 1f);
+            float hip = r.HipHeight + bob
+                - _stance0 * 0.42f - _stance1 * 0.22f - _stance2 * 0.12f
+                - _block * 0.2f * (1f - _crouch) - _lunge * 0.3f - _dive * 0.2f
+                + _cele * hop * 0.18f - _sad * 0.02f + (moving ? 0f : breath * 0.006f);
+            r.Pelvis.localPosition = new Vector3(sway + _juke * 0.12f, hip, 0);
+            float hipTwist = s * 9f * gait;
+            r.Pelvis.localRotation = Quaternion.Euler(0, hipTwist, -sway * 120f);
+            float torsoPitch = _lean + _stance0 * 62f + _stance1 * 30f + _stance2 * 18f + _block * 28f * (1f - _crouch)
+                + _lunge * 40f + _dive * 25f + _carry * 6f + _sad * 22f - _cele * 8f + (moving ? 0f : 3f + breath * 1.5f);
+            float throwTwist = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(0f, -35f, load), 25f, whip), 30f, follow) * _throw;
+            float torsoYaw = -hipTwist * 1.6f + throwTwist + _catch * 0f;
+            float torsoRoll = _bank * 0.4f + _juke * -10f;
+            r.Torso.localRotation = Quaternion.Euler(torsoPitch + _throw * whip * 12f, torsoYaw, torsoRoll);
+
+            // head: keep the eyes level and on the ball, within what a neck can do
+            float hy = 0f, hp = 0f;
+            if (ctx.Look.sqrMagnitude > 0.01f)
+            {
+                hy = Mathf.Clamp(Mathf.Atan2(ctx.Look.x, ctx.Look.z) * Mathf.Rad2Deg - torsoYaw, -70f, 70f);
+                float flat = new Vector2(ctx.Look.x, ctx.Look.z).magnitude;
+                hp = Mathf.Clamp(-Mathf.Atan2(ctx.Look.y - 1.7f, Mathf.Max(flat, 0.5f)) * Mathf.Rad2Deg, -45f, 35f);
+            }
+            hp -= (torsoPitch + _lean * 0f) * 0.6f * (1f - _down);   // look up the field from a crouch
+            hp += _sad * 35f;
+            _headYaw = Damp(_headYaw, hy * (1f - _down) * (1f - _cele), 10f, dt);
+            _headPitch = Damp(_headPitch, hp, 10f, dt);
+            r.Head.localRotation = Quaternion.Euler(_headPitch, _headYaw, 0);
+
+            // root: bank into cuts, lunge forward, dive out, fall (each man falls a little differently)
+            float fallPitch = _down * (80f + vr * 8f);
+            float fallRoll = _down * (vr - 0.5f) * 40f;
+            float jukeRoll = _juke * 16f;
+            r.Root.localRotation = Quaternion.Euler(fallPitch + _lunge * 18f + _dive * 55f, _spinYaw + _down * (vr - 0.5f) * 30f, _bank - jukeRoll + fallRoll);
+            r.Root.localPosition = new Vector3(0, -_down * 0.05f + _dive * 0.25f * (1f - _down), _dive * 0.3f);
         }
     }
 }

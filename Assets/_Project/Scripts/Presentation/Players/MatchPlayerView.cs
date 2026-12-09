@@ -5,31 +5,51 @@ namespace FootballGame.Presentation.Players
     /// <summary>
     /// Draws one man in a match. The match runner pushes his world pose after each simulation tick; the view
     /// interpolates between the last two ticks and the animator poses the body (run cycle, stance, tackle, fall).
+    /// Turn rate and acceleration are measured here from the pushes so the body banks and leans naturally.
     /// </summary>
     public sealed class MatchPlayerView : MonoBehaviour
     {
         public GameObject Ring;         // the "you" ring under the controlled player
         public PlayerRig Rig;
 
+        /// <summary>Stance style (0 three-point, 1 two-point, 2 shotgun) and a per-player variation 0..1.</summary>
+        public int StanceKind = 1;
+        public float Variation;
+
         PlayerAnimator _anim;
-        Vector3 _prev, _curr, _vel;
-        float _prevYaw, _currYaw;
+        Vector3 _prev, _curr, _vel, _lookWorld;
+        float _prevYaw, _currYaw, _turn, _accel, _lastSpeed;
         Pose _pose;
         float _poseT;
         int _dir;
+        bool _carrying, _passer, _hasLook;
 
         void Awake() { if (Rig == null) Rig = GetComponent<PlayerRig>(); }
 
         /// <summary>World pose after a tick. vel: world velocity (m/s). poseT: 0..1 progress of a timed action.</summary>
         public void Push(Vector3 pos, float yawDeg, Vector3 vel, Pose pose, float poseT, int dir)
         {
+            const float tick = 1f / 60f;
+            float turn = Mathf.DeltaAngle(_currYaw, yawDeg) / tick;
+            float spd = new Vector2(vel.x, vel.z).magnitude;
+            _turn = Mathf.Lerp(_turn, Mathf.Clamp(turn, -720f, 720f), 0.25f);
+            _accel = Mathf.Lerp(_accel, (spd - _lastSpeed) / tick, 0.15f);
+            _lastSpeed = spd;
             _prev = _curr; _prevYaw = _currYaw;
             _curr = pos; _currYaw = yawDeg; _vel = vel;
             _pose = pose; _poseT = poseT; _dir = dir;
         }
 
+        /// <summary>Ball state and where to look (world position; null = straight ahead).</summary>
+        public void SetContext(bool carrying, bool passer, Vector3? look)
+        {
+            _carrying = carrying; _passer = passer;
+            _hasLook = look.HasValue;
+            if (look.HasValue) _lookWorld = look.Value;
+        }
+
         /// <summary>Jump straight to the current pose (a new play, or a change of possession).</summary>
-        public void Snap() { _prev = _curr; _prevYaw = _currYaw; }
+        public void Snap() { _prev = _curr; _prevYaw = _currYaw; _turn = 0; _accel = 0; }
 
         public void SetControlled(bool on) { if (Ring != null && Ring.activeSelf != on) Ring.SetActive(on); }
 
@@ -40,8 +60,14 @@ namespace FootballGame.Presentation.Players
             transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             if (Rig == null) return;
             if (_anim == null) _anim = new PlayerAnimator(Rig);
-            Vector3 local = Quaternion.Euler(0f, -yaw, 0f) * _vel;
-            _anim.Tick(Time.deltaTime, local, _pose, _poseT, _dir);
+            var inv = Quaternion.Euler(0f, -yaw, 0f);
+            Vector3 local = inv * _vel;
+            var ctx = new AnimCtx
+            {
+                Carrying = _carrying, Passer = _passer, Stance = StanceKind, TurnRate = _turn, Accel = _accel,
+                Look = _hasLook ? inv * (_lookWorld - transform.position) : Vector3.zero, Variation = Variation
+            };
+            _anim.Tick(Time.deltaTime, local, _pose, _poseT, _dir, ctx);
         }
     }
 }

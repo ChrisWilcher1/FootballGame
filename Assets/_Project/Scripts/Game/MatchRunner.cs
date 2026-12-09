@@ -47,6 +47,8 @@ namespace FootballGame.Game
         int _drawnPoss = -1;
         Phase _lastPhase = Phase.Final;
         bool _menuShown, _attract, _paused;
+        float _celeT;
+        int _celeTeam, _seenH, _seenA;
         float _attractEnd;
 
         void Awake()
@@ -88,6 +90,9 @@ namespace FootballGame.Game
                         var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk, t * 97 + unit * 13 + slot);
                         go.transform.SetParent(transform, false);
                         var v = go.AddComponent<MatchPlayerView>();
+                        if (unit == 0) v.StanceKind = slot <= (int)OffRole.RG ? 0 : slot == (int)OffRole.QB ? 2 : 1;
+                        else v.StanceKind = slot <= (int)DefRole.OLBL ? 0 : 1;
+                        v.Variation = ((uint)(t * 7919 + unit * 104729 + slot * 1299709) * 2654435761u >> 8) / 16777216f;
                         var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                         Destroy(ring.GetComponent<Collider>());
                         ring.name = "YouRing";
@@ -152,6 +157,7 @@ namespace FootballGame.Game
                 HandleEvents();
                 PushAll(false);
             }
+            if (_celeT > 0) _celeT -= Time.deltaTime;
             float a = (float)_clock.Alpha;
             foreach (var v in _views) v.Draw(a);
             _ball.Draw(a);
@@ -197,9 +203,16 @@ namespace FootballGame.Game
                 }
             }
             bool mirror = _m.Poss == 1;
+            var ballNow = _m.Ball;
+            Vector3 lookPt = ballNow.Holder != null ? World(ballNow.Holder.B.X, ballNow.Holder.B.Z, 1.2) : World(ballNow.X, ballNow.Z, ballNow.Y);
+            bool live = _m.Phase == Phase.Live;
             for (int i = 0; i < _m.All.Count; i++)
             {
                 var p = _m.All[i];
+                bool holder = ballNow.Holder == p;
+                bool passer = holder && p == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble && _m.Play != null && _m.Play.Type == PlayType.Pass;
+                bool lookAtBall = !holder && (live || _m.Phase == Phase.PreSnap) && !(p.Offense && _m.Phase == Phase.PreSnap);
+                _views[i].SetContext(holder, passer, lookAtBall ? lookPt : (Vector3?)null);
                 var b = p.B;
                 Vector3 vel = new Vector3((float)(mirror ? -b.Vx : b.Vx), 0f, (float)(mirror ? -b.Vz : b.Vz)) * Y;
                 Pose pose = PoseOf(p, out float poseT, out int dir);
@@ -265,7 +278,11 @@ namespace FootballGame.Game
                         _hud.Banner(e.Text);
                         if (e.Text == "SACKED!") { _audio.Roar(0.5f); Haptics.Medium(); }
                         break;
-                    case EvKind.Score: _hud.Banner(e.Text, 2.2f); _audio.Roar(1f); Haptics.Heavy(); break;
+                    case EvKind.Score:
+                        _hud.Banner(e.Text, 2.2f); _audio.Roar(1f); Haptics.Heavy();
+                        _celeTeam = _m.Score.H != _seenH ? 0 : _m.Score.A != _seenA ? 1 : _m.Poss;
+                        _celeT = 3.2f;
+                        break;
                     case EvKind.Turnover: _hud.Banner(e.Text); _audio.Roar(0.9f); Haptics.Heavy(); break;
                     case EvKind.FirstDown: _hud.Banner(e.Text, 1.2f); _audio.Roar(0.35f); break;
                     case EvKind.Toast:
@@ -287,6 +304,7 @@ namespace FootballGame.Game
                 }
             }
             _m.Events.Clear();
+            _seenH = _m.Score.H; _seenA = _m.Score.A;
         }
 
         void UpdateHud()
@@ -516,7 +534,13 @@ namespace FootballGame.Game
         {
             t = p.ActDur > 0 ? Mathf.Clamp01(1f - (float)(p.ActT / p.ActDur)) : 0f;
             dir = p.ActDir;
+            if (_celeT > 0 && _m.Phase != Phase.Live && _m.Phase != Phase.PreSnap)
+            {
+                if (p.TeamIdx == _celeTeam) return Pose.Celebrate;
+                if (!p.B.Down && ((p.Slot * 37 + p.TeamIdx * 11) % 5) < 3) return Pose.Dejected;
+            }
             if (p.B.Down) return Pose.Down;
+            if (_m.Phase == Phase.PreSnap) return Pose.Stance;
             bool on = p.ActT > 0;
             switch (p.Act)
             {
