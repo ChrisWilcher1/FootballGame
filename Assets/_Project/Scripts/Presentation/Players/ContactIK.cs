@@ -51,6 +51,44 @@ namespace FootballGame.Presentation.Players
             fore.localRotation = Quaternion.Slerp(fore.localRotation, Quaternion.Euler(-bend, 0f, 0f), weight);
         }
 
+        public const float Shin = 0.41f;        // knee to ankle
+
+        /// <summary>World position of a player's ankle as the rig stands now.</summary>
+        public static Vector3 Ankle(PlayerRig r, bool left)
+        {
+            Transform shin = left ? r.ShinL : r.ShinR;
+            return shin.position + shin.rotation * new Vector3(0f, -Shin, 0f);
+        }
+
+        /// <summary>Two-bone leg IK: thigh and shin turned so the ankle lands on <paramref name="ankle"/> (world), the
+        /// knee bending toward <paramref name="kneeFwd"/>. Used to keep the feet planted when the hips drop or move.</summary>
+        public static void Leg(PlayerRig r, bool left, Vector3 ankle, Vector3 kneeFwd, float weight)
+        {
+            if (weight <= 0.001f) return;
+            Transform thigh = left ? r.ThighL : r.ThighR, shin = left ? r.ShinL : r.ShinR;
+            if (thigh == null || shin == null) return;
+            float th = Mathf.Max(0.2f, shin.localPosition.magnitude);
+            Vector3 hip = thigh.position, d = ankle - hip;
+            float L = Mathf.Clamp(d.magnitude, 0.1f, th + Shin - 0.002f);
+            Vector3 dir = d.sqrMagnitude > 1e-8f ? d.normalized : Vector3.down;
+            Vector3 fwd = kneeFwd - dir * Vector3.Dot(kneeFwd, dir);
+            fwd = fwd.sqrMagnitude < 1e-6f ? Vector3.forward : fwd.normalized;
+            float a = Mathf.Acos(Mathf.Clamp((th * th + L * L - Shin * Shin) / (2f * th * L), -1f, 1f));
+            Vector3 knee = hip + (dir * Mathf.Cos(a) + fwd * Mathf.Sin(a)) * th;
+            Vector3 tdir = (knee - hip).normalized, sdir = (hip + dir * L - knee).normalized;
+            Quaternion tW = Basis(-tdir, kneeFwd), sW = Basis(-sdir, kneeFwd);
+            thigh.localRotation = Quaternion.Slerp(thigh.localRotation, Quaternion.Inverse(thigh.parent.rotation) * tW, weight);
+            shin.localRotation = Quaternion.Slerp(shin.localRotation, Quaternion.Inverse(tW) * sW, weight);
+        }
+
+        /// <summary>Re-plant both feet where they were before the body above them was moved.</summary>
+        public static void Plant(PlayerRig r, Vector3 ankleL, Vector3 ankleR, float weight)
+        {
+            Vector3 f = r.Root.forward;
+            Leg(r, true, ankleL, f, weight);
+            Leg(r, false, ankleR, f, weight);
+        }
+
         /// <summary>Point on the front of a player's chest (fraction 0 = hips, 1 = neck), pushed out from the spine.</summary>
         public static Vector3 Chest(PlayerRig r, float up, float outward)
         {

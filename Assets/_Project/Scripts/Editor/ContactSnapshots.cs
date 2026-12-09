@@ -60,7 +60,7 @@ namespace FootballGame.EditorTools
             cam.transform.position = new Vector3(5f, 2f, 3f); cam.transform.LookAt(Vector3.up);
             cam.Render(); cam.Render();
 
-            var rows = new List<string> { "block engaged", "shed: swim", "shed: rip", "shed: bull rush", "wrap tackle", "broken tackle" };
+            var rows = new List<string> { "block engaged", "shed: swim", "shed: rip", "shed: bull rush", "wrap tackle", "broken tackle", "TD floss", "TD c-walk" };
             var sheet = new Texture2D(Cell * Cols, Cell * rows.Count, TextureFormat.RGB24, false);
             var read = new Texture2D(Cell, Cell, TextureFormat.RGB24, false);
             const float dt = 1f / 60f;
@@ -71,8 +71,9 @@ namespace FootballGame.EditorTools
             for (int ri = 0; ri < rows.Count; ri++)
             {
                 a.Anim = new PlayerAnimator(a.Rig); b.Anim = new PlayerAnimator(b.Rig);
-                bool tackle = ri >= 4;
-                float dur = ri == 0 ? 1.2f : ri <= 3 ? 0.75f : ri == 4 ? 1.4f : 0.6f;
+                bool tackle = ri == 4 || ri == 5;
+                float dur = ri == 0 ? 1.6f : ri <= 2 ? 0.8f : ri == 3 ? 1.1f : ri == 4 ? 1.4f : ri == 5 ? 0.9f : ri == 6 ? 1.6f : 5.0f;
+                bool dance = ri >= 6;
                 // settle into the starting pose
                 for (int i = 0; i < 60; i++)
                 {
@@ -95,12 +96,14 @@ namespace FootballGame.EditorTools
                         case 0: ContactDirector.PoseBlock(a.View, b.View, tt + 0.5f); break;
                         case 1: case 2: case 3: ContactDirector.PoseShed(b.View, a.View, ri - 1, -1f, tt); break;
                         case 4: director.PoseTackle(b.View, a.View, tt); break;
-                        default: ContactDirector.PoseBroken(b.View, a.View, tt); break;
+                        case 5: ContactDirector.PoseBroken(b.View, a.View, tt); break;
+                        default: Dances.Apply(a.Rig, ri == 6 ? Dances.Kind.Floss : Dances.Kind.CWalk, tt, 1f); break;
                     }
                     a.View.ApplySkin(); b.View.ApplySkin();
                     Vector3 mid = (a.Go.transform.position + b.Go.transform.position) * 0.5f;
                     cam.transform.position = mid + new Vector3(4.6f, 2.0f, 2.6f);
                     cam.transform.LookAt(mid + Vector3.up * 0.8f);
+                    if (dance) { cam.transform.position = new Vector3(-1.6f, 1.4f, 3.4f); cam.transform.LookAt(Vector3.up * 0.95f); }
                     Bake(a.Go); Bake(b.Go);
                     cam.Render();
                     RenderTexture.active = rt;
@@ -127,13 +130,20 @@ namespace FootballGame.EditorTools
                     break;
                 case 1: case 2: case 3:
                 {
-                    // the rusher goes by on the blocker's left (-x), turning upfield past him
-                    float s = Mathf.Clamp01(t / 0.75f);
-                    var p = new Vector3(-0.9f * Mathf.Sin(s * Mathf.PI * 0.6f), 0, 1.0f - 2.2f * s * s);
+                    // the rusher goes by on the blocker's left (-x), turning upfield past him (a bull rush comes
+                    // straight on and only slips off at the end; the director drives the pair back)
+                    float s = Mathf.Clamp01(t / (row == 3 ? 1.1f : 0.8f));
+                    var p = row == 3
+                        ? new Vector3(-1.0f * s * s * s, 0, 0.9f - 0.9f * s * s * s)
+                        : new Vector3(-1.0f * Mathf.Sin(s * Mathf.PI * 0.6f), 0, 1.0f - 2.2f * s * s);
                     a.Go.transform.SetPositionAndRotation(new Vector3(0, 0, -0.1f * s), Quaternion.Euler(0, -60f * s, 0));
                     b.Go.transform.SetPositionAndRotation(p, Quaternion.Euler(0, 180f + 40f * Mathf.Sin(s * Mathf.PI), 0));
                     break;
                 }
+                case 6: case 7:
+                    a.Go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                    b.Go.transform.SetPositionAndRotation(new Vector3(0, 0, 60f), Quaternion.identity);
+                    break;
                 default:
                 {
                     // carrier runs +z; the tackler arrives from his front-left
@@ -158,6 +168,9 @@ namespace FootballGame.EditorTools
                 case 4:
                     a.Anim.Tick(dt, new Vector3(0.6f, 0, -0.8f) * 5f, Pose.Down, 0, 0, carry);
                     b.Anim.Tick(dt, new Vector3(0, 0, 5f), t < 0.06f ? Pose.Lunge : Pose.Down, 0.6f, 0, ctx);
+                    break;
+                case 6: case 7:
+                    a.Anim.Tick(dt, Vector3.zero, Pose.Normal, 0, 0, ctx); b.Anim.Tick(dt, Vector3.zero, Pose.Normal, 0, 0, ctx);
                     break;
                 default:
                     a.Anim.Tick(dt, new Vector3(0, 0, 4.5f), Pose.Normal, 0, 0, carry);
