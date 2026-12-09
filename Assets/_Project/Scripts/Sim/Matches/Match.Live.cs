@@ -9,6 +9,8 @@ namespace FootballGame.Sim.Matches
     {
         /// <summary>Tackle reach for a pressed TACKLE: a wrap inside 1.8 yards, a dive out to 4.</summary>
         public const double TackleReach = 4.0, WrapReach = 1.8;
+        /// <summary>How hard the pursuit assist bends a human defender's run toward the carrier (0 off, 1 full).</summary>
+        public double AssistStrength = 0.4;
 
         double _pressT = -99;   // when the human last pressed TACKLE / swat
         double _swatT = -99;
@@ -137,6 +139,24 @@ namespace FootballGame.Sim.Matches
             }
             double s = top * Math.Min(1, m) / m;
             double vx = ix * s, vz = iz * s;
+            // pursuit assist: steering roughly at the ball carrier bends the run onto a good angle
+            var car = Ball.Holder;
+            if (car != null && car != e && car.Offense != e.Offense && m > 0.3)
+            {
+                double k = Dist(e, car);
+                if (k < 6)
+                {
+                    var ip = Contact.ContactMath.InterceptPoint(car.B.X, car.B.Z, car.B.Vx, car.B.Vz, b.X, b.Z, top, 1.2);
+                    double ax = ip.X - b.X, az = ip.Z - b.Z, am = SimMath.Hypot(ax, az);
+                    if (am > 0.1 && (ax * ix + az * iz) / (am * m) > 0.3)
+                    {
+                        double w = AssistStrength * SimMath.Clamp((6 - k) / 4, 0, 1);
+                        double sp = SimMath.Hypot(vx, vz);
+                        double nx = vx / sp * (1 - w) + ax / am * w, nz = vz / sp * (1 - w) + az / am * w, nm = SimMath.Hypot(nx, nz);
+                        vx = nx / nm * sp; vz = nz / nm * sp;
+                    }
+                }
+            }
             if (e.IsAct(Act.Juke))
             {
                 double u = 1 - e.ActT / e.ActDur, f = Math.Sin(Math.PI * u) * 4.6 * e.ActDir;

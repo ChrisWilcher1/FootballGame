@@ -135,6 +135,7 @@ namespace FootballGame.Sim.Matches
                 if (!ArcadeRules.CatchInBounds(rec.B.X, rec.B.Z, Field.HalfWidth)) { LoosePass("OUT OF BOUNDS"); return; }
                 if (Field.HalfWidth - Math.Abs(rec.B.X) < 0.9) Emit(EvKind.Toast, "TOE TAP!");
                 Ball.Holder = rec; rec.B.Carrying = true; _possT = PlayT;
+                AutoSwitch(rec);
                 rec.SetAct(Act.Catch, 0.25);
                 if (HumanOnOffense) Ctrl = rec;
                 Emit(EvKind.Catch, contested ? "CONTESTED CATCH!" : "CAUGHT", rec.B.X, rec.B.Z);

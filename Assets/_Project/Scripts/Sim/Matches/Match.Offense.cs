@@ -209,6 +209,22 @@ namespace FootballGame.Sim.Matches
         {
             Ball.Holder = rb; QB.B.Carrying = false; rb.B.Carrying = true; Handed = true; _possT = PlayT;
             if (HumanOnOffense) Ctrl = rb;
+            AutoSwitch(rb);
+        }
+
+        /// <summary>On defense, when the ball changes hands and your man is far from it, hand you the best-placed defender.</summary>
+        void AutoSwitch(Player car)
+        {
+            if (!HumanOnDefense || Ctrl == null || Ctrl.Offense) return;
+            if (Dist(Ctrl, car) < 9 && !Ctrl.B.Down && Ctrl.Eng == null) return;
+            Player best = null; double bk = 1e9;
+            foreach (var d in Def)
+            {
+                if (d.B.Down) continue;
+                double k = Dist(d, car) + (d.Eng != null ? 6 : 0) + (d.B.Z < car.B.Z - 1 ? 4 : 0);
+                if (k < bk) { bk = k; best = d; }
+            }
+            if (best != null && best != Ctrl) { Ctrl = best; _pressT = -99; Emit(EvKind.Info, "SWITCH"); }
         }
 
         // ================================================================ ball carrier
