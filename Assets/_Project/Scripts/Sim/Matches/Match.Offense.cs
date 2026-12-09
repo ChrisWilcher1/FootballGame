@@ -142,8 +142,17 @@ namespace FootballGame.Sim.Matches
                 var W = Window(e, w);
                 double gainZ = W.Z - Los;
                 double sc = W.Sep + Math.Min(W.Lane, 3) * 0.3 - (W.Lane < 1.1 ? (1.1 - W.Lane) * 1.6 : 0) + SimMath.Clamp(gainZ, -3, 25) * 0.03;
-                if (Down >= 3 && gainZ < togo - 0.5) sc -= 0.6 * (1 - pres);
-                if (W.Dist > 18) sc -= 0.85;
+                bool goalToGo = FirstDown >= 100;
+                bool inEz = W.Z >= 100.3 && W.Z <= 109.2;
+                if (Conv != ConvType.None)
+                {
+                    // a try is one snap: a catch short of the goal line is worth nothing unless he's running free
+                    if (W.Z < 100) sc -= 0.9 * (1 - pres) * SimMath.Clamp(1 - (W.Sep - 2.5) / 3, 0, 1);
+                }
+                else if (Down >= 3 && gainZ < togo - 0.5) sc -= 0.6 * (1 - pres);
+                if (W.Z > 109.6) sc -= 1.2;                       // past the end line: no catch
+                if (W.Dist > 18 && !(goalToGo && inEz)) sc -= 0.85; // long balls are risky, but not into a short end zone
+                else if (W.Dist > 18) sc -= 0.25;
                 if (sc > anySc) { anySc = sc; any = w; }
                 if (i > idx && !late && pres < 0.5) continue;
                 if (!late && pres < 0.5 && w != O(OffRole.RB) && w.Route.Count > 1 && w.Ri < w.Route.Count - 1) continue;
