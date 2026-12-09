@@ -350,10 +350,10 @@ namespace FootballGame.Game
                 {
                     _menuShown = true;
                     var hs = _m.Teams[0].Style; var aws = _m.Teams[1].Style;
-                    var items = new List<MenuItem>
+                    var items = new List<CardItem>
                     {
-                        new MenuItem("REMATCH", "Same teams, new game", "again"),
-                        new MenuItem("MAIN MENU", "Pick new teams", "menu"),
+                        new CardItem("REMATCH", "Same teams, new game", "again"),
+                        new CardItem("MAIN MENU", "Pick new teams", "menu"),
                     };
                     string head = (_m.Score.H > _m.Score.A ? "YOU WIN  " : _m.Score.H < _m.Score.A ? "YOU LOSE  " : "FINAL  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
                     _hud.ShowCards(head, $"{hs.City} {hs.Name} vs {aws.City} {aws.Name}", items, Leave);
@@ -375,11 +375,11 @@ namespace FootballGame.Game
                 if (!_menuShown)
                 {
                     _menuShown = true;
-                    var items = new List<MenuItem>();
+                    var items = new List<CardItem>();
                     foreach (var p in Playbook.Plays)
                     {
                         string form = Playbook.Formations.TryGetValue(p.Form, out var fm) ? fm.Name : "SHOTGUN";
-                        items.Add(new MenuItem(p.Name, p.Desc, p.Id, Art.PlayArt.Offense(p), p.Type == PlayType.Run ? "RUN" : form));
+                        items.Add(new CardItem(p.Name, p.Desc, p.Id, Art.PlayArt.Offense(p), p.Type == PlayType.Run ? "RUN" : form));
                     }
                     _hud.ShowCards("OFFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), items, id => { _m.ChooseOffense(id); _menuShown = false; _hud.HideMenu(); });
                 }
@@ -390,8 +390,8 @@ namespace FootballGame.Game
                 if (!_menuShown)
                 {
                     _menuShown = true;
-                    var items = new List<MenuItem>();
-                    foreach (var c in DefenseCalls.Calls) items.Add(new MenuItem(c.Name, c.Desc, c.Id, Art.PlayArt.Defense(c), string.IsNullOrEmpty(c.Cat) ? null : c.Cat.ToUpperInvariant()));
+                    var items = new List<CardItem>();
+                    foreach (var c in DefenseCalls.Calls) items.Add(new CardItem(c.Name, c.Desc, c.Id, Art.PlayArt.Defense(c), string.IsNullOrEmpty(c.Cat) ? null : c.Cat.ToUpperInvariant()));
                     _hud.ShowCards("DEFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), items, id => { _m.ChooseDefense(id); _menuShown = false; _hud.HideMenu(); });
                 }
                 return;
@@ -416,12 +416,12 @@ namespace FootballGame.Game
 
         void ShowPauseMenu()
         {
-            var items = new List<MenuItem>
+            var items = new List<CardItem>
             {
-                new MenuItem("RESUME", "Back to the game", "resume"),
-                new MenuItem("CONTROLS", "Layout, assists, haptics", "controls"),
-                new MenuItem("RESTART", "Same teams, from kickoff", "again"),
-                new MenuItem("MAIN MENU", "Quit to team select", "menu"),
+                new CardItem("RESUME", "Back to the game", "resume"),
+                new CardItem("CONTROLS", "Layout, assists, haptics", "controls"),
+                new CardItem("RESTART", "Same teams, from kickoff", "again"),
+                new CardItem("MAIN MENU", "Quit to team select", "menu"),
             };
             _hud.ShowCards("PAUSED", Situation(), items, id =>
             {
@@ -436,16 +436,16 @@ namespace FootballGame.Game
         {
             Controls.ControlSettings.EnsureLoaded();
             string Pct(float v) => Mathf.RoundToInt(v * 100) + "%";
-            var items = new List<MenuItem>
+            var items = new List<CardItem>
             {
-                new MenuItem("SCHEME: " + Controls.ControlSettings.Scheme.ToString().ToUpperInvariant(), "Arcade: tap icons · Classic: buttons", "scheme"),
-                new MenuItem("ASSIST: " + (Controls.ControlSettings.Assist == Controls.AssistLevel.AllPro ? "ALL-PRO" : Controls.ControlSettings.Assist.ToString().ToUpperInvariant()), "Aim and pursuit help", "assist"),
-                new MenuItem("BUTTONS: " + Pct(Controls.ControlSettings.ButtonScale), "Button size", "size"),
-                new MenuItem("OPACITY: " + Pct(Controls.ControlSettings.Opacity), "How see-through buttons are", "opacity"),
-                new MenuItem("HAND: " + (Controls.ControlSettings.LeftHanded ? "LEFT" : "RIGHT"), "Which thumb has the buttons", "hand"),
-                new MenuItem("HAPTICS: " + (Controls.ControlSettings.HapticsOn ? "ON" : "OFF"), "Vibration on hits and catches", "haptics"),
-                new MenuItem("GESTURES: " + (Controls.ControlSettings.Gestures ? "ON" : "OFF"), "Swipe to juke, spin and dive", "gestures"),
-                new MenuItem("DONE", "Back to pause", "done"),
+                new CardItem("SCHEME: " + Controls.ControlSettings.Scheme.ToString().ToUpperInvariant(), "Arcade: tap icons · Classic: buttons", "scheme"),
+                new CardItem("ASSIST: " + (Controls.ControlSettings.Assist == Controls.AssistLevel.AllPro ? "ALL-PRO" : Controls.ControlSettings.Assist.ToString().ToUpperInvariant()), "Aim and pursuit help", "assist"),
+                new CardItem("BUTTONS: " + Pct(Controls.ControlSettings.ButtonScale), "Button size", "size"),
+                new CardItem("OPACITY: " + Pct(Controls.ControlSettings.Opacity), "How see-through buttons are", "opacity"),
+                new CardItem("HAND: " + (Controls.ControlSettings.LeftHanded ? "LEFT" : "RIGHT"), "Which thumb has the buttons", "hand"),
+                new CardItem("HAPTICS: " + (Controls.ControlSettings.HapticsOn ? "ON" : "OFF"), "Vibration on hits and catches", "haptics"),
+                new CardItem("GESTURES: " + (Controls.ControlSettings.Gestures ? "ON" : "OFF"), "Swipe to juke, spin and dive", "gestures"),
+                new CardItem("DONE", "Back to pause", "done"),
             };
             _hud.ShowCards("CONTROLS", "Tap a card to change it", items, id =>
             {

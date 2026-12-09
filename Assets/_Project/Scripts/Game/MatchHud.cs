@@ -10,11 +10,11 @@ using UnityEngine.UI;
 namespace FootballGame.Game
 {
     /// <summary>One play-call or menu card: title, subtitle, id, optional diagram art and a tag (e.g. formation).</summary>
-    public struct MenuItem
+    public struct CardItem
     {
         public string Title, Sub, Id, Tag;
         public Texture Art;
-        public MenuItem(string title, string sub, string id, Texture art = null, string tag = null) { Title = title; Sub = sub; Id = id; Art = art; Tag = tag; }
+        public CardItem(string title, string sub, string id, Texture art = null, string tag = null) { Title = title; Sub = sub; Id = id; Art = art; Tag = tag; }
     }
 
     /// <summary>
@@ -272,8 +272,8 @@ namespace FootballGame.Game
         /// <summary>Simple text cards (title, subtitle, id).</summary>
         public void ShowMenu(string header, IList<(string title, string sub, string id)> items, Action<string> pick)
         {
-            var list = new List<MenuItem>();
-            foreach (var it in items) list.Add(new MenuItem(it.title, it.sub, it.id));
+            var list = new List<CardItem>();
+            foreach (var it in items) list.Add(new CardItem(it.title, it.sub, it.id));
             ShowCards(header, null, list, pick);
         }
 
@@ -281,7 +281,7 @@ namespace FootballGame.Game
         /// Full-screen card picker. Cards with art get a diagram panel; header shows the situation and an optional
         /// second line. Grid is sized to the number of cards.
         /// </summary>
-        public void ShowCards(string header, string sub, IList<MenuItem> items, Action<string> pick)
+        public void ShowCards(string header, string sub, IList<CardItem> items, Action<string> pick)
         {
             if (_menu == null)
             {

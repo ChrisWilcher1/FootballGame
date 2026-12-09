@@ -91,17 +91,17 @@ namespace FootballGame.Game.Art
             c = Color.Lerp(c, Color.white, Mathf.Clamp01(y) * 0.08f);
             // monogram, slanted for speed
             string mono = s.Mono;
-            float boxH = mono.Length > 1 ? 0.78f : 0.95f;
+            float boxH = mono.Length > 1 ? 0.8f : 0.95f;
             float boxW = boxH * BlockFont.Aspect(mono);
-            if (boxW > 1.15f) { boxH *= 1.15f / boxW; boxW = 1.15f; }
+            if (boxW > 1.2f) { boxH *= 1.2f / boxW; boxW = 1.2f; }
             float lx = x - y * 0.16f;
-            float u = (lx + boxW * 0.5f) / boxW, v = (y + boxH * 0.5f + 0.03f) / boxH;
-            float du = px / boxW, dv = px / boxH;
-            if (BlockFont.NearText(mono, u, v, 0.07f / BlockFont.Aspect(mono), 0.07f))
+            float u = (lx + boxW * 0.5f) / boxW, v = (y + boxH * 0.5f) / boxH;
+            float d = BlockFont.TextDist(mono, u, v) * boxH;   // logo units, negative inside the letters
+            const float outline = 0.075f;
+            if (d < outline + px)
             {
-                c = pal.Outline;
-                float cov = BlockFont.TextCoverage(mono, u, v, du, dv);
-                c = Color.Lerp(c, pal.Letter, cov);
+                c = Color.Lerp(c, pal.Outline, Mathf.Clamp01((outline - d) / px + 0.5f));
+                c = Color.Lerp(c, pal.Letter, Mathf.Clamp01(-d / px + 0.5f));
             }
             c.a = a;
             return c;
