@@ -27,7 +27,7 @@ namespace FootballGame.Sim.Matches
         void SetupPlay(OffPlay pl, DefCall call)
         {
             Play = pl; Call = call;
-            PlayT = 0; _qbRunT = 0; _paFaked = false; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
+            PlayT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
             Flip = Rng.Next() < 0.5 ? -1 : 1;
             // ball on the hash nearest the last spot (field center on the first play of a drive)
             Bx = SimMath.Clamp(Bx, -Field.HashHalf, Field.HashHalf);

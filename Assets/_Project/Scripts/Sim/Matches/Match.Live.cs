@@ -12,6 +12,9 @@ namespace FootballGame.Sim.Matches
         /// <summary>How hard the pursuit assist bends a human defender's run toward the carrier (0 off, 1 full).</summary>
         public double AssistStrength = 0.4;
         /// <summary>Wrap-up reach for the human's pressed TACKLE (Rookie 2.1, Pro 1.8, All-Pro 1.6).</summary>
+        double _pitchT0, _pitchDur;
+        /// <summary>A pitch is in the air (from the QB to the back): 0..1 progress, or -1.</summary>
+        public double PitchU => _pitchDur > 0 && !Handed ? SimMath.Clamp((PlayT - _pitchT0) / _pitchDur, 0, 1) : -1;
         public double HumanWrapReach = 2.6;   // the player's wrap-up range (the lunge homes in from here)
         /// <summary>How long an early juke/spin/stiff-arm press waits to fire once it becomes legal (seconds).</summary>
         public double InputBuffer = 0.15;
@@ -59,7 +62,18 @@ namespace FootballGame.Sim.Matches
             if (Play.Type == PlayType.Run && !Handed && Ball.Holder == QB)
             {
                 var rb = O(OffRole.RB);
-                if (Dist(rb, QB) < 1.4 || PlayT > 0.85) Handoff(rb);
+                if (Play.Id == "toss")
+                {
+                    // a real pitch: the QB tosses it underhand and the ball is in the air until the back catches it
+                    if (_pitchDur <= 0 && PlayT >= 0.28)
+                    {
+                        _pitchT0 = PlayT; _pitchDur = SimMath.Clamp(Dist(rb, QB) / 11.0, 0.25, 0.5);
+                        QB.SetAct(Act.Pitch, 0.4, rb.B.X > QB.B.X ? 1 : -1);
+                        rb.SetAct(Act.Catch, _pitchDur + 0.12);
+                    }
+                    else if (_pitchDur > 0 && PlayT >= _pitchT0 + _pitchDur) Handoff(rb);
+                }
+                else if (Dist(rb, QB) < 1.4 || PlayT > 0.85) Handoff(rb);
             }
             if (Ball.Holder == QB && Play.Type == PlayType.Pass && !Scramble && !Thrown && QB.B.Z > Los + 0.3)
             {

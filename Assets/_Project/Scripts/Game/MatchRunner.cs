@@ -252,6 +252,24 @@ namespace FootballGame.Game
                 rot = Quaternion.Euler(-20f, Yaw(h.Face), 0f);
             }
             else bp = World(bs.X, bs.Z, bs.Y);
+            // a pitch in the air: arc from the QB's hands to the back's
+            double pu = _m.PitchU;
+            if (pu >= 0)
+            {
+                var rbp = _m.O(OffRole.RB).B;
+                Vector3 to = World(rbp.X + System.Math.Sin(rbp.Face) * 0.4, rbp.Z + System.Math.Cos(rbp.Face) * 0.4, 1.2);
+                float u = (float)pu;
+                bp = Vector3.Lerp(bp, to, u) + Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.45f;
+                rot = Quaternion.Euler(-10f, Yaw(rbp.Face) + u * 180f, 0f);
+            }
+            // the ball changes hands (a handoff): it slides across instead of jumping
+            if (bs.Holder != _xferHolder)
+            {
+                if (bs.Holder != null && _xferHolder != null && bs.Holder.Offense == _xferHolder.Offense && pu < 0 && !snap && !possChanged) { _xferFrom = _lastBp; _xferT = 0f; }
+                _xferHolder = bs.Holder;
+            }
+            if (_xferT < 0.18f) { _xferT += 1f / 60f; bp = Vector3.Lerp(_xferFrom, bp, Mathf.SmoothStep(0, 1, _xferT / 0.18f)); }
+            _lastBp = bp;
             _ball.Push(bp, rot);
             if (snap || possChanged) _ball.Snap();
 
@@ -264,6 +282,11 @@ namespace FootballGame.Game
                 Vector3 f;
                 float zoom = 1f, up = 0f;
                 if (_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) { f = World(_m.Bx, _m.Los - 3); zoom = 0.82f; }
+                else if (_m.PitchU >= 0)
+                {
+                    var qb = _m.QB.B; var rbb = _m.O(OffRole.RB).B; float u = (float)_m.PitchU;
+                    f = Vector3.Lerp(World(qb.X, qb.Z), World(rbb.X, rbb.Z), u);   // follow the pitch
+                }
                 else if (bs.Holder != null)
                 {
                     f = World(bs.Holder.B.X, bs.Holder.B.Z);
@@ -498,6 +521,7 @@ namespace FootballGame.Game
         }
 
         bool _turboHinted;
+        Sim.Matches.Player _xferHolder; Vector3 _xferFrom, _lastBp; float _xferT = 9f;
 
         /// <summary>Footsteps from the run animation: the ball carrier and the nearest man chasing him only.</summary>
         void Footsteps()
@@ -616,6 +640,7 @@ namespace FootballGame.Game
                 case Act.Juke: if (on) return Pose.Juke; break;
                 case Act.Spin: if (on) return Pose.Spin; break;
                 case Act.Fake: if (on) return Pose.Fake; break;
+                case Act.Pitch: if (on) return Pose.Pitch; break;
             }
             if (p.Eng != null) return Pose.Block;
             // reach for the ball as it arrives: the target, and any defender close to where it comes down

@@ -5,7 +5,7 @@ using FootballGame.Sim.Teams;
 
 namespace FootballGame.Sim.Matches
 {
-    public enum Act { None, Stance, Throw, Catch, Juke, Spin, Tackle, Dive, Block, Stumble, Celebrate, Fake }
+    public enum Act { None, Stance, Throw, Catch, Juke, Spin, Tackle, Dive, Block, Stumble, Celebrate, Fake, Pitch }
 
     /// <summary>One man on the field for the current play: a movement body plus his assignment and play state.</summary>
     public sealed class Player
