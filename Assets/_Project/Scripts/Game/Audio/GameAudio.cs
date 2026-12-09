@@ -59,7 +59,7 @@ namespace FootballGame.Game
 
         /// <summary>Crowd reaction 0..1 (a first down is small, a touchdown or a pick is 1).</summary>
         public void Roar(float amount) { _excite = Mathf.Max(_excite, Mathf.Clamp01(amount)); }
-        public void PlayWhistle() { if (!Key("whistle", 0.6f, 0.03f)) _sfx.PlayOneShot(_whistle, 0.55f); }
+        public void PlayWhistle() { if (!Key("whistle", 0.8f, 0.03f)) _sfx.PlayOneShot(_whistle, 0.55f); }
         public void PlayHit(float power, bool gang = false)
         {
             if (gang && Key("gang_tackle", 0.85f * Vary(), 0.06f)) return;
