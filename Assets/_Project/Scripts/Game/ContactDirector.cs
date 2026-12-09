@@ -56,7 +56,7 @@ namespace FootballGame.Game
                 if (j < 0) continue;
                 long key = Key(j, i);
                 _seen.Add(key);
-                _engT.TryGetValue(key, out float et);
+                if (!_engT.TryGetValue(key, out float et)) GameplayLog.Note("block_engaged", views[i].transform.position);
                 et += dt; _engT[key] = et;
                 Block(views[j], views[i], et);
             }
@@ -85,6 +85,11 @@ namespace FootballGame.Game
 
             Catch(m, views, ball);
             StiffArms(m, views);
+            foreach (var c in m.All)
+            {
+                if (c.IsAct(Act.StiffArm)) { if (_stiffNoted.Add(c)) GameplayLog.Note("stiff_arm", views[m.All.IndexOf(c)].transform.position); }
+                else _stiffNoted.Remove(c);
+            }
             foreach (var v in views) if (v != null) v.ApplySkin();
 
             for (int i = 0; i < n; i++) { _wasDown[i] = m.All[i].B.Down; _wasEng[i] = m.All[i].Eng; }
@@ -112,14 +117,14 @@ namespace FootballGame.Game
                         float dd = Vector3.Distance(views[i].transform.position, views[j].transform.position);
                         if (dd < bd) { bd = dd; best = j; }
                     }
-                    if (best >= 0) _pairs.Add(new Pair { K = Kind.Tackle, A = best, B = i });
+                    if (best >= 0) { _pairs.Add(new Pair { K = Kind.Tackle, A = best, B = i }); GameplayLog.Note("tackle_wrap", views[i].transform.position); }
                 }
                 // a tackler went down but the carrier is still up and just bounced off: a broken tackle
                 if (p.B.Down && !_wasDown[i] && holder != null && !holder.B.Down && holder.Offense != p.Offense && holder.Imm > 0.3 && !Busy(i))
                 {
                     int h = m.All.IndexOf(holder);
                     if (h >= 0 && Vector3.Distance(views[i].transform.position, views[h].transform.position) < 2.6f)
-                        _pairs.Add(new Pair { K = Kind.Broken, A = i, B = h });
+                    { _pairs.Add(new Pair { K = Kind.Broken, A = i, B = h }); GameplayLog.Note("tackle_broken", views[h].transform.position); }
                 }
                 // a rusher just shed his blocker
                 var was = _wasEng[i];
@@ -131,7 +136,9 @@ namespace FootballGame.Game
                         var rv = views[i].Velocity; var bt = views[bl].transform;
                         float side = Mathf.Sign(Vector3.Dot(rv, bt.right) + 0.001f);
                         if (Mathf.Abs(Vector3.Dot(rv, bt.right)) < 0.2f) side = Mathf.Sign(Vector3.Dot(views[i].transform.position - bt.position, bt.right) + 0.001f);
-                        _pairs.Add(new Pair { K = Kind.Shed, A = i, B = bl, Move = (_shedCount++ * 7 + i * 3 + bl) % 3, Side = side });
+                        int mv = (_shedCount++ * 7 + i * 3 + bl) % 3;
+                        _pairs.Add(new Pair { K = Kind.Shed, A = i, B = bl, Move = mv, Side = side });
+                        GameplayLog.Note(mv == 0 ? "shed_swim" : mv == 1 ? "shed_rip" : "shed_bull", views[i].transform.position);
                     }
                 }
             }
@@ -146,7 +153,7 @@ namespace FootballGame.Game
                     float dd = Vector3.Distance(views[j].transform.position + Vector3.up * 1.4f, ball.position);
                     if (dd < bd) { bd = dd; best = j; }
                 }
-                if (best >= 0) _pairs.Add(new Pair { K = Kind.Swat, A = best, B = -1, Anchor = ball.position });
+                if (best >= 0) { _pairs.Add(new Pair { K = Kind.Swat, A = best, B = -1, Anchor = ball.position }); GameplayLog.Note("breakup_swat", ball.position); }
             }
         }
 
@@ -412,6 +419,9 @@ namespace FootballGame.Game
 
         /// <summary>Hands meet the ball: the target's two hands on it as it arrives and while he secures it; a defender
         /// close by gets the near hand in, a beat behind the ball.</summary>
+        object _handsNoted, _contestNoted;
+        readonly HashSet<Player> _stiffNoted = new HashSet<Player>();
+
         void Catch(Match m, MatchPlayerView[] views, Transform ball)
         {
             var f = m.Ball.Fl;
@@ -425,6 +435,7 @@ namespace FootballGame.Game
                 Vector3 reachPt = Vector3.Lerp(r.Pelvis.position, r.Head.position, 0.8f) + r.Torso.forward * 0.3f;
                 float d = Vector3.Distance(reachPt, ball.position);
                 w = 1f - Mathf.Clamp01((d - 0.5f) / 1.3f);
+                if (w > 0.6f && _handsNoted != f) { _handsNoted = f; GameplayLog.Note("catch_hands", ball.position); }
                 if (w > 0f) Hands(r, ball.position, w);
                 Contest(m, views, ri, ball, w);
             }
@@ -457,6 +468,7 @@ namespace FootballGame.Game
                 if (dd < bd) { bd = dd; best = j; }
             }
             if (best < 0 || views[best].Rig == null) return;
+            if (w > 0.6f && _contestNoted != m.Ball.Fl) { _contestNoted = m.Ball.Fl; GameplayLog.Note("catch_contested", ball.position); }
             Rig(views[best], out var k);
             bool left = (k.ArmL.position - ball.position).sqrMagnitude < (k.ArmR.position - ball.position).sqrMagnitude;
             Vector3 toward = ball.position - k.Torso.position;

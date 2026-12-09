@@ -321,7 +321,7 @@ namespace FootballGame.Presentation.Players
                 - rising * 0.5f - buckle * 0.15f - (!moving && !stance ? 0.06f * (1f - _down) : 0f);
             r.Pelvis.localPosition = new Vector3(sway + _juke * 0.12f, hip, 0);
             float hipTwist = s * 9f * gait;
-            r.Pelvis.localRotation = Quaternion.Euler(_stance0 * 45f, hipTwist + Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(0f, -25f, load), 15f, whip), 25f, follow) * _throw, -sway * 120f);
+            r.Pelvis.localRotation = Quaternion.Euler(_stance0 * 60f, hipTwist + Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(0f, -25f, load), 15f, whip), 25f, follow) * _throw, -sway * 120f);
             float torsoPitch = _lean + _fake * (ctx.Passer || ctx.Carrying ? 8f : 22f) + _stance0 * 40f + _stance1 * 30f + _pedal * 24f + _catch * Seg(poseT, 0.6f, 1f) * 10f + _stance2 * 18f + _block * 28f * (1f - _crouch)
                 + _lunge * 40f + _dive * 25f + _carry * 6f + _sad * 22f - _cele * 8f + (moving ? 0f : 3f + breath * 1.5f);
             float throwTwist = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(0f, -35f, load), 25f, whip), 30f, follow) * _throw;
@@ -357,9 +357,9 @@ namespace FootballGame.Presentation.Players
                 ContactIK.Leg(r, false, r.Root.TransformPoint(new Vector3(0.23f, 0.169f, -0.22f)), r.Root.forward, _stance0);
                 // flat back (hips and chest share the pitch), head up looking at the man across, down hand on the turf
                 // in front of the front foot, the other forearm resting across the thigh
-                r.Head.localRotation = Quaternion.Slerp(r.Head.localRotation, Quaternion.Euler(-62f, _headYaw * 0.3f, 0f), _stance0);
-                ContactIK.Arm(r, false, r.Root.TransformPoint(new Vector3(0.16f, 0.06f, 0.5f)), r.Root.rotation * new Vector3(0.2f, 0f, -1f), _stance0);
-                ContactIK.Arm(r, true, r.Root.TransformPoint(new Vector3(-0.2f, 0.5f, 0.32f)), r.Root.rotation * new Vector3(-1f, 0.2f, -0.3f), _stance0);
+                r.Head.localRotation = Quaternion.Slerp(r.Head.localRotation, Quaternion.Euler(-72f, _headYaw * 0.3f, 0f), _stance0);
+                ContactIK.Arm(r, false, r.Root.TransformPoint(new Vector3(0.16f, -0.02f, 0.48f)), r.Root.rotation * new Vector3(0.2f, 0f, -1f), _stance0);
+                ContactIK.Arm(r, true, r.ShinL.position + r.Root.forward * 0.05f + Vector3.up * 0.06f, r.Root.rotation * new Vector3(-1f, 0.2f, -0.3f), _stance0);
             }
             if (r.Skin != null) r.Skin.Apply();
         }

@@ -101,6 +101,7 @@ namespace FootballGame.Game
             if (clip == null) return;
             _booth.clip = clip;
             _booth.Play();
+            GameplayLog.Note("say:" + voice + ":" + ev, Vector3.zero);
             _curPrio = prio;
             Caption = text;
             if (voice == "pbp") _playLines++;
@@ -131,9 +132,10 @@ namespace FootballGame.Game
                 if (_plAge > 8f) _plEvent = null;
                 else if (_plAge >= 0.5f && _now >= _lastEnd + 0.25f)
                 {
+                    string said = _plVoice + ":" + _plEvent;
                     var clip = _bank.Line(_plVoice, _plEvent, out var text);
                     _plEvent = null;
-                    if (clip != null) { _field.clip = clip; _field.Play(); Caption = text; if (_followEvent != null) _followDelay = 0.4f; return; }
+                    if (clip != null) { _field.clip = clip; _field.Play(); Caption = text; GameplayLog.Note("say:" + said, Vector3.zero); if (_followEvent != null) _followDelay = 0.4f; return; }
                 }
                 return;
             }

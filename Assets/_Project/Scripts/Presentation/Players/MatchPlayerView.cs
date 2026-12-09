@@ -63,10 +63,22 @@ namespace FootballGame.Presentation.Players
         /// <summary>Copy the rig onto the skinned body again after the contact director moved pivots.</summary>
         public void ApplySkin() { if (Rig != null && Rig.Skin != null) Rig.Skin.Apply(); }
 
+        /// <summary>
+        /// Presentation-only movement (a team rally after a touchdown): while set, the view ignores the sim's pushes and
+        /// runs to <see cref="PuppetTarget"/> with a real run cycle, then turns to face <see cref="PuppetFace"/> and
+        /// celebrates. Cleared by the director before the next play.
+        /// </summary>
+        public bool Puppet;
+        public Vector3 PuppetTarget, PuppetFace;
+        public float PuppetDelay;
+        Vector3 _pp, _pvel; float _pyaw; bool _pInit;
+
         public void SetControlled(bool on) { if (Ring != null && Ring.activeSelf != on) Ring.SetActive(on); }
 
         public void Draw(float alpha)
         {
+            if (Puppet) { DrawPuppet(); return; }
+            _pInit = false;
             transform.position = Vector3.LerpUnclamped(_prev, _curr, alpha);
             float yaw = Mathf.LerpAngle(_prevYaw, _currYaw, alpha);
             transform.rotation = Quaternion.Euler(0f, yaw, 0f);
@@ -80,6 +92,30 @@ namespace FootballGame.Presentation.Players
                 Look = _hasLook ? inv * (_lookWorld - transform.position) : Vector3.zero, Variation = Variation
             };
             _anim.Tick(Time.deltaTime, local, ForceDown ? Pose.Down : _pose, _poseT, _dir, ctx);
+        }
+
+        void DrawPuppet()
+        {
+            float dt = Time.deltaTime;
+            if (!_pInit) { _pp = transform.position; _pyaw = transform.eulerAngles.y; _pvel = Vector3.zero; _pInit = true; }
+            Vector3 d = PuppetTarget - _pp; d.y = 0f;
+            float dist = d.magnitude;
+            PuppetDelay -= dt;
+            Vector3 want = PuppetDelay > 0f || dist < 0.08f ? Vector3.zero : d / dist * Mathf.Min(6.5f, dist * 2.2f);
+            _pvel = Vector3.MoveTowards(_pvel, want, 11f * dt);
+            _pp += _pvel * dt;
+            Vector3 look = _pvel.sqrMagnitude > 0.6f ? _pvel : PuppetFace - _pp;
+            look.y = 0f;
+            if (look.sqrMagnitude > 1e-4f)
+                _pyaw = Mathf.MoveTowardsAngle(_pyaw, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, 540f * dt);
+            transform.position = _pp;
+            transform.rotation = Quaternion.Euler(0f, _pyaw, 0f);
+            if (Rig == null) return;
+            if (_anim == null) _anim = new PlayerAnimator(Rig);
+            var inv = Quaternion.Euler(0f, -_pyaw, 0f);
+            var ctx = new AnimCtx { Variation = Variation, Look = inv * (PuppetFace + Vector3.up * 1.6f - _pp) };
+            bool there = dist < 0.35f && _pvel.sqrMagnitude < 0.5f;
+            _anim.Tick(dt, inv * _pvel, there ? Pose.Celebrate : Pose.Normal, 0f, 0, ctx);
         }
     }
 }

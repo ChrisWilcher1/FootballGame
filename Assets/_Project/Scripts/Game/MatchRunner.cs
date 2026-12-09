@@ -30,6 +30,9 @@ namespace FootballGame.Game
         public Difficulty Difficulty = Difficulty.Pro;
         [Tooltip("Run CPU vs CPU (attract mode / soak test).")]
         public bool CpuOnly;
+        /// <summary>Set by the in-game capture test: a full CPU-vs-CPU game with the broadcast (commentary, celebrations) on, no front end.</summary>
+        public static bool Autoplay;
+        public static uint SeedOverride;
 
         const float Y = PlayerView.YardsToMeters;
 
@@ -64,16 +67,16 @@ namespace FootballGame.Game
 
         void Start()
         {
-            uint seed = Seed != 0 ? Seed : (uint)System.Environment.TickCount;
+            uint seed = SeedOverride != 0 ? SeedOverride : Seed != 0 ? Seed : (uint)System.Environment.TickCount;
             // front end: until the player picks teams, a CPU-vs-CPU game plays behind the title screen
-            _attract = !GameSetup.Started && !CpuOnly;
+            _attract = !GameSetup.Started && !CpuOnly && !Autoplay;
             int n = League.Teams.Length;
             int hi = GameSetup.Home, ai = GameSetup.Away;
             if (_attract) { hi = (int)(seed % (uint)n); ai = (hi + 1 + (int)((seed >> 8) % (uint)(n - 1))) % n; }
             var home = League.Build(hi, seed ^ 0x51u);
             var away = League.Build(ai, seed ^ 0xA7u);
             var difficulty = GameSetup.Started ? GameSetup.Difficulty : Difficulty;
-            _m = new Match(home, away, seed, difficulty, CpuOnly || _attract ? -1 : 0);
+            _m = new Match(home, away, seed, difficulty, CpuOnly || _attract || Autoplay ? -1 : 0);
             Controls.ControlSettings.ApplyTo(_m);
             _clock = new SimClock();
 
@@ -313,6 +316,11 @@ namespace FootballGame.Game
                 _cam.Zoom = zoom; _cam.LookUp = up;
                 _cam.Yaw = _m.Poss == 1 ? 180f : 0f;
                 if (possChanged || (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)) _cam.Cut();
+            }
+            if (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)
+            {
+                int c = _m.All.IndexOf(_m.O(OffRole.LG));
+                if (c >= 0 && _views[c] != null) GameplayLog.Note("presnap_stance", _views[c].transform.position);
             }
             _lastPhase = _m.Phase;
         }
