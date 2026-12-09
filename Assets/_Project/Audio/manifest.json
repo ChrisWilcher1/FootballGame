@@ -1,0 +1,2760 @@
+{
+ "version": 2,
+ "unityPath": "Assets/_Project/Audio",
+ "format": "Ogg Vorbis, 44.1 kHz. Commentary and sfx are mono; crowd is stereo. Commentary loudness -16 LUFS. Field sfx sit about 8-14 dB under commentary (tackles about -24 LUFS, catches and cuts quieter, footsteps about -38), all peaks at or below -3 dBFS. Crowd -18 to -23.",
+ "voices": {
+  "pbp": "Play-by-play (ElevenLabs library voice \"Mitchell - Radio Announcer\")",
+  "color": "Color analyst (ElevenLabs library voice \"Smooth Julez\")",
+  "pa": "Stadium PA (ElevenLabs library voice \"Jerry B. - Voice of God Announcer\")"
+ },
+ "playbackRules": {
+  "commentaryQueue": "One commentary clip at a time. Drop a queued clip older than 2.5 s. Never repeat the last 3 lines used for an event.",
+  "colorFollowsPbp": "Color line plays 0.4 s after the play-by-play line ends, only if no new play has snapped.",
+  "paTiming": "PA plays over the crowd, 0.8 s after the whistle, ducked under commentary by 6 dB.",
+  "duck": "Duck crowd bed by 8 dB while commentary speaks.",
+  "loops": [
+   "crowd/crowd_bed_*",
+   "sfx/footsteps_loop_* (optional, only if per-step footsteps are not wired; volume 0.5, pitch 0.95-1.1)"
+  ],
+  "mixLevels": "Suggested volumes: commentary 1.0, tackles 0.8, gang tackle 0.85, catch 0.7, juke cut 0.6, throw 0.6, footstep 0.45 (carrier) / 0.3 (others), cap 3 footsteps at once. Duck field sfx by 3 dB while commentary speaks.",
+  "version2": "Dec 9: tackle, catch, cut, throw and footstep sounds re-cut short with no clipping; added tackle_light, catch_soft, single footstep_* one-shots and footsteps_loop_* (replaces footsteps_*).",
+  "randomPitch": "sfx: pitch 0.94-1.06 and volume 0.85-1.0 per play to avoid repetition"
+ },
+ "eventMap": {
+  "Snap": {
+   "sfx": [],
+   "pbp": "SNAP",
+   "pbpChance": 0.25
+  },
+  "PreSnap": {
+   "sfx": [
+    "snap_cadence"
+   ],
+   "note": "play when the offense sets, before the snap"
+  },
+  "Throw": {
+   "sfx": [
+    "throw_whoosh"
+   ]
+  },
+  "Catch": {
+   "sfx": [
+    "catch",
+    "catch_soft"
+   ],
+   "pbp": "CATCH",
+   "pbpChance": 0.5,
+   "color": "CATCH",
+   "colorChance": 0.2
+  },
+  "CatchDeep": {
+   "sfx": [
+    "catch",
+    "catch_soft"
+   ],
+   "crowd": [
+    "crowd_ooh"
+   ],
+   "pbp": "CATCH_DEEP",
+   "color": "CATCH_DEEP",
+   "colorChance": 0.6,
+   "note": "raise when a catch gains 20+ yards in the air"
+  },
+  "Hit": {
+   "sfx": [
+    "tackle_light",
+    "hit_tackle"
+   ],
+   "pbp": "TACKLE",
+   "pbpChance": 0.25
+  },
+  "Footstep": {
+   "sfx": [
+    "footstep"
+   ],
+   "note": "one per foot plant from the run animation, ball carrier and nearest defender only"
+  },
+  "Whistle": {
+   "sfx": [
+    "whistle"
+   ]
+  },
+  "Kick": {
+   "sfx": [
+    "kick"
+   ]
+  },
+  "BIG HIT!": {
+   "sfx": [
+    "hit_tackle"
+   ],
+   "crowd": [
+    "crowd_ooh"
+   ],
+   "pbp": "BIG HIT!",
+   "color": "BIG HIT!",
+   "colorChance": 0.7
+  },
+  "GANG TACKLE": {
+   "sfx": [
+    "gang_tackle"
+   ],
+   "pbp": "GANG TACKLE",
+   "pbpChance": 0.6,
+   "color": "GANG TACKLE",
+   "colorChance": 0.3
+  },
+  "JUKED!": {
+   "sfx": [
+    "juke_cut"
+   ],
+   "crowd": [
+    "crowd_ooh"
+   ],
+   "pbp": "JUKED!",
+   "color": "JUKED!",
+   "colorChance": 0.5
+  },
+  "SACKED!": {
+   "sfx": [
+    "hit_tackle"
+   ],
+   "crowd": [
+    "crowd_ooh"
+   ],
+   "pbp": "SACKED!",
+   "color": "SACKED!",
+   "colorChance": 0.6
+  },
+  "SCRAMBLE!": {
+   "pbp": "SCRAMBLE!",
+   "color": "SCRAMBLE!",
+   "colorChance": 0.3
+  },
+  "INCOMPLETE": {
+   "sfx": [
+    "whistle"
+   ],
+   "crowd": [
+    "crowd_groan"
+   ],
+   "crowdChance": 0.4,
+   "pbp": "INCOMPLETE",
+   "pbpChance": 0.7,
+   "color": "INCOMPLETE",
+   "colorChance": 0.2
+  },
+  "BROKEN UP": {
+   "sfx": [
+    "whistle"
+   ],
+   "crowd": [
+    "crowd_ooh"
+   ],
+   "pbp": "BROKEN UP",
+   "color": "BROKEN UP",
+   "colorChance": 0.5
+  },
+  "DROPPED!": {
+   "sfx": [
+    "whistle"
+   ],
+   "crowd": [
+    "crowd_groan"
+   ],
+   "pbp": "DROPPED!",
+   "color": "DROPPED!",
+   "colorChance": 0.6
+  },
+  "THROWN AWAY": {
+   "sfx": [
+    "whistle"
+   ],
+   "pbp": "THROWN AWAY"
+  },
+  "PICKED OFF!": {
+   "crowd": [
+    "crowd_int"
+   ],
+   "pbp": "PICKED OFF!",
+   "color": "PICKED OFF!",
+   "colorChance": 0.8
+  },
+  "TURNOVER": {
+   "crowd": [
+    "crowd_boo"
+   ],
+   "pbp": "TURNOVER",
+   "color": "TURNOVER",
+   "colorChance": 0.6,
+   "note": "fumbles and other generic turnovers"
+  },
+  "TURNOVER ON DOWNS": {
+   "sfx": [
+    "whistle"
+   ],
+   "crowd": [
+    "crowd_int"
+   ],
+   "pbp": "TURNOVER ON DOWNS",
+   "color": "TURNOVER ON DOWNS",
+   "colorChance": 0.6
+  },
+  "TOUCHDOWN!": {
+   "sfx": [
+    "whistle"
+   ],
+   "crowd": [
+    "horn",
+    "crowd_td_roar"
+   ],
+   "pbp": "TOUCHDOWN!",
+   "color": "TOUCHDOWN!",
+   "colorChance": 0.9,
+   "pa": "TOUCHDOWN!",
+   "paChance": 0.5,
+   "note": "pick-six: also allowed to use pbp line pbp_touchdown_08"
+  },
+  "SAFETY!": {
+   "sfx": [
+    "whistle"
+   ],
+   "crowd": [
+    "crowd_ooh"
+   ],
+   "pbp": "SAFETY!",
+   "color": "SAFETY!",
+   "colorChance": 0.7
+  },
+  "FIRST DOWN": {
+   "pbp": "FIRST DOWN",
+   "pbpChance": 0.7,
+   "color": "FIRST DOWN",
+   "colorChance": 0.25,
+   "pa": "FIRST DOWN",
+   "paChance": 0.35
+  },
+  "FIRST AND GOAL": {
+   "pbp": "FIRST AND GOAL"
+  },
+  "HALFTIME": {
+   "sfx": [
+    "whistle"
+   ],
+   "crowd": [
+    "horn"
+   ],
+   "pbp": "HALFTIME",
+   "color": "HALFTIME",
+   "colorChance": 1.0,
+   "pa": "HALFTIME",
+   "paChance": 0.5
+  },
+  "FINAL": {
+   "sfx": [
+    "whistle"
+   ],
+   "crowd": [
+    "horn",
+    "crowd_td_roar"
+   ],
+   "pbp": "FINAL",
+   "color": "FINAL",
+   "colorChance": 1.0,
+   "pa": "FINAL",
+   "paChance": 0.5
+  },
+  "GAME_OPEN": {
+   "pbp": "GAME_OPEN",
+   "color": "GAME_OPEN",
+   "colorChance": 1.0,
+   "pa": "PA_WELCOME",
+   "paChance": 1.0,
+   "note": "paFirst: PA welcome, then play-by-play, then color"
+  },
+  "DOWN_2": {
+   "pbp": "DOWN_2",
+   "pbpChance": 0.3
+  },
+  "DOWN_3": {
+   "crowd": [
+    "crowd_defense"
+   ],
+   "crowdNote": "only when the home team is on defense",
+   "pbp": "DOWN_3",
+   "pbpChance": 0.6,
+   "color": "DOWN_3",
+   "colorChance": 0.3,
+   "pa": "DOWN_3",
+   "paChance": 0.3
+  },
+  "DOWN_4": {
+   "crowd": [
+    "crowd_defense"
+   ],
+   "pbp": "DOWN_4",
+   "color": "DOWN_4",
+   "colorChance": 0.6
+  },
+  "RED_ZONE": {
+   "pbp": "RED_ZONE",
+   "pbpChance": 0.6
+  },
+  "BIG_GAIN": {
+   "crowd": [
+    "crowd_ooh"
+   ],
+   "pbp": "BIG_GAIN",
+   "note": "raise when the carrier breaks into the open field"
+  },
+  "LOSS": {
+   "pbp": "LOSS",
+   "pbpChance": 0.6
+  },
+  "TWO_MINUTE": {
+   "pbp": "TWO_MINUTE",
+   "pa": "TWO_MINUTE",
+   "paChance": 0.6
+  },
+  "CLOSE_LATE": {
+   "pbp": "CLOSE_LATE",
+   "color": "CLOSE_LATE",
+   "colorChance": 0.6,
+   "note": "one-score game in the last 2 minutes, once per half"
+  },
+  "BLOWOUT": {
+   "color": "BLOWOUT",
+   "note": "lead of 21+, once per game"
+  },
+  "PA_DEFENSE": {
+   "pa": "PA_DEFENSE",
+   "crowd": [
+    "crowd_defense"
+   ],
+   "note": "home team on defense, between plays"
+  }
+ },
+ "commentary": {
+  "BIG HIT!": {
+   "color": [
+    {
+     "file": "commentary/color/color_big_hit_01_t1.ogg",
+     "line": "color_big_hit_01",
+     "take": 1,
+     "text": "Oh, he's going to feel that one tomorrow morning."
+    },
+    {
+     "file": "commentary/color/color_big_hit_01_t2.ogg",
+     "line": "color_big_hit_01",
+     "take": 2,
+     "text": "Oh, he's going to feel that one tomorrow morning."
+    },
+    {
+     "file": "commentary/color/color_big_hit_02_t1.ogg",
+     "line": "color_big_hit_02",
+     "take": 1,
+     "text": "That's the kind of hit that changes a game."
+    },
+    {
+     "file": "commentary/color/color_big_hit_02_t2.ogg",
+     "line": "color_big_hit_02",
+     "take": 2,
+     "text": "That's the kind of hit that changes a game."
+    },
+    {
+     "file": "commentary/color/color_big_hit_03_t1.ogg",
+     "line": "color_big_hit_03",
+     "take": 1,
+     "text": "He was waiting on that ball. Timed it perfectly."
+    },
+    {
+     "file": "commentary/color/color_big_hit_04_t1.ogg",
+     "line": "color_big_hit_04",
+     "take": 1,
+     "text": "Wow. That's football right there."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_big_hit_01_t1.ogg",
+     "line": "pbp_big_hit_01",
+     "take": 1,
+     "text": "Oh! What a hit!"
+    },
+    {
+     "file": "commentary/pbp/pbp_big_hit_01_t2.ogg",
+     "line": "pbp_big_hit_01",
+     "take": 2,
+     "text": "Oh! What a hit!"
+    },
+    {
+     "file": "commentary/pbp/pbp_big_hit_02_t1.ogg",
+     "line": "pbp_big_hit_02",
+     "take": 1,
+     "text": "He got absolutely leveled!"
+    },
+    {
+     "file": "commentary/pbp/pbp_big_hit_02_t2.ogg",
+     "line": "pbp_big_hit_02",
+     "take": 2,
+     "text": "He got absolutely leveled!"
+    },
+    {
+     "file": "commentary/pbp/pbp_big_hit_03_t1.ogg",
+     "line": "pbp_big_hit_03",
+     "take": 1,
+     "text": "Boom! You felt that one up here!"
+    },
+    {
+     "file": "commentary/pbp/pbp_big_hit_03_t2.ogg",
+     "line": "pbp_big_hit_03",
+     "take": 2,
+     "text": "Boom! You felt that one up here!"
+    },
+    {
+     "file": "commentary/pbp/pbp_big_hit_04_t1.ogg",
+     "line": "pbp_big_hit_04",
+     "take": 1,
+     "text": "Big collision over the middle!"
+    },
+    {
+     "file": "commentary/pbp/pbp_big_hit_04_t2.ogg",
+     "line": "pbp_big_hit_04",
+     "take": 2,
+     "text": "Big collision over the middle!"
+    },
+    {
+     "file": "commentary/pbp/pbp_big_hit_05_t1.ogg",
+     "line": "pbp_big_hit_05",
+     "take": 1,
+     "text": "Lights out hit! He did not see that coming!"
+    }
+   ]
+  },
+  "BLOWOUT": {
+   "color": [
+    {
+     "file": "commentary/color/color_blowout_01_t1.ogg",
+     "line": "color_blowout_01",
+     "take": 1,
+     "text": "This one is getting away from them in a hurry."
+    },
+    {
+     "file": "commentary/color/color_blowout_01_t2.ogg",
+     "line": "color_blowout_01",
+     "take": 2,
+     "text": "This one is getting away from them in a hurry."
+    }
+   ]
+  },
+  "BROKEN UP": {
+   "color": [
+    {
+     "file": "commentary/color/color_broken_up_01_t1.ogg",
+     "line": "color_broken_up_01",
+     "take": 1,
+     "text": "Textbook coverage. He played through the hands."
+    },
+    {
+     "file": "commentary/color/color_broken_up_01_t2.ogg",
+     "line": "color_broken_up_01",
+     "take": 2,
+     "text": "Textbook coverage. He played through the hands."
+    },
+    {
+     "file": "commentary/color/color_broken_up_02_t1.ogg",
+     "line": "color_broken_up_02",
+     "take": 1,
+     "text": "That corner was in his hip pocket the whole way."
+    },
+    {
+     "file": "commentary/color/color_broken_up_02_t2.ogg",
+     "line": "color_broken_up_02",
+     "take": 2,
+     "text": "That corner was in his hip pocket the whole way."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_broken_up_01_t1.ogg",
+     "line": "pbp_broken_up_01",
+     "take": 1,
+     "text": "Broken up! Great breakup by the corner."
+    },
+    {
+     "file": "commentary/pbp/pbp_broken_up_01_t2.ogg",
+     "line": "pbp_broken_up_01",
+     "take": 2,
+     "text": "Broken up! Great breakup by the corner."
+    },
+    {
+     "file": "commentary/pbp/pbp_broken_up_02_t2.ogg",
+     "line": "pbp_broken_up_02",
+     "take": 2,
+     "text": "Knocked away at the last second!"
+    },
+    {
+     "file": "commentary/pbp/pbp_broken_up_03_t2.ogg",
+     "line": "pbp_broken_up_03",
+     "take": 2,
+     "text": "Defender gets a hand on it. Pass broken up."
+    },
+    {
+     "file": "commentary/pbp/pbp_broken_up_04_t1.ogg",
+     "line": "pbp_broken_up_04",
+     "take": 1,
+     "text": "Safety comes over and swats it down."
+    },
+    {
+     "file": "commentary/pbp/pbp_broken_up_04_t2.ogg",
+     "line": "pbp_broken_up_04",
+     "take": 2,
+     "text": "Safety comes over and swats it down."
+    }
+   ]
+  },
+  "CATCH": {
+   "color": [
+    {
+     "file": "commentary/color/color_catch_01_t1.ogg",
+     "line": "color_catch_01",
+     "take": 1,
+     "text": "Great route there. He sold the outside, then broke it back in."
+    },
+    {
+     "file": "commentary/color/color_catch_01_t2.ogg",
+     "line": "color_catch_01",
+     "take": 2,
+     "text": "Great route there. He sold the outside, then broke it back in."
+    },
+    {
+     "file": "commentary/color/color_catch_02_t1.ogg",
+     "line": "color_catch_02",
+     "take": 1,
+     "text": "That's pitch and catch. Easy money."
+    },
+    {
+     "file": "commentary/color/color_catch_02_t2.ogg",
+     "line": "color_catch_02",
+     "take": 2,
+     "text": "That's pitch and catch. Easy money."
+    },
+    {
+     "file": "commentary/color/color_catch_03_t1.ogg",
+     "line": "color_catch_03",
+     "take": 1,
+     "text": "Timing and trust. The ball was out before he made his cut."
+    },
+    {
+     "file": "commentary/color/color_catch_03_t2.ogg",
+     "line": "color_catch_03",
+     "take": 2,
+     "text": "Timing and trust. The ball was out before he made his cut."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_catch_01_t1.ogg",
+     "line": "pbp_catch_01",
+     "take": 1,
+     "text": "Caught, and he's got a step on his man."
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_01_t2.ogg",
+     "line": "pbp_catch_01",
+     "take": 2,
+     "text": "Caught, and he's got a step on his man."
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_02_t1.ogg",
+     "line": "pbp_catch_02",
+     "take": 1,
+     "text": "Pulled in over the middle."
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_02_t2.ogg",
+     "line": "pbp_catch_02",
+     "take": 2,
+     "text": "Pulled in over the middle."
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_03_t1.ogg",
+     "line": "pbp_catch_03",
+     "take": 1,
+     "text": "Complete, nice grab on the sideline."
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_03_t2.ogg",
+     "line": "pbp_catch_03",
+     "take": 2,
+     "text": "Complete, nice grab on the sideline."
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_04_t1.ogg",
+     "line": "pbp_catch_04",
+     "take": 1,
+     "text": "Hauls it in, and he turns upfield."
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_04_t2.ogg",
+     "line": "pbp_catch_04",
+     "take": 2,
+     "text": "Hauls it in, and he turns upfield."
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_05_t1.ogg",
+     "line": "pbp_catch_05",
+     "take": 1,
+     "text": "Right on the money. Caught."
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_05_t2.ogg",
+     "line": "pbp_catch_05",
+     "take": 2,
+     "text": "Right on the money. Caught."
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_06_t1.ogg",
+     "line": "pbp_catch_06",
+     "take": 1,
+     "text": "Back-shoulder throw, and it's a catch."
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_06_t2.ogg",
+     "line": "pbp_catch_06",
+     "take": 2,
+     "text": "Back-shoulder throw, and it's a catch."
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_07_t1.ogg",
+     "line": "pbp_catch_07",
+     "take": 1,
+     "text": "Quick slant, caught in stride."
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_07_t2.ogg",
+     "line": "pbp_catch_07",
+     "take": 2,
+     "text": "Quick slant, caught in stride."
+    }
+   ]
+  },
+  "CATCH_DEEP": {
+   "color": [
+    {
+     "file": "commentary/color/color_catch_deep_01_t1.ogg",
+     "line": "color_catch_deep_01",
+     "take": 1,
+     "text": "That is a perfect ball. Dropped it right in the bucket."
+    },
+    {
+     "file": "commentary/color/color_catch_deep_01_t2.ogg",
+     "line": "color_catch_deep_01",
+     "take": 2,
+     "text": "That is a perfect ball. Dropped it right in the bucket."
+    },
+    {
+     "file": "commentary/color/color_catch_deep_02_t1.ogg",
+     "line": "color_catch_deep_02",
+     "take": 1,
+     "text": "The safety bit on the play fake, and that's all it took."
+    },
+    {
+     "file": "commentary/color/color_catch_deep_02_t2.ogg",
+     "line": "color_catch_deep_02",
+     "take": 2,
+     "text": "The safety bit on the play fake, and that's all it took."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_catch_deep_01_t1.ogg",
+     "line": "pbp_catch_deep_01",
+     "take": 1,
+     "text": "He launches it deep, and it is caught! What a throw!"
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_deep_01_t2.ogg",
+     "line": "pbp_catch_deep_01",
+     "take": 2,
+     "text": "He launches it deep, and it is caught! What a throw!"
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_deep_02_t1.ogg",
+     "line": "pbp_catch_deep_02",
+     "take": 1,
+     "text": "Going for the home run ball, and he hauls it in!"
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_deep_02_t2.ogg",
+     "line": "pbp_catch_deep_02",
+     "take": 2,
+     "text": "Going for the home run ball, and he hauls it in!"
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_deep_03_t1.ogg",
+     "line": "pbp_catch_deep_03",
+     "take": 1,
+     "text": "Over the top! He's behind the defense and he makes the grab!"
+    },
+    {
+     "file": "commentary/pbp/pbp_catch_deep_03_t2.ogg",
+     "line": "pbp_catch_deep_03",
+     "take": 2,
+     "text": "Over the top! He's behind the defense and he makes the grab!"
+    }
+   ]
+  },
+  "CLOSE_LATE": {
+   "color": [
+    {
+     "file": "commentary/color/color_close_late_01_t1.ogg",
+     "line": "color_close_late_01",
+     "take": 1,
+     "text": "This is why you watch. This is what it's all about."
+    },
+    {
+     "file": "commentary/color/color_close_late_01_t2.ogg",
+     "line": "color_close_late_01",
+     "take": 2,
+     "text": "This is why you watch. This is what it's all about."
+    },
+    {
+     "file": "commentary/color/color_close_late_02_t1.ogg",
+     "line": "color_close_late_02",
+     "take": 1,
+     "text": "Execution. That's all that matters right now."
+    },
+    {
+     "file": "commentary/color/color_close_late_02_t2.ogg",
+     "line": "color_close_late_02",
+     "take": 2,
+     "text": "Execution. That's all that matters right now."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_close_late_01_t1.ogg",
+     "line": "pbp_close_late_01",
+     "take": 1,
+     "text": "One score game, late. You can feel the tension."
+    },
+    {
+     "file": "commentary/pbp/pbp_close_late_01_t2.ogg",
+     "line": "pbp_close_late_01",
+     "take": 2,
+     "text": "One score game, late. You can feel the tension."
+    },
+    {
+     "file": "commentary/pbp/pbp_close_late_02_t1.ogg",
+     "line": "pbp_close_late_02",
+     "take": 1,
+     "text": "Everybody in the building is on their feet."
+    },
+    {
+     "file": "commentary/pbp/pbp_close_late_02_t2.ogg",
+     "line": "pbp_close_late_02",
+     "take": 2,
+     "text": "Everybody in the building is on their feet."
+    }
+   ]
+  },
+  "DOWN_3": {
+   "color": [
+    {
+     "file": "commentary/color/color_down_3_01_t1.ogg",
+     "line": "color_down_3_01",
+     "take": 1,
+     "text": "This is the money down right here."
+    },
+    {
+     "file": "commentary/color/color_down_3_01_t2.ogg",
+     "line": "color_down_3_01",
+     "take": 2,
+     "text": "This is the money down right here."
+    },
+    {
+     "file": "commentary/color/color_down_3_02_t1.ogg",
+     "line": "color_down_3_02",
+     "take": 1,
+     "text": "Watch the blitz on this one. I think they bring pressure."
+    },
+    {
+     "file": "commentary/color/color_down_3_02_t2.ogg",
+     "line": "color_down_3_02",
+     "take": 2,
+     "text": "Watch the blitz on this one. I think they bring pressure."
+    }
+   ],
+   "pa": [
+    {
+     "file": "commentary/pa/pa_down_3_01_t1.ogg",
+     "line": "pa_down_3_01",
+     "take": 1,
+     "text": "Third down! Make some noise!"
+    },
+    {
+     "file": "commentary/pa/pa_down_3_01_t2.ogg",
+     "line": "pa_down_3_01",
+     "take": 2,
+     "text": "Third down! Make some noise!"
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_down_3_01_t1.ogg",
+     "line": "pbp_down_3_01",
+     "take": 1,
+     "text": "Third down."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_3_01_t2.ogg",
+     "line": "pbp_down_3_01",
+     "take": 2,
+     "text": "Third down."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_3_02_t1.ogg",
+     "line": "pbp_down_3_02",
+     "take": 1,
+     "text": "Third and long. Big play here."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_3_02_t2.ogg",
+     "line": "pbp_down_3_02",
+     "take": 2,
+     "text": "Third and long. Big play here."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_3_03_t1.ogg",
+     "line": "pbp_down_3_03",
+     "take": 1,
+     "text": "Third and short. Do they run it?"
+    },
+    {
+     "file": "commentary/pbp/pbp_down_3_03_t2.ogg",
+     "line": "pbp_down_3_03",
+     "take": 2,
+     "text": "Third and short. Do they run it?"
+    },
+    {
+     "file": "commentary/pbp/pbp_down_3_04_t1.ogg",
+     "line": "pbp_down_3_04",
+     "take": 1,
+     "text": "Third down, and this crowd is loud."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_3_04_t2.ogg",
+     "line": "pbp_down_3_04",
+     "take": 2,
+     "text": "Third down, and this crowd is loud."
+    }
+   ]
+  },
+  "DOWN_4": {
+   "color": [
+    {
+     "file": "commentary/color/color_down_4_01_t1.ogg",
+     "line": "color_down_4_01",
+     "take": 1,
+     "text": "Gutsy call. I love it."
+    },
+    {
+     "file": "commentary/color/color_down_4_01_t2.ogg",
+     "line": "color_down_4_01",
+     "take": 2,
+     "text": "Gutsy call. I love it."
+    },
+    {
+     "file": "commentary/color/color_down_4_02_t1.ogg",
+     "line": "color_down_4_02",
+     "take": 1,
+     "text": "This is the game right here. Whoever wins this snap wins the game."
+    },
+    {
+     "file": "commentary/color/color_down_4_02_t2.ogg",
+     "line": "color_down_4_02",
+     "take": 2,
+     "text": "This is the game right here. Whoever wins this snap wins the game."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_down_4_01_t1.ogg",
+     "line": "pbp_down_4_01",
+     "take": 1,
+     "text": "Fourth down. They're going for it."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_4_01_t2.ogg",
+     "line": "pbp_down_4_01",
+     "take": 2,
+     "text": "Fourth down. They're going for it."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_4_02_t1.ogg",
+     "line": "pbp_down_4_02",
+     "take": 1,
+     "text": "Fourth and the game on the line. Here we go."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_4_02_t2.ogg",
+     "line": "pbp_down_4_02",
+     "take": 2,
+     "text": "Fourth and the game on the line. Here we go."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_4_03_t1.ogg",
+     "line": "pbp_down_4_03",
+     "take": 1,
+     "text": "Fourth down. Gotta have it."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_4_03_t2.ogg",
+     "line": "pbp_down_4_03",
+     "take": 2,
+     "text": "Fourth down. Gotta have it."
+    }
+   ]
+  },
+  "DROPPED!": {
+   "color": [
+    {
+     "file": "commentary/color/color_dropped_01_t1.ogg",
+     "line": "color_dropped_01",
+     "take": 1,
+     "text": "He was thinking about running before he caught it."
+    },
+    {
+     "file": "commentary/color/color_dropped_01_t2.ogg",
+     "line": "color_dropped_01",
+     "take": 2,
+     "text": "He was thinking about running before he caught it."
+    },
+    {
+     "file": "commentary/color/color_dropped_02_t1.ogg",
+     "line": "color_dropped_02",
+     "take": 1,
+     "text": "You've got to make that catch. That's a play you make every day in practice."
+    },
+    {
+     "file": "commentary/color/color_dropped_02_t2.ogg",
+     "line": "color_dropped_02",
+     "take": 2,
+     "text": "You've got to make that catch. That's a play you make every day in practice."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_dropped_01_t1.ogg",
+     "line": "pbp_dropped_01",
+     "take": 1,
+     "text": "Dropped! He had it in his hands."
+    },
+    {
+     "file": "commentary/pbp/pbp_dropped_01_t2.ogg",
+     "line": "pbp_dropped_01",
+     "take": 2,
+     "text": "Dropped! He had it in his hands."
+    },
+    {
+     "file": "commentary/pbp/pbp_dropped_02_t1.ogg",
+     "line": "pbp_dropped_02",
+     "take": 1,
+     "text": "Oh, right through the hands. Dropped."
+    },
+    {
+     "file": "commentary/pbp/pbp_dropped_02_t2.ogg",
+     "line": "pbp_dropped_02",
+     "take": 2,
+     "text": "Oh, right through the hands. Dropped."
+    },
+    {
+     "file": "commentary/pbp/pbp_dropped_03_t1.ogg",
+     "line": "pbp_dropped_03",
+     "take": 1,
+     "text": "That one hits him in the numbers, and he drops it."
+    },
+    {
+     "file": "commentary/pbp/pbp_dropped_03_t2.ogg",
+     "line": "pbp_dropped_03",
+     "take": 2,
+     "text": "That one hits him in the numbers, and he drops it."
+    }
+   ]
+  },
+  "FINAL": {
+   "color": [
+    {
+     "file": "commentary/color/color_final_01_t1.ogg",
+     "line": "color_final_01",
+     "take": 1,
+     "text": "What a performance. That was fun to watch."
+    },
+    {
+     "file": "commentary/color/color_final_01_t2.ogg",
+     "line": "color_final_01",
+     "take": 2,
+     "text": "What a performance. That was fun to watch."
+    },
+    {
+     "file": "commentary/color/color_final_02_t1.ogg",
+     "line": "color_final_02",
+     "take": 1,
+     "text": "They earned that one. Played four quarters of football."
+    },
+    {
+     "file": "commentary/color/color_final_02_t2.ogg",
+     "line": "color_final_02",
+     "take": 2,
+     "text": "They earned that one. Played four quarters of football."
+    }
+   ],
+   "pa": [
+    {
+     "file": "commentary/pa/pa_final_01_t1.ogg",
+     "line": "pa_final_01",
+     "take": 1,
+     "text": "Final score! Thank you for joining us, and drive home safely!"
+    },
+    {
+     "file": "commentary/pa/pa_final_01_t2.ogg",
+     "line": "pa_final_01",
+     "take": 2,
+     "text": "Final score! Thank you for joining us, and drive home safely!"
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_final_01_t1.ogg",
+     "line": "pbp_final_01",
+     "take": 1,
+     "text": "And that's the ball game."
+    },
+    {
+     "file": "commentary/pbp/pbp_final_01_t2.ogg",
+     "line": "pbp_final_01",
+     "take": 2,
+     "text": "And that's the ball game."
+    },
+    {
+     "file": "commentary/pbp/pbp_final_02_t1.ogg",
+     "line": "pbp_final_02",
+     "take": 1,
+     "text": "The clock hits zero. That's your final."
+    },
+    {
+     "file": "commentary/pbp/pbp_final_02_t2.ogg",
+     "line": "pbp_final_02",
+     "take": 2,
+     "text": "The clock hits zero. That's your final."
+    },
+    {
+     "file": "commentary/pbp/pbp_final_03_t1.ogg",
+     "line": "pbp_final_03",
+     "take": 1,
+     "text": "It's over! What a game!"
+    },
+    {
+     "file": "commentary/pbp/pbp_final_03_t2.ogg",
+     "line": "pbp_final_03",
+     "take": 2,
+     "text": "It's over! What a game!"
+    }
+   ]
+  },
+  "FIRST DOWN": {
+   "color": [
+    {
+     "file": "commentary/color/color_first_down_01_t1.ogg",
+     "line": "color_first_down_01",
+     "take": 1,
+     "text": "That's a big conversion. Keeps the drive alive."
+    },
+    {
+     "file": "commentary/color/color_first_down_01_t2.ogg",
+     "line": "color_first_down_01",
+     "take": 2,
+     "text": "That's a big conversion. Keeps the drive alive."
+    },
+    {
+     "file": "commentary/color/color_first_down_02_t1.ogg",
+     "line": "color_first_down_02",
+     "take": 1,
+     "text": "They're starting to find a rhythm now."
+    },
+    {
+     "file": "commentary/color/color_first_down_02_t2.ogg",
+     "line": "color_first_down_02",
+     "take": 2,
+     "text": "They're starting to find a rhythm now."
+    }
+   ],
+   "pa": [
+    {
+     "file": "commentary/pa/pa_first_down_01_t1.ogg",
+     "line": "pa_first_down_01",
+     "take": 1,
+     "text": "That's another home team first down!"
+    },
+    {
+     "file": "commentary/pa/pa_first_down_01_t2.ogg",
+     "line": "pa_first_down_01",
+     "take": 2,
+     "text": "That's another home team first down!"
+    },
+    {
+     "file": "commentary/pa/pa_first_down_02_t1.ogg",
+     "line": "pa_first_down_02",
+     "take": 1,
+     "text": "First down!"
+    },
+    {
+     "file": "commentary/pa/pa_first_down_02_t2.ogg",
+     "line": "pa_first_down_02",
+     "take": 2,
+     "text": "First down!"
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_first_down_01_t1.ogg",
+     "line": "pbp_first_down_01",
+     "take": 1,
+     "text": "That'll be a first down."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_down_01_t2.ogg",
+     "line": "pbp_first_down_01",
+     "take": 2,
+     "text": "That'll be a first down."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_down_02_t1.ogg",
+     "line": "pbp_first_down_02",
+     "take": 1,
+     "text": "Moves the chains."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_down_02_t2.ogg",
+     "line": "pbp_first_down_02",
+     "take": 2,
+     "text": "Moves the chains."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_down_03_t1.ogg",
+     "line": "pbp_first_down_03",
+     "take": 1,
+     "text": "And that's enough for the first down."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_down_03_t2.ogg",
+     "line": "pbp_first_down_03",
+     "take": 2,
+     "text": "And that's enough for the first down."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_down_04_t1.ogg",
+     "line": "pbp_first_down_04",
+     "take": 1,
+     "text": "First down, and the drive continues."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_down_04_t2.ogg",
+     "line": "pbp_first_down_04",
+     "take": 2,
+     "text": "First down, and the drive continues."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_down_05_t1.ogg",
+     "line": "pbp_first_down_05",
+     "take": 1,
+     "text": "Picks up the first down with room to spare."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_down_05_t2.ogg",
+     "line": "pbp_first_down_05",
+     "take": 2,
+     "text": "Picks up the first down with room to spare."
+    }
+   ]
+  },
+  "GAME_OPEN": {
+   "color": [
+    {
+     "file": "commentary/color/color_game_open_01_t1.ogg",
+     "line": "color_game_open_01",
+     "take": 1,
+     "text": "The key tonight is simple. Win your matchups on the outside, and protect the football."
+    },
+    {
+     "file": "commentary/color/color_game_open_01_t2.ogg",
+     "line": "color_game_open_01",
+     "take": 2,
+     "text": "The key tonight is simple. Win your matchups on the outside, and protect the football."
+    },
+    {
+     "file": "commentary/color/color_game_open_02_t1.ogg",
+     "line": "color_game_open_02",
+     "take": 1,
+     "text": "In seven on seven, there's nowhere to hide. Every mistake gets exposed."
+    },
+    {
+     "file": "commentary/color/color_game_open_02_t2.ogg",
+     "line": "color_game_open_02",
+     "take": 2,
+     "text": "In seven on seven, there's nowhere to hide. Every mistake gets exposed."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_game_open_01_t1.ogg",
+     "line": "pbp_game_open_01",
+     "take": 1,
+     "text": "Good evening everybody, and welcome in. A packed house tonight, and the weather is perfect for football."
+    },
+    {
+     "file": "commentary/pbp/pbp_game_open_01_t2.ogg",
+     "line": "pbp_game_open_01",
+     "take": 2,
+     "text": "Good evening everybody, and welcome in. A packed house tonight, and the weather is perfect for football."
+    },
+    {
+     "file": "commentary/pbp/pbp_game_open_02_t1.ogg",
+     "line": "pbp_game_open_02",
+     "take": 1,
+     "text": "We are just about ready for kickoff here. Seven on seven, wide open football, and this crowd is ready."
+    },
+    {
+     "file": "commentary/pbp/pbp_game_open_02_t2.ogg",
+     "line": "pbp_game_open_02",
+     "take": 2,
+     "text": "We are just about ready for kickoff here. Seven on seven, wide open football, and this crowd is ready."
+    },
+    {
+     "file": "commentary/pbp/pbp_game_open_03_t1.ogg",
+     "line": "pbp_game_open_03",
+     "take": 1,
+     "text": "What a night for football. Both teams are on the field, and we are set to go."
+    },
+    {
+     "file": "commentary/pbp/pbp_game_open_03_t2.ogg",
+     "line": "pbp_game_open_03",
+     "take": 2,
+     "text": "What a night for football. Both teams are on the field, and we are set to go."
+    }
+   ]
+  },
+  "GANG TACKLE": {
+   "color": [
+    {
+     "file": "commentary/color/color_gang_tackle_01_t1.ogg",
+     "line": "color_gang_tackle_01",
+     "take": 1,
+     "text": "That's effort. Everybody flying to the football."
+    },
+    {
+     "file": "commentary/color/color_gang_tackle_01_t2.ogg",
+     "line": "color_gang_tackle_01",
+     "take": 2,
+     "text": "That's effort. Everybody flying to the football."
+    },
+    {
+     "file": "commentary/color/color_gang_tackle_02_t1.ogg",
+     "line": "color_gang_tackle_02",
+     "take": 1,
+     "text": "Eleven hats to the ball. Well, seven in this case."
+    },
+    {
+     "file": "commentary/color/color_gang_tackle_02_t2.ogg",
+     "line": "color_gang_tackle_02",
+     "take": 2,
+     "text": "Eleven hats to the ball. Well, seven in this case."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_gang_tackle_01_t1.ogg",
+     "line": "pbp_gang_tackle_01",
+     "take": 1,
+     "text": "Gang tackle. Everybody gets in on that one."
+    },
+    {
+     "file": "commentary/pbp/pbp_gang_tackle_02_t1.ogg",
+     "line": "pbp_gang_tackle_02",
+     "take": 1,
+     "text": "Swarmed by the defense."
+    },
+    {
+     "file": "commentary/pbp/pbp_gang_tackle_03_t1.ogg",
+     "line": "pbp_gang_tackle_03",
+     "take": 1,
+     "text": "Three of them bring him down."
+    },
+    {
+     "file": "commentary/pbp/pbp_gang_tackle_04_t1.ogg",
+     "line": "pbp_gang_tackle_04",
+     "take": 1,
+     "text": "Nowhere to go. He's buried under a pile."
+    },
+    {
+     "file": "commentary/pbp/pbp_gang_tackle_04_t2.ogg",
+     "line": "pbp_gang_tackle_04",
+     "take": 2,
+     "text": "Nowhere to go. He's buried under a pile."
+    }
+   ]
+  },
+  "HALFTIME": {
+   "color": [
+    {
+     "file": "commentary/color/color_halftime_01_t1.ogg",
+     "line": "color_halftime_01",
+     "take": 1,
+     "text": "A lot to talk about at the half. Both coaches have some adjustments to make."
+    },
+    {
+     "file": "commentary/color/color_halftime_02_t1.ogg",
+     "line": "color_halftime_02",
+     "take": 1,
+     "text": "If you're the defense, you've got to tighten things up in the second half."
+    },
+    {
+     "file": "commentary/color/color_halftime_02_t2.ogg",
+     "line": "color_halftime_02",
+     "take": 2,
+     "text": "If you're the defense, you've got to tighten things up in the second half."
+    }
+   ],
+   "pa": [
+    {
+     "file": "commentary/pa/pa_halftime_01_t1.ogg",
+     "line": "pa_halftime_01",
+     "take": 1,
+     "text": "Ladies and gentlemen, that is the end of the first half."
+    },
+    {
+     "file": "commentary/pa/pa_halftime_01_t2.ogg",
+     "line": "pa_halftime_01",
+     "take": 2,
+     "text": "Ladies and gentlemen, that is the end of the first half."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_halftime_01_t1.ogg",
+     "line": "pbp_halftime_01",
+     "take": 1,
+     "text": "And that's the half. We'll be right back."
+    },
+    {
+     "file": "commentary/pbp/pbp_halftime_01_t2.ogg",
+     "line": "pbp_halftime_01",
+     "take": 2,
+     "text": "And that's the half. We'll be right back."
+    },
+    {
+     "file": "commentary/pbp/pbp_halftime_02_t1.ogg",
+     "line": "pbp_halftime_02",
+     "take": 1,
+     "text": "The teams head to the locker room. Halftime."
+    },
+    {
+     "file": "commentary/pbp/pbp_halftime_02_t2.ogg",
+     "line": "pbp_halftime_02",
+     "take": 2,
+     "text": "The teams head to the locker room. Halftime."
+    }
+   ]
+  },
+  "INCOMPLETE": {
+   "color": [
+    {
+     "file": "commentary/color/color_incomplete_01_t1.ogg",
+     "line": "color_incomplete_01",
+     "take": 1,
+     "text": "He's gotta be on the same page with his receiver there."
+    },
+    {
+     "file": "commentary/color/color_incomplete_01_t2.ogg",
+     "line": "color_incomplete_01",
+     "take": 2,
+     "text": "He's gotta be on the same page with his receiver there."
+    },
+    {
+     "file": "commentary/color/color_incomplete_02_t1.ogg",
+     "line": "color_incomplete_02",
+     "take": 1,
+     "text": "Just a little too much on that one."
+    },
+    {
+     "file": "commentary/color/color_incomplete_02_t2.ogg",
+     "line": "color_incomplete_02",
+     "take": 2,
+     "text": "Just a little too much on that one."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_incomplete_01_t1.ogg",
+     "line": "pbp_incomplete_01",
+     "take": 1,
+     "text": "Incomplete."
+    },
+    {
+     "file": "commentary/pbp/pbp_incomplete_01_t2.ogg",
+     "line": "pbp_incomplete_01",
+     "take": 2,
+     "text": "Incomplete."
+    },
+    {
+     "file": "commentary/pbp/pbp_incomplete_02_t1.ogg",
+     "line": "pbp_incomplete_02",
+     "take": 1,
+     "text": "Throw is incomplete, falls to the turf."
+    },
+    {
+     "file": "commentary/pbp/pbp_incomplete_02_t2.ogg",
+     "line": "pbp_incomplete_02",
+     "take": 2,
+     "text": "Throw is incomplete, falls to the turf."
+    },
+    {
+     "file": "commentary/pbp/pbp_incomplete_03_t1.ogg",
+     "line": "pbp_incomplete_03",
+     "take": 1,
+     "text": "Pass is off the mark. Incomplete."
+    },
+    {
+     "file": "commentary/pbp/pbp_incomplete_03_t2.ogg",
+     "line": "pbp_incomplete_03",
+     "take": 2,
+     "text": "Pass is off the mark. Incomplete."
+    },
+    {
+     "file": "commentary/pbp/pbp_incomplete_04_t1.ogg",
+     "line": "pbp_incomplete_04",
+     "take": 1,
+     "text": "Overthrown, incomplete."
+    },
+    {
+     "file": "commentary/pbp/pbp_incomplete_04_t2.ogg",
+     "line": "pbp_incomplete_04",
+     "take": 2,
+     "text": "Overthrown, incomplete."
+    },
+    {
+     "file": "commentary/pbp/pbp_incomplete_05_t1.ogg",
+     "line": "pbp_incomplete_05",
+     "take": 1,
+     "text": "Low throw, can't come up with it."
+    },
+    {
+     "file": "commentary/pbp/pbp_incomplete_05_t2.ogg",
+     "line": "pbp_incomplete_05",
+     "take": 2,
+     "text": "Low throw, can't come up with it."
+    }
+   ]
+  },
+  "JUKED!": {
+   "color": [
+    {
+     "file": "commentary/color/color_juked_01_t1.ogg",
+     "line": "color_juked_01",
+     "take": 1,
+     "text": "He broke his ankles! I'm going to need to see that one again."
+    },
+    {
+     "file": "commentary/color/color_juked_01_t2.ogg",
+     "line": "color_juked_01",
+     "take": 2,
+     "text": "He broke his ankles! I'm going to need to see that one again."
+    },
+    {
+     "file": "commentary/color/color_juked_02_t1.ogg",
+     "line": "color_juked_02",
+     "take": 1,
+     "text": "That's pure elusiveness. You can't teach that."
+    },
+    {
+     "file": "commentary/color/color_juked_02_t2.ogg",
+     "line": "color_juked_02",
+     "take": 2,
+     "text": "That's pure elusiveness. You can't teach that."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_juked_01_t1.ogg",
+     "line": "pbp_juked_01",
+     "take": 1,
+     "text": "Oh, what a move! He left him grabbing air!"
+    },
+    {
+     "file": "commentary/pbp/pbp_juked_01_t2.ogg",
+     "line": "pbp_juked_01",
+     "take": 2,
+     "text": "Oh, what a move! He left him grabbing air!"
+    },
+    {
+     "file": "commentary/pbp/pbp_juked_02_t1.ogg",
+     "line": "pbp_juked_02",
+     "take": 1,
+     "text": "Shake and bake, and the defender is on the ground!"
+    },
+    {
+     "file": "commentary/pbp/pbp_juked_02_t2.ogg",
+     "line": "pbp_juked_02",
+     "take": 2,
+     "text": "Shake and bake, and the defender is on the ground!"
+    },
+    {
+     "file": "commentary/pbp/pbp_juked_03_t1.ogg",
+     "line": "pbp_juked_03",
+     "take": 1,
+     "text": "He jukes one, and he's still going!"
+    },
+    {
+     "file": "commentary/pbp/pbp_juked_03_t2.ogg",
+     "line": "pbp_juked_03",
+     "take": 2,
+     "text": "He jukes one, and he's still going!"
+    },
+    {
+     "file": "commentary/pbp/pbp_juked_04_t1.ogg",
+     "line": "pbp_juked_04",
+     "take": 1,
+     "text": "Nasty cut. Made him miss."
+    },
+    {
+     "file": "commentary/pbp/pbp_juked_04_t2.ogg",
+     "line": "pbp_juked_04",
+     "take": 2,
+     "text": "Nasty cut. Made him miss."
+    }
+   ]
+  },
+  "PICKED OFF!": {
+   "color": [
+    {
+     "file": "commentary/color/color_picked_off_01_t1.ogg",
+     "line": "color_picked_off_01",
+     "take": 1,
+     "text": "He stared that receiver down the whole way, and the defense read his eyes."
+    },
+    {
+     "file": "commentary/color/color_picked_off_01_t2.ogg",
+     "line": "color_picked_off_01",
+     "take": 2,
+     "text": "He stared that receiver down the whole way, and the defense read his eyes."
+    },
+    {
+     "file": "commentary/color/color_picked_off_02_t1.ogg",
+     "line": "color_picked_off_02",
+     "take": 1,
+     "text": "That's a throw he'd love to have back."
+    },
+    {
+     "file": "commentary/color/color_picked_off_02_t2.ogg",
+     "line": "color_picked_off_02",
+     "take": 2,
+     "text": "That's a throw he'd love to have back."
+    },
+    {
+     "file": "commentary/color/color_picked_off_03_t1.ogg",
+     "line": "color_picked_off_03",
+     "take": 1,
+     "text": "Great instincts by the defender. He knew exactly what was coming."
+    },
+    {
+     "file": "commentary/color/color_picked_off_03_t2.ogg",
+     "line": "color_picked_off_03",
+     "take": 2,
+     "text": "Great instincts by the defender. He knew exactly what was coming."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_picked_off_01_t1.ogg",
+     "line": "pbp_picked_off_01",
+     "take": 1,
+     "text": "Intercepted! Picked off!"
+    },
+    {
+     "file": "commentary/pbp/pbp_picked_off_01_t2.ogg",
+     "line": "pbp_picked_off_01",
+     "take": 2,
+     "text": "Intercepted! Picked off!"
+    },
+    {
+     "file": "commentary/pbp/pbp_picked_off_02_t1.ogg",
+     "line": "pbp_picked_off_02",
+     "take": 1,
+     "text": "He threw it right to the defender! Interception!"
+    },
+    {
+     "file": "commentary/pbp/pbp_picked_off_02_t2.ogg",
+     "line": "pbp_picked_off_02",
+     "take": 2,
+     "text": "He threw it right to the defender! Interception!"
+    },
+    {
+     "file": "commentary/pbp/pbp_picked_off_03_t1.ogg",
+     "line": "pbp_picked_off_03",
+     "take": 1,
+     "text": "Picked off! And he's got blockers in front of him!"
+    },
+    {
+     "file": "commentary/pbp/pbp_picked_off_03_t2.ogg",
+     "line": "pbp_picked_off_03",
+     "take": 2,
+     "text": "Picked off! And he's got blockers in front of him!"
+    },
+    {
+     "file": "commentary/pbp/pbp_picked_off_04_t1.ogg",
+     "line": "pbp_picked_off_04",
+     "take": 1,
+     "text": "Jumped the route! That's an interception!"
+    },
+    {
+     "file": "commentary/pbp/pbp_picked_off_04_t2.ogg",
+     "line": "pbp_picked_off_04",
+     "take": 2,
+     "text": "Jumped the route! That's an interception!"
+    },
+    {
+     "file": "commentary/pbp/pbp_picked_off_05_t1.ogg",
+     "line": "pbp_picked_off_05",
+     "take": 1,
+     "text": "Underthrown, and it's picked off."
+    },
+    {
+     "file": "commentary/pbp/pbp_picked_off_05_t2.ogg",
+     "line": "pbp_picked_off_05",
+     "take": 2,
+     "text": "Underthrown, and it's picked off."
+    }
+   ]
+  },
+  "SACKED!": {
+   "color": [
+    {
+     "file": "commentary/color/color_sacked_01_t1.ogg",
+     "line": "color_sacked_01",
+     "take": 1,
+     "text": "The protection broke down right up the middle."
+    },
+    {
+     "file": "commentary/color/color_sacked_01_t2.ogg",
+     "line": "color_sacked_01",
+     "take": 2,
+     "text": "The protection broke down right up the middle."
+    },
+    {
+     "file": "commentary/color/color_sacked_02_t1.ogg",
+     "line": "color_sacked_02",
+     "take": 1,
+     "text": "That edge rusher has been a problem all night."
+    },
+    {
+     "file": "commentary/color/color_sacked_02_t2.ogg",
+     "line": "color_sacked_02",
+     "take": 2,
+     "text": "That edge rusher has been a problem all night."
+    },
+    {
+     "file": "commentary/color/color_sacked_03_t1.ogg",
+     "line": "color_sacked_03",
+     "take": 1,
+     "text": "He held onto it way too long. You have to get rid of the football there."
+    },
+    {
+     "file": "commentary/color/color_sacked_03_t2.ogg",
+     "line": "color_sacked_03",
+     "take": 2,
+     "text": "He held onto it way too long. You have to get rid of the football there."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_sacked_01_t1.ogg",
+     "line": "pbp_sacked_01",
+     "take": 1,
+     "text": "Sacked! He had nowhere to go!"
+    },
+    {
+     "file": "commentary/pbp/pbp_sacked_01_t2.ogg",
+     "line": "pbp_sacked_01",
+     "take": 2,
+     "text": "Sacked! He had nowhere to go!"
+    },
+    {
+     "file": "commentary/pbp/pbp_sacked_02_t1.ogg",
+     "line": "pbp_sacked_02",
+     "take": 1,
+     "text": "Brought down behind the line. That's a sack."
+    },
+    {
+     "file": "commentary/pbp/pbp_sacked_02_t2.ogg",
+     "line": "pbp_sacked_02",
+     "take": 2,
+     "text": "Brought down behind the line. That's a sack."
+    },
+    {
+     "file": "commentary/pbp/pbp_sacked_03_t1.ogg",
+     "line": "pbp_sacked_03",
+     "take": 1,
+     "text": "The pressure gets home! Quarterback is down!"
+    },
+    {
+     "file": "commentary/pbp/pbp_sacked_03_t2.ogg",
+     "line": "pbp_sacked_03",
+     "take": 2,
+     "text": "The pressure gets home! Quarterback is down!"
+    },
+    {
+     "file": "commentary/pbp/pbp_sacked_04_t1.ogg",
+     "line": "pbp_sacked_04",
+     "take": 1,
+     "text": "Pocket collapses, and he's sacked for a loss."
+    },
+    {
+     "file": "commentary/pbp/pbp_sacked_04_t2.ogg",
+     "line": "pbp_sacked_04",
+     "take": 2,
+     "text": "Pocket collapses, and he's sacked for a loss."
+    },
+    {
+     "file": "commentary/pbp/pbp_sacked_05_t1.ogg",
+     "line": "pbp_sacked_05",
+     "take": 1,
+     "text": "Coverage sack. He held it too long."
+    },
+    {
+     "file": "commentary/pbp/pbp_sacked_05_t2.ogg",
+     "line": "pbp_sacked_05",
+     "take": 2,
+     "text": "Coverage sack. He held it too long."
+    }
+   ]
+  },
+  "SAFETY!": {
+   "color": [
+    {
+     "file": "commentary/color/color_safety_01_t1.ogg",
+     "line": "color_safety_01",
+     "take": 1,
+     "text": "That doesn't happen very often. Two points and the ball."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_safety_01_t1.ogg",
+     "line": "pbp_safety_01",
+     "take": 1,
+     "text": "Tackled in the end zone! That's a safety!"
+    },
+    {
+     "file": "commentary/pbp/pbp_safety_01_t2.ogg",
+     "line": "pbp_safety_01",
+     "take": 2,
+     "text": "Tackled in the end zone! That's a safety!"
+    },
+    {
+     "file": "commentary/pbp/pbp_safety_02_t1.ogg",
+     "line": "pbp_safety_02",
+     "take": 1,
+     "text": "Safety! Two points for the defense!"
+    },
+    {
+     "file": "commentary/pbp/pbp_safety_02_t2.ogg",
+     "line": "pbp_safety_02",
+     "take": 2,
+     "text": "Safety! Two points for the defense!"
+    }
+   ]
+  },
+  "SCRAMBLE!": {
+   "color": [
+    {
+     "file": "commentary/color/color_scramble_01_t1.ogg",
+     "line": "color_scramble_01",
+     "take": 1,
+     "text": "When the play breaks down, that's when he's at his most dangerous."
+    },
+    {
+     "file": "commentary/color/color_scramble_01_t2.ogg",
+     "line": "color_scramble_01",
+     "take": 2,
+     "text": "When the play breaks down, that's when he's at his most dangerous."
+    },
+    {
+     "file": "commentary/color/color_scramble_02_t1.ogg",
+     "line": "color_scramble_02",
+     "take": 1,
+     "text": "You can't let him get outside the pocket."
+    },
+    {
+     "file": "commentary/color/color_scramble_02_t2.ogg",
+     "line": "color_scramble_02",
+     "take": 2,
+     "text": "You can't let him get outside the pocket."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_scramble_01_t1.ogg",
+     "line": "pbp_scramble_01",
+     "take": 1,
+     "text": "He's flushed out, scrambling!"
+    },
+    {
+     "file": "commentary/pbp/pbp_scramble_01_t2.ogg",
+     "line": "pbp_scramble_01",
+     "take": 2,
+     "text": "He's flushed out, scrambling!"
+    },
+    {
+     "file": "commentary/pbp/pbp_scramble_02_t1.ogg",
+     "line": "pbp_scramble_02",
+     "take": 1,
+     "text": "Quarterback takes off running!"
+    },
+    {
+     "file": "commentary/pbp/pbp_scramble_02_t2.ogg",
+     "line": "pbp_scramble_02",
+     "take": 2,
+     "text": "Quarterback takes off running!"
+    },
+    {
+     "file": "commentary/pbp/pbp_scramble_03_t1.ogg",
+     "line": "pbp_scramble_03",
+     "take": 1,
+     "text": "Escapes the rush, and he's on the move."
+    },
+    {
+     "file": "commentary/pbp/pbp_scramble_03_t2.ogg",
+     "line": "pbp_scramble_03",
+     "take": 2,
+     "text": "Escapes the rush, and he's on the move."
+    },
+    {
+     "file": "commentary/pbp/pbp_scramble_04_t1.ogg",
+     "line": "pbp_scramble_04",
+     "take": 1,
+     "text": "Nobody open, so he tucks it and runs."
+    },
+    {
+     "file": "commentary/pbp/pbp_scramble_04_t2.ogg",
+     "line": "pbp_scramble_04",
+     "take": 2,
+     "text": "Nobody open, so he tucks it and runs."
+    }
+   ]
+  },
+  "TOUCHDOWN!": {
+   "color": [
+    {
+     "file": "commentary/color/color_touchdown_01_t1.ogg",
+     "line": "color_touchdown_01",
+     "take": 1,
+     "text": "What a drive. They made that look easy."
+    },
+    {
+     "file": "commentary/color/color_touchdown_01_t2.ogg",
+     "line": "color_touchdown_01",
+     "take": 2,
+     "text": "What a drive. They made that look easy."
+    },
+    {
+     "file": "commentary/color/color_touchdown_02_t1.ogg",
+     "line": "color_touchdown_02",
+     "take": 1,
+     "text": "You can't cover that. That's a perfect play call."
+    },
+    {
+     "file": "commentary/color/color_touchdown_02_t2.ogg",
+     "line": "color_touchdown_02",
+     "take": 2,
+     "text": "You can't cover that. That's a perfect play call."
+    },
+    {
+     "file": "commentary/color/color_touchdown_03_t1.ogg",
+     "line": "color_touchdown_03",
+     "take": 1,
+     "text": "That's what playmakers do. They make plays."
+    },
+    {
+     "file": "commentary/color/color_touchdown_03_t2.ogg",
+     "line": "color_touchdown_03",
+     "take": 2,
+     "text": "That's what playmakers do. They make plays."
+    },
+    {
+     "file": "commentary/color/color_touchdown_04_t1.ogg",
+     "line": "color_touchdown_04",
+     "take": 1,
+     "text": "The defense never had a chance on that one."
+    },
+    {
+     "file": "commentary/color/color_touchdown_04_t2.ogg",
+     "line": "color_touchdown_04",
+     "take": 2,
+     "text": "The defense never had a chance on that one."
+    },
+    {
+     "file": "commentary/color/color_touchdown_05_t1.ogg",
+     "line": "color_touchdown_05",
+     "take": 1,
+     "text": "And just like that, momentum has completely shifted."
+    },
+    {
+     "file": "commentary/color/color_touchdown_05_t2.ogg",
+     "line": "color_touchdown_05",
+     "take": 2,
+     "text": "And just like that, momentum has completely shifted."
+    }
+   ],
+   "pa": [
+    {
+     "file": "commentary/pa/pa_touchdown_01_t1.ogg",
+     "line": "pa_touchdown_01",
+     "take": 1,
+     "text": "Touchdown!"
+    },
+    {
+     "file": "commentary/pa/pa_touchdown_01_t2.ogg",
+     "line": "pa_touchdown_01",
+     "take": 2,
+     "text": "Touchdown!"
+    },
+    {
+     "file": "commentary/pa/pa_touchdown_02_t1.ogg",
+     "line": "pa_touchdown_02",
+     "take": 1,
+     "text": "Touchdown, home team!"
+    },
+    {
+     "file": "commentary/pa/pa_touchdown_02_t2.ogg",
+     "line": "pa_touchdown_02",
+     "take": 2,
+     "text": "Touchdown, home team!"
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_touchdown_01_t1.ogg",
+     "line": "pbp_touchdown_01",
+     "take": 1,
+     "text": "Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_01_t2.ogg",
+     "line": "pbp_touchdown_01",
+     "take": 2,
+     "text": "Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_02_t1.ogg",
+     "line": "pbp_touchdown_02",
+     "take": 1,
+     "text": "He's in! Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_02_t2.ogg",
+     "line": "pbp_touchdown_02",
+     "take": 2,
+     "text": "He's in! Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_03_t1.ogg",
+     "line": "pbp_touchdown_03",
+     "take": 1,
+     "text": "Into the end zone! Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_03_t2.ogg",
+     "line": "pbp_touchdown_03",
+     "take": 2,
+     "text": "Into the end zone! Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_04_t1.ogg",
+     "line": "pbp_touchdown_04",
+     "take": 1,
+     "text": "Thirty, twenty, ten, he is gone! Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_04_t2.ogg",
+     "line": "pbp_touchdown_04",
+     "take": 2,
+     "text": "Thirty, twenty, ten, he is gone! Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_05_t1.ogg",
+     "line": "pbp_touchdown_05",
+     "take": 1,
+     "text": "Nobody's going to stop him! Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_05_t2.ogg",
+     "line": "pbp_touchdown_05",
+     "take": 2,
+     "text": "Nobody's going to stop him! Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_06_t1.ogg",
+     "line": "pbp_touchdown_06",
+     "take": 1,
+     "text": "Caught in the end zone! Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_06_t2.ogg",
+     "line": "pbp_touchdown_06",
+     "take": 2,
+     "text": "Caught in the end zone! Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_07_t1.ogg",
+     "line": "pbp_touchdown_07",
+     "take": 1,
+     "text": "Dives across the goal line! Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_07_t2.ogg",
+     "line": "pbp_touchdown_07",
+     "take": 2,
+     "text": "Dives across the goal line! Touchdown!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_08_t1.ogg",
+     "line": "pbp_touchdown_08",
+     "take": 1,
+     "text": "Pick six! He takes it all the way back!"
+    },
+    {
+     "file": "commentary/pbp/pbp_touchdown_08_t2.ogg",
+     "line": "pbp_touchdown_08",
+     "take": 2,
+     "text": "Pick six! He takes it all the way back!"
+    }
+   ]
+  },
+  "TURNOVER": {
+   "color": [
+    {
+     "file": "commentary/color/color_turnover_01_t1.ogg",
+     "line": "color_turnover_01",
+     "take": 1,
+     "text": "You cannot give away possessions like that."
+    },
+    {
+     "file": "commentary/color/color_turnover_01_t2.ogg",
+     "line": "color_turnover_01",
+     "take": 2,
+     "text": "You cannot give away possessions like that."
+    },
+    {
+     "file": "commentary/color/color_turnover_02_t1.ogg",
+     "line": "color_turnover_02",
+     "take": 1,
+     "text": "That's a game changer right there."
+    },
+    {
+     "file": "commentary/color/color_turnover_02_t2.ogg",
+     "line": "color_turnover_02",
+     "take": 2,
+     "text": "That's a game changer right there."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_turnover_01_t1.ogg",
+     "line": "pbp_turnover_01",
+     "take": 1,
+     "text": "Turnover! The ball changes hands!"
+    },
+    {
+     "file": "commentary/pbp/pbp_turnover_01_t2.ogg",
+     "line": "pbp_turnover_01",
+     "take": 2,
+     "text": "Turnover! The ball changes hands!"
+    },
+    {
+     "file": "commentary/pbp/pbp_turnover_02_t1.ogg",
+     "line": "pbp_turnover_02",
+     "take": 1,
+     "text": "Fumble! And the defense recovers!"
+    },
+    {
+     "file": "commentary/pbp/pbp_turnover_02_t2.ogg",
+     "line": "pbp_turnover_02",
+     "take": 2,
+     "text": "Fumble! And the defense recovers!"
+    },
+    {
+     "file": "commentary/pbp/pbp_turnover_03_t1.ogg",
+     "line": "pbp_turnover_03",
+     "take": 1,
+     "text": "That's a costly turnover."
+    },
+    {
+     "file": "commentary/pbp/pbp_turnover_03_t2.ogg",
+     "line": "pbp_turnover_03",
+     "take": 2,
+     "text": "That's a costly turnover."
+    }
+   ]
+  },
+  "TURNOVER ON DOWNS": {
+   "color": [
+    {
+     "file": "commentary/color/color_turnover_on_downs_01_t1.ogg",
+     "line": "color_turnover_on_downs_01",
+     "take": 1,
+     "text": "Huge stand by the defense. They wanted that one."
+    },
+    {
+     "file": "commentary/color/color_turnover_on_downs_01_t2.ogg",
+     "line": "color_turnover_on_downs_01",
+     "take": 2,
+     "text": "Huge stand by the defense. They wanted that one."
+    },
+    {
+     "file": "commentary/color/color_turnover_on_downs_02_t1.ogg",
+     "line": "color_turnover_on_downs_02",
+     "take": 1,
+     "text": "That's a statement from this defense."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_turnover_on_downs_01_t1.ogg",
+     "line": "pbp_turnover_on_downs_01",
+     "take": 1,
+     "text": "Turnover on downs!"
+    },
+    {
+     "file": "commentary/pbp/pbp_turnover_on_downs_01_t2.ogg",
+     "line": "pbp_turnover_on_downs_01",
+     "take": 2,
+     "text": "Turnover on downs!"
+    },
+    {
+     "file": "commentary/pbp/pbp_turnover_on_downs_02_t1.ogg",
+     "line": "pbp_turnover_on_downs_02",
+     "take": 1,
+     "text": "Stopped short. Turnover on downs."
+    },
+    {
+     "file": "commentary/pbp/pbp_turnover_on_downs_02_t2.ogg",
+     "line": "pbp_turnover_on_downs_02",
+     "take": 2,
+     "text": "Stopped short. Turnover on downs."
+    },
+    {
+     "file": "commentary/pbp/pbp_turnover_on_downs_03_t1.ogg",
+     "line": "pbp_turnover_on_downs_03",
+     "take": 1,
+     "text": "The defense holds! Turnover on downs!"
+    },
+    {
+     "file": "commentary/pbp/pbp_turnover_on_downs_03_t2.ogg",
+     "line": "pbp_turnover_on_downs_03",
+     "take": 2,
+     "text": "The defense holds! Turnover on downs!"
+    }
+   ]
+  },
+  "PA_DEFENSE": {
+   "pa": [
+    {
+     "file": "commentary/pa/pa_pa_defense_01_t1.ogg",
+     "line": "pa_pa_defense_01",
+     "take": 1,
+     "text": "Defense! Defense!"
+    },
+    {
+     "file": "commentary/pa/pa_pa_defense_01_t2.ogg",
+     "line": "pa_pa_defense_01",
+     "take": 2,
+     "text": "Defense! Defense!"
+    }
+   ]
+  },
+  "PA_WELCOME": {
+   "pa": [
+    {
+     "file": "commentary/pa/pa_pa_welcome_01_t1.ogg",
+     "line": "pa_pa_welcome_01",
+     "take": 1,
+     "text": "Ladies and gentlemen, welcome to tonight's game! Please rise and make some noise!"
+    },
+    {
+     "file": "commentary/pa/pa_pa_welcome_01_t2.ogg",
+     "line": "pa_pa_welcome_01",
+     "take": 2,
+     "text": "Ladies and gentlemen, welcome to tonight's game! Please rise and make some noise!"
+    }
+   ]
+  },
+  "TWO_MINUTE": {
+   "pa": [
+    {
+     "file": "commentary/pa/pa_two_minute_01_t1.ogg",
+     "line": "pa_two_minute_01",
+     "take": 1,
+     "text": "Two minutes remaining in the game."
+    },
+    {
+     "file": "commentary/pa/pa_two_minute_01_t2.ogg",
+     "line": "pa_two_minute_01",
+     "take": 2,
+     "text": "Two minutes remaining in the game."
+    }
+   ],
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_two_minute_01_t1.ogg",
+     "line": "pbp_two_minute_01",
+     "take": 1,
+     "text": "Under two minutes to go. Time to hurry."
+    },
+    {
+     "file": "commentary/pbp/pbp_two_minute_01_t2.ogg",
+     "line": "pbp_two_minute_01",
+     "take": 2,
+     "text": "Under two minutes to go. Time to hurry."
+    },
+    {
+     "file": "commentary/pbp/pbp_two_minute_02_t1.ogg",
+     "line": "pbp_two_minute_02",
+     "take": 1,
+     "text": "The clock is now a factor."
+    },
+    {
+     "file": "commentary/pbp/pbp_two_minute_02_t2.ogg",
+     "line": "pbp_two_minute_02",
+     "take": 2,
+     "text": "The clock is now a factor."
+    }
+   ]
+  },
+  "BIG_GAIN": {
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_big_gain_01_t1.ogg",
+     "line": "pbp_big_gain_01",
+     "take": 1,
+     "text": "He's got room to run! Still going!"
+    },
+    {
+     "file": "commentary/pbp/pbp_big_gain_01_t2.ogg",
+     "line": "pbp_big_gain_01",
+     "take": 2,
+     "text": "He's got room to run! Still going!"
+    },
+    {
+     "file": "commentary/pbp/pbp_big_gain_02_t1.ogg",
+     "line": "pbp_big_gain_02",
+     "take": 1,
+     "text": "Breaks free! Look at him go!"
+    },
+    {
+     "file": "commentary/pbp/pbp_big_gain_03_t1.ogg",
+     "line": "pbp_big_gain_03",
+     "take": 1,
+     "text": "He's into the secondary, chunk play here."
+    },
+    {
+     "file": "commentary/pbp/pbp_big_gain_04_t1.ogg",
+     "line": "pbp_big_gain_04",
+     "take": 1,
+     "text": "Nobody's going to catch him from behind!"
+    }
+   ]
+  },
+  "DOWN_2": {
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_down_2_01_t1.ogg",
+     "line": "pbp_down_2_01",
+     "take": 1,
+     "text": "Second down."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_2_01_t2.ogg",
+     "line": "pbp_down_2_01",
+     "take": 2,
+     "text": "Second down."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_2_02_t1.ogg",
+     "line": "pbp_down_2_02",
+     "take": 1,
+     "text": "Second and long here."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_2_02_t2.ogg",
+     "line": "pbp_down_2_02",
+     "take": 2,
+     "text": "Second and long here."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_2_03_t1.ogg",
+     "line": "pbp_down_2_03",
+     "take": 1,
+     "text": "Second and short."
+    },
+    {
+     "file": "commentary/pbp/pbp_down_2_03_t2.ogg",
+     "line": "pbp_down_2_03",
+     "take": 2,
+     "text": "Second and short."
+    }
+   ]
+  },
+  "FIRST AND GOAL": {
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_first_and_goal_01_t1.ogg",
+     "line": "pbp_first_and_goal_01",
+     "take": 1,
+     "text": "First and goal."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_and_goal_01_t2.ogg",
+     "line": "pbp_first_and_goal_01",
+     "take": 2,
+     "text": "First and goal."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_and_goal_02_t1.ogg",
+     "line": "pbp_first_and_goal_02",
+     "take": 1,
+     "text": "First and goal, and they're knocking on the door."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_and_goal_02_t2.ogg",
+     "line": "pbp_first_and_goal_02",
+     "take": 2,
+     "text": "First and goal, and they're knocking on the door."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_and_goal_03_t1.ogg",
+     "line": "pbp_first_and_goal_03",
+     "take": 1,
+     "text": "Inside the ten. First and goal."
+    },
+    {
+     "file": "commentary/pbp/pbp_first_and_goal_03_t2.ogg",
+     "line": "pbp_first_and_goal_03",
+     "take": 2,
+     "text": "Inside the ten. First and goal."
+    }
+   ]
+  },
+  "LOSS": {
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_loss_01_t1.ogg",
+     "line": "pbp_loss_01",
+     "take": 1,
+     "text": "Dropped for a loss."
+    },
+    {
+     "file": "commentary/pbp/pbp_loss_01_t2.ogg",
+     "line": "pbp_loss_01",
+     "take": 2,
+     "text": "Dropped for a loss."
+    },
+    {
+     "file": "commentary/pbp/pbp_loss_02_t1.ogg",
+     "line": "pbp_loss_02",
+     "take": 1,
+     "text": "Met in the backfield. Loss on the play."
+    },
+    {
+     "file": "commentary/pbp/pbp_loss_02_t2.ogg",
+     "line": "pbp_loss_02",
+     "take": 2,
+     "text": "Met in the backfield. Loss on the play."
+    },
+    {
+     "file": "commentary/pbp/pbp_loss_03_t1.ogg",
+     "line": "pbp_loss_03",
+     "take": 1,
+     "text": "Going backwards on that one."
+    },
+    {
+     "file": "commentary/pbp/pbp_loss_03_t2.ogg",
+     "line": "pbp_loss_03",
+     "take": 2,
+     "text": "Going backwards on that one."
+    }
+   ]
+  },
+  "RED_ZONE": {
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_red_zone_01_t1.ogg",
+     "line": "pbp_red_zone_01",
+     "take": 1,
+     "text": "Into the red zone."
+    },
+    {
+     "file": "commentary/pbp/pbp_red_zone_01_t2.ogg",
+     "line": "pbp_red_zone_01",
+     "take": 2,
+     "text": "Into the red zone."
+    },
+    {
+     "file": "commentary/pbp/pbp_red_zone_02_t1.ogg",
+     "line": "pbp_red_zone_02",
+     "take": 1,
+     "text": "They're in scoring territory now."
+    },
+    {
+     "file": "commentary/pbp/pbp_red_zone_02_t2.ogg",
+     "line": "pbp_red_zone_02",
+     "take": 2,
+     "text": "They're in scoring territory now."
+    }
+   ]
+  },
+  "SNAP": {
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_snap_01_t1.ogg",
+     "line": "pbp_snap_01",
+     "take": 1,
+     "text": "Here's the snap."
+    },
+    {
+     "file": "commentary/pbp/pbp_snap_01_t2.ogg",
+     "line": "pbp_snap_01",
+     "take": 2,
+     "text": "Here's the snap."
+    },
+    {
+     "file": "commentary/pbp/pbp_snap_02_t1.ogg",
+     "line": "pbp_snap_02",
+     "take": 1,
+     "text": "Ball is snapped."
+    },
+    {
+     "file": "commentary/pbp/pbp_snap_02_t2.ogg",
+     "line": "pbp_snap_02",
+     "take": 2,
+     "text": "Ball is snapped."
+    },
+    {
+     "file": "commentary/pbp/pbp_snap_03_t1.ogg",
+     "line": "pbp_snap_03",
+     "take": 1,
+     "text": "Quarterback takes the snap, drops back."
+    },
+    {
+     "file": "commentary/pbp/pbp_snap_03_t2.ogg",
+     "line": "pbp_snap_03",
+     "take": 2,
+     "text": "Quarterback takes the snap, drops back."
+    },
+    {
+     "file": "commentary/pbp/pbp_snap_04_t1.ogg",
+     "line": "pbp_snap_04",
+     "take": 1,
+     "text": "Shotgun snap, he's looking downfield."
+    },
+    {
+     "file": "commentary/pbp/pbp_snap_04_t2.ogg",
+     "line": "pbp_snap_04",
+     "take": 2,
+     "text": "Shotgun snap, he's looking downfield."
+    },
+    {
+     "file": "commentary/pbp/pbp_snap_05_t1.ogg",
+     "line": "pbp_snap_05",
+     "take": 1,
+     "text": "Snap, and the pocket is forming."
+    },
+    {
+     "file": "commentary/pbp/pbp_snap_05_t2.ogg",
+     "line": "pbp_snap_05",
+     "take": 2,
+     "text": "Snap, and the pocket is forming."
+    }
+   ]
+  },
+  "TACKLE": {
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_tackle_01_t1.ogg",
+     "line": "pbp_tackle_01",
+     "take": 1,
+     "text": "Brought down."
+    },
+    {
+     "file": "commentary/pbp/pbp_tackle_01_t2.ogg",
+     "line": "pbp_tackle_01",
+     "take": 2,
+     "text": "Brought down."
+    },
+    {
+     "file": "commentary/pbp/pbp_tackle_02_t1.ogg",
+     "line": "pbp_tackle_02",
+     "take": 1,
+     "text": "Tackled after a short gain."
+    },
+    {
+     "file": "commentary/pbp/pbp_tackle_02_t2.ogg",
+     "line": "pbp_tackle_02",
+     "take": 2,
+     "text": "Tackled after a short gain."
+    },
+    {
+     "file": "commentary/pbp/pbp_tackle_03_t1.ogg",
+     "line": "pbp_tackle_03",
+     "take": 1,
+     "text": "Wrapped up, and he goes down."
+    },
+    {
+     "file": "commentary/pbp/pbp_tackle_03_t2.ogg",
+     "line": "pbp_tackle_03",
+     "take": 2,
+     "text": "Wrapped up, and he goes down."
+    },
+    {
+     "file": "commentary/pbp/pbp_tackle_04_t1.ogg",
+     "line": "pbp_tackle_04",
+     "take": 1,
+     "text": "Pushed out of bounds."
+    },
+    {
+     "file": "commentary/pbp/pbp_tackle_04_t2.ogg",
+     "line": "pbp_tackle_04",
+     "take": 2,
+     "text": "Pushed out of bounds."
+    },
+    {
+     "file": "commentary/pbp/pbp_tackle_05_t1.ogg",
+     "line": "pbp_tackle_05",
+     "take": 1,
+     "text": "Stopped right there."
+    },
+    {
+     "file": "commentary/pbp/pbp_tackle_05_t2.ogg",
+     "line": "pbp_tackle_05",
+     "take": 2,
+     "text": "Stopped right there."
+    },
+    {
+     "file": "commentary/pbp/pbp_tackle_06_t1.ogg",
+     "line": "pbp_tackle_06",
+     "take": 1,
+     "text": "Good open-field tackle."
+    },
+    {
+     "file": "commentary/pbp/pbp_tackle_06_t2.ogg",
+     "line": "pbp_tackle_06",
+     "take": 2,
+     "text": "Good open-field tackle."
+    }
+   ]
+  },
+  "THROWN AWAY": {
+   "pbp": [
+    {
+     "file": "commentary/pbp/pbp_thrown_away_01_t1.ogg",
+     "line": "pbp_thrown_away_01",
+     "take": 1,
+     "text": "Throws it away."
+    },
+    {
+     "file": "commentary/pbp/pbp_thrown_away_01_t2.ogg",
+     "line": "pbp_thrown_away_01",
+     "take": 2,
+     "text": "Throws it away."
+    },
+    {
+     "file": "commentary/pbp/pbp_thrown_away_02_t1.ogg",
+     "line": "pbp_thrown_away_02",
+     "take": 1,
+     "text": "Nothing there, he throws it out of bounds."
+    },
+    {
+     "file": "commentary/pbp/pbp_thrown_away_02_t2.ogg",
+     "line": "pbp_thrown_away_02",
+     "take": 2,
+     "text": "Nothing there, he throws it out of bounds."
+    },
+    {
+     "file": "commentary/pbp/pbp_thrown_away_03_t1.ogg",
+     "line": "pbp_thrown_away_03",
+     "take": 1,
+     "text": "Smart play. He just gets rid of it."
+    },
+    {
+     "file": "commentary/pbp/pbp_thrown_away_03_t2.ogg",
+     "line": "pbp_thrown_away_03",
+     "take": 2,
+     "text": "Smart play. He just gets rid of it."
+    }
+   ]
+  }
+ },
+ "sfx": {
+  "hit_tackle": [
+   "sfx/hit_tackle_01.ogg",
+   "sfx/hit_tackle_02.ogg",
+   "sfx/hit_tackle_03.ogg",
+   "sfx/hit_tackle_04.ogg"
+  ],
+  "tackle_light": [
+   "sfx/tackle_light_01.ogg",
+   "sfx/tackle_light_02.ogg",
+   "sfx/tackle_light_03.ogg",
+   "sfx/tackle_light_04.ogg"
+  ],
+  "gang_tackle": [
+   "sfx/gang_tackle_01.ogg",
+   "sfx/gang_tackle_02.ogg",
+   "sfx/gang_tackle_03.ogg",
+   "sfx/gang_tackle_04.ogg"
+  ],
+  "juke_cut": [
+   "sfx/juke_cut_01.ogg",
+   "sfx/juke_cut_02.ogg",
+   "sfx/juke_cut_03.ogg",
+   "sfx/juke_cut_04.ogg",
+   "sfx/juke_cut_05.ogg",
+   "sfx/juke_cut_06.ogg",
+   "sfx/juke_cut_07.ogg"
+  ],
+  "catch": [
+   "sfx/catch_01.ogg",
+   "sfx/catch_02.ogg",
+   "sfx/catch_03.ogg",
+   "sfx/catch_04.ogg"
+  ],
+  "catch_soft": [
+   "sfx/catch_soft_01.ogg",
+   "sfx/catch_soft_02.ogg",
+   "sfx/catch_soft_03.ogg",
+   "sfx/catch_soft_04.ogg"
+  ],
+  "throw_whoosh": [
+   "sfx/throw_whoosh_01.ogg",
+   "sfx/throw_whoosh_02.ogg",
+   "sfx/throw_whoosh_03.ogg",
+   "sfx/throw_whoosh_04.ogg"
+  ],
+  "kick": [
+   "sfx/kick_01.ogg",
+   "sfx/kick_02.ogg",
+   "sfx/kick_03.ogg",
+   "sfx/kick_04.ogg"
+  ],
+  "whistle": [
+   "sfx/whistle_01.ogg",
+   "sfx/whistle_02.ogg",
+   "sfx/whistle_03.ogg",
+   "sfx/whistle_04.ogg"
+  ],
+  "footstep": [
+   "sfx/footstep_01.ogg",
+   "sfx/footstep_02.ogg",
+   "sfx/footstep_03.ogg",
+   "sfx/footstep_04.ogg",
+   "sfx/footstep_05.ogg",
+   "sfx/footstep_06.ogg",
+   "sfx/footstep_07.ogg",
+   "sfx/footstep_08.ogg",
+   "sfx/footstep_09.ogg",
+   "sfx/footstep_10.ogg",
+   "sfx/footstep_11.ogg",
+   "sfx/footstep_12.ogg",
+   "sfx/footstep_13.ogg",
+   "sfx/footstep_14.ogg",
+   "sfx/footstep_15.ogg",
+   "sfx/footstep_16.ogg",
+   "sfx/footstep_17.ogg",
+   "sfx/footstep_18.ogg"
+  ],
+  "footsteps_loop": [
+   "sfx/footsteps_loop_01.ogg",
+   "sfx/footsteps_loop_02.ogg",
+   "sfx/footsteps_loop_03.ogg",
+   "sfx/footsteps_loop_04.ogg"
+  ],
+  "snap_cadence": [
+   "sfx/snap_cadence_01.ogg",
+   "sfx/snap_cadence_02.ogg",
+   "sfx/snap_cadence_03.ogg",
+   "sfx/snap_cadence_04.ogg"
+  ]
+ },
+ "crowd": {
+  "crowd_bed": [
+   "crowd/crowd_bed_01.ogg",
+   "crowd/crowd_bed_02.ogg",
+   "crowd/crowd_bed_03.ogg",
+   "crowd/crowd_bed_04.ogg"
+  ],
+  "crowd_td_roar": [
+   "crowd/crowd_td_roar_01.ogg",
+   "crowd/crowd_td_roar_02.ogg",
+   "crowd/crowd_td_roar_03.ogg",
+   "crowd/crowd_td_roar_04.ogg"
+  ],
+  "crowd_ooh": [
+   "crowd/crowd_ooh_01.ogg",
+   "crowd/crowd_ooh_02.ogg",
+   "crowd/crowd_ooh_03.ogg",
+   "crowd/crowd_ooh_04.ogg"
+  ],
+  "crowd_groan": [
+   "crowd/crowd_groan_01.ogg",
+   "crowd/crowd_groan_02.ogg",
+   "crowd/crowd_groan_03.ogg",
+   "crowd/crowd_groan_04.ogg"
+  ],
+  "crowd_boo": [
+   "crowd/crowd_boo_01.ogg",
+   "crowd/crowd_boo_02.ogg",
+   "crowd/crowd_boo_03.ogg",
+   "crowd/crowd_boo_04.ogg"
+  ],
+  "crowd_int": [
+   "crowd/crowd_int_01.ogg",
+   "crowd/crowd_int_02.ogg",
+   "crowd/crowd_int_03.ogg",
+   "crowd/crowd_int_04.ogg"
+  ],
+  "crowd_defense": [
+   "crowd/crowd_defense_01.ogg",
+   "crowd/crowd_defense_02.ogg",
+   "crowd/crowd_defense_03.ogg",
+   "crowd/crowd_defense_04.ogg"
+  ],
+  "horn": [
+   "crowd/horn_01.ogg",
+   "crowd/horn_02.ogg",
+   "crowd/horn_03.ogg",
+   "crowd/horn_04.ogg"
+  ]
+ },
+ "ui": {
+  "ui_back": "ui/ui_back.ogg",
+  "ui_confirm": "ui/ui_confirm.ogg",
+  "ui_error": "ui/ui_error.ogg",
+  "ui_hike_ready": "ui/ui_hike_ready.ogg",
+  "ui_play_call": "ui/ui_play_call.ogg",
+  "ui_reward": "ui/ui_reward.ogg",
+  "ui_score_tick": "ui/ui_score_tick.ogg",
+  "ui_select": "ui/ui_select.ogg",
+  "ui_tap": "ui/ui_tap.ogg",
+  "ui_whoosh": "ui/ui_whoosh.ogg"
+ }
+}

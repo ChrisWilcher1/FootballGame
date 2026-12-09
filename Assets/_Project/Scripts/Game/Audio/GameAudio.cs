@@ -21,6 +21,8 @@ namespace FootballGame.Game
         public AudioBank Bank { get; private set; }
         public Commentary Booth { get; private set; }
         AudioSource _crowdFx;
+        readonly AudioSource[] _steps = new AudioSource[3];   // at most three footsteps at once
+        float _sfxDuck = 1f;
 
         void Awake()
         {
@@ -35,6 +37,7 @@ namespace FootballGame.Game
             _sfx = gameObject.AddComponent<AudioSource>();
             _crowdFx = gameObject.AddComponent<AudioSource>();
             _crowdFx.volume = 0.8f;
+            for (int i = 0; i < _steps.Length; i++) { _steps[i] = gameObject.AddComponent<AudioSource>(); _steps[i].playOnAwake = false; }
             _whistle = Whistle();
             _hit = Hit(0.22f, 0.7f);
             _bigHit = Hit(0.38f, 1f);
@@ -48,6 +51,10 @@ namespace FootballGame.Game
             float duck = Booth != null && Booth.Speaking ? 0.7f : 1f;   // the crowd dips under the booth
             _crowd.volume = Mathf.Clamp01(_base + _excite * 0.6f) * duck;
             _crowd.pitch = 1f + _excite * 0.08f;
+            // field sounds dip 3 dB while the booth talks
+            _sfxDuck = Mathf.MoveTowards(_sfxDuck, duck < 1f ? 0.71f : 1f, Time.deltaTime * 4f);
+            _sfx.volume = _sfxDuck;
+            foreach (var s in _steps) s.volume = _sfxDuck;
         }
 
         /// <summary>Crowd reaction 0..1 (a first down is small, a touchdown or a pick is 1).</summary>
@@ -55,11 +62,32 @@ namespace FootballGame.Game
         public void PlayWhistle() { if (!Key("whistle", 0.6f, 0.03f)) _sfx.PlayOneShot(_whistle, 0.55f); }
         public void PlayHit(float power, bool gang = false)
         {
-            if (gang && Key("gang_tackle", 1f, 0.06f)) return;
-            if (Key("hit_tackle", Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(power)), 0.08f)) return;
+            if (gang && Key("gang_tackle", 0.85f * Vary(), 0.06f)) return;
+            // ordinary tackles are the light set (with an occasional pad pop); big hits the heavy one
+            power = Mathf.Clamp01(power);
+            string k = power > 0.85f || (power > 0.5f && Rnd() > 0.3f) ? "hit_tackle" : "tackle_light";
+            if (Key(k, 0.8f * Mathf.Lerp(0.8f, 1f, power) * Vary(), 0.06f) || Key("hit_tackle", 0.7f * Vary(), 0.06f)) return;
             _sfx.PlayOneShot(power > 0.9f ? _bigHit : _hit, Mathf.Lerp(0.5f, 1f, Mathf.Clamp01(power)));
         }
-        public void PlayCatch() { if (!Key("catch", 0.75f, 0.06f)) _sfx.PlayOneShot(_catch, 0.7f); }
+        public void PlayCatch(bool hard = false)
+        {
+            string k = hard || Rnd() > 0.4f ? "catch" : "catch_soft";
+            if (!Key(k, 0.7f * Vary(), 0.06f) && !Key("catch", 0.7f, 0.06f)) _sfx.PlayOneShot(_catch, 0.6f);
+        }
+
+        /// <summary>One foot plant (from the run animation): the ball carrier a little louder than the chaser.</summary>
+        public void PlayFootstep(bool carrier)
+        {
+            var clip = Bank.Sfx("footstep");
+            if (clip == null) return;
+            AudioSource src = null;
+            foreach (var s in _steps) if (!s.isPlaying) { src = s; break; }
+            if (src == null) return;                     // three already sounding: skip this one
+            src.pitch = 1f + Rnd() * 0.06f;
+            src.PlayOneShot(clip, (carrier ? 0.45f : 0.3f) * Vary());
+        }
+
+        float Vary() => 0.925f + Rnd() * 0.075f;   // 0.85..1.0
         public void PlaySnap() { if (!Key("snap_cadence", 0.7f, 0.02f)) _sfx.PlayOneShot(_snap, 0.6f); }
         public void PlayCut() => Key("juke_cut", 0.8f, 0.08f);
         public void PlayHorn() => Key("horn", 0.6f, 0f);

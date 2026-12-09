@@ -178,6 +178,7 @@ namespace FootballGame.Game
             _director?.Tick(_m, Time.deltaTime);
             float a = (float)_clock.Alpha;
             foreach (var v in _views) v.Draw(a);
+            Footsteps();
             _ball.Draw(a);
             UpdateHud();
             UpdateControlsMode();
@@ -316,7 +317,7 @@ namespace FootballGame.Game
                         break;
                     case EvKind.Catch:
                         if (e.Text != "CAUGHT") _hud.Toast(e.Text);
-                        _audio.PlayCatch(); Haptics.Light();
+                        _audio.PlayCatch(e.Text != "CAUGHT"); Haptics.Light();
                         break;
                     case EvKind.Whistle: _audio.PlayWhistle(); break;
                     case EvKind.Snap: _audio.PlaySnap(); break;
@@ -494,6 +495,29 @@ namespace FootballGame.Game
         }
 
         bool _turboHinted;
+
+        /// <summary>Footsteps from the run animation: the ball carrier and the nearest man chasing him only.</summary>
+        void Footsteps()
+        {
+            var car = _m.Phase == Phase.Live ? _m.Ball.Holder : null;
+            Sim.Matches.Player chaser = null; double best = 1e9;
+            if (car != null)
+                foreach (var p in _m.All)
+                {
+                    if (p.Offense == car.Offense || p.B.Down) continue;
+                    double dx = p.B.X - car.B.X, dz = p.B.Z - car.B.Z, d = dx * dx + dz * dz;
+                    if (d < best) { best = d; chaser = p; }
+                }
+            if (best > 15 * 15) chaser = null;
+            for (int i = 0; i < _m.All.Count; i++)
+            {
+                int n = _views[i].TakeSteps();
+                if (n == 0) continue;
+                var p = _m.All[i];
+                if (p == car) _audio.PlayFootstep(true);
+                else if (p == chaser) _audio.PlayFootstep(false);
+            }
+        }
 
         void UpdateControlsMode()
         {

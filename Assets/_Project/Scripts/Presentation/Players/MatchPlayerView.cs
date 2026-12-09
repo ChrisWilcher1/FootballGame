@@ -51,6 +51,9 @@ namespace FootballGame.Presentation.Players
         /// <summary>Jump straight to the current pose (a new play, or a change of possession).</summary>
         public void Snap() { _prev = _curr; _prevYaw = _currYaw; _turn = 0; _accel = 0; }
 
+        /// <summary>Foot plants since the last call (for footstep sounds).</summary>
+        public int TakeSteps() { if (_anim == null) return 0; int n = _anim.Steps; _anim.Steps = 0; return n; }
+
         public void SetControlled(bool on) { if (Ring != null && Ring.activeSelf != on) Ring.SetActive(on); }
 
         public void Draw(float alpha)

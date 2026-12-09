@@ -49,6 +49,9 @@ namespace FootballGame.Presentation.Players
         bool _wasDown; float _fallT, _riseT = 9f, _fallPitchDir = 1f, _fallRollDir, _lieAngle, _jolt;
         public PlayerAnimator(PlayerRig r) { _r = r; }
 
+        /// <summary>Foot plants since the last read (each half cycle of the run is one step); read and cleared by the view.</summary>
+        public int Steps;
+
         static float Damp(float a, float b, float rate, float dt) => Mathf.Lerp(a, b, 1f - Mathf.Exp(-rate * dt));
         static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
         static float Seg(float t, float a, float b) => Ease((t - a) / (b - a));
@@ -120,7 +123,13 @@ namespace FootballGame.Presentation.Players
             // stride: about 1.6 steps a second at a walk up to 4.6 at full speed, a touch quicker for small men
             float stepLen = Mathf.Lerp(0.55f, 1.75f, gait) * (1f - vr * 0.06f);      // meters per step
             float freq = Mathf.Clamp(speed / stepLen, 1.4f, 4.8f) * Mathf.PI;          // half a cycle per step
-            if (moving) _phase += dt * freq;
+            if (moving)
+            {
+                float before = _phase;
+                _phase += dt * freq;
+                // a foot lands each time the cycle passes a half turn (only on a real stride, not a shuffle in place)
+                if (speed > 1.5f && pose != Pose.Down && pose != Pose.Dive && Mathf.Floor(_phase / Mathf.PI) != Mathf.Floor(before / Mathf.PI)) Steps++;
+            }
             float s = Mathf.Sin(_phase), c = Mathf.Cos(_phase);
             float amp = moving ? Mathf.Lerp(10f, 50f, gait) : 0f;
             bool back = fwd < -0.3f, shuffle = Mathf.Abs(side) > 0.7f;
