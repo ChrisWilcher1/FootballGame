@@ -91,7 +91,7 @@ namespace FootballGame.Sim.Matches
                 // take a deeper angle than the straight intercept: plan for him to be a step faster than he is now,
                 // and a defender already downfield never turns back toward the line (no over-pursuit, no cutback lane)
                 double cs = SimMath.Hypot(car.B.Vx, car.B.Vz);
-                double k = cs > 0.5 ? 1.07 : 1;
+                double k = cs > 0.5 ? 1.11 : 1;
                 var ip = ContactMath.InterceptPoint(car.B.X, car.B.Z, car.B.Vx * k, car.B.Vz * k, b.X, b.Z, sp, 2);
                 tx = ip.X; tz = ip.Z;
                 double ahead = car.Offense ? b.Z - car.B.Z : car.B.Z - b.Z;     // + = the defender is between him and the goal
@@ -99,7 +99,7 @@ namespace FootballGame.Sim.Matches
                 {
                     tz = car.Offense ? Math.Max(tz, car.B.Z + 1.2) : Math.Min(tz, car.B.Z - 1.2);
                     // squeeze toward his line rather than chase across the field
-                    tx = SimMath.Lerp(tx, car.B.X, 0.2);
+                    tx = SimMath.Lerp(tx, car.B.X, 0.28);
                 }
             }
             Move.MoveToward(b, tx, tz, sp, dt, 9);
