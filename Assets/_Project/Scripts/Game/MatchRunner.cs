@@ -49,6 +49,7 @@ namespace FootballGame.Game
         bool _menuShown, _attract, _paused;
         float _celeT, _hitStop;
         BroadcastDirector _director;
+        readonly ContactDirector _contacts = new ContactDirector();
         StadiumDressing _dressing;
         int _celeTeam, _seenH, _seenA;
         float _attractEnd;
@@ -180,6 +181,7 @@ namespace FootballGame.Game
             foreach (var v in _views) v.Draw(a);
             Footsteps();
             _ball.Draw(a);
+            _contacts.Tick(_m, _views, _ball.transform, Time.deltaTime);
             UpdateHud();
             UpdateControlsMode();
         }

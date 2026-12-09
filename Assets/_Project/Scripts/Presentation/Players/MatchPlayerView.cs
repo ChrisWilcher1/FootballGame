@@ -54,6 +54,15 @@ namespace FootballGame.Presentation.Players
         /// <summary>Foot plants since the last call (for footstep sounds).</summary>
         public int TakeSteps() { if (_anim == null) return 0; int n = _anim.Steps; _anim.Steps = 0; return n; }
 
+        /// <summary>World velocity from the last tick (m/s).</summary>
+        public Vector3 Velocity => _vel;
+        /// <summary>Set by the contact director: play the fall even though the sim still has him up (a tackler going down with the carrier).</summary>
+        public bool ForceDown;
+        /// <summary>Which way he falls, in his own frame (x right, y forward); used so two men in a tackle fall the same way.</summary>
+        public void OverrideFall(Vector2 localDir) { _anim?.OverrideFall(localDir); }
+        /// <summary>Copy the rig onto the skinned body again after the contact director moved pivots.</summary>
+        public void ApplySkin() { if (Rig != null && Rig.Skin != null) Rig.Skin.Apply(); }
+
         public void SetControlled(bool on) { if (Ring != null && Ring.activeSelf != on) Ring.SetActive(on); }
 
         public void Draw(float alpha)
@@ -70,7 +79,7 @@ namespace FootballGame.Presentation.Players
                 Carrying = _carrying, Passer = _passer, Stance = StanceKind, TurnRate = _turn, Accel = _accel,
                 Look = _hasLook ? inv * (_lookWorld - transform.position) : Vector3.zero, Variation = Variation
             };
-            _anim.Tick(Time.deltaTime, local, _pose, _poseT, _dir, ctx);
+            _anim.Tick(Time.deltaTime, local, ForceDown ? Pose.Down : _pose, _poseT, _dir, ctx);
         }
     }
 }

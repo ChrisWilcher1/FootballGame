@@ -50,6 +50,14 @@ namespace FootballGame.Presentation.Players
         bool _wasDown; float _fallT, _riseT = 9f, _fallPitchDir = 1f, _fallRollDir, _lieAngle, _jolt;
         public PlayerAnimator(PlayerRig r) { _r = r; }
 
+        /// <summary>Fall toward this direction in his own frame (x right, y forward) instead of the way his momentum took him.</summary>
+        public void OverrideFall(Vector2 localDir)
+        {
+            if (localDir.sqrMagnitude < 1e-4f) return;
+            localDir.Normalize();
+            _fallPitchDir = localDir.y; _fallRollDir = -localDir.x;
+        }
+
         /// <summary>Foot plants since the last read (each half cycle of the run is one step); read and cleared by the view.</summary>
         public int Steps;
 
