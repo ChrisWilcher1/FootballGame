@@ -56,7 +56,7 @@ namespace FootballGame.Game
                 if (j < 0) continue;
                 long key = Key(j, i);
                 _seen.Add(key);
-                if (!_engT.TryGetValue(key, out float et)) GameplayLog.Note("block_engaged", views[i].transform.position);
+                if (!_engT.TryGetValue(key, out float et)) GameplayLog.Note("block_engaged", views[i].transform);
                 et += dt; _engT[key] = et;
                 Block(views[j], views[i], et);
             }
@@ -87,7 +87,7 @@ namespace FootballGame.Game
             StiffArms(m, views);
             foreach (var c in m.All)
             {
-                if (c.IsAct(Act.StiffArm)) { if (_stiffNoted.Add(c)) GameplayLog.Note("stiff_arm", views[m.All.IndexOf(c)].transform.position); }
+                if (c.IsAct(Act.StiffArm)) { if (_stiffNoted.Add(c)) GameplayLog.Note("stiff_arm", views[m.All.IndexOf(c)].transform); }
                 else _stiffNoted.Remove(c);
             }
             foreach (var v in views) if (v != null) v.ApplySkin();
@@ -109,7 +109,7 @@ namespace FootballGame.Game
                 // the carrier just went down: find the man who wrapped him
                 if (p.B.Down && !_wasDown[i] && (p == holder || p.B.Carrying) && !Busy(i))
                 {
-                    int best = -1; float bd = 2.4f;
+                    int best = -1; float bd = 1.7f;   // only the man who actually wrapped him (a dive out of bounds pairs no one)
                     for (int j = 0; j < n; j++)
                     {
                         var d = m.All[j];
@@ -117,14 +117,14 @@ namespace FootballGame.Game
                         float dd = Vector3.Distance(views[i].transform.position, views[j].transform.position);
                         if (dd < bd) { bd = dd; best = j; }
                     }
-                    if (best >= 0) { _pairs.Add(new Pair { K = Kind.Tackle, A = best, B = i }); GameplayLog.Note("tackle_wrap", views[i].transform.position); }
+                    if (best >= 0) { _pairs.Add(new Pair { K = Kind.Tackle, A = best, B = i }); GameplayLog.Note("tackle_wrap", views[i].transform); }
                 }
                 // a tackler went down but the carrier is still up and just bounced off: a broken tackle
                 if (p.B.Down && !_wasDown[i] && holder != null && !holder.B.Down && holder.Offense != p.Offense && holder.Imm > 0.3 && !Busy(i))
                 {
                     int h = m.All.IndexOf(holder);
                     if (h >= 0 && Vector3.Distance(views[i].transform.position, views[h].transform.position) < 2.6f)
-                    { _pairs.Add(new Pair { K = Kind.Broken, A = i, B = h }); GameplayLog.Note("tackle_broken", views[h].transform.position); }
+                    { _pairs.Add(new Pair { K = Kind.Broken, A = i, B = h }); GameplayLog.Note("tackle_broken", views[h].transform); }
                 }
                 // a rusher just shed his blocker
                 var was = _wasEng[i];
@@ -138,7 +138,7 @@ namespace FootballGame.Game
                         if (Mathf.Abs(Vector3.Dot(rv, bt.right)) < 0.2f) side = Mathf.Sign(Vector3.Dot(views[i].transform.position - bt.position, bt.right) + 0.001f);
                         int mv = (_shedCount++ * 7 + i * 3 + bl) % 3;
                         _pairs.Add(new Pair { K = Kind.Shed, A = i, B = bl, Move = mv, Side = side });
-                        GameplayLog.Note(mv == 0 ? "shed_swim" : mv == 1 ? "shed_rip" : "shed_bull", views[i].transform.position);
+                        GameplayLog.Note(mv == 0 ? "shed_swim" : mv == 1 ? "shed_rip" : "shed_bull", views[i].transform);
                     }
                 }
             }
@@ -437,7 +437,7 @@ namespace FootballGame.Game
                 w = 1f - Mathf.Clamp01((d - 0.5f) / 1.3f);
                 if (w > 0f) Hands(r, ball.position, w);
                 bool contested = Contest(m, views, ri, ball, w);
-                if (w > 0.6f && !contested && _handsNoted != f) { _handsNoted = f; GameplayLog.Note("catch_hands", ball.position); }
+                if (w > 0.6f && !contested && _handsNoted != f) { _handsNoted = f; GameplayLog.Note("catch_hands", views[ri].transform); }
             }
             else if (m.Ball.Holder != null && m.Ball.Holder.IsAct(Act.Catch))
             {
@@ -468,7 +468,7 @@ namespace FootballGame.Game
                 if (dd < bd) { bd = dd; best = j; }
             }
             if (best < 0 || views[best].Rig == null) return false;
-            if (w > 0.6f && _contestNoted != m.Ball.Fl) { _contestNoted = m.Ball.Fl; GameplayLog.Note("catch_contested", ball.position); }
+            if (w > 0.6f && _contestNoted != m.Ball.Fl) { _contestNoted = m.Ball.Fl; GameplayLog.Note("catch_contested", views[ri].transform); }
             Rig(views[best], out var k);
             bool left = (k.ArmL.position - ball.position).sqrMagnitude < (k.ArmR.position - ball.position).sqrMagnitude;
             Vector3 toward = ball.position - k.Torso.position;

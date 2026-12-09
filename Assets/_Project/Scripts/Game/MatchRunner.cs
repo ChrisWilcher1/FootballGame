@@ -322,7 +322,8 @@ namespace FootballGame.Game
             {
                 int c = _m.All.IndexOf(_m.O(OffRole.LG));
                 int cc = _m.All.IndexOf(_m.O(OffRole.C));
-                if (c >= 0 && cc >= 0 && _views[c] != null) { GameplayLog.Aux = _views[cc].transform.position; GameplayLog.Note("presnap_stance", _views[c].transform.position); }
+                if (c >= 0 && cc >= 0 && _views[c] != null) GameplayLog.Note("presnap_stance", _views[c].transform, _views[cc].transform);
+
             }
             _lastPhase = _m.Phase;
         }

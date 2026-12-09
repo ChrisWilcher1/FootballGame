@@ -63,7 +63,7 @@ namespace FootballGame.Game
             _anchor = views[best].transform.position;
             _facing = views[best].transform.rotation;
             string ev = _kind == Kind.Floss ? "floss" : _kind == Kind.CWalk ? "cwalk" : "rally";
-            GameplayLog.Note("td_" + ev, _anchor);
+            GameplayLog.Note("td_" + ev, views[best].transform);
             if (booth != null) booth.PlayerLine(VoiceFor(views[best].Rig.Tone, sp.TeamIdx * 7 + sp.Slot), ev);
         }
 

@@ -162,12 +162,12 @@ namespace FootballGame.Presentation.Players
             if (kind == Kind.CWalk)
             {
                 float u = Mathf.Min(1f, t / 2.2f), e = Smooth(u);
-                float ang = (-12f + 42f * e) * D, dist = 1.35f + 3.75f * e;
+                float ang = (-12f + 42f * e) * D, dist = 1.35f + 2.4f * e;
                 pos = new Vector3(-Mathf.Sin(ang) * dist, 1.6f - 0.1f * e, Mathf.Cos(ang) * dist);
                 look = new Vector3(0, 1.55f - 0.6f * e, 0);
                 return;
             }
-            pos = new Vector3(-2.2f, 1.5f, 4.6f);
+            pos = new Vector3(-1.5f, 1.35f, 3.1f);
             look = new Vector3(0, 0.95f, 0);
         }
     }

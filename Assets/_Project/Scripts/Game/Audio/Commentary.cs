@@ -45,7 +45,9 @@ namespace FootballGame.Game
         public void PlayerLine(string voice, string ev)
         {
             if (_bank == null || !_bank.HasLine(voice, ev)) return;
-            _plVoice = voice; _plEvent = ev; _plAge = 0f; _plWaitCall = true;   // only once the touchdown call has been heard
+            _plVoice = voice; _plEvent = ev; _plAge = 0f;
+            // only once the touchdown call has been heard (it may already be playing: it was called this same frame)
+            _plWaitCall = !(_booth != null && _booth.isPlaying && _curPrio >= 5);
         }
 
         /// <summary>A new snap: the per-play line budget resets.</summary>

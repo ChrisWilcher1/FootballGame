@@ -31,7 +31,7 @@ namespace FootballGame.Tests
         const int PerKind = 2, Cell = 256;
         static readonly float[] Close = { 0.12f, 0.4f, 0.8f };
 
-        struct Shot { public string Kind; public int N; public Vector3 At, Aux; public float When; public int Idx; public bool Broadcast; }
+        struct Shot { public string Kind; public int N; public Vector3 At, Aux; public Transform Follow, Follow2; public float When; public int Idx; public bool Broadcast; }
 
         readonly List<Shot> _pending = new List<Shot>();
         readonly Dictionary<string, int> _taken = new Dictionary<string, int>();
@@ -96,8 +96,8 @@ namespace FootballGame.Tests
             _taken[key] = n + 1;
             bool td = key.StartsWith("td_");
             float[] times = key == "presnap_stance" ? new[] { 0.8f, 1.1f, 1.4f } : td ? new[] { 1.5f, 3.2f, 4.8f } : Close;
-            for (int i = 0; i < times.Length; i++) _pending.Add(new Shot { Kind = key, N = n, At = at, Aux = GameplayLog.Aux, When = _now + times[i], Idx = i });
-            _pending.Add(new Shot { Kind = key, N = n, At = at, Aux = GameplayLog.Aux, When = _now + (td ? 0.4f : times[1]), Idx = 3, Broadcast = true });
+            for (int i = 0; i < times.Length; i++) _pending.Add(new Shot { Kind = key, N = n, At = at, Aux = GameplayLog.Aux, Follow = GameplayLog.Follow, Follow2 = GameplayLog.Follow2, When = _now + times[i], Idx = i });
+            _pending.Add(new Shot { Kind = key, N = n, At = at, Aux = GameplayLog.Aux, Follow = GameplayLog.Follow, When = _now + times[1], Idx = 3, Broadcast = true });
         }
 
         void TakeDueShots()
@@ -107,7 +107,12 @@ namespace FootballGame.Tests
                 var s = _pending[i];
                 if (_now < s.When) continue;
                 _pending.RemoveAt(i);
-                var tex = s.Broadcast || s.Kind.StartsWith("td_") ? RenderMain() : s.Kind == "presnap_stance" ? RenderStance(s.At, s.Aux) : RenderClose(s.At, false);
+                Vector3 at = s.Follow != null ? s.Follow.position : s.At;
+                Texture2D tex;
+                if (s.Broadcast) tex = RenderMain();
+                else if (s.Kind == "presnap_stance") tex = RenderStance(at, s.Follow2 != null ? s.Follow2.position : s.Aux);
+                else if (s.Kind.StartsWith("td_")) tex = RenderFront(at, s.Follow != null ? s.Follow.forward : Vector3.forward, s.Kind == "td_rally");
+                else tex = RenderClose(at, false);
                 if (tex == null) continue;
                 File.WriteAllBytes($"Logs/gameplay/{s.Kind}_{s.N + 1}_{(s.Broadcast ? "broadcast" : "close" + (s.Idx + 1))}.png", tex.EncodeToPNG());
                 if (s.N == 0)
@@ -150,6 +155,18 @@ namespace FootballGame.Tests
             outward = outward.sqrMagnitude > 1e-4f ? outward.normalized : Vector3.right;
             _closeCam.transform.position = guard + outward * 3.4f + Vector3.up * 0.9f;
             _closeCam.transform.LookAt(guard + Vector3.up * 0.55f);
+            return Render(_closeCam);
+        }
+
+        // the scorer from in front and a little to the side (wider for the rally, to see the group)
+        static Texture2D RenderFront(Vector3 at, Vector3 fwd, bool wide)
+        {
+            RenderClose(at, false);
+            fwd.y = 0f; fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : Vector3.forward;
+            Vector3 right = Vector3.Cross(Vector3.up, fwd);
+            float k = wide ? 2.2f : 1f;
+            _closeCam.transform.position = at + fwd * (2.8f * k) + right * (1.0f * k) + Vector3.up * (1.3f + (wide ? 1.4f : 0f));
+            _closeCam.transform.LookAt(at + Vector3.up * 1.0f);
             return Render(_closeCam);
         }
 
