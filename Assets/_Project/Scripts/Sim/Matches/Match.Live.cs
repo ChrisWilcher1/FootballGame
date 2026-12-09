@@ -11,6 +11,17 @@ namespace FootballGame.Sim.Matches
         public const double TackleReach = 4.0, WrapReach = 1.8;
         /// <summary>How hard the pursuit assist bends a human defender's run toward the carrier (0 off, 1 full).</summary>
         public double AssistStrength = 0.4;
+        /// <summary>Wrap-up reach for the human's pressed TACKLE (Rookie 2.1, Pro 1.8, All-Pro 1.6).</summary>
+        public double HumanWrapReach = WrapReach;
+        /// <summary>How long an early juke/spin/stiff-arm press waits to fire once it becomes legal (seconds).</summary>
+        public double InputBuffer = 0.15;
+        /// <summary>On a throw, hand the human defender the man nearest the catch point.</summary>
+        public bool AutoSwitchOnThrow = true;
+        /// <summary>Farthest a placed touch pass can be moved off the auto spot (yards).</summary>
+        public const double MaxAim = 5.0;
+
+        double _bufT = -99; int _bufMove; double _bufDir;   // buffered carrier move: 1 juke, 2 spin
+        bool _hitStick;
 
         double _pressT = -99;   // when the human last pressed TACKLE / swat
         double _swatT = -99;
@@ -84,24 +95,34 @@ namespace FootballGame.Sim.Matches
                 if (_in.PassX) ThrowTo(O(OffRole.X));
                 else if (_in.PassZ) ThrowTo(O(OffRole.Z));
                 else if (_in.PassRB) ThrowTo(O(OffRole.RB));
+                else if (_in.ThrowAway) HumanThrowAway();
             }
             if (Ctrl == Ball.Holder)
             {
-                if (_in.Action) DoCarrierMove(Ctrl, true, _in.MoveX);
-                else if (_in.Spin) DoCarrierMove(Ctrl, false, 0);
+                double side = _in.JukeDir != 0 ? _in.JukeDir : _in.MoveX;
+                if (_in.Action) { _bufMove = 1; _bufDir = side; _bufT = PlayT; }
+                else if (_in.Spin || _in.StiffArm) { _bufMove = 2; _bufDir = 0; _bufT = PlayT; }
+                // a press that lands a beat early (mid-catch, still on cooldown) fires as soon as it is legal
+                if (_bufMove != 0 && PlayT >= _bufT && PlayT - _bufT <= InputBuffer + 1e-9)
+                {
+                    if (DoCarrierMove(Ctrl, _bufMove == 1, _bufDir)) _bufMove = 0;
+                }
+                else _bufMove = 0;
                 return;
             }
+            _bufMove = 0;
             if (_in.Switch) SwitchPlayer();
             if (_in.Action)
             {
                 _pressT = PlayT;
+                _hitStick = _in.HitStick;
                 if (Ball.Fl != null) _swatT = PlayT;
             }
             // a pressed tackle stays queued for a second: wrap up close, dive from farther out
             if (_pressT > -1 && PlayT - _pressT <= 1.0 && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense && !Ctrl.B.Down && Ctrl.Eng == null && !Ctrl.Lunge)
             {
                 double k = Dist(Ctrl, Ball.Holder);
-                if (k < TackleReach) { if (k < WrapReach) StartLunge(Ctrl, Ball.Holder, false); else StartLunge(Ctrl, Ball.Holder, true); }
+                if (k < TackleReach) { if (k < HumanWrapReach) StartLunge(Ctrl, Ball.Holder, false); else StartLunge(Ctrl, Ball.Holder, true); }
             }
         }
 
@@ -165,10 +186,10 @@ namespace FootballGame.Sim.Matches
             Move.Drive(b, vx, vz, dt, 9);
         }
 
-        /// <summary>Juke (or spin) for a ball carrier. dirHint: stick x, picks the juke side.</summary>
-        void DoCarrierMove(Player c, bool juke, double dirHint)
+        /// <summary>Juke (or spin) for a ball carrier. dirHint: stick x (or swipe side), picks the juke side. False when not allowed yet.</summary>
+        bool DoCarrierMove(Player c, bool juke, double dirHint)
         {
-            if (c.MoveCd > 0 || c.B.Down || (c == QB && !Scramble && !Handed && Play.Type == PlayType.Pass && !Thrown)) return;
+            if (c.MoveCd > 0 || c.B.Down || (c == QB && !Scramble && !Handed && Play.Type == PlayType.Pass && !Thrown)) return false;
             if (juke)
             {
                 int dir = dirHint > 0.2 ? 1 : dirHint < -0.2 ? -1 : (Rng.Next() < 0.5 ? -1 : 1);
@@ -180,6 +201,7 @@ namespace FootballGame.Sim.Matches
                 c.SetAct(Act.Spin, 0.45);
                 c.MoveCd = 1.0;
             }
+            return true;
         }
 
         /// <summary>

@@ -33,6 +33,8 @@ namespace FootballGame.Sim.Matches
         public AttributeModel.ThrowType Type;
         public double LeadX, LeadZ;
         public bool HasLead;
+        public bool HasAim;             // a placed touch pass: AimX/AimZ in yards from the auto spot
+        public double AimX, AimZ;
         public double Delay;
     }
 }

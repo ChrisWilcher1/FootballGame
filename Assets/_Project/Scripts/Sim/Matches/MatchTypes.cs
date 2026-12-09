@@ -13,6 +13,13 @@ namespace FootballGame.Sim.Matches
         public bool Spin;                   // carrier: SPIN
         public bool Switch;                 // defense: switch player
         public bool Snap;                   // offense: snap the ball
+        // touch controls v1 (all default to the old behavior when left unset)
+        public bool PassLob;                // the receiver button was held: lofted touch pass
+        public double AimX, AimZ;           // touch-pass target offset in yards, same frame as Move (0,0 = auto spot)
+        public bool ThrowAway;              // QB: throw it out of bounds
+        public double JukeDir;              // -1 left, +1 right, 0 = take the side from MoveX
+        public bool StiffArm;               // carrier: stiff arm (plays as a spin until the sim has its own move)
+        public bool HitStick;               // defender: TACKLE was held: bigger hit, bigger risk
     }
 
     public enum EvKind { Toast, Big, Whistle, Score, Turnover, FirstDown, Hit, Catch, Throw, Snap, Info }

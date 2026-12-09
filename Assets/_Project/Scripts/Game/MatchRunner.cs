@@ -59,6 +59,7 @@ namespace FootballGame.Game
             var home = RosterFactory.Make("Home", "Home", "HOME", 0x1E4FA0, 0xF2F2F2, 80, seed ^ 0x51u);
             var away = RosterFactory.Make("Away", "Away", "AWAY", 0xB3262C, 0xF2F2F2, 77, seed ^ 0xA7u);
             _m = new Match(home, away, seed, Difficulty, CpuOnly ? -1 : 0);
+            Controls.ControlSettings.ApplyTo(_m);
             _clock = new SimClock();
 
             Color hc = ToColor(home.Primary), ac = ToColor(away.Primary);
@@ -118,8 +119,9 @@ namespace FootballGame.Game
             // menus first: play calling pauses nothing in the sim (the play clock is not running)
             UpdateMenus();
 
-            var presses = _ctl.Consume();
             int n = _clock.Accumulate(Time.deltaTime);
+            // presses wait for a frame that runs a tick (at 120 fps half the frames run none)
+            var presses = n > 0 ? _ctl.Consume() : default;
             for (int i = 0; i < n; i++)
             {
                 var input = BuildInput(i == 0 ? presses : default);
@@ -142,7 +144,9 @@ namespace FootballGame.Game
             {
                 MoveX = s.x, MoveZ = s.y, Turbo = _ctl.Turbo,
                 PassX = p.Pass1, PassZ = p.Pass2, PassRB = p.Pass3,
-                Action = p.Action, Spin = p.Spin, Switch = p.Switch, Snap = p.Snap
+                Action = p.Action, Spin = p.Spin, Switch = p.Switch, Snap = p.Snap,
+                PassLob = p.PassLob, AimX = p.AimX, AimZ = p.AimZ, ThrowAway = p.ThrowAway,
+                JukeDir = p.JukeDir, StiffArm = p.StiffArm, HitStick = p.HitStick
             };
         }
 
@@ -279,6 +283,16 @@ namespace FootballGame.Game
                 int vi = _m.All.IndexOf(recv[i]);
                 _hud.Marker(i, _camera, _views[vi].transform.position + Vector3.up * 2.4f, qbMode);
             }
+            // touch-pass landing spot while a receiver button is held and dragged
+            int ai = _ctl.AimReceiver;
+            if (ai >= 0 && qbMode && _camera != null)
+            {
+                var r = recv[ai];
+                double lead = SimMath.Hypot(r.B.X - _m.QB.B.X, r.B.Z - _m.QB.B.Z) / 17.0 + 0.1;   // rough flight time
+                var spot = World(r.B.X + r.B.Vx * lead + _ctl.AimYards.x, r.B.Z + r.B.Vz * lead + _ctl.AimYards.y, 0.05);
+                _ctl.ShowAimAt(_camera.WorldToScreenPoint(spot), true);
+            }
+            else _ctl.ShowAimAt(Vector3.zero, false);
             string hint = "";
             if (_m.Phase == Phase.PreSnap) hint = _m.HumanOnOffense ? "TAP SNAP · THEN TAP A RECEIVER TO THROW" : "SWITCH TO PICK YOUR DEFENDER";
             else if (_m.Phase == Phase.Live && _m.HumanOnDefense && _m.Ball.Holder != null && _m.Ball.Holder.Offense) hint = "GET CLOSE · TAP TACKLE";
@@ -349,6 +363,7 @@ namespace FootballGame.Game
                 }
             }
             if (mode != _ctl.Mode) _ctl.SetMode(mode);
+            _ctl.SetBallInAir(_m.Phase == Phase.Live && _m.Ball.Fl != null);
         }
 
         // ------------------------------------------------------------ props
