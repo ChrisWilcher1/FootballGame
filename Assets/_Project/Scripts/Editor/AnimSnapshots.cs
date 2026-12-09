@@ -90,6 +90,7 @@ namespace FootballGame.EditorTools
                     // camera side-on (from the player's right), framing the whole body
                     cam.transform.position = new Vector3(6.2f, 1.1f, 0.4f);
                     cam.transform.LookAt(new Vector3(0, 0.85f, 0.4f));
+                    BakeSkin(go);
                     cam.Render();
                     RenderTexture.active = rt;
                     read.ReadPixels(new Rect(0, 0, Cell, Cell), 0, 0); read.Apply();
@@ -103,6 +104,25 @@ namespace FootballGame.EditorTools
             var names = new List<string>(); foreach (var c in clips) names.Add(c.Name);
             File.WriteAllText("Logs/anim_sheet.txt", "rows top to bottom: " + string.Join(", ", names) + "\ncolumns: time across each move\n");
             Debug.Log("[AnimSnapshots] wrote Logs/anim_sheet.png");
+        }
+
+        // Skinned meshes only re-skin in the player loop, which a batchmode render loop never runs: the rigged body
+        // would show its first pose moved around by the root bone. Bake the current pose to a plain mesh instead.
+        static GameObject _baked; static Mesh _bakedMesh;
+        static void BakeSkin(GameObject go)
+        {
+            var smr = go.GetComponentInChildren<SkinnedMeshRenderer>();
+            if (smr == null) return;
+            if (_baked == null)
+            {
+                _bakedMesh = new Mesh();
+                _baked = new GameObject("BakedBody");
+                _baked.AddComponent<MeshFilter>().sharedMesh = _bakedMesh;
+                _baked.AddComponent<MeshRenderer>().sharedMaterial = smr.sharedMaterial;
+            }
+            smr.forceRenderingOff = true;
+            smr.BakeMesh(_bakedMesh, true);
+            _baked.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
         }
 
         static AnimCtx Ctx(in Clip c, float t) => new AnimCtx { Carrying = c.Carry || c.Passer, Passer = c.Passer, Stance = c.Stance, Variation = 0.4f };
