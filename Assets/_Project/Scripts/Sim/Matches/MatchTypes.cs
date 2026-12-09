@@ -18,7 +18,7 @@ namespace FootballGame.Sim.Matches
         public double AimX, AimZ;           // touch-pass target offset in yards, same frame as Move (0,0 = auto spot)
         public bool ThrowAway;              // QB: throw it out of bounds
         public double JukeDir;              // -1 left, +1 right, 0 = take the side from MoveX
-        public bool StiffArm;               // carrier: stiff arm (plays as a spin until the sim has its own move)
+        public bool StiffArm;               // carrier: stiff arm (arm out at the nearest tackler)
         public bool HitStick;               // defender: TACKLE was held: bigger hit, bigger risk
     }
 

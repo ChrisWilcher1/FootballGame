@@ -59,7 +59,7 @@ namespace FootballGame.Sim.Matches
             double rel = Math.Atan2(db.X - cb.X, db.Z - cb.Z) - cb.Face;
             bool front = Math.Cos(rel) > 0.25;
             double tak = Eff(d, Rating.TAK), btk = Eff(car, Rating.BTK);
-            var mv = car.IsAct(Act.Juke) ? CarrierMove.Juke : car.IsAct(Act.Spin) ? CarrierMove.Spin : CarrierMove.None;
+            var mv = car.IsAct(Act.Juke) ? CarrierMove.Juke : car.IsAct(Act.Spin) ? CarrierMove.Spin : car.IsAct(Act.StiffArm) ? CarrierMove.Stiff : CarrierMove.None;
             int helpers = 0;
             var team = d.Offense ? Off : Def;
             foreach (var o in team) if (o != d && !o.B.Down && o.Eng == null && Dist(o, car) < 1.7) helpers++;

@@ -84,6 +84,7 @@ namespace FootballGame.Game
             }
 
             Catch(m, views, ball);
+            StiffArms(m, views);
             foreach (var v in views) if (v != null) v.ApplySkin();
 
             for (int i = 0; i < n; i++) { _wasDown[i] = m.All[i].B.Down; _wasEng[i] = m.All[i].Eng; }
@@ -472,6 +473,47 @@ namespace FootballGame.Game
             Vector3 tgt = Vector3.Lerp(p.Anchor, through, Seg(t, 0f, 0.25f));
             ContactIK.Arm(k, left, tgt, k.Torso.rotation * new Vector3(left ? -1f : 1f, -0.3f, -0.5f), 1f - Seg(t, 0.25f, 0.45f));
             return false;
+        }
+
+        /// <summary>Stiff arm: the carrier's arm on the tackler's side shoots out, locks and lands on the tackler's
+        /// helmet / shoulder pad if he is in reach, snapping his head back; otherwise it punches out into space.</summary>
+        static void StiffArms(Match m, MatchPlayerView[] views)
+        {
+            for (int i = 0; i < m.All.Count; i++)
+            {
+                var c = m.All[i];
+                if (!c.IsAct(Act.StiffArm) || c.B.Down || views[i] == null || views[i].Rig == null) continue;
+                float u = 1f - (float)(c.ActT / c.ActDur);
+                float w = Seg(u, 0f, 0.15f) * (1f - Seg(u, 0.75f, 1f));
+                Rig(views[i], out var r);
+                bool right = c.ActDir >= 0;
+                int best = -1; float bd = 1.6f;
+                for (int j = 0; j < m.All.Count; j++)
+                {
+                    var d = m.All[j];
+                    if (d.Offense == c.Offense || d.B.Down || views[j] == null) continue;
+                    float dd = Vector3.Distance(views[i].transform.position, views[j].transform.position);
+                    if (dd < bd) { bd = dd; best = j; }
+                }
+                Transform sh = right ? r.ArmR : r.ArmL;
+                Vector3 side = r.Torso.right * (right ? 1f : -1f);
+                Vector3 tgt = sh.position + (side * 0.55f + r.Torso.forward * 0.25f).normalized * 0.56f + Vector3.down * 0.05f;
+                if (best >= 0)
+                {
+                    var dr = views[best].Rig;
+                    Vector3 pad = Vector3.Lerp(dr.Head.position, right ? dr.ArmL.position : dr.ArmR.position, 0.5f);
+                    if ((pad - sh.position).magnitude < 0.62f)
+                    {
+                        tgt = pad;
+                        float jolt = Mathf.Sin(Mathf.PI * Mathf.Clamp01(u / 0.6f)) * w;
+                        dr.Head.localRotation = dr.Head.localRotation * Quaternion.Euler(-28f * jolt, 0f, 0f);
+                        dr.Torso.localRotation = dr.Torso.localRotation * Quaternion.Euler(-12f * jolt, 0f, 0f);
+                    }
+                }
+                // lean into it: the shoulder drops toward the arm, the off shoulder comes forward
+                r.Torso.localRotation = r.Torso.localRotation * Quaternion.Euler(6f * w, (right ? 14f : -14f) * w, (right ? -10f : 10f) * w);
+                ContactIK.Arm(r, !right, tgt, r.Torso.rotation * new Vector3(right ? 1f : -1f, -0.4f, -0.6f), w);
+            }
         }
 
         // ---- entry points for the editor's contact sheet (Editor/ContactSnapshots), which poses two bodies without a match

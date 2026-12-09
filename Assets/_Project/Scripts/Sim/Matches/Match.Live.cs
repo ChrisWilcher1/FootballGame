@@ -23,7 +23,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>Farthest a placed touch pass can be moved off the auto spot (yards).</summary>
         public const double MaxAim = 5.0;
 
-        double _bufT = -99; int _bufMove; double _bufDir;   // buffered carrier move: 1 juke, 2 spin
+        double _bufT = -99; int _bufMove; double _bufDir;   // buffered carrier move: 1 juke, 2 spin, 3 stiff arm
         bool _hitStick;
 
         double _pressT = -99;   // when the human last pressed TACKLE / swat
@@ -124,11 +124,12 @@ namespace FootballGame.Sim.Matches
             {
                 double side = _in.JukeDir != 0 ? _in.JukeDir : _in.MoveX;
                 if (_in.Action) { _bufMove = 1; _bufDir = side; _bufT = PlayT; }
-                else if (_in.Spin || _in.StiffArm) { _bufMove = 2; _bufDir = 0; _bufT = PlayT; }
+                else if (_in.StiffArm) { _bufMove = 3; _bufDir = 0; _bufT = PlayT; }
+                else if (_in.Spin) { _bufMove = 2; _bufDir = 0; _bufT = PlayT; }
                 // a press that lands a beat early (mid-catch, still on cooldown) fires as soon as it is legal
                 if (_bufMove != 0 && PlayT >= _bufT && PlayT - _bufT <= InputBuffer + 1e-9)
                 {
-                    if (DoCarrierMove(Ctrl, _bufMove == 1, _bufDir)) _bufMove = 0;
+                    if (_bufMove == 3 ? DoStiffArm(Ctrl) : DoCarrierMove(Ctrl, _bufMove == 1, _bufDir)) _bufMove = 0;
                 }
                 else _bufMove = 0;
                 return;
@@ -184,6 +185,7 @@ namespace FootballGame.Sim.Matches
             bool inPocket = e == QB && holding && !Scramble && Play.Type == PlayType.Pass && !Thrown;
             double top = b.Caps.Top;
             if (e.IsAct(Act.Spin)) top *= 0.82;
+            if (e.IsAct(Act.StiffArm)) top *= 0.93;
             if (e.IsAct(Act.Stumble)) top *= 0.8;
             if (e.Eng != null) top *= 0.3;
             if (m < 0.15)
@@ -229,6 +231,33 @@ namespace FootballGame.Sim.Matches
                 vx += Math.Cos(b.Face) * f; vz -= Math.Sin(b.Face) * f;
             }
             Move.Drive(b, vx, vz, dt, 9);
+        }
+
+        /// <summary>
+        /// Stiff arm: the carrier shoots the arm on the side of the nearest tackler (ActDir +1 right, -1 left, in his
+        /// own frame) and keeps most of his speed. In a tackle try it counts as CarrierMove.Stiff (strong against an
+        /// arm tackle from the side, weak against a dive or a big man squared up).
+        /// </summary>
+        bool DoStiffArm(Player c)
+        {
+            if (c.MoveCd > 0 || c.B.Down || (c == QB && !Scramble && !Handed && Play.Type == PlayType.Pass && !Thrown)) return false;
+            Player near = null; double nd = 1e9;
+            foreach (var d in c.Offense ? Def : Off)
+            {
+                if (d.B.Down) continue;
+                double dd = Dist(d, c);
+                if (dd < nd) { nd = dd; near = d; }
+            }
+            int dir = 1;
+            if (near != null)
+            {
+                double rx = near.B.X - c.B.X, rz = near.B.Z - c.B.Z;
+                // his right in field terms: (cos face, -sin face), the same frame the juke uses
+                dir = rx * Math.Cos(c.B.Face) - rz * Math.Sin(c.B.Face) >= 0 ? 1 : -1;
+            }
+            c.SetAct(Act.StiffArm, 0.55, dir);
+            c.MoveCd = 0.9;
+            return true;
         }
 
         /// <summary>Juke (or spin) for a ball carrier. dirHint: stick x (or swipe side), picks the juke side. False when not allowed yet.</summary>
