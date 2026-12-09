@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using FootballGame.Game.Art;
 using FootballGame.Presentation.Players;
 using UnityEngine;
 
@@ -7,7 +9,23 @@ namespace FootballGame.Game
     public sealed class Uniform
     {
         public Material Jersey, Pants, Helmet, Mask, Skin, Socks, Shoes;
-        public Color NumberColor;
+        public Color NumberColor, JerseyColor;
+        public Material Template;
+        readonly Dictionary<int, Material> _numbers = new Dictionary<int, Material>();
+
+        /// <summary>Jersey material with the number printed on it (cached per number).</summary>
+        public Material NumberMaterial(int n)
+        {
+            if (_numbers.TryGetValue(n, out var m)) return m;
+            m = new Material(Template);
+            var tex = BlockDigits.NumberTexture(n.ToString(), NumberColor, JerseyColor);
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.25f);
+            _numbers[n] = m;
+            return m;
+        }
 
         /// <summary>Builds a uniform's materials by copying a URP Lit template (keeps the shader in builds).</summary>
         public static Uniform Make(Material template, Color jersey, Color pants, Color helmet, Color mask, Color number, Color skin)
@@ -24,7 +42,7 @@ namespace FootballGame.Game
             {
                 Jersey = M(jersey, 0.25f), Pants = M(pants, 0.3f), Helmet = M(helmet, 0.85f), Mask = M(mask, 0.6f),
                 Skin = M(skin, 0.35f), Socks = M(jersey * 0.85f, 0.2f), Shoes = M(new Color(0.06f, 0.06f, 0.07f), 0.5f),
-                NumberColor = number
+                NumberColor = number, JerseyColor = jersey, Template = template
             };
         }
     }
@@ -61,8 +79,10 @@ namespace FootballGame.Game
             Part(PrimitiveType.Cube, "Pads", rig.Torso, new Vector3(0, 0.46f, 0), new Vector3(0.64f * w, 0.17f, 0.38f * w), u.Jersey);
             Part(PrimitiveType.Sphere, "PadL", rig.Torso, new Vector3(-0.28f * w, 0.46f, 0), new Vector3(0.2f, 0.2f, 0.36f * w), u.Jersey);
             Part(PrimitiveType.Sphere, "PadR", rig.Torso, new Vector3(0.28f * w, 0.46f, 0), new Vector3(0.2f, 0.2f, 0.36f * w), u.Jersey);
-            Number(rig.Torso, number, new Vector3(0, 0.28f, -0.165f * w), 180f, u.NumberColor);
-            Number(rig.Torso, number, new Vector3(0, 0.28f, 0.165f * w), 0f, u.NumberColor);
+            Number(rig.Torso, u.NumberMaterial(number), new Vector3(0, 0.27f, -0.158f * w), 0f, 0.27f * w);
+            Number(rig.Torso, u.NumberMaterial(number), new Vector3(0, 0.27f, 0.158f * w), 180f, 0.24f * w);
+            Number(rig.Torso, u.NumberMaterial(number), new Vector3(-0.39f * w, 0.47f, 0), 90f, 0.12f);
+            Number(rig.Torso, u.NumberMaterial(number), new Vector3(0.39f * w, 0.47f, 0), -90f, 0.12f);
             // head and helmet
             rig.Head = Pivot("Head", rig.Torso, new Vector3(0, 0.56f, 0));
             Part(PrimitiveType.Cylinder, "Neck", rig.Head, new Vector3(0, 0.02f, 0), new Vector3(0.12f, 0.05f, 0.12f), u.Skin);
@@ -106,22 +126,19 @@ namespace FootballGame.Game
             r.receiveShadows = false;
         }
 
-        static void Number(Transform parent, int n, Vector3 pos, float yaw, Color c)
+        static void Number(Transform parent, Material m, Vector3 pos, float yaw, float size)
         {
-            var g = new GameObject("Number");
+            var g = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            g.name = "Number";
+            Object.Destroy(g.GetComponent<Collider>());
             g.transform.SetParent(parent, false);
             g.transform.localPosition = pos;
-            g.transform.localRotation = Quaternion.Euler(0, yaw + 180f, 0);
-            var tm = g.AddComponent<TextMesh>();
-            tm.text = n.ToString();
-            tm.font = UiKit.Font;
-            tm.fontSize = 64;
-            tm.characterSize = 0.0042f;
-            tm.anchor = TextAnchor.MiddleCenter;
-            tm.alignment = TextAlignment.Center;
-            tm.fontStyle = FontStyle.Bold;
-            tm.color = c;
-            g.GetComponent<MeshRenderer>().sharedMaterial = UiKit.Font.material;
+            g.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+            g.transform.localScale = new Vector3(size, size, 1);
+            var r = g.GetComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
         }
     }
 }

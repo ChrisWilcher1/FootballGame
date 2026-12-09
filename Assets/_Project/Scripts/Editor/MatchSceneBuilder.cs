@@ -18,7 +18,7 @@ namespace FootballGame.EditorTools
         public static void Build()
         {
             var M = (System.Func<string, Color, float, bool, Material>)((n, c, s, u) => ProjectBootstrap.Mat(n, c, s, u));
-            var turf = M("Turf", new Color(0.16f, 0.42f, 0.18f), 0.15f, false);
+            var turf = M("FieldPaint", Color.white, 0.08f, false);
             var line = M("Line", new Color(0.95f, 0.95f, 0.95f), 0.2f, false);
             var endZone = M("EndZone", new Color(0.10f, 0.22f, 0.45f), 0.15f, false);
             var home = M("TeamHome", new Color(0.12f, 0.31f, 0.63f), 0.45f, false);
@@ -29,6 +29,8 @@ namespace FootballGame.EditorTools
             var ring = M("YouRing", new Color(1f, 0.9f, 0.2f), 0f, true);
             var stands = M("Stands", new Color(0.22f, 0.24f, 0.28f), 0.1f, false);
             var wall = M("Wall", new Color(0.06f, 0.08f, 0.12f), 0.2f, false);
+            var glow = M("Glow", new Color(1f, 0.98f, 0.9f), 0f, true);
+            var post = M("GoalPost", new Color(1f, 0.82f, 0.1f), 0.5f, false);
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -59,7 +61,7 @@ namespace FootballGame.EditorTools
             runner.FieldMaterial = turf; runner.LineMaterial = line; runner.EndZoneMaterial = endZone;
             runner.HomeMaterial = home; runner.AwayMaterial = away; runner.BallMaterial = ball;
             runner.LosMaterial = los; runner.FirstDownMaterial = fd; runner.RingMaterial = ring;
-            runner.StandsMaterial = stands; runner.WallMaterial = wall;
+            runner.StandsMaterial = stands; runner.WallMaterial = wall; runner.GlowMaterial = glow; runner.PostMaterial = post;
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();

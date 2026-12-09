@@ -22,7 +22,7 @@ namespace FootballGame.Game
         [Header("Materials (assigned by FootballGame > Setup Project)")]
         public Material FieldMaterial, LineMaterial, EndZoneMaterial;
         public Material HomeMaterial, AwayMaterial, BallMaterial, LosMaterial, FirstDownMaterial, RingMaterial;
-        public Material StandsMaterial, WallMaterial;
+        public Material StandsMaterial, WallMaterial, GlowMaterial, PostMaterial;
 
         [Header("Game")]
         public uint Seed = 0;
@@ -60,8 +60,9 @@ namespace FootballGame.Game
             _m = new Match(home, away, seed, Difficulty, CpuOnly ? -1 : 0);
             _clock = new SimClock();
 
-            FieldBuilder.Build(transform, FieldMaterial, LineMaterial, EndZoneMaterial);
-            StadiumBuilder.Build(transform, StandsMaterial, WallMaterial, LineMaterial);
+            Color hc = ToColor(home.Primary), ac = ToColor(away.Primary);
+            Art.FieldPainter.Build(transform, FieldMaterial, PostMaterial != null ? PostMaterial : LineMaterial, hc * 0.8f, ac * 0.8f, hc);
+            StadiumBuilder.Build(transform, StandsMaterial, WallMaterial, GlowMaterial != null ? GlowMaterial : LineMaterial, hc, ac);
             _los = Line("LineOfScrimmage", LosMaterial);
             _fd = Line("FirstDownLine", FirstDownMaterial);
 
