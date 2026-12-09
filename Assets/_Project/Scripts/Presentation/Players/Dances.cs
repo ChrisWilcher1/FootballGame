@@ -78,11 +78,11 @@ namespace FootballGame.Presentation.Players
             // arms straight and low, swinging side to side at hip height, in front on one side and behind on the other
             float roll = 30f * s * f, pitch = -36f * s * f;
             p.ArmL = E(pitch, 0, roll - 6f * f); p.ArmR = E(pitch, 0, roll + 6f * f);
-            p.ForeL = E(-18f * f, 0, 0); p.ForeR = E(-18f * f, 0, 0);
+            p.ForeL = E(-32f * f, 0, 0); p.ForeR = E(-32f * f, 0, 0);
             // hips pop hard the other way, knees soft, wide stance with the feet planted
             float hs = Mathf.Sin(ph + 0.3f);
-            p.PelPos = new Vector3(-0.19f * hs * f, r.HipHeight - (0.10f + 0.03f * Mathf.Abs(Mathf.Sin(2f * ph))) * f, 0);
-            p.Pel = E(0, -12f * hs * f, -14f * hs * f);
+            p.PelPos = new Vector3(-0.25f * hs * f, r.HipHeight - (0.10f + 0.03f * Mathf.Abs(Mathf.Sin(2f * ph))) * f, 0);
+            p.Pel = E(0, -16f * hs * f, -20f * hs * f);
             p.Torso = E(4f * f, 14f * hs * f, 18f * hs * f);
             p.Head = E(-2f * f, -6f * hs * f, -10f * hs * f);
             Legs(r, ref p, new Vector4(-0.26f, 0.02f, -10f, 0), new Vector4(0.26f, 0.02f, 10f, 0));
@@ -111,17 +111,17 @@ namespace FootballGame.Presentation.Players
             var fR = Sw(0.11f, right ? toe : heel);
             var fL = Sw(-0.11f, right ? heel : toe);
             Vector4 Lift(int side) => new Vector4(side * 0.11f - side * 0.13f * bb, 0.06f * bb, -side * 25f * bb, 0.30f * bb);   // knee up, foot across the other shin
-            Vector4 Tap(int side) => new Vector4(side * 0.11f + side * 0.28f * bb, 0.06f * bb, side * 40f * bb, 0.02f * bb);     // heel out to the side, toe up
+            Vector4 Tap(int side) => new Vector4(side * 0.11f + side * 0.36f * bb, 0.04f * bb, side * 45f * bb, 0.03f * bb);     // heel out to the side, toe up
             float sway = Mathf.Sin(rr) * 0.05f, lean = 0f;
             if (k == 2) { fL = Lift(-1); fR = new Vector4(0.11f, 0, 0, 0); sway = 0.04f * bb; lean = 6f * bb; }
-            if (k == 3) { fL = Tap(-1); fR = new Vector4(0.11f, 0, 0, 0); sway = 0.03f * bb; }
+            if (k == 3) { fL = Tap(-1); fR = new Vector4(0.11f, 0, 0, 0); sway = 0.06f * bb; lean = -8f * bb; }
             if (k == 6) { fR = Lift(1); fL = new Vector4(-0.11f, 0, 0, 0); sway = -0.04f * bb; lean = -6f * bb; }
-            if (k == 7) { fR = Tap(1); fL = new Vector4(-0.11f, 0, 0, 0); sway = -0.03f * bb; }
+            if (k == 7) { fR = Tap(1); fL = new Vector4(-0.11f, 0, 0, 0); sway = -0.06f * bb; lean = 8f * bb; }
             var p = Idle(r);
-            p.PelPos = new Vector3(sway * f, r.HipHeight - (0.09f + 0.03f * bb) * f, 0f);
-            p.Pel = E(0, yaw * 0.35f, (-sway * 60f + lean) * f);
-            p.Torso = E((16f + 3f * bb) * f, -yaw * 0.3f, (sway * 40f - lean * 0.6f) * f);
-            p.Head = E(18f * f, -yaw * 0.1f, 0);   // leaning in, head down watching his feet
+            p.PelPos = new Vector3(sway * f, r.HipHeight - (0.13f + 0.03f * bb) * f, -0.04f * f);
+            p.Pel = E(10f * f, yaw * 0.35f, (-sway * 60f + lean) * f);
+            p.Torso = E((20f + 4f * bb) * f, -yaw * 0.3f, (sway * 40f - lean * 0.6f) * f);
+            p.Head = E(28f * f, -yaw * 0.1f, 0);   // leaning in, head down watching his feet
             // elbows out, forearms bent in, fists together in front of the belly, bouncing on each count
             float ab = (30f + 5f * bb) * f, pi = (-18f - 6f * bb) * f, tw = 55f * f;
             p.ArmL = E(pi, 0, -ab) * E(0, tw, 0); p.ArmR = E(pi, 0, ab) * E(0, -tw, 0);

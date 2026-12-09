@@ -168,7 +168,7 @@ namespace FootballGame.Game
             float po = Mathf.Repeat(t * 1.25f, 1f), pd = Mathf.Repeat(t * 1.1f + 0.45f, 1f);
             float strikeO = Seg(po, 0f, 0.18f) * (1f - Seg(po, 0.6f, 0.95f));      // 0 = hands loaded at his chest, 1 = arms locked into the rusher
             float strikeD = Seg(pd, 0f, 0.2f) * (1f - Seg(pd, 0.55f, 0.9f));
-            float drive = Mathf.Sin(t * 2.2f) * 0.05f + (strikeO - strikeD) * 0.07f;   // leg drive, and each punch that lands knocks the other man back
+            float drive = Mathf.Sin(t * 2.2f) * 0.05f + (strikeO - strikeD) * 0.16f;   // leg drive, and each punch that lands knocks the other man back
             // spacing: about 0.85 m between their feet, so bent arms reach and helmets don't meet
             if (dist > 0.05f)
             {
@@ -180,8 +180,8 @@ namespace FootballGame.Game
             // but gets stood up a little each time a punch lands
             o.Pelvis.localPosition += Vector3.down * (0.17f * w);
             o.Torso.localRotation = o.Torso.localRotation * Quaternion.Euler((20f + 4f * strikeO) * w, 0f, 0f);
-            d.Pelvis.localPosition += Vector3.down * ((0.12f - 0.03f * strikeO) * w);
-            d.Torso.localRotation = d.Torso.localRotation * Quaternion.Euler((20f - 15f * strikeO) * w, 0f, 0f);
+            d.Pelvis.localPosition += Vector3.down * ((0.12f - 0.08f * strikeO) * w);
+            d.Torso.localRotation = d.Torso.localRotation * Quaternion.Euler((20f - 28f * strikeO) * w, 0f, 0f);
             o.Head.localRotation = o.Head.localRotation * Quaternion.Euler(-18f * w, 0f, 0f);   // eyes up through the numbers
             d.Head.localRotation = d.Head.localRotation * Quaternion.Euler(-14f * w, 0f, 0f);
             ContactIK.Plant(o, oaL, oaR, w);
@@ -238,7 +238,7 @@ namespace FootballGame.Game
             Vector3 ab = rusher.transform.position - blocker.transform.position; ab.y = 0f;
             float dist = ab.magnitude;
             Vector3 away = dist > 1e-3f ? ab / dist : blocker.transform.right * s;
-            if (dist < 0.85f) rusher.transform.position += away * (0.85f - dist);
+            if (dist < 0.95f) rusher.transform.position += away * (0.95f - dist);
             Vector3 hc = d.Torso.position - o.Head.position; hc.y = 0f;
             if (hc.magnitude < 0.62f) rusher.transform.position += (hc.sqrMagnitude > 1e-6f ? hc.normalized : away) * (0.62f - hc.magnitude);
 
