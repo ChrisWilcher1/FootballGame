@@ -88,7 +88,7 @@ namespace FootballGame.Tests
 
         void OnEvent(string kind, Vector3 at)
         {
-            if (kind.StartsWith("say:") || kind.StartsWith("td_")) _timeline.AppendLine($"{_now,8:0.00}s  {kind}");
+            if (kind.StartsWith("say:") || kind.StartsWith("cut:") || kind.StartsWith("td_")) _timeline.AppendLine($"{_now,8:0.00}s  {kind}");
             string key = kind.StartsWith("td_rally_gather") ? null : kind;
             if (key == null || !Wanted.Contains(key)) return;
             _taken.TryGetValue(key, out int n);
