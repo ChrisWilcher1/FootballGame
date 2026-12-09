@@ -52,11 +52,11 @@ namespace FootballGame.Tests
             {
                 ControlSettings.EnsureLoaded();
                 ControlSettings.Assist = AssistLevel.Rookie; ControlSettings.ApplyTo(m);
-                Assert.AreEqual(0.55, m.AssistStrength, 1e-9); Assert.AreEqual(2.1, m.HumanWrapReach, 1e-9);
+                Assert.AreEqual(0.55, m.AssistStrength, 1e-9); Assert.AreEqual(2.9, m.HumanWrapReach, 1e-9);
                 ControlSettings.Assist = AssistLevel.AllPro; ControlSettings.ApplyTo(m);
                 Assert.AreEqual(0.15, m.AssistStrength, 1e-9); Assert.IsFalse(m.AutoSwitchOnThrow);
                 ControlSettings.Assist = AssistLevel.Pro; ControlSettings.ApplyTo(m);
-                Assert.AreEqual(0.40, m.AssistStrength, 1e-9); Assert.AreEqual(Match.WrapReach, m.HumanWrapReach, 1e-9);
+                Assert.AreEqual(0.40, m.AssistStrength, 1e-9); Assert.AreEqual(2.6, m.HumanWrapReach, 1e-9);
             }
             finally { ControlSettings.Assist = keep; }
         }

@@ -40,7 +40,7 @@ namespace FootballGame.Sim.Matches
             foreach (var d in tacklers)
             {
                 if (d.B.Down || d.Eng != null || d.TackleCd > 0) continue;
-                double reach = (d.Lunge ? 1.15 : 0.95) + (IsHuman(d) && Human >= 0 ? 0.2 : 0);
+                double reach = (d.Lunge ? 1.15 : 0.95) + (IsHuman(d) && Human >= 0 ? 0.4 : 0);
                 if (Dist(d, car) >= reach) continue;
                 d.TackleCd = 0.5;
                 if (car.Imm > 0) continue;
@@ -69,10 +69,10 @@ namespace FootballGame.Sim.Matches
             {
                 if (_pressT > -1 && PlayT - _pressT < 1.4)
                 {
-                    double dl = PlayT - _pressT, W = ContactMath.TackleWindow(tak, btk) + 0.25;
-                    qt = dl <= W ? 1 : SimMath.Clamp(1 - (dl - W) / 0.35, 0.5, 1);
+                    double dl = PlayT - _pressT, W = ContactMath.TackleWindow(tak, btk) + 0.5;
+                    qt = dl <= W ? 1 : SimMath.Clamp(1 - (dl - W) / 0.6, 0.7, 1);
                 }
-                else { qt = 0.6; passive = true; }   // running into him without pressing still usually wraps
+                else qt = 0.8;   // running into him without pressing still wraps most of the time (arcade assist)
             }
             else qt = SimMath.Clamp(0.6 + 0.35 * SimMath.Clamp((Eff(d, Rating.AWR) - 55) / 40, 0, 1) + (Rng.Next() - 0.5) * 0.1, 0.45, 0.97);
 
@@ -84,7 +84,7 @@ namespace FootballGame.Sim.Matches
                 MoveTired = false, CAgi = Eff(car, Rating.AGI), CStr = Eff(car, Rating.STR), TStr = Eff(d, Rating.STR),
                 TSmall = d.Group == PositionGroup.CB || d.Group == PositionGroup.S
             });
-            double help = hum && Human >= 0 ? 0.11 : 0;
+            double help = hum && Human >= 0 ? 0.2 : 0;
             bool hs = hum && _hitStick && qt >= 1;     // hit stick: timed right, it lands harder but misses more
             if (hs) help -= 0.05;
             double p = (odds.P + help) * ArcadeRules.TackleMult;

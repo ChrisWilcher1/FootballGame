@@ -12,7 +12,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>How hard the pursuit assist bends a human defender's run toward the carrier (0 off, 1 full).</summary>
         public double AssistStrength = 0.4;
         /// <summary>Wrap-up reach for the human's pressed TACKLE (Rookie 2.1, Pro 1.8, All-Pro 1.6).</summary>
-        public double HumanWrapReach = WrapReach;
+        public double HumanWrapReach = 2.6;   // the player's wrap-up range (the lunge homes in from here)
         /// <summary>How long an early juke/spin/stiff-arm press waits to fire once it becomes legal (seconds).</summary>
         public double InputBuffer = 0.15;
         /// <summary>On a throw, hand the human defender the man nearest the catch point.</summary>
@@ -131,7 +131,12 @@ namespace FootballGame.Sim.Matches
             if (_pressT > -1 && PlayT - _pressT <= 1.0 && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense && !Ctrl.B.Down && Ctrl.Eng == null && !Ctrl.Lunge)
             {
                 double k = Dist(Ctrl, Ball.Holder);
-                if (k < TackleReach) { if (k < HumanWrapReach) StartLunge(Ctrl, Ball.Holder, false); else StartLunge(Ctrl, Ball.Holder, true); }
+                // wrap up when close; dive only from just outside that, and only at a man running away from him;
+                // otherwise the press stays queued until he's in range (no more diving short from 4 yards)
+                var tc = Ball.Holder;
+                double away = ((tc.B.X - Ctrl.B.X) * tc.B.Vx + (tc.B.Z - Ctrl.B.Z) * tc.B.Vz) / Math.Max(0.1, k);
+                if (k < HumanWrapReach) StartLunge(Ctrl, tc, false);
+                else if (k < 3.3 && away > 2.5) StartLunge(Ctrl, tc, true);
             }
         }
 
@@ -143,7 +148,23 @@ namespace FootballGame.Sim.Matches
         {
             var b = e.B;
             if (b.Down) { b.Vx *= 0.85; b.Vz *= 0.85; return; }
-            if (e.Lunge) return;
+            if (e.Lunge)
+            {
+                // the player's lunge homes in on the ball carrier (tackle assist): keep the speed, bend the path
+                var tc = Ball.Holder;
+                if (tc != null && tc.Offense != e.Offense)
+                {
+                    double hx = tc.B.X + tc.B.Vx * 0.12 - b.X, hz = tc.B.Z + tc.B.Vz * 0.12 - b.Z, hm = SimMath.Hypot(hx, hz);
+                    double sp = SimMath.Hypot(b.Vx, b.Vz);
+                    if (hm > 0.05 && sp > 0.1)
+                    {
+                        double k = Math.Min(1, dt * 9);
+                        b.Vx += (hx / hm * sp - b.Vx) * k; b.Vz += (hz / hm * sp - b.Vz) * k;
+                        b.Face = Math.Atan2(b.Vx, b.Vz);
+                    }
+                }
+                return;
+            }
             double ix = _in.MoveX, iz = _in.MoveZ, m = SimMath.Hypot(ix, iz);
             bool holding = Ball.Holder == e;
             bool inPocket = e == QB && holding && !Scramble && Play.Type == PlayType.Pass && !Thrown;
