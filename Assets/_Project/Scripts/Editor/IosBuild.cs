@@ -20,6 +20,13 @@ namespace FootballGame.EditorTools
             PlayerSettings.iOS.appleEnableAutomaticSigning = true;
             PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;
             PlayerSettings.iOS.targetOSVersionString = "15.0";
+            // every build gets its own number (date and time) so the phone shows which one is installed
+            string stamp = System.DateTime.Now.ToString("MMdd.HHmm");
+            PlayerSettings.iOS.buildNumber = System.DateTime.Now.ToString("yyMMddHHmm");
+            PlayerSettings.bundleVersion = "0.1." + System.DateTime.Now.ToString("MMddHHmm");
+            System.IO.Directory.CreateDirectory("Assets/_Project/Resources");
+            System.IO.File.WriteAllText("Assets/_Project/Resources/build_stamp.txt", "build " + stamp);
+            AssetDatabase.ImportAsset("Assets/_Project/Resources/build_stamp.txt");
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             var opts = new BuildPlayerOptions
             {

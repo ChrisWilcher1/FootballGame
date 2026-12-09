@@ -82,6 +82,10 @@ namespace FootballGame.Game
             pt.GetComponent<Shadow>().enabled = false;
             var tip = Txt(_root, new Vector2(0.5f, 0f), new Vector2(0, 32), new Vector2(1500, 40), 24, FontStyle.Bold);
             tip.text = "LEFT THUMB: MOVE (PUSH ALL THE WAY OUT FOR TURBO)   ·   RIGHT THUMB: THROW, JUKE, SPIN, TACKLE";
+            var stampAsset = Resources.Load<TextAsset>("build_stamp");
+            var ver = Txt(_root, new Vector2(1f, 0f), new Vector2(-90, 32), new Vector2(260, 30), 18, FontStyle.Normal);
+            ver.text = stampAsset != null ? stampAsset.text.Trim().ToUpperInvariant() : "DEV BUILD";
+            ver.color = new Color(1, 1, 1, 0.45f);
             tip.color = new Color(1, 1, 1, 0.6f);
             Refresh();
         }
