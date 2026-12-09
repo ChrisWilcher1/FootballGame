@@ -214,6 +214,40 @@ namespace FootballGame.Game
             m.position = sp;
         }
 
+        RectTransform _intro;
+        float _introT;
+
+        /// <summary>Broadcast-style matchup card at kickoff: both logos, names and records, then it slides away.</summary>
+        public void ShowMatchup(TeamStyle home, TeamStyle away, string line)
+        {
+            if (_intro != null) Destroy(_intro.gameObject);
+            _intro = new GameObject("Matchup", typeof(RectTransform)).GetComponent<RectTransform>();
+            _intro.SetParent(_canvas.transform, false);
+            UiKit.Place(_intro, new Vector2(0.5f, 0.55f), Vector2.zero, new Vector2(1500, 380));
+            for (int k = 0; k < 2; k++)
+            {
+                var st = k == 0 ? home : away;
+                float sx = k == 0 ? -1f : 1f;
+                var band = Img(_intro, k == 0 ? "HomeBand" : "AwayBand", _slant, Shade(LogoPainter.C(st.Primary)));
+                UiKit.Place(band, new Vector2(0.5f, 0.5f), new Vector2(sx * 390, 0), new Vector2(760, 230));
+                var sheen = Img(band, "Sheen", _fadeUp, new Color(1, 1, 1, 0.15f)); UiKit.Fill(sheen, 30, 115, 30, 0);
+                var logo = Img(_intro, "Logo", LogoPainter.Sprite(st, 256), Color.white);
+                logo.GetComponent<Image>().preserveAspect = true;
+                UiKit.Place(logo, new Vector2(0.5f, 0.5f), new Vector2(sx * 600, 0), new Vector2(260, 260));
+                var city = TextAt(_intro, new Vector2(0.5f, 0.5f), new Vector2(sx * 300, 46), new Vector2(420, 44), 34, TextAnchor.MiddleCenter);
+                city.text = st.City.ToUpperInvariant(); city.color = new Color(1, 1, 1, 0.85f);
+                var name = TextAt(_intro, new Vector2(0.5f, 0.5f), new Vector2(sx * 300, -14), new Vector2(440, 80), 70, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
+                name.text = st.Name.ToUpperInvariant();
+                var ovr = TextAt(_intro, new Vector2(0.5f, 0.5f), new Vector2(sx * 300, -70), new Vector2(300, 34), 24, TextAnchor.MiddleCenter);
+                ovr.text = "OVERALL " + st.Overall; ovr.color = Gold;
+            }
+            var vsBg = Img(_intro, "VsBg", _circle, Ink); UiKit.Place(vsBg, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(150, 150));
+            var vsRing = Img(vsBg, "Ring", _circle, Gold); UiKit.Fill(vsRing, -6, -6, -6, -6); vsRing.SetAsFirstSibling();
+            var vs = TextAt(vsBg, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(130, 110), 72, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic); vs.text = "VS"; vs.color = Gold;
+            var sub = TextAt(_intro, new Vector2(0.5f, 0f), new Vector2(0, -20), new Vector2(1200, 40), 28, TextAnchor.MiddleCenter); sub.text = line;
+            _introT = 3.4f;
+        }
+
         /// <summary>Shows or hides the in-game layer (scorebug, pause, hints), e.g. under the front end.</summary>
         public void ShowGameUi(bool on)
         {
@@ -246,6 +280,14 @@ namespace FootballGame.Game
                 SetAlpha(_toast, k);
                 var c = _toastBg.color; c.a = 0.6f * k; _toastBg.color = c;
                 if (_toastT <= 0) _toastRt.gameObject.SetActive(false);
+            }
+            if (_intro != null)
+            {
+                _introT -= dt;
+                float k = Mathf.Clamp01(_introT / 0.4f), inK = Mathf.SmoothStep(0, 1, Mathf.Clamp01((3.4f - _introT) / 0.35f));
+                _intro.localScale = new Vector3(1f, inK, 1f);
+                _intro.anchoredPosition = new Vector2(0, (1 - k) * 700f);
+                if (_introT <= 0) { Destroy(_intro.gameObject); _intro = null; }
             }
             _scoreFlashH -= dt; _scoreFlashA -= dt;
             Flash(_homeScore, _scoreFlashH); Flash(_awayScore, _scoreFlashA);

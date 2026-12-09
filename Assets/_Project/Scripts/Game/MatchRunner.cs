@@ -127,6 +127,11 @@ namespace FootballGame.Game
                 gameObject.AddComponent<FrontEnd>();
                 _hud.ShowGameUi(false);
             }
+            else if (!CpuOnly)
+            {
+                string diff = difficulty == Difficulty.AllPro ? "ALL-PRO" : difficulty.ToString().ToUpperInvariant();
+                _hud.ShowMatchup(home.Style, away.Style, $"7-ON-7  ·  TWO 2:00 HALVES  ·  {diff}");
+            }
             PushAll(true);
         }
 
