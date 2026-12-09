@@ -61,7 +61,7 @@ namespace FootballGame.Tests
                     float gameStart = _now;
                     while (!AllDone() && _now - gameStart < 900f && Time.realtimeSinceStartup - wallStart < 1500f)
                     {
-                        yield return new WaitForEndOfFrame();
+                        yield return null;
                         _now += Time.deltaTime;
                         TakeDueShots();
                         if (IsFinal(runner)) break;
