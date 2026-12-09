@@ -345,7 +345,7 @@ namespace FootballGame.Game
         {
             float t = p.T;
             if (tk == null || car == null || tk.Rig == null || car.Rig == null) return true;
-            if (t > 1.6f) { tk.ForceDown = false; return true; }
+            if (t > 2.6f) { tk.ForceDown = false; return true; }
             Rig(tk, out var k); Rig(car, out var c);
             Vector3 toT = tk.transform.position - car.transform.position; toT.y = 0f;
             if (toT.sqrMagnitude < 1e-4f) toT = -car.transform.forward;
@@ -370,7 +370,9 @@ namespace FootballGame.Game
             // once they land, he rolls off to the side and lies on top of the carrier's legs instead of inside him
             float land = Seg(t, 0.25f, 0.55f);
             Vector3 aside = tk.transform.right; aside.y = 0f; aside = aside.sqrMagnitude > 1e-4f ? aside.normalized : Vector3.right;
-            tk.transform.position += (Vector3.ClampMagnitude(off, 0.9f) + aside * (0.52f * land) + Vector3.up * (0.09f * land)) * w;
+            // the pull onto him fades once they're down, but he stays lying beside and across him until he gets up
+            float hold = land * (1f - Seg(t, 2.2f, 2.6f));
+            tk.transform.position += Vector3.ClampMagnitude(off, 0.9f) * w + (aside * 0.52f + Vector3.up * 0.09f) * hold;
             // wrap: both hands to the far side of his waist
             Vector3 back = waist - dir * 0.16f + Vector3.up * 0.05f, side = Vector3.Cross(Vector3.up, dir).normalized;
             Vector3 h1 = back + side * 0.13f, h2 = back - side * 0.13f;
