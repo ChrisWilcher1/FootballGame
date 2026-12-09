@@ -167,6 +167,12 @@ namespace FootballGame.Sim.Matches
         }
 
         /// <summary>Throws the ball out of bounds past the nearest sideline, short of the line to gain.</summary>
+        /// <summary>Human throw-away: only from the pocket, before the throw.</summary>
+        void HumanThrowAway()
+        {
+            if (Ball.Holder == QB && !Scramble && !Thrown && PThrow == null && Play.Type == PlayType.Pass && QB.B.Z <= Los + 0.3) ThrowAway();
+        }
+
         void ThrowAway()
         {
             PThrow = new PendingThrow { To = null, Type = AttributeModel.ThrowType.Lob, Delay = 0.15 };
@@ -178,9 +184,20 @@ namespace FootballGame.Sim.Matches
         {
             if (!(Ball.Holder == QB && !Scramble && !Thrown && PThrow == null && Play.Type == PlayType.Pass && QB.B.Z <= Los + 0.3)) return;
             if (r.Route.Count == 0) return;
-            var pt = new PendingThrow { To = r, Type = Dist(r, QB) < 15 ? AttributeModel.ThrowType.Bullet : AttributeModel.ThrowType.Touch, Delay = QB.A.HasTrait(Traits.QuickRelease) ? 0.11 : 0.17 };
-            double m = SimMath.Hypot(_in.MoveX, _in.MoveZ);
-            if (m > 0.3) { pt.HasLead = true; pt.LeadX = _in.MoveX; pt.LeadZ = _in.MoveZ; }
+            var type = Dist(r, QB) < 15 ? AttributeModel.ThrowType.Bullet : AttributeModel.ThrowType.Touch;
+            if (_in.PassLob) type = Dist(r, QB) < 12 ? AttributeModel.ThrowType.Touch : AttributeModel.ThrowType.Lob;
+            var pt = new PendingThrow { To = r, Type = type, Delay = QB.A.HasTrait(Traits.QuickRelease) ? 0.11 : 0.17 };
+            double am = SimMath.Hypot(_in.AimX, _in.AimZ);
+            if (am > 0.25)
+            {
+                double k = Math.Min(1, MaxAim / am);
+                pt.HasAim = true; pt.AimX = _in.AimX * k; pt.AimZ = _in.AimZ * k;
+            }
+            else
+            {
+                double m = SimMath.Hypot(_in.MoveX, _in.MoveZ);
+                if (m > 0.3) { pt.HasLead = true; pt.LeadX = _in.MoveX; pt.LeadZ = _in.MoveZ; }
+            }
             PThrow = pt;
             QB.SetAct(Act.Throw, 0.42);
         }
@@ -222,6 +239,21 @@ namespace FootballGame.Sim.Matches
             {
                 if (d.B.Down) continue;
                 double k = Dist(d, car) + (d.Eng != null ? 6 : 0) + (d.B.Z < car.B.Z - 1 ? 4 : 0);
+                if (k < bk) { bk = k; best = d; }
+            }
+            if (best != null && best != Ctrl) { Ctrl = best; _pressT = -99; Emit(EvKind.Info, "SWITCH"); }
+        }
+
+        /// <summary>On a throw against the human defense: take the defender best placed to play the catch point.</summary>
+        void AutoSwitchToSpot(double x, double z)
+        {
+            if (!HumanOnDefense || Ctrl == null || Ctrl.Offense) return;
+            if (Dist(Ctrl, x, z) < 6 && !Ctrl.B.Down && Ctrl.Eng == null) return;
+            Player best = null; double bk = 1e9;
+            foreach (var d in Def)
+            {
+                if (d.B.Down) continue;
+                double k = Dist(d, x, z) + (d.Eng != null ? 6 : 0);
                 if (k < bk) { bk = k; best = d; }
             }
             if (best != null && best != Ctrl) { Ctrl = best; _pressT = -99; Emit(EvKind.Info, "SWITCH"); }

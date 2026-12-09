@@ -85,6 +85,8 @@ namespace FootballGame.Sim.Matches
                 TSmall = d.Group == PositionGroup.CB || d.Group == PositionGroup.S
             });
             double help = hum && Human >= 0 ? 0.07 : 0;
+            bool hs = hum && _hitStick && qt >= 1;     // hit stick: timed right, it lands harder but misses more
+            if (hs) help -= 0.05;
             double p = (odds.P + help) * ArcadeRules.TackleMult;
             if (car == QB && !Scramble && !Handed && !Thrown) p += 0.08;
             bool ok = Rng.Next() < SimMath.Clamp(p, 0.05, 0.97);
@@ -98,10 +100,10 @@ namespace FootballGame.Sim.Matches
                 d.SetAct(Act.Tackle, 0.5);
                 if (helpers >= 2) Emit(EvKind.Toast, "GANG TACKLE");
                 else if (odds.Kind == TackleKind.Ankle) Emit(EvKind.Toast, "ANKLE TACKLE");
-                bool big = front && db.Speed > 5.6 && d.A.Weight >= 1;
+                bool big = front && (hs ? db.Speed > 4.2 : db.Speed > 5.6 && d.A.Weight >= 1);
                 Emit(EvKind.Hit, big ? "BIG HIT!" : "", cb.X, cb.Z, big ? 1 : 0.45);
                 double fum = (0.004 + (mv != CarrierMove.None ? 0.01 : 0) + (PThrow != null && car == QB ? 0.07 : 0) + (big ? 0.012 : 0))
-                             * (1 - (Eff(car, Rating.STR) - 60) / 200) * Attr.FumbleMult(car.A, Ctx(car));
+                             * (1 - (Eff(car, Rating.STR) - 60) / 200) * Attr.FumbleMult(car.A, Ctx(car)) * (hs ? 2.5 : 1);
                 double fall = car.Offense
                     ? Math.Max(-0.8, ContactMath.FallForward(car.A.Weight, cb.Speed, d.A.Weight, db.Speed, Math.Cos(rel))) * 0.5
                     : -Math.Max(-0.8, ContactMath.FallForward(car.A.Weight, cb.Speed, d.A.Weight, db.Speed, Math.Cos(rel))) * 0.5;

@@ -3,7 +3,9 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.EnhancedTouch;
 using UnityEngine.UI;
+using FootballGame.Game.Controls;
 using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
+using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace FootballGame.Game
 {
@@ -13,166 +15,435 @@ namespace FootballGame.Game
     public struct ControlPresses
     {
         public bool Pass1, Pass2, Pass3, Action, Spin, Switch, Snap;
+        /// <summary>Receiver button was held and released: lofted touch pass placed by AimX/AimZ (yards).</summary>
+        public bool PassLob;
+        public float AimX, AimZ;
+        public bool ThrowAway, StiffArm, HitStick;
+        /// <summary>-1 / +1 when a swipe picked the juke side, 0 to take it from the stick.</summary>
+        public float JukeDir;
     }
 
     /// <summary>
-    /// In-play touch controls: a floating stick under the left thumb, and big context buttons under the right
-    /// thumb that change with the situation: SNAP before the play, the three receivers while the QB has the ball,
-    /// JUKE and SPIN with the ball in your hands, TACKLE and SWITCH on defense, and TURBO held. Buttons are hit-tested
-    /// on raw touches so a thumb can hold TURBO and tap another button at once.
-    /// Editor keys: WASD/arrows move, Shift turbo, 1/2/3 throw, Space action (tackle/juke), E spin, Q switch, Enter snap.
+    /// Touch controls v1 (spec: project files footballgame/controls/controls-spec.md).
+    /// Left thumb: floating stick (push to the edge to sprint in the Arcade scheme). Right thumb: never more than
+    /// three context buttons, always in the same three slots, so muscle memory carries from offense to defense:
+    ///   slot A (big): SNAP · receiver 1 · JUKE · TACKLE/PLAY BALL;  slot B: receiver 2 · SPIN · SWITCH;  slot C: RB · STIFF ARM.
+    /// Receiver buttons: tap = quick throw (fires on lift), hold 0.18 s and drag = place a lofted touch pass, release to throw,
+    /// drag back onto the button to cancel. Other buttons fire on touch-down. Swipes on the right half: left/right = juke
+    /// that way, up = stiff arm (carrier) or hit stick (defense, also a flick up off TACKLE), down = throw it away (QB).
+    /// Sizes are in points from the safe-area corners so they stay thumb-sized on every iPhone and iPad.
+    /// Editor keys: WASD/arrows move, Shift turbo, 1/2/3 throw (hold Alt for a touch pass), Space action, E spin,
+    /// F stiff arm, R hit stick, X throw away, Q switch, Enter snap.
     /// </summary>
+    [DefaultExecutionOrder(-100)]
     public sealed class MatchControls : MonoBehaviour
     {
-        public float StickRadius = 0.11f;
-        [Range(0f, 0.3f)] public float DeadZone = 0.08f;
-        [Range(1f, 2f)] public float ResponseCurve = 1.25f;
+        // ---------------- tuning (points unless noted)
+        public float StickRadiusPt = 52f;
+        [Range(0f, 0.3f)] public float DeadZone = 0.10f;
+        [Tooltip("Stick deflection (share of radius) that already gives full speed.")]
+        [Range(0.5f, 1f)] public float Saturation = 0.75f;
+        [Range(1f, 2f)] public float ResponseCurve = 1.0f;
+        [Tooltip("Arcade scheme: deflection that counts as pushed to the edge, and how long it must be held to sprint.")]
+        public float SprintDeflection = 0.95f, SprintDelay = 0.10f;
+        public float HoldToAim = 0.18f;
+        public float AimYardsPerPt = 5f / 60f;
+        public float SwipeMinPt = 28f, SwipeMaxTime = 0.30f;
 
         public Vector2 Stick { get; private set; }
         public bool Turbo { get; private set; }
         public ControlMode Mode { get; private set; } = ControlMode.Hidden;
+        /// <summary>Receiver index (0..2) while a touch pass is being aimed, else -1.</summary>
+        public int AimReceiver { get; private set; } = -1;
+        /// <summary>Aim offset in yards, same frame as the stick (x right, y downfield).</summary>
+        public Vector2 AimYards { get; private set; }
 
-        /// <summary>Receiver button colors, matched by the receiver markers on the field.</summary>
+        /// <summary>Receiver colors, matched by the receiver markers on the field (pair with <see cref="TargetShape"/>).</summary>
         public static readonly Color[] TargetColors = { new Color(0.2f, 0.62f, 1f), new Color(1f, 0.78f, 0.15f), new Color(0.3f, 0.85f, 0.4f) };
+        /// <summary>Receiver shape: 1 circle, 2 triangle, RB square. The field markers should use the same sprite.</summary>
+        public static Sprite TargetShape(int i) => ControlArt.Shape(i);
 
-        ControlPresses _p;
-        int _stickFinger = -1;
-        Vector2 _stickOrigin;
-        Canvas _canvas;
-        RectTransform _base, _knob;
-        Sprite _circle;
+        enum Slot { A, B, C, T }
+        enum FingerKind { Stick, Button, Gesture }
 
         sealed class Btn
         {
-            public RectTransform Rt; public Image Img; public Text Label; public Color Color;
-            public bool Held, Visible;
+            public string Key; public Slot Slot; public float SizeMul = 1;
+            public RectTransform Rt, Glow; public Image Img, GlowImg; public Text Label; public Color Color;
+            public bool Visible, Held; public float ShownAt;
         }
+
+        sealed class Finger
+        {
+            public FingerKind Kind; public Btn Btn;
+            public Vector2 Start; public float T0;
+            public bool Aiming, Cancel, Fired, Dragged;
+        }
+
+        ControlPresses _p;
         readonly Dictionary<string, Btn> _btn = new Dictionary<string, Btn>();
-        readonly HashSet<int> _btnFingers = new HashSet<int>();
+        readonly Dictionary<int, Finger> _fingers = new Dictionary<int, Finger>();
+        int _stickFinger = -1;
+        Vector2 _stickOrigin;
+        float _edgeT = -1;
+        Vector2 _raw;           // unshaped stick, for drawing the knob under the thumb
+        bool _ballInAir;
+        float _pt = 1;          // pixels per point
+        Rect _safe;
+        Canvas _canvas;
+        RectTransform _base, _knob, _rim, _aimMark;
+        Image _baseImg, _knobImg, _rimImg, _aimImg;
+        Text _tackleLabel;
 
         void OnEnable() { EnhancedTouchSupport.Enable(); }
         void OnDisable() { EnhancedTouchSupport.Disable(); }
-        void Awake() { BuildUi(); }
+
+        void Awake()
+        {
+            ControlSettings.EnsureLoaded();
+            // ProMotion iPhones/iPads sample touch at 120 Hz: draw at 120 too so a press shows on the next frame
+            var hz = Screen.currentResolution.refreshRateRatio.value;
+            Application.targetFrameRate = hz >= 119 ? 120 : 60;
+            BuildUi();
+        }
+
+        void Start()
+        {
+            // MatchRunner.Awake sets 60; take the higher rate on displays that have it
+            var hz = Screen.currentResolution.refreshRateRatio.value;
+            if (hz >= 119) Application.targetFrameRate = 120;
+        }
 
         public ControlPresses Consume() { var p = _p; _p = default; return p; }
 
+        /// <summary>While the ball is in the air the defensive action button reads PLAY BALL (swat or pick).</summary>
+        public void SetBallInAir(bool inAir)
+        {
+            if (inAir == _ballInAir) return;
+            _ballInAir = inAir;
+            if (_tackleLabel != null) _tackleLabel.text = inAir ? "PLAY\nBALL" : "TACKLE";
+        }
+
         public void SetMode(ControlMode m, string[] targetLabels = null)
         {
+            var old = Mode;
             Mode = m;
-            foreach (var b in _btn.Values) b.Visible = false;
-            void Show(string k) => _btn[k].Visible = true;
+            bool classic = ControlSettings.Scheme == ControlScheme.Classic;
+            var show = new HashSet<string>();
             switch (m)
             {
-                case ControlMode.PreSnapOffense: Show("snap"); break;
-                case ControlMode.PreSnapDefense: Show("switch"); break;
-                case ControlMode.Quarterback: Show("t1"); Show("t2"); Show("t3"); Show("turbo"); break;
-                case ControlMode.Carrier: Show("juke"); Show("spin"); Show("turbo"); break;
-                case ControlMode.Defense: Show("action"); Show("switch"); Show("turbo"); break;
-                case ControlMode.OffenseNoBall: Show("turbo"); break;
+                case ControlMode.PreSnapOffense: show.Add("snap"); break;
+                case ControlMode.PreSnapDefense: show.Add("switch"); break;
+                case ControlMode.Quarterback: show.Add("t1"); show.Add("t2"); show.Add("t3"); if (classic) show.Add("turbo"); break;
+                case ControlMode.Carrier: show.Add("juke"); show.Add("spin"); show.Add("stiff"); if (classic) show.Add("turbo"); break;
+                case ControlMode.Defense: show.Add("tackle"); show.Add("switch"); if (classic) show.Add("turbo"); break;
+                case ControlMode.OffenseNoBall: if (classic) show.Add("turbo"); break;
+            }
+            foreach (var b in _btn.Values)
+            {
+                bool v = show.Contains(b.Key);
+                if (v && !b.Visible) b.ShownAt = Time.unscaledTime;
+                b.Visible = v;
+                b.Rt.gameObject.SetActive(v); b.Glow.gameObject.SetActive(v);
             }
             if (targetLabels != null)
                 for (int i = 0; i < 3 && i < targetLabels.Length; i++) _btn["t" + (i + 1)].Label.text = targetLabels[i];
-            foreach (var b in _btn.Values) b.Rt.gameObject.SetActive(b.Visible);
-            if (m == ControlMode.Hidden || m == ControlMode.PreSnapOffense || m == ControlMode.PreSnapDefense) { _stickFinger = -1; }
+            // a finger resting on a slot keeps it, but never fires the new button; a half-aimed pass is dropped
+            foreach (var f in _fingers.Values)
+                if (f.Kind == FingerKind.Button && f.Btn != null && !f.Btn.Visible) { f.Btn = null; f.Fired = true; }
+            if (m != ControlMode.Quarterback) AimReceiver = -1;
+            if (m == ControlMode.Hidden || m == ControlMode.PreSnapOffense) { _stickFinger = -1; _edgeT = -1; }
+            if (m != old) Haptics.Prepare();
         }
+
+        // ================================================================ input
 
         void Update()
         {
-            float radiusPx = StickRadius * Screen.height;
-            Layout(radiusPx);
+            ComputeMetrics();
+            Layout();
+            bool stickOn = StickShown;
+            float radiusPx = StickRadiusPt * _pt * (IsTablet ? 60f / 52f : 1f);
             Vector2 raw = Vector2.zero;
-            bool turbo = false, stickSeen = false;
+            bool stickSeen = false, turboHeld = false;
             foreach (var b in _btn.Values) b.Held = false;
 
             foreach (var t in Touch.activeTouches)
             {
+                int id = t.finger.index;
                 Vector2 p = t.screenPosition;
-                int f = t.finger.index;
-                bool began = t.phase == UnityEngine.InputSystem.TouchPhase.Began;
-                if (began)
+                var ph = t.phase;
+                if (ph == TouchPhase.Began) Begin(id, p, stickOn);
+                else if (!_fingers.ContainsKey(id) && stickOn && _stickFinger < 0 && OnStickSide(p) && ph != TouchPhase.Ended && ph != TouchPhase.Canceled)
                 {
-                    var hit = HitButton(p);
-                    if (hit != null) { _btnFingers.Add(f); Press(hit); }
-                    else if (p.x < Screen.width * 0.5f && _stickFinger < 0 && Mode != ControlMode.Hidden) { _stickFinger = f; _stickOrigin = p; }
+                    // a thumb already resting on the left before the snap becomes the stick the moment it is live
+                    _stickFinger = id; _stickOrigin = p;
+                    _fingers[id] = new Finger { Kind = FingerKind.Stick, Start = p, T0 = Time.unscaledTime };
                 }
-                if (t.phase == UnityEngine.InputSystem.TouchPhase.Ended || t.phase == UnityEngine.InputSystem.TouchPhase.Canceled) _btnFingers.Remove(f);
-                if (f == _stickFinger)
+                if (!_fingers.TryGetValue(id, out var f)) continue;
+
+                if (f.Kind == FingerKind.Stick)
                 {
                     stickSeen = true;
                     Vector2 d = p - _stickOrigin;
-                    if (d.magnitude > radiusPx) { _stickOrigin = p - d.normalized * radiusPx; d = p - _stickOrigin; }
+                    if (d.magnitude > radiusPx) { _stickOrigin = p - d.normalized * radiusPx; d = p - _stickOrigin; }   // the base follows the thumb
                     raw = d / radiusPx;
                 }
-                else if (_btnFingers.Contains(f))
+                else if (f.Kind == FingerKind.Button) TrackButton(f, p, ph);
+                else TrackGesture(f, p);
+
+                if (f.Btn != null && f.Kind == FingerKind.Button && f.Btn.Visible && ph != TouchPhase.Ended && ph != TouchPhase.Canceled)
                 {
-                    var held = HitButton(p);
-                    if (held != null) held.Held = true;
+                    f.Btn.Held = true;
+                    if (f.Btn.Key == "turbo") turboHeld = true;
+                }
+                if (ph == TouchPhase.Ended || ph == TouchPhase.Canceled)
+                {
+                    if (f.Kind == FingerKind.Button) ReleaseButton(f);
+                    _fingers.Remove(id);
+                    if (id == _stickFinger) _stickFinger = -1;
                 }
             }
             if (!stickSeen) _stickFinger = -1;
+            // drop fingers the system lost without an Ended phase
+            if (_fingers.Count > 0 && Touch.activeTouches.Count == 0) { _fingers.Clear(); AimReceiver = -1; }
 
-            var kb = Keyboard.current;
-            if (kb != null)
-            {
-                Vector2 k = Vector2.zero;
-                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) k.y += 1;
-                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) k.y -= 1;
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) k.x += 1;
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) k.x -= 1;
-                if (k != Vector2.zero) raw = k.normalized;
-                if (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed) turbo = true;
-                if (kb.digit1Key.wasPressedThisFrame) _p.Pass1 = true;
-                if (kb.digit2Key.wasPressedThisFrame) _p.Pass2 = true;
-                if (kb.digit3Key.wasPressedThisFrame) _p.Pass3 = true;
-                if (kb.spaceKey.wasPressedThisFrame) _p.Action = true;
-                if (kb.eKey.wasPressedThisFrame) _p.Spin = true;
-                if (kb.qKey.wasPressedThisFrame) _p.Switch = true;
-                if (kb.enterKey.wasPressedThisFrame) _p.Snap = true;
-            }
-            if (_btn["turbo"].Held) turbo = true;
-            Stick = Mode == ControlMode.Hidden ? Vector2.zero : Shape(raw);
-            Turbo = turbo && Mode != ControlMode.Hidden;
-            Draw(radiusPx);
+            Keys(ref raw, ref turboHeld);
+
+            bool hidden = Mode == ControlMode.Hidden;
+            _raw = Vector2.ClampMagnitude(raw, 1f);
+            Stick = hidden || !stickOn ? Vector2.zero : Shape(raw);
+            // Arcade: holding the stick at the edge sprints. Classic: the TURBO button (or Shift).
+            bool edge = raw.magnitude >= SprintDeflection;
+            if (edge) { if (_edgeT < 0) _edgeT = Time.unscaledTime; } else _edgeT = -1;
+            bool edgeSprint = ControlSettings.Scheme == ControlScheme.Arcade && _edgeT >= 0 && Time.unscaledTime - _edgeT >= SprintDelay;
+            Turbo = !hidden && (turboHeld || edgeSprint);
+            Draw(radiusPx, stickOn);
         }
 
-        void Press(Btn b)
+        bool StickShown => Mode != ControlMode.Hidden && Mode != ControlMode.PreSnapOffense;
+
+        void Begin(int id, Vector2 p, bool stickOn)
         {
-            foreach (var kv in _btn)
+            var hit = HitButton(p);
+            if (hit != null)
             {
-                if (kv.Value != b) continue;
-                switch (kv.Key)
-                {
-                    case "t1": _p.Pass1 = true; break;
-                    case "t2": _p.Pass2 = true; break;
-                    case "t3": _p.Pass3 = true; break;
-                    case "juke": case "action": _p.Action = true; break;
-                    case "spin": _p.Spin = true; break;
-                    case "switch": _p.Switch = true; break;
-                    case "snap": _p.Snap = true; break;
-                }
+                var f = new Finger { Kind = FingerKind.Button, Btn = hit, Start = p, T0 = Time.unscaledTime };
+                _fingers[id] = f;
+                hit.Held = true;
+                Haptics.Selection();
+                if (!IsReceiver(hit)) { Fire(hit); f.Fired = true; }   // everything but a throw fires on touch-down
+                return;
             }
-            b.Held = true;
+            if (OnStickSide(p) && stickOn && _stickFinger < 0)
+            {
+                _stickFinger = id; _stickOrigin = p;
+                _fingers[id] = new Finger { Kind = FingerKind.Stick, Start = p, T0 = Time.unscaledTime };
+                return;
+            }
+            bool actionSide = ControlSettings.LeftHanded ? p.x < _safe.center.x : p.x > _safe.center.x;
+            if (actionSide && Mode != ControlMode.Hidden)
+                _fingers[id] = new Finger { Kind = FingerKind.Gesture, Start = p, T0 = Time.unscaledTime };
         }
 
+        float StickZoneShare => IsTablet ? 0.35f : 0.45f;
+
+        /// <summary>Stick zone: the near 45 % of the width (35 % on iPad), below the top 20 % where the score bug sits.</summary>
+        bool OnStickSide(Vector2 p)
+        {
+            bool side = ControlSettings.LeftHanded ? p.x > _safe.xMax - _safe.width * StickZoneShare : p.x < _safe.xMin + _safe.width * StickZoneShare;
+            return side && p.y < _safe.yMin + _safe.height * 0.8f;
+        }
+
+        static bool IsReceiver(Btn b) => b.Key[0] == 't' && b.Key != "tackle" && b.Key != "turbo";
+
+        void TrackButton(Finger f, Vector2 p, TouchPhase ph)
+        {
+            if (f.Btn == null) return;
+            // a flick up off TACKLE re-presses it as a hit stick
+            if (f.Btn.Key == "tackle" && ControlSettings.Gestures && !f.Aiming)
+            {
+                Vector2 d = (p - f.Start) / _pt;
+                if (d.y > SwipeMinPt && d.y > Mathf.Abs(d.x) && Time.unscaledTime - f.T0 < SwipeMaxTime)
+                {
+                    f.Aiming = true;   // reuse the flag: only once per touch
+                    _p.Action = true; _p.HitStick = true; Haptics.Medium();
+                }
+                return;
+            }
+            if (!IsReceiver(f.Btn) || f.Fired || Mode != ControlMode.Quarterback) return;
+            Vector2 dp = (p - f.Start) / _pt;
+            if (!f.Aiming && (Time.unscaledTime - f.T0 >= HoldToAim || dp.magnitude > 14f))
+            {
+                f.Aiming = true;
+                Haptics.Selection();
+            }
+            if (f.Aiming)
+            {
+                AimReceiver = ReceiverIndex(f.Btn);
+                if (dp.magnitude > 24f) f.Dragged = true;
+                // dragged out and brought back onto the button = cancel the throw
+                f.Cancel = f.Dragged && dp.magnitude < 12f;
+                Vector2 aim = f.Cancel ? Vector2.zero : dp * AimYardsPerPt;
+                if (aim.magnitude > 5f) aim = aim.normalized * 5f;
+                AimYards = aim;
+            }
+        }
+
+        void ReleaseButton(Finger f)
+        {
+            if (f.Btn == null || f.Fired || !IsReceiver(f.Btn)) { AimReceiver = -1; return; }
+            if (Mode != ControlMode.Quarterback) { AimReceiver = -1; return; }
+            int i = ReceiverIndex(f.Btn);
+            if (f.Aiming && f.Cancel) { AimReceiver = -1; AimYards = Vector2.zero; return; }
+            if (i == 0) _p.Pass1 = true; else if (i == 1) _p.Pass2 = true; else _p.Pass3 = true;
+            if (f.Aiming) { _p.PassLob = true; _p.AimX = AimYards.x; _p.AimZ = AimYards.y; }
+            f.Fired = true;
+            AimReceiver = -1; AimYards = Vector2.zero;
+            Haptics.Light();
+        }
+
+        void TrackGesture(Finger f, Vector2 p)
+        {
+            if (f.Fired || !ControlSettings.Gestures) return;
+            if (Time.unscaledTime - f.T0 > SwipeMaxTime) { f.Fired = true; return; }
+            Vector2 d = (p - f.Start) / _pt;
+            if (d.magnitude < SwipeMinPt) return;
+            f.Fired = true;
+            bool horiz = Mathf.Abs(d.x) > Mathf.Abs(d.y) * 1.2f;
+            switch (Mode)
+            {
+                case ControlMode.Carrier:
+                    if (horiz) { _p.Action = true; _p.JukeDir = Mathf.Sign(d.x); }
+                    else if (d.y > 0) _p.StiffArm = true;
+                    else _p.Spin = true;
+                    Haptics.Selection();
+                    break;
+                case ControlMode.Quarterback:
+                    if (!horiz && d.y < 0) { _p.ThrowAway = true; Haptics.Selection(); }
+                    break;
+                case ControlMode.Defense:
+                    if (!horiz && d.y > 0) { _p.Action = true; _p.HitStick = true; Haptics.Medium(); }
+                    break;
+            }
+        }
+
+        static int ReceiverIndex(Btn b) => b.Key == "t1" ? 0 : b.Key == "t2" ? 1 : 2;
+
+        void Fire(Btn b)
+        {
+            switch (b.Key)
+            {
+                case "juke": case "tackle": _p.Action = true; break;
+                case "spin": _p.Spin = true; break;
+                case "stiff": _p.StiffArm = true; break;
+                case "switch": _p.Switch = true; break;
+                case "snap": _p.Snap = true; break;
+            }
+        }
+
+        /// <summary>Nearest visible button whose (generous) hit circle holds the touch: overlapping hit areas never steal a press.</summary>
         Btn HitButton(Vector2 p)
         {
+            Btn best = null; float bd = float.MaxValue;
             foreach (var b in _btn.Values)
             {
                 if (!b.Visible) continue;
-                Vector2 c = b.Rt.position; float r = b.Rt.sizeDelta.x * 0.5f * 1.12f; // a little generous for thumbs
-                if ((p - c).sqrMagnitude <= r * r) return b;
+                Vector2 c = b.Rt.position; float r = b.Rt.sizeDelta.x * 0.5f * 1.2f;
+                float d = (p - c).sqrMagnitude;
+                if (d <= r * r && d < bd) { bd = d; best = b; }
             }
-            return null;
+            return best;
         }
 
-        Vector2 Shape(Vector2 raw)
+        /// <summary>Radial dead zone, saturation (full speed before the edge), response curve and north-south snap.</summary>
+        public Vector2 Shape(Vector2 raw) => ShapeStick(raw, DeadZone, Saturation, ResponseCurve, ControlSettings.NorthSouthSnapDeg);
+
+        public static Vector2 ShapeStick(Vector2 raw, float deadZone, float saturation, float curve, float snapDeg)
         {
             float m = Mathf.Min(1f, raw.magnitude);
-            if (m < DeadZone) return Vector2.zero;
-            return raw.normalized * Mathf.Pow((m - DeadZone) / (1f - DeadZone), ResponseCurve);
+            if (m < deadZone || m < 1e-5f) return Vector2.zero;
+            float mag = Mathf.Pow(Mathf.Clamp01((m - deadZone) / Mathf.Max(0.01f, saturation - deadZone)), curve);
+            Vector2 dir = raw / raw.magnitude;
+            if (snapDeg > 0)
+            {
+                float a = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+                float axis = Mathf.Round(a / 90f) * 90f;
+                if (Mathf.Abs(Mathf.DeltaAngle(a, axis)) <= snapDeg)
+                    dir = new Vector2(Mathf.Cos(axis * Mathf.Deg2Rad), Mathf.Sin(axis * Mathf.Deg2Rad));
+            }
+            return dir * mag;
         }
 
-        // ------------------------------------------------------------ UI
+        void Keys(ref Vector2 raw, ref bool turbo)
+        {
+            var kb = Keyboard.current;
+            if (kb == null) return;
+            Vector2 k = Vector2.zero;
+            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) k.y += 1;
+            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) k.y -= 1;
+            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) k.x += 1;
+            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) k.x -= 1;
+            if (k != Vector2.zero) raw = k.normalized * (kb.leftShiftKey.isPressed ? 1f : 0.9f);
+            if (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed) turbo = true;
+            bool lob = kb.leftAltKey.isPressed || kb.rightAltKey.isPressed;
+            if (kb.digit1Key.wasPressedThisFrame) { _p.Pass1 = true; _p.PassLob = lob; }
+            if (kb.digit2Key.wasPressedThisFrame) { _p.Pass2 = true; _p.PassLob = lob; }
+            if (kb.digit3Key.wasPressedThisFrame) { _p.Pass3 = true; _p.PassLob = lob; }
+            if (kb.spaceKey.wasPressedThisFrame) _p.Action = true;
+            if (kb.eKey.wasPressedThisFrame) _p.Spin = true;
+            if (kb.fKey.wasPressedThisFrame) _p.StiffArm = true;
+            if (kb.rKey.wasPressedThisFrame) { _p.Action = true; _p.HitStick = true; }
+            if (kb.xKey.wasPressedThisFrame) _p.ThrowAway = true;
+            if (kb.qKey.wasPressedThisFrame) _p.Switch = true;
+            if (kb.enterKey.wasPressedThisFrame) _p.Snap = true;
+        }
+
+        // ================================================================ layout
+
+        bool IsTablet => (float)Screen.width / Mathf.Max(1, Screen.height) < 1.6f;
+
+        void ComputeMetrics()
+        {
+            _safe = Screen.safeArea;
+            if (_safe.width < 10) _safe = new Rect(0, 0, Screen.width, Screen.height);
+#if UNITY_EDITOR
+            _pt = Screen.height / 393f;   // preview the iPhone 16 Pro layout at any window size
+#else
+            float dpi = Screen.dpi;
+            _pt = dpi > 10 ? dpi / 163f : Screen.height / 393f;
+            if (!Application.isMobilePlatform) _pt = Screen.height / 393f;
+#endif
+        }
+
+        /// <summary>Slot centers in points from the safe area's bottom-right corner (bottom-left when left-handed).</summary>
+        static Vector2 SlotPt(Slot s) => s switch
+        {
+            Slot.A => new Vector2(96, 92),
+            Slot.B => new Vector2(208, 62),
+            Slot.C => new Vector2(74, 200),
+            _ => new Vector2(196, 168),
+        };
+
+        static float SlotSizePt(Slot s) => s == Slot.A ? 92 : s == Slot.T ? 66 : 70;
+
+        void Layout()
+        {
+            float k = _pt * ControlSettings.ButtonScale * (IsTablet ? 1.15f : 1f);
+            float kPos = _pt * (IsTablet ? 1.15f : 1f) * Mathf.Lerp(1f, ControlSettings.ButtonScale, 0.6f);
+            foreach (var b in _btn.Values)
+            {
+                Vector2 o = SlotPt(b.Slot) * kPos;
+                float x = ControlSettings.LeftHanded ? _safe.xMin + o.x : _safe.xMax - o.x;
+                float size = SlotSizePt(b.Slot) * b.SizeMul * k;
+                b.Rt.position = new Vector2(x, _safe.yMin + o.y);
+                b.Rt.sizeDelta = Vector2.one * size;
+                b.Glow.position = b.Rt.position;
+                b.Glow.sizeDelta = Vector2.one * size * 1.35f;
+            }
+        }
+
+        // ================================================================ drawing
 
         void BuildUi()
         {
@@ -181,64 +452,80 @@ namespace FootballGame.Game
             _canvas = go.GetComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 90;
-            _circle = UiKit.Circle(128);
-            _base = UiKit.Img(_canvas.transform, "StickBase", _circle, new Color(1, 1, 1, 0.16f));
-            _knob = UiKit.Img(_canvas.transform, "StickKnob", _circle, new Color(1, 1, 1, 0.5f));
-            Add("turbo", "TURBO", new Color(1f, 0.5f, 0.1f));
-            Add("t1", "1", TargetColors[0]);
-            Add("t2", "2", TargetColors[1]);
-            Add("t3", "RB", TargetColors[2]);
-            Add("juke", "JUKE", new Color(0.25f, 0.75f, 1f));
-            Add("spin", "SPIN", new Color(0.65f, 0.45f, 1f));
-            Add("action", "TACKLE", new Color(0.95f, 0.25f, 0.25f));
-            Add("switch", "SWITCH", new Color(0.85f, 0.85f, 0.85f));
-            Add("snap", "SNAP", new Color(0.2f, 0.8f, 0.35f));
+
+            _base = UiKit.Img(_canvas.transform, "StickBase", ControlArt.Circle, new Color(1, 1, 1, 0.14f)); _baseImg = _base.GetComponent<Image>();
+            _rim = UiKit.Img(_canvas.transform, "StickRim", ControlArt.Ring, new Color(1, 1, 1, 0.35f)); _rimImg = _rim.GetComponent<Image>();
+            _knob = UiKit.Img(_canvas.transform, "StickKnob", ControlArt.Circle, new Color(1, 1, 1, 0.5f)); _knobImg = _knob.GetComponent<Image>();
+            _aimMark = UiKit.Img(_canvas.transform, "AimSpot", ControlArt.Ring, Color.white); _aimImg = _aimMark.GetComponent<Image>();
+            _aimMark.gameObject.SetActive(false);
+
+            Add("snap", "SNAP", new Color(0.2f, 0.8f, 0.35f), Slot.A, ControlArt.Circle);
+            Add("t1", "1", TargetColors[0], Slot.A, ControlArt.Shape(0));
+            Add("t2", "2", TargetColors[1], Slot.B, ControlArt.Shape(1));
+            Add("t3", "RB", TargetColors[2], Slot.C, ControlArt.Shape(2));
+            Add("juke", "JUKE", new Color(0.25f, 0.75f, 1f), Slot.A, ControlArt.Circle);
+            Add("spin", "SPIN", new Color(0.65f, 0.45f, 1f), Slot.B, ControlArt.Circle);
+            Add("stiff", "STIFF\nARM", new Color(1f, 0.6f, 0.2f), Slot.C, ControlArt.Circle);
+            Add("tackle", "TACKLE", new Color(0.95f, 0.25f, 0.25f), Slot.A, ControlArt.Circle);
+            Add("switch", "SWITCH", new Color(0.85f, 0.85f, 0.85f), Slot.B, ControlArt.Circle);
+            Add("turbo", "TURBO", new Color(1f, 0.5f, 0.1f), Slot.T, ControlArt.Circle);
+            _tackleLabel = _btn["tackle"].Label;
+            // the triangle reads smaller than a circle at the same box size
+            _btn["t2"].SizeMul = 1.08f;
+            _btn["t2"].Label.rectTransform.offsetMin = new Vector2(0, -6);
             SetMode(ControlMode.Hidden);
         }
 
-        void Add(string key, string label, Color c)
+        void Add(string key, string label, Color c, Slot slot, Sprite shape)
         {
-            var rt = UiKit.Img(_canvas.transform, key, _circle, c);
+            var glow = UiKit.Img(_canvas.transform, key + "Glow", ControlArt.Glow, new Color(c.r, c.g, c.b, 0));
+            var rt = UiKit.Img(_canvas.transform, key, shape, c);
             var t = UiKit.Label(rt, label, 30, Color.white);
-            _btn[key] = new Btn { Rt = rt, Img = rt.GetComponent<Image>(), Label = t, Color = c };
+            _btn[key] = new Btn { Key = key, Slot = slot, Rt = rt, Img = rt.GetComponent<Image>(), Glow = glow, GlowImg = glow.GetComponent<Image>(), Label = t, Color = c };
         }
 
-        void Layout(float radiusPx)
+        /// <summary>
+        /// Shows the touch-pass landing spot while a receiver button is held (MatchRunner passes the screen point of
+        /// receiver + AimYards, or show=false).
+        /// </summary>
+        public void ShowAimAt(Vector3 screen, bool show)
         {
-            float H = Screen.height, W = Screen.width;
-            float big = H * 0.2f, mid = H * 0.16f;
-            Place("turbo", W - big * 0.75f, H * 0.2f, big);
-            Place("snap", W - big * 0.85f, H * 0.3f, big * 1.1f);
-            // receivers in an arc above-left of turbo
-            Place("t1", W - big * 1.85f, H * 0.17f, mid);
-            Place("t2", W - big * 1.6f, H * 0.4f, mid);
-            Place("t3", W - big * 0.75f, H * 0.47f, mid);
-            Place("juke", W - big * 1.85f, H * 0.17f, mid);
-            Place("spin", W - big * 1.6f, H * 0.4f, mid);
-            Place("action", W - big * 1.85f, H * 0.2f, big * 0.95f);
-            Place("switch", W - big * 0.95f, H * 0.47f, mid);
+            show &= AimReceiver >= 0 && screen.z > 0;
+            if (_aimMark.gameObject.activeSelf != show) _aimMark.gameObject.SetActive(show);
+            if (!show) return;
+            _aimMark.position = screen;
+            float s = 46f * _pt * (1f + 0.08f * Mathf.Sin(Time.unscaledTime * 10f));
+            _aimMark.sizeDelta = Vector2.one * s;
+            var c = TargetColors[Mathf.Clamp(AimReceiver, 0, 2)]; c.a = 0.95f;
+            _aimImg.color = c;
         }
 
-        void Place(string k, float x, float y, float size)
+        void Draw(float radiusPx, bool stickOn)
         {
-            var b = _btn[k];
-            b.Rt.position = new Vector2(x, y);
-            b.Rt.sizeDelta = Vector2.one * size;
-        }
-
-        void Draw(float radiusPx)
-        {
-            bool showStick = Mode != ControlMode.Hidden && Mode != ControlMode.PreSnapOffense;
-            _base.gameObject.SetActive(showStick); _knob.gameObject.SetActive(showStick);
-            Vector2 origin = _stickFinger >= 0 ? _stickOrigin : new Vector2(Screen.width * 0.15f, Screen.height * 0.24f);
+            bool active = _stickFinger >= 0;
+            _base.gameObject.SetActive(stickOn); _knob.gameObject.SetActive(stickOn); _rim.gameObject.SetActive(stickOn);
+            Vector2 rest = new Vector2(ControlSettings.LeftHanded ? _safe.xMax - 110 * _pt : _safe.xMin + 110 * _pt, _safe.yMin + 100 * _pt);
+            Vector2 origin = active ? _stickOrigin : rest;
+            float a = active ? 1f : 0.55f;   // a faint ghost at rest, full when the thumb is down
             _base.sizeDelta = Vector2.one * radiusPx * 2f; _base.position = origin;
-            _knob.sizeDelta = Vector2.one * radiusPx * 0.9f; _knob.position = origin + Stick * radiusPx;
+            _rim.sizeDelta = _base.sizeDelta; _rim.position = origin;
+            _knob.sizeDelta = Vector2.one * radiusPx * 0.88f; _knob.position = origin + (active ? _raw : Vector2.zero) * radiusPx;
+            _baseImg.color = new Color(1, 1, 1, 0.16f * a);
+            _knobImg.color = new Color(1, 1, 1, 0.55f * a);
+            _rimImg.color = Turbo ? new Color(1f, 0.55f, 0.1f, 0.95f) : new Color(1, 1, 1, 0.3f * a);
+
+            float now = Time.unscaledTime;
             foreach (var b in _btn.Values)
             {
                 if (!b.Visible) continue;
-                var c = b.Color; c.a = b.Held ? 0.95f : 0.55f;
+                float appear = Mathf.Clamp01((now - b.ShownAt) / 0.08f);   // 80 ms pop-in so a swap never lands as a surprise under the thumb
+                var c = b.Color; c.a = (b.Held ? 1f : ControlSettings.Opacity) * appear;
                 b.Img.color = c;
-                b.Rt.localScale = Vector3.one * (b.Held ? 0.93f : 1f);
+                float sc = (b.Held ? 0.92f : 1f) * Mathf.Lerp(0.8f, 1f, appear);
+                b.Rt.localScale = Vector3.one * sc;
+                var g = b.Color; g.a = b.Held ? 0.85f : 0f;
+                b.GlowImg.color = g;
+                b.Label.color = new Color(1, 1, 1, appear);
             }
         }
     }

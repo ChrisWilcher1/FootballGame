@@ -73,9 +73,10 @@ namespace FootballGame.Game
             for (int i = 0; i < 3; i++)
             {
                 var col = i == 0 ? PlayArt.Route1 : i == 1 ? PlayArt.Route2 : PlayArt.Route3;
-                var m = Img(_canvas.transform, "Marker" + i, _circle, new Color(0, 0, 0, 0.55f));
+                var shape = MatchControls.TargetShape(i);
+                var m = Img(_canvas.transform, "Marker" + i, shape, new Color(0, 0, 0, 0.55f));
                 m.sizeDelta = new Vector2(62, 62);
-                var inner = Img(m, "Fill", _circle, col);
+                var inner = Img(m, "Fill", shape, col);
                 UiKit.Fill(inner, 5, 5, 5, 5);
                 UiKit.Label(inner, i == 2 ? "RB" : (i + 1).ToString(), 30, i == 1 ? Ink : Color.white);
                 m.gameObject.SetActive(false);

@@ -12,7 +12,7 @@ namespace FootballGame.Game.Art
     /// </summary>
     public static class PlayArt
     {
-        public static readonly Color Route1 = new Color(0.22f, 0.58f, 1f), Route2 = new Color(1f, 0.82f, 0.15f), Route3 = new Color(0.25f, 0.9f, 0.45f);
+        public static readonly Color Route1 = new Color(0.2f, 0.62f, 1f), Route2 = new Color(1f, 0.78f, 0.15f), Route3 = new Color(0.3f, 0.85f, 0.4f); // same as MatchControls.TargetColors
         static readonly Color Ink = new Color(0.94f, 0.96f, 1f), Faint = new Color(1f, 1f, 1f, 0.13f), RunInk = new Color(1f, 0.5f, 0.2f);
         static readonly Color DefInk = new Color(1f, 0.36f, 0.33f), ZoneInk = new Color(0.35f, 0.7f, 1f, 0.32f);
 

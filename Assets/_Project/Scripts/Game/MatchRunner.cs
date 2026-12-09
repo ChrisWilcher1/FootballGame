@@ -67,6 +67,7 @@ namespace FootballGame.Game
             var away = League.Build(ai, seed ^ 0xA7u);
             var difficulty = GameSetup.Started ? GameSetup.Difficulty : Difficulty;
             _m = new Match(home, away, seed, difficulty, CpuOnly || _attract ? -1 : 0);
+            Controls.ControlSettings.ApplyTo(_m);
             _clock = new SimClock();
 
             Color hc = ToColor(home.Primary), ac = ToColor(away.Primary);
@@ -140,8 +141,9 @@ namespace FootballGame.Game
             // menus first: play calling pauses nothing in the sim (the play clock is not running)
             UpdateMenus();
 
-            var presses = _ctl.Consume();
             int n = _clock.Accumulate(Time.deltaTime);
+            // presses wait for a frame that runs a tick (at 120 fps half the frames run none)
+            var presses = n > 0 ? _ctl.Consume() : default;
             for (int i = 0; i < n; i++)
             {
                 var input = BuildInput(i == 0 ? presses : default);
@@ -164,7 +166,9 @@ namespace FootballGame.Game
             {
                 MoveX = s.x, MoveZ = s.y, Turbo = _ctl.Turbo,
                 PassX = p.Pass1, PassZ = p.Pass2, PassRB = p.Pass3,
-                Action = p.Action, Spin = p.Spin, Switch = p.Switch, Snap = p.Snap
+                Action = p.Action, Spin = p.Spin, Switch = p.Switch, Snap = p.Snap,
+                PassLob = p.PassLob, AimX = p.AimX, AimZ = p.AimZ, ThrowAway = p.ThrowAway,
+                JukeDir = p.JukeDir, StiffArm = p.StiffArm, HitStick = p.HitStick
             };
         }
 
@@ -303,6 +307,16 @@ namespace FootballGame.Game
                 int vi = _m.All.IndexOf(recv[i]);
                 _hud.Marker(i, _camera, _views[vi].transform.position + Vector3.up * 2.4f, qbMode);
             }
+            // touch-pass landing spot while a receiver button is held and dragged
+            int ai = _ctl.AimReceiver;
+            if (ai >= 0 && qbMode && _camera != null)
+            {
+                var r = recv[ai];
+                double lead = SimMath.Hypot(r.B.X - _m.QB.B.X, r.B.Z - _m.QB.B.Z) / 17.0 + 0.1;   // rough flight time
+                var spot = World(r.B.X + r.B.Vx * lead + _ctl.AimYards.x, r.B.Z + r.B.Vz * lead + _ctl.AimYards.y, 0.05);
+                _ctl.ShowAimAt(_camera.WorldToScreenPoint(spot), true);
+            }
+            else _ctl.ShowAimAt(Vector3.zero, false);
             string hint = "";
             if (_m.Phase == Phase.PreSnap) hint = _m.HumanOnOffense ? "TAP SNAP · THEN TAP A RECEIVER TO THROW" : "SWITCH TO PICK YOUR DEFENDER";
             else if (_m.Phase == Phase.Live && _m.HumanOnDefense && _m.Ball.Holder != null && _m.Ball.Holder.Offense) hint = "GET CLOSE · TAP TACKLE";
@@ -379,16 +393,58 @@ namespace FootballGame.Game
             if (_attract || _paused || _hud.MenuOpen || _m.Phase == Phase.Final) return;
             _paused = true;
             Time.timeScale = 0f;
+            ShowPauseMenu();
+        }
+
+        void ShowPauseMenu()
+        {
             var items = new List<MenuItem>
             {
                 new MenuItem("RESUME", "Back to the game", "resume"),
+                new MenuItem("CONTROLS", "Layout, assists, haptics", "controls"),
                 new MenuItem("RESTART", "Same teams, from kickoff", "again"),
                 new MenuItem("MAIN MENU", "Quit to team select", "menu"),
             };
             _hud.ShowCards("PAUSED", Situation(), items, id =>
             {
                 if (id == "resume") { _paused = false; Time.timeScale = 1f; _hud.HideMenu(); return; }
+                if (id == "controls") { ShowControlsMenu(); return; }
                 Leave(id);
+            });
+        }
+
+        /// <summary>Controls settings page: each card cycles one setting; saved and applied right away.</summary>
+        void ShowControlsMenu()
+        {
+            Controls.ControlSettings.EnsureLoaded();
+            string Pct(float v) => Mathf.RoundToInt(v * 100) + "%";
+            var items = new List<MenuItem>
+            {
+                new MenuItem("SCHEME: " + Controls.ControlSettings.Scheme.ToString().ToUpperInvariant(), "Arcade: tap icons · Classic: buttons", "scheme"),
+                new MenuItem("ASSIST: " + (Controls.ControlSettings.Assist == Controls.AssistLevel.AllPro ? "ALL-PRO" : Controls.ControlSettings.Assist.ToString().ToUpperInvariant()), "Aim and pursuit help", "assist"),
+                new MenuItem("BUTTONS: " + Pct(Controls.ControlSettings.ButtonScale), "Button size", "size"),
+                new MenuItem("OPACITY: " + Pct(Controls.ControlSettings.Opacity), "How see-through buttons are", "opacity"),
+                new MenuItem("HAND: " + (Controls.ControlSettings.LeftHanded ? "LEFT" : "RIGHT"), "Which thumb has the buttons", "hand"),
+                new MenuItem("HAPTICS: " + (Controls.ControlSettings.HapticsOn ? "ON" : "OFF"), "Vibration on hits and catches", "haptics"),
+                new MenuItem("GESTURES: " + (Controls.ControlSettings.Gestures ? "ON" : "OFF"), "Swipe to juke, spin and dive", "gestures"),
+                new MenuItem("DONE", "Back to pause", "done"),
+            };
+            _hud.ShowCards("CONTROLS", "Tap a card to change it", items, id =>
+            {
+                switch (id)
+                {
+                    case "scheme": Controls.ControlSettings.Scheme = Controls.ControlSettings.Scheme == Controls.ControlScheme.Arcade ? Controls.ControlScheme.Classic : Controls.ControlScheme.Arcade; break;
+                    case "assist": Controls.ControlSettings.Assist = (Controls.AssistLevel)(((int)Controls.ControlSettings.Assist + 1) % 3); break;
+                    case "size": Controls.ControlSettings.ButtonScale = Controls.ControlSettings.ButtonScale >= 1.29f ? 0.85f : Controls.ControlSettings.ButtonScale + 0.15f; break;
+                    case "opacity": Controls.ControlSettings.Opacity = Controls.ControlSettings.Opacity >= 0.84f ? 0.4f : Controls.ControlSettings.Opacity + 0.15f; break;
+                    case "hand": Controls.ControlSettings.LeftHanded = !Controls.ControlSettings.LeftHanded; break;
+                    case "haptics": Controls.ControlSettings.HapticsOn = !Controls.ControlSettings.HapticsOn; break;
+                    case "gestures": Controls.ControlSettings.Gestures = !Controls.ControlSettings.Gestures; break;
+                    case "done": ShowPauseMenu(); return;
+                }
+                Controls.ControlSettings.Save();
+                Controls.ControlSettings.ApplyTo(_m);
+                ShowControlsMenu();
             });
         }
 
@@ -416,6 +472,7 @@ namespace FootballGame.Game
                 }
             }
             if (mode != _ctl.Mode) _ctl.SetMode(mode);
+            _ctl.SetBallInAir(_m.Phase == Phase.Live && _m.Ball.Fl != null);
         }
 
         // ------------------------------------------------------------ props

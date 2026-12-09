@@ -42,7 +42,8 @@ namespace FootballGame.Sim.Matches
             px += Rng.Range(-1, 1) * err * 0.7;
             pz += Rng.Range(-1, 1) * err * 0.7;
             double lx = 0, lz = 0;
-            if (pt.HasLead)
+            if (pt.HasAim) { lx = pt.AimX; lz = pt.AimZ; px += lx; pz += lz; }
+            else if (pt.HasLead)
             {
                 double lm = SimMath.Hypot(pt.LeadX, pt.LeadZ); if (lm < 1e-6) lm = 1;
                 lx = pt.LeadX / lm * 2.2; lz = pt.LeadZ / lm * 2.2; px += lx; pz += lz;
@@ -52,6 +53,7 @@ namespace FootballGame.Sim.Matches
             Ball.Fl = new Flight { Sx = sx, Sz = sz, Sy = 2.1, Ex = px, Ez = pz, Ix = px0 + lx, Iz = pz0 + lz, T = TT, t = 0, H = ContactMath.ArcHeight(TT), Tgt = r, T0 = PlayT, Type = pt.Type };
             Target = r;
             if (HumanOnOffense) Ctrl = r;
+            else if (AutoSwitchOnThrow) AutoSwitchToSpot(px, pz);
             Emit(EvKind.Throw, d > 20 ? "DEEP SHOT" : "", sx, sz);
         }
 
