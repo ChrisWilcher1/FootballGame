@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FootballGame.Sim.Core;
 using FootballGame.Sim.Players;
+using FootballGame.Sim.Rules;
 using FootballGame.Sim.Teams;
 
 namespace FootballGame.Sim.Matches
