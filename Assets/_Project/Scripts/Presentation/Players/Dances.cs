@@ -81,7 +81,7 @@ namespace FootballGame.Presentation.Players
             p.ForeL = E(-32f * f, 0, 0); p.ForeR = E(-32f * f, 0, 0);
             // hips pop hard the other way, knees soft, wide stance with the feet planted
             float hs = Mathf.Sin(ph + 0.3f);
-            p.PelPos = new Vector3(-0.25f * hs * f, r.HipHeight - (0.10f + 0.03f * Mathf.Abs(Mathf.Sin(2f * ph))) * f, 0);
+            p.PelPos = new Vector3(-0.3f * hs * f, r.HipHeight - (0.10f + 0.03f * Mathf.Abs(Mathf.Sin(2f * ph))) * f, 0);
             p.Pel = E(0, -16f * hs * f, -20f * hs * f);
             p.Torso = E(4f * f, 14f * hs * f, 18f * hs * f);
             p.Head = E(-2f * f, -6f * hs * f, -10f * hs * f);

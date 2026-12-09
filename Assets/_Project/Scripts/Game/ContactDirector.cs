@@ -169,7 +169,7 @@ namespace FootballGame.Game
             float po = Mathf.Repeat(t * 1.25f, 1f), pd = Mathf.Repeat(t * 1.1f + 0.45f, 1f);
             float strikeO = Seg(po, 0f, 0.18f) * (1f - Seg(po, 0.6f, 0.95f));      // 0 = hands loaded at his chest, 1 = arms locked into the rusher
             float strikeD = Seg(pd, 0f, 0.2f) * (1f - Seg(pd, 0.55f, 0.9f));
-            float drive = Mathf.Sin(t * 2.2f) * 0.05f + (strikeO - strikeD) * 0.16f;   // leg drive, and each punch that lands knocks the other man back
+            float drive = Mathf.Sin(t * 2.2f) * 0.05f + (strikeO - strikeD) * 0.22f;   // leg drive, and each punch that lands knocks the other man back
             // spacing: about 0.85 m between their feet, so bent arms reach and helmets don't meet
             if (dist > 0.05f)
             {
@@ -182,7 +182,7 @@ namespace FootballGame.Game
             o.Pelvis.localPosition += Vector3.down * (0.17f * w);
             o.Torso.localRotation = o.Torso.localRotation * Quaternion.Euler((20f + 4f * strikeO) * w, 0f, 0f);
             d.Pelvis.localPosition += Vector3.down * ((0.12f - 0.08f * strikeO) * w);
-            d.Torso.localRotation = d.Torso.localRotation * Quaternion.Euler((20f - 28f * strikeO) * w, 0f, 0f);
+            d.Torso.localRotation = d.Torso.localRotation * Quaternion.Euler((20f - 36f * strikeO) * w, 0f, 0f);
             o.Head.localRotation = o.Head.localRotation * Quaternion.Euler(-18f * w, 0f, 0f);   // eyes up through the numbers
             d.Head.localRotation = d.Head.localRotation * Quaternion.Euler(-14f * w, 0f, 0f);
             ContactIK.Plant(o, oaL, oaR, w);
@@ -370,7 +370,7 @@ namespace FootballGame.Game
             // once they land, he rolls off to the side and lies on top of the carrier's legs instead of inside him
             float land = Seg(t, 0.25f, 0.55f);
             Vector3 aside = tk.transform.right; aside.y = 0f; aside = aside.sqrMagnitude > 1e-4f ? aside.normalized : Vector3.right;
-            tk.transform.position += (Vector3.ClampMagnitude(off, 0.9f) + aside * (0.4f * land) + Vector3.up * (0.09f * land)) * w;
+            tk.transform.position += (Vector3.ClampMagnitude(off, 0.9f) + aside * (0.52f * land) + Vector3.up * (0.09f * land)) * w;
             // wrap: both hands to the far side of his waist
             Vector3 back = waist - dir * 0.16f + Vector3.up * 0.05f, side = Vector3.Cross(Vector3.up, dir).normalized;
             Vector3 h1 = back + side * 0.13f, h2 = back - side * 0.13f;
