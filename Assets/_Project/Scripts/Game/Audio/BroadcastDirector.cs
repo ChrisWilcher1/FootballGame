@@ -33,7 +33,7 @@ namespace FootballGame.Game
             if (m.Phase != _lastPhase)
             {
                 if (m.Phase == Phase.PlayCall && m.Phase != _lastPhase) Situation(m);
-                if (m.Phase == Phase.PreSnap && m.HumanOnDefense && m.Down >= 3) { _audio.Crowd("defense", 0.5f); _booth.PA("PA_DEFENSE", 0.5f); }
+                if (m.Phase == Phase.PreSnap && m.HumanOnDefense && m.Down >= 3) { _audio.Crowd("defense", 0.5f); _booth.PA("PA_DEFENSE", 0.2f); }
                 _lastPhase = m.Phase;
             }
         }
@@ -48,11 +48,11 @@ namespace FootballGame.Game
                 if (!_blowout && diff >= 21) { _blowout = true; _booth.Color("BLOWOUT"); return; }
             }
             if (m.Conv != ConvType.None) return;
-            if (m.Los >= 80 && !_redZoneCalled) { _redZoneCalled = true; _booth.Call("RED_ZONE", 1, 0f, 0.7f); return; }
+            if (m.Los >= 80 && !_redZoneCalled) { _redZoneCalled = true; _booth.Call("RED_ZONE", 1, 0f, 0.5f); return; }
             if (m.Los < 80) _redZoneCalled = false;
-            if (m.Down == 4) { _booth.Call("DOWN_4", 2, 0.4f); _booth.PA("DOWN_3", 0.3f); }
-            else if (m.Down == 3) { _booth.Call("DOWN_3", 1, 0.25f, 0.8f); _booth.PA("DOWN_3", 0.35f); }
-            else if (m.Down == 2) _booth.Call("DOWN_2", 0, 0f, 0.25f);
+            if (m.Down == 4) _booth.Call("DOWN_4", 2, 0f, 0.7f);
+            else if (m.Down == 3) _booth.Call("DOWN_3", 1, 0f, 0.35f);
+            
         }
 
         /// <summary>Each match event as it happens. homeIsHuman: the crowd is on the home side.</summary>
@@ -63,7 +63,8 @@ namespace FootballGame.Game
             {
                 case EvKind.Snap:
                     _spoke = false; _deepThrow = false; _snapLos = m.Los; _snapPoss = m.Poss;
-                    _booth.Call("SNAP", 0, 0f, 0.35f);
+                    _booth.NewPlay();
+                    _booth.Call("SNAP", 0, 0f, 0.1f);
                     break;
                 case EvKind.Throw:
                     _deepThrow = e.Text == "DEEP SHOT";
@@ -72,13 +73,13 @@ namespace FootballGame.Game
                 case EvKind.Catch:
                     _spoke = true;
                     if (_deepThrow) { _booth.Call("CATCH_DEEP", 3, 0.6f); _audio.Crowd(homeBall ? "ooh" : "groan", 0.6f); }
-                    else _booth.Call("CATCH", 1, 0.2f, 0.65f);
+                    else _booth.Call("CATCH", 1, 0f, 0.35f);
                     break;
                 case EvKind.Big:
                     switch (e.Text)
                     {
                         case "SACKED!": _spoke = true; _booth.Call("SACKED!", 3, 0.6f); _audio.Crowd(homeBall ? "groan" : "int", 0.7f); break;
-                        case "INCOMPLETE": _spoke = true; _booth.Call("INCOMPLETE", 1, 0.2f, 0.8f); break;
+                        case "INCOMPLETE": _spoke = true; _booth.Call("INCOMPLETE", 1, 0f, 0.35f); break;
                         case "BROKEN UP": _spoke = true; _booth.Call("BROKEN UP", 2, 0.4f); _audio.Crowd("ooh", 0.5f); break;
                         case "DROPPED!": _spoke = true; _booth.Call("DROPPED!", 2, 0.5f); _audio.Crowd("ooh", 0.5f); break;
                         case "HALFTIME": _booth.Call("HALFTIME", 4, 0.9f); _booth.PA("HALFTIME"); _audio.PlayHorn(); break;
@@ -100,16 +101,16 @@ namespace FootballGame.Game
                     break;
                 case EvKind.FirstDown:
                     _spoke = true;
-                    _booth.Call(e.Text == "FIRST AND GOAL" ? "FIRST AND GOAL" : "FIRST DOWN", 2, 0.3f, 0.85f);
-                    _booth.PA("FIRST DOWN", homeBall ? 0.5f : 0f);
+                    _booth.Call(e.Text == "FIRST AND GOAL" ? "FIRST AND GOAL" : "FIRST DOWN", e.Text == "FIRST AND GOAL" ? 2 : 1, 0f, 0.45f);
+                    _booth.PA("FIRST DOWN", homeBall ? 0.15f : 0f);
                     break;
                 case EvKind.Toast:
                     switch (e.Text)
                     {
-                        case "JUKED!": case "SPUN AWAY!": _booth.Call("JUKED!", 2, 0.35f, 0.8f); _audio.PlayCut(); break;
-                        case "GANG TACKLE": _booth.Call("GANG TACKLE", 2, 0.3f, 0.7f); break;
-                        case "SCRAMBLE!": _booth.Call("SCRAMBLE!", 2, 0.2f, 0.9f); break;
-                        case "THROWN AWAY": _spoke = true; _booth.Call("THROWN AWAY", 1, 0f, 0.9f); break;
+                        case "JUKED!": case "SPUN AWAY!": _booth.Call("JUKED!", 2, 0f, 0.6f); _audio.PlayCut(); break;
+                        case "GANG TACKLE": _booth.Call("GANG TACKLE", 2, 0f, 0.4f); break;
+                        case "SCRAMBLE!": _booth.Call("SCRAMBLE!", 2, 0f, 0.6f); break;
+                        case "THROWN AWAY": _spoke = true; _booth.Call("THROWN AWAY", 1, 0f, 0.4f); break;
                     }
                     break;
                 case EvKind.Hit:
@@ -121,8 +122,8 @@ namespace FootballGame.Game
                     double gain = m.Ball.Z - _snapLos;
                     if (m.Ball.Holder != null) gain = m.Ball.Holder.B.Z - _snapLos;
                     if (gain >= 15) _booth.Call("BIG_GAIN", 2, 0.3f);
-                    else if (gain < -0.5) _booth.Call("LOSS", 1, 0f, 0.7f);
-                    else _booth.Call("TACKLE", 1, 0f, 0.5f);
+                    else if (gain < -0.5) _booth.Call("LOSS", 1, 0f, 0.4f);
+                    else _booth.Call("TACKLE", 1, 0f, 0.2f);
                     break;
             }
         }
