@@ -33,7 +33,7 @@ namespace FootballGame.Game
             if (m.Phase != _lastPhase)
             {
                 if (m.Phase == Phase.PlayCall && m.Phase != _lastPhase) Situation(m);
-                if (m.Phase == Phase.PreSnap && m.HumanOnDefense && m.Down >= 3) _audio.Crowd("defense", 0.5f);
+                if (m.Phase == Phase.PreSnap && m.HumanOnDefense && m.Down >= 3) { _audio.Crowd("defense", 0.5f); _booth.PA("PA_DEFENSE", 0.5f); }
                 _lastPhase = m.Phase;
             }
         }
@@ -67,6 +67,7 @@ namespace FootballGame.Game
                     break;
                 case EvKind.Throw:
                     _deepThrow = e.Text == "DEEP SHOT";
+                    _audio.PlayThrow();
                     break;
                 case EvKind.Catch:
                     _spoke = true;

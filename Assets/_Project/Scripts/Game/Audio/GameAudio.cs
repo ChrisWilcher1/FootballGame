@@ -63,6 +63,8 @@ namespace FootballGame.Game
         public void PlaySnap() { if (!Key("snap_cadence", 0.7f, 0.02f)) _sfx.PlayOneShot(_snap, 0.6f); }
         public void PlayCut() => Key("juke_cut", 0.8f, 0.08f);
         public void PlayHorn() => Key("horn", 0.6f, 0f);
+        public void PlayThrow() => Key("throw_whoosh", 0.7f, 0.08f);
+        public void PlayUi(string key) => Key(key, 0.5f, 0f);
 
         /// <summary>
         /// A recorded crowd reaction on top of the bed: td (touchdown roar), ooh (near miss), groan (home team
