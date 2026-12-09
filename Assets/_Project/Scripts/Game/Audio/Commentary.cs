@@ -74,7 +74,7 @@ namespace FootballGame.Game
             if (_pa.isPlaying) { if (prio >= 4) _pa.Stop(); else { if (prio >= 2) Enqueue("pbp", ev, prio); return; } }
             if (_booth.isPlaying)
             {
-                if (prio >= _curPrio + 2 || (prio >= 4 && prio > _curPrio)) { _booth.Stop(); Play("pbp", ev, prio); }
+                if (prio >= _curPrio + 2 || (prio >= 4 && prio > _curPrio)) { _booth.Stop(); GameplayLog.Note("cut:booth", Vector3.zero); Play("pbp", ev, prio); }
                 else if (prio >= 2 && prio > _qPrio) Enqueue("pbp", ev, prio);
             }
             else Play("pbp", ev, prio);

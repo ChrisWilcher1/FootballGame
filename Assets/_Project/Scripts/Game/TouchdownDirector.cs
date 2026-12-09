@@ -36,7 +36,6 @@ namespace FootballGame.Game
         public static string VoiceFor(int tone, int seed)
         {
             if (tone == 4 || tone == 5) return "player_alex";
-            if (tone == 3) return "player_chrisv";
             return DarkVoices[((seed % 3) + 3) % 3];
         }
 

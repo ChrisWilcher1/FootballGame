@@ -56,7 +56,7 @@ namespace FootballGame.Game
                 if (j < 0) continue;
                 long key = Key(j, i);
                 _seen.Add(key);
-                if (!_engT.TryGetValue(key, out float et)) GameplayLog.Note("block_engaged", views[i].transform);
+                if (!_engT.TryGetValue(key, out float et)) GameplayLog.Note("block_engaged", views[i].transform, views[j].transform);
                 et += dt; _engT[key] = et;
                 Block(views[j], views[i], et);
             }
@@ -138,7 +138,7 @@ namespace FootballGame.Game
                         if (Mathf.Abs(Vector3.Dot(rv, bt.right)) < 0.2f) side = Mathf.Sign(Vector3.Dot(views[i].transform.position - bt.position, bt.right) + 0.001f);
                         int mv = (_shedCount++ * 7 + i * 3 + bl) % 3;
                         _pairs.Add(new Pair { K = Kind.Shed, A = i, B = bl, Move = mv, Side = side });
-                        GameplayLog.Note(mv == 0 ? "shed_swim" : mv == 1 ? "shed_rip" : "shed_bull", views[i].transform);
+                        GameplayLog.Note(mv == 0 ? "shed_swim" : mv == 1 ? "shed_rip" : "shed_bull", views[i].transform, views[bl].transform);
                     }
                 }
             }
@@ -153,7 +153,7 @@ namespace FootballGame.Game
                     float dd = Vector3.Distance(views[j].transform.position + Vector3.up * 1.4f, ball.position);
                     if (dd < bd) { bd = dd; best = j; }
                 }
-                if (best >= 0) { _pairs.Add(new Pair { K = Kind.Swat, A = best, B = -1, Anchor = ball.position }); GameplayLog.Note("breakup_swat", ball.position); }
+                if (best >= 0) { _pairs.Add(new Pair { K = Kind.Swat, A = best, B = -1, Anchor = ball.position }); GameplayLog.Note("breakup_swat", views[best].transform); }
             }
         }
 

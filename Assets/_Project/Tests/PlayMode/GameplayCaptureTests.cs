@@ -28,7 +28,7 @@ namespace FootballGame.Tests
             "presnap_stance", "block_engaged", "shed_swim", "shed_rip", "shed_bull", "tackle_wrap", "tackle_broken",
             "catch_hands", "catch_contested", "breakup_swat", "stiff_arm", "td_floss", "td_cwalk", "td_rally",
         };
-        const int PerKind = 2, Cell = 256;
+        const int PerKind = 2, Cell = 384;
         static readonly float[] Close = { 0.12f, 0.4f, 0.8f };
 
         struct Shot { public string Kind; public int N; public Vector3 At, Aux; public Transform Follow, Follow2; public float When; public int Idx; public bool Broadcast; }
@@ -97,7 +97,7 @@ namespace FootballGame.Tests
             bool td = key.StartsWith("td_");
             float[] times = key == "presnap_stance" ? new[] { 0.8f, 1.1f, 1.4f } : td ? new[] { 1.5f, 3.2f, 4.8f } : Close;
             for (int i = 0; i < times.Length; i++) _pending.Add(new Shot { Kind = key, N = n, At = at, Aux = GameplayLog.Aux, Follow = GameplayLog.Follow, Follow2 = GameplayLog.Follow2, When = _now + times[i], Idx = i });
-            _pending.Add(new Shot { Kind = key, N = n, At = at, Aux = GameplayLog.Aux, Follow = GameplayLog.Follow, When = _now + times[1], Idx = 3, Broadcast = true });
+            _pending.Add(new Shot { Kind = key, N = n, At = at, Aux = GameplayLog.Aux, Follow = GameplayLog.Follow, Follow2 = GameplayLog.Follow2, When = _now + times[1], Idx = 3, Broadcast = true });
         }
 
         void TakeDueShots()
@@ -112,6 +112,7 @@ namespace FootballGame.Tests
                 if (s.Broadcast) tex = RenderMain();
                 else if (s.Kind == "presnap_stance") tex = RenderStance(at, s.Follow2 != null ? s.Follow2.position : s.Aux);
                 else if (s.Kind.StartsWith("td_")) tex = RenderFront(at, s.Follow != null ? s.Follow.forward : Vector3.forward, s.Kind == "td_rally");
+                else if (s.Follow2 != null) tex = RenderPair(at, s.Follow2.position);
                 else tex = RenderClose(at, false);
                 if (tex == null) continue;
                 File.WriteAllBytes($"Logs/gameplay/{s.Kind}_{s.N + 1}_{(s.Broadcast ? "broadcast" : "close" + (s.Idx + 1))}.png", tex.EncodeToPNG());
@@ -167,6 +168,17 @@ namespace FootballGame.Tests
             float k = wide ? 2.2f : 1f;
             _closeCam.transform.position = at + fwd * (2.8f * k) + right * (1.0f * k) + Vector3.up * (1.3f + (wide ? 1.4f : 0f));
             _closeCam.transform.LookAt(at + Vector3.up * 1.0f);
+            return Render(_closeCam);
+        }
+
+        // two men in contact, from the side of the line between them, low and tight, so arms and hands read
+        static Texture2D RenderPair(Vector3 a, Vector3 b)
+        {
+            RenderClose(a, false);
+            Vector3 mid = (a + b) * 0.5f, ab = b - a; ab.y = 0f;
+            Vector3 side = ab.sqrMagnitude > 1e-4f ? Vector3.Cross(Vector3.up, ab.normalized) : Vector3.right;
+            _closeCam.transform.position = mid + side * 2.4f + Vector3.up * 1.15f;
+            _closeCam.transform.LookAt(mid + Vector3.up * 0.95f);
             return Render(_closeCam);
         }
 
