@@ -33,7 +33,10 @@ namespace FootballGame.Game
             if (m.Phase != _lastPhase)
             {
                 if (m.Phase == Phase.PlayCall && m.Phase != _lastPhase) Situation(m);
-                if (m.Phase == Phase.PreSnap && m.HumanOnDefense && m.Down >= 3) { _audio.Crowd("defense", 0.5f); _booth.PA("PA_DEFENSE", 0.2f); }
+                if (m.Phase == Phase.PreSnap && m.HumanOnDefense && m.Down >= 3) {
+                    // the PA "Defense! Defense!" only rides the crowd's own chant, never a quiet crowd
+                    if (_audio.Crowd("defense", 0.5f)) _booth.PA("PA_DEFENSE", 0.2f);
+                }
                 _lastPhase = m.Phase;
             }
         }
@@ -82,8 +85,8 @@ namespace FootballGame.Game
                         case "INCOMPLETE": _spoke = true; _booth.Call("INCOMPLETE", 1, 0f, 0.35f); break;
                         case "BROKEN UP": _spoke = true; _booth.Call("BROKEN UP", 2, 0.4f); _audio.Crowd("ooh", 0.5f); break;
                         case "DROPPED!": _spoke = true; _booth.Call("DROPPED!", 2, 0.5f); _audio.Crowd("ooh", 0.5f); break;
-                        case "HALFTIME": _booth.Call("HALFTIME", 4, 0.9f); _booth.PA("HALFTIME"); _audio.PlayHorn(); break;
-                        case "FINAL": _booth.Call("FINAL", 5, 0.9f); _booth.PA("FINAL"); _audio.PlayHorn(); break;
+                        case "HALFTIME": _booth.Call("HALFTIME", 4, 0.9f); _booth.PA("HALFTIME"); break;
+                        case "FINAL": _booth.Call("FINAL", 5, 0.9f); _booth.PA("FINAL"); break;
                     }
                     break;
                 case EvKind.Turnover:

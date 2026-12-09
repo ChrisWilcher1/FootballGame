@@ -123,7 +123,7 @@ namespace FootballGame.Game
             if (_paEvent != null)
             {
                 _paAge += dt;
-                if (_paAge > 8f) _paEvent = null;
+                if (_paAge > (_paEvent == "PA_DEFENSE" ? 2.5f : 8f)) _paEvent = null;   // the defense call only while the chant is still going
                 else if (_now - _lastEnd > 1.0f)
                 {
                     var clip = _bank.Line("pa", _paEvent, out _);

@@ -90,7 +90,6 @@ namespace FootballGame.Game
         float Vary() => 0.925f + Rnd() * 0.075f;   // 0.85..1.0
         public void PlaySnap() { if (!Key("snap_cadence", 0.7f, 0.02f)) _sfx.PlayOneShot(_snap, 0.6f); }
         public void PlayCut() => Key("juke_cut", 0.8f, 0.08f);
-        public void PlayHorn() => Key("horn", 0.6f, 0f);
         public void PlayThrow() => Key("throw_whoosh", 0.7f, 0.08f);
         public void PlayUi(string key) => Key(key, 0.5f, 0f);
 
@@ -98,13 +97,15 @@ namespace FootballGame.Game
         /// A recorded crowd reaction on top of the bed: td (touchdown roar), ooh (near miss), groan (home team
         /// hurt), boo, int (turnover roar), defense (third-down chant). Swells the bed as well.
         /// </summary>
-        public void Crowd(string kind, float amount)
+        /// <returns>true if a reaction clip started (false if there is none for that kind).</returns>
+        public bool Crowd(string kind, float amount)
         {
             Roar(amount);
             var clip = Bank.Sfx("crowd_" + kind);
-            if (clip == null) return;
+            if (clip == null) return false;
             _crowdFx.pitch = 1f + Rnd() * 0.03f;
             _crowdFx.PlayOneShot(clip, Mathf.Lerp(0.5f, 1f, amount));
+            return true;
         }
 
         bool Key(string key, float vol, float pitchVar)

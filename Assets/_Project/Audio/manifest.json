@@ -205,7 +205,6 @@
     "whistle"
    ],
    "crowd": [
-    "horn",
     "crowd_td_roar"
    ],
    "pbp": "TOUCHDOWN!",
@@ -241,9 +240,7 @@
    "sfx": [
     "whistle"
    ],
-   "crowd": [
-    "horn"
-   ],
+   "crowd": [],
    "pbp": "HALFTIME",
    "color": "HALFTIME",
    "colorChance": 1.0,
@@ -255,7 +252,6 @@
     "whistle"
    ],
    "crowd": [
-    "horn",
     "crowd_td_roar"
    ],
    "pbp": "FINAL",
@@ -331,7 +327,7 @@
    "crowd": [
     "crowd_defense"
    ],
-   "note": "home team on defense, between plays"
+   "note": "ONLY while the crowd_defense chant is actually playing (home team on defense, between plays). Never play the PA chant over a quiet crowd."
   }
  },
  "commentary": {
@@ -543,13 +539,13 @@
      "file": "commentary/color/color_catch_03_t1.ogg",
      "line": "color_catch_03",
      "take": 1,
-     "text": "Timing and trust. The ball was out before he made his cut."
+     "text": "Timing and trust. Ball's out before the cut."
     },
     {
      "file": "commentary/color/color_catch_03_t2.ogg",
      "line": "color_catch_03",
      "take": 2,
-     "text": "Timing and trust. The ball was out before he made his cut."
+     "text": "Timing and trust. Ball's out before the cut."
     }
    ],
    "pbp": [
@@ -1001,13 +997,13 @@
      "file": "commentary/color/color_final_02_t1.ogg",
      "line": "color_final_02",
      "take": 1,
-     "text": "They earned that one. Played four quarters of football."
+     "text": "They earned that one. Played hard from start to finish."
     },
     {
      "file": "commentary/color/color_final_02_t2.ogg",
      "line": "color_final_02",
      "take": 2,
-     "text": "They earned that one. Played four quarters of football."
+     "text": "They earned that one. Played hard from start to finish."
     }
    ],
    "pa": [
@@ -1475,13 +1471,13 @@
      "file": "commentary/color/color_juked_02_t1.ogg",
      "line": "color_juked_02",
      "take": 1,
-     "text": "That's pure elusiveness. You can't teach that."
+     "text": "That's pure instinct! You can't teach that."
     },
     {
      "file": "commentary/color/color_juked_02_t2.ogg",
      "line": "color_juked_02",
      "take": 2,
-     "text": "That's pure elusiveness. You can't teach that."
+     "text": "That's pure instinct! You can't teach that."
     }
    ],
    "pbp": [
@@ -1579,13 +1575,13 @@
      "file": "commentary/pbp/pbp_picked_off_01_t1.ogg",
      "line": "pbp_picked_off_01",
      "take": 1,
-     "text": "Intercepted! Picked off!"
+     "text": "Intercepted!"
     },
     {
      "file": "commentary/pbp/pbp_picked_off_01_t2.ogg",
      "line": "pbp_picked_off_01",
      "take": 2,
-     "text": "Intercepted! Picked off!"
+     "text": "Intercepted!"
     },
     {
      "file": "commentary/pbp/pbp_picked_off_02_t1.ogg",
@@ -1634,6 +1630,18 @@
      "line": "pbp_picked_off_05",
      "take": 2,
      "text": "Underthrown, and it's picked off."
+    },
+    {
+     "file": "commentary/pbp/pbp_picked_off_06_t1.ogg",
+     "line": "pbp_picked_off_06",
+     "take": 1,
+     "text": "Picked off!"
+    },
+    {
+     "file": "commentary/pbp/pbp_picked_off_06_t2.ogg",
+     "line": "pbp_picked_off_06",
+     "take": 2,
+     "text": "Picked off!"
     }
    ]
   },
@@ -2272,6 +2280,12 @@
      "line": "pbp_big_gain_04",
      "take": 1,
      "text": "Nobody's going to catch him from behind!"
+    },
+    {
+     "file": "commentary/pbp/pbp_big_gain_04_t2.ogg",
+     "line": "pbp_big_gain_04",
+     "take": 2,
+     "text": "Nobody's going to catch him from behind!"
     }
    ]
   },
@@ -2628,7 +2642,6 @@
    "sfx/juke_cut_02.ogg",
    "sfx/juke_cut_03.ogg",
    "sfx/juke_cut_04.ogg",
-   "sfx/juke_cut_05.ogg",
    "sfx/juke_cut_06.ogg",
    "sfx/juke_cut_07.ogg"
   ],
@@ -2690,22 +2703,18 @@
   ],
   "snap_cadence": [
    "sfx/snap_cadence_01.ogg",
-   "sfx/snap_cadence_02.ogg",
-   "sfx/snap_cadence_03.ogg",
-   "sfx/snap_cadence_04.ogg"
+   "sfx/snap_cadence_03.ogg"
   ]
  },
  "crowd": {
   "crowd_bed": [
    "crowd/crowd_bed_01.ogg",
    "crowd/crowd_bed_02.ogg",
-   "crowd/crowd_bed_03.ogg",
-   "crowd/crowd_bed_04.ogg"
+   "crowd/crowd_bed_03.ogg"
   ],
   "crowd_td_roar": [
    "crowd/crowd_td_roar_01.ogg",
    "crowd/crowd_td_roar_02.ogg",
-   "crowd/crowd_td_roar_03.ogg",
    "crowd/crowd_td_roar_04.ogg"
   ],
   "crowd_ooh": [
@@ -2722,27 +2731,16 @@
   ],
   "crowd_boo": [
    "crowd/crowd_boo_01.ogg",
-   "crowd/crowd_boo_02.ogg",
-   "crowd/crowd_boo_03.ogg",
-   "crowd/crowd_boo_04.ogg"
+   "crowd/crowd_boo_03.ogg"
   ],
   "crowd_int": [
    "crowd/crowd_int_01.ogg",
    "crowd/crowd_int_02.ogg",
-   "crowd/crowd_int_03.ogg",
    "crowd/crowd_int_04.ogg"
   ],
   "crowd_defense": [
    "crowd/crowd_defense_01.ogg",
-   "crowd/crowd_defense_02.ogg",
-   "crowd/crowd_defense_03.ogg",
-   "crowd/crowd_defense_04.ogg"
-  ],
-  "horn": [
-   "crowd/horn_01.ogg",
-   "crowd/horn_02.ogg",
-   "crowd/horn_03.ogg",
-   "crowd/horn_04.ogg"
+   "crowd/crowd_defense_03.ogg"
   ]
  },
  "ui": {
