@@ -172,6 +172,7 @@ namespace FootballGame.Game
                         ring.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                         v.Ring = ring;
                         ring.SetActive(false);
+                        if (_career != null && spot == _mySpot) StarRing(go.transform);
                         _models[t, unit, slot] = v;
                         go.SetActive(false);
                     }
@@ -267,6 +268,7 @@ namespace FootballGame.Game
                 _m.Tick(input, SimClock.Dt);
                 _clock.Advance();
                 HandleEvents();
+                if (_career != null && _drill == null) TrackStar();
                 PushAll(false);
             }
             if (_celeT > 0) _celeT -= Time.deltaTime;
@@ -280,6 +282,7 @@ namespace FootballGame.Game
             if (_td.Active) _celeT = Mathf.Max(_celeT, _td.Remaining);
             BallInHands();
             UpdateHud();
+            StarTag();
             UpdateControlsMode();
         }
 
@@ -576,7 +579,8 @@ namespace FootballGame.Game
                         var o = RecordCareerGame(us, them);
                         var line = _m.Stats.For(_mySpot);
                         var items = new List<CardItem> { new CardItem("CONTINUE", "Back to your career", "career") };
-                        _hud.ShowCards(head, $"{CareerTeams.Tag(_career.Player)}  ·  GRADE {o.Letter}  ·  {CareerStatText(line)}  ·  +{o.DevPoints} DEV", items, Leave);
+                        string big = o.BigPlays > 0 ? $" ({o.BigPlays} BIG PLAY{(o.BigPlays == 1 ? "" : "S")})" : "";
+                        _hud.ShowCards(head, $"{CareerTeams.Tag(_career.Player)}  ·  GRADE {o.Letter}  ·  {CareerStatText(line)}  ·  +{o.DevPoints} DEV{big}", items, Leave);
                     }
                     else
                     {
@@ -610,8 +614,11 @@ namespace FootballGame.Game
                     if (_m.CanFieldGoal && _drill == null)
                         items.Add(new CardItem("FIELD GOAL", $"{System.Math.Round(ArcadeRules.FieldGoalDistance(_m.Los))} yards · {System.Math.Round(ArcadeRules.FieldGoalOdds(ArcadeRules.FieldGoalDistance(_m.Los)) * 100)}% from here", "fg", null, "KICK"));
                     if (_m.CanPunt && _drill == null) items.Add(new CardItem("PUNT", "Flip the field and make them go the long way", "punt", null, "KICK"));
+                    var taken = new HashSet<string>();
+                    AddFeatured(items, true, taken);
                     foreach (var p in Playbook.Plays)
                     {
+                        if (taken.Contains(p.Id)) continue;
                         if (_drill != null && (p.Type == PlayType.Run) != (_drill.Kind == DrillKind.Run)) continue;   // a drill only offers its kind of play
                         string form = Playbook.Formations.TryGetValue(p.Form, out var fm) ? fm.Name : "SHOTGUN";
                         items.Add(new CardItem(p.Name, p.Desc, p.Id, Art.PlayArt.Offense(p), p.Type == PlayType.Run ? "RUN" : form));
@@ -626,7 +633,9 @@ namespace FootballGame.Game
                 {
                     _menuShown = true;
                     var items = new List<CardItem>();
-                    foreach (var c in DefenseCalls.Calls) items.Add(new CardItem(c.Name, c.Desc, c.Id, Art.PlayArt.Defense(c), string.IsNullOrEmpty(c.Cat) ? null : c.Cat.ToUpperInvariant()));
+                    var takenD = new HashSet<string>();
+                    AddFeatured(items, false, takenD);
+                    foreach (var c in DefenseCalls.Calls) if (!takenD.Contains(c.Id)) items.Add(new CardItem(c.Name, c.Desc, c.Id, Art.PlayArt.Defense(c), string.IsNullOrEmpty(c.Cat) ? null : c.Cat.ToUpperInvariant()));
                     _hud.ShowCards("DEFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), items, id => { _m.ChooseDefense(id); _menuShown = false; _hud.HideMenu(); });
                 }
                 return;
@@ -710,7 +719,7 @@ namespace FootballGame.Game
         GameOutcome RecordCareerGame(int us, int them)
         {
             if (_careerOutcome != null) return _careerOutcome;
-            var o = _careerOutcome = CareerRules.RecordGame(_career, us, them, _m.Stats.For(_mySpot));
+            var o = _careerOutcome = CareerRules.RecordGame(_career, us, them, _m.Stats.For(_mySpot), _bigPlays);
             var opp = _m.Teams[_careerGame.Home ? 1 : 0].Style;
             CareerSession.LastOutcome = o; CareerSession.LastDrill = null;
             CareerSession.LastScore = $"{(o.Win ? "W" : "L")} {us}-{them} vs {opp.City} {opp.Name}";
@@ -719,6 +728,83 @@ namespace FootballGame.Game
         }
         GameOutcome _careerOutcome;
         bool _fastForward;
+
+        // ---------------------------------------------------------------- your career player is the star
+
+        int _bigPlays;
+        StatLine _starBefore;
+        Phase _starPhase = Phase.PreSnap;
+
+        /// <summary>A thin gold ring that stays under your career player all game, so you can always find him.</summary>
+        void StarRing(Transform parent)
+        {
+            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(ring.GetComponent<Collider>());
+            ring.name = "StarRing";
+            ring.transform.SetParent(parent, false);
+            ring.transform.localPosition = new Vector3(0, 0.012f, 0);
+            ring.transform.localScale = new Vector3(1.75f, 0.006f, 1.75f);
+            var mat = new Material(RingMaterial);
+            var gold = new Color(1f, 0.78f, 0.15f, 0.85f);
+            mat.color = gold;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", gold);
+            var r = ring.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>
+        /// Watches your player's stat line across each live play: a touchdown, turnover, sack, tackle for loss or a
+        /// 20-yard gain is a big play, worth a development point on the spot (up to the game's cap).
+        /// </summary>
+        void TrackStar()
+        {
+            var ph = _m.Phase;
+            if (ph == Phase.Live && _starPhase != Phase.Live) _starBefore = _m.Stats.For(_mySpot).Clone();
+            else if (ph != Phase.Live && _starPhase == Phase.Live && _starBefore != null)
+            {
+                var (pts, label) = CareerStar.BigPlay(_career.Player.Pos, _starBefore, _m.Stats.For(_mySpot));
+                if (pts > 0 && _bigPlays < CareerStar.BigPlayCap)
+                {
+                    _bigPlays++;
+                    _hud.DevPop($"+1 DEV  ·  {label}");
+                }
+                _starBefore = null;
+            }
+            _starPhase = ph;
+        }
+
+        /// <summary>Your player's name tag rides over his head whenever the play is on screen.</summary>
+        void StarTag()
+        {
+            bool show = _career != null && _mySpot != null && !_fastForward && _m.Phase != Phase.PlayCall && _m.Phase != Phase.Final && _m.Phase != Phase.Halftime && !_menuShown;
+            int vi = -1;
+            if (show) for (int i = 0; i < _m.All.Count; i++) if (_m.All[i].Spot == _mySpot) { vi = i; break; }
+            if (vi < 0 || _views[vi] == null || !_views[vi].gameObject.activeSelf) { _hud.StarTag(_camera, Vector3.zero, null, false); return; }
+            _hud.StarTag(_camera, _views[vi].transform.position + Vector3.up * 2.75f, CareerTeams.Tag(_career.Player), true);
+        }
+
+        /// <summary>Puts the plays built around your player at the front of the play-call cards.</summary>
+        void AddFeatured(List<CardItem> items, bool offense, HashSet<string> taken)
+        {
+            if (_career == null || _drill != null || CareerRules.IsDefense(_career.Player.Pos) == offense) return;
+            foreach (var f in CareerStar.For(_career.Player.Pos))
+            {
+                if (offense)
+                {
+                    var p = Playbook.ById(f.Id);
+                    if (p.Id != f.Id) continue;
+                    items.Add(new CardItem(p.Name, f.Why, p.Id, Art.PlayArt.Offense(p), "FEATURED"));
+                }
+                else
+                {
+                    var c = DefenseCalls.ById(f.Id);
+                    if (c == null || c.Id != f.Id) continue;
+                    items.Add(new CardItem(c.Name, f.Why, c.Id, Art.PlayArt.Defense(c), "FEATURED"));
+                }
+                taken.Add(f.Id);
+            }
+        }
 
         /// <summary>The drill is done: its good reps become development points (once a week) and the save is written.</summary>
         int RecordDrill()

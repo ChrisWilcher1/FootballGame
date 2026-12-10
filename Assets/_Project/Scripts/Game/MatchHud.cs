@@ -214,6 +214,63 @@ namespace FootballGame.Game
             m.position = sp;
         }
 
+        // ------------------------------------------------------------ career: your player's tag and big-play pops
+
+        RectTransform _star, _pop;
+        Text _starText, _popText;
+        Image _popBg;
+        float _popT;
+
+        /// <summary>A small gold name tag that floats over your career player (or hides).</summary>
+        public void StarTag(Camera cam, Vector3 world, string text, bool show)
+        {
+            if (_star == null)
+            {
+                _star = Img(_canvas.transform, "StarTag", _round, new Color(0, 0, 0, 0.55f));
+                _star.sizeDelta = new Vector2(190, 34);
+                _star.pivot = new Vector2(0.5f, 0f);
+                var edge = Img(_star, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(190, 4), new Vector2(0.5f, 0f));
+                _starText = TextAt(_star, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(184, 30), 21, TextAnchor.MiddleCenter);
+                _starText.color = Gold;
+                _star.SetAsFirstSibling();   // under the menus and banners
+                _star.gameObject.SetActive(false);
+            }
+            if (!show || cam == null) { if (_star.gameObject.activeSelf) _star.gameObject.SetActive(false); return; }
+            Vector3 sp = cam.WorldToScreenPoint(world);
+            if (sp.z < 0) { _star.gameObject.SetActive(false); return; }
+            if (!_star.gameObject.activeSelf) _star.gameObject.SetActive(true);
+            if (_starText.text != text) _starText.text = text;
+            _star.position = sp;
+        }
+
+        /// <summary>A gold pop near the top of the screen when your player's big play earns development.</summary>
+        public void DevPop(string text, float secs = 2.4f)
+        {
+            if (_pop == null)
+            {
+                _pop = new GameObject("DevPop", typeof(RectTransform)).GetComponent<RectTransform>();
+                _pop.SetParent(_canvas.transform, false);
+                UiKit.Place(_pop, new Vector2(0.5f, 1f), new Vector2(0, -170), new Vector2(760, 64));
+                _popBg = Img(_pop, "Bg", _round, new Color(Gold.r * 0.9f, Gold.g * 0.75f, 0.05f, 0.92f)).GetComponent<Image>();
+                UiKit.Fill(_popBg.rectTransform);
+                _popText = TextAt(_pop, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(740, 56), 34, TextAnchor.MiddleCenter);
+                _popText.color = Ink;
+            }
+            _popText.text = text; _popT = secs;
+            _pop.gameObject.SetActive(true);
+        }
+
+        void UpdatePop(float dt)
+        {
+            if (_pop == null || !_pop.gameObject.activeSelf) return;
+            _popT -= dt;
+            float k = Mathf.Clamp01(_popT / 0.3f);
+            _pop.localScale = Vector3.one * (1f + Mathf.Max(0, _popT - 2.1f) * 0.5f);
+            var c = _popBg.color; c.a = 0.92f * k; _popBg.color = c;
+            SetAlpha(_popText, k);
+            if (_popT <= 0) _pop.gameObject.SetActive(false);
+        }
+
         RectTransform _intro;
         float _introT;
 
@@ -289,6 +346,7 @@ namespace FootballGame.Game
                 _intro.anchoredPosition = new Vector2(0, (1 - k) * 700f);
                 if (_introT <= 0) { Destroy(_intro.gameObject); _intro = null; }
             }
+            UpdatePop(dt);
             _scoreFlashH -= dt; _scoreFlashA -= dt;
             Flash(_homeScore, _scoreFlashH); Flash(_awayScore, _scoreFlashA);
             // possession bar pulse

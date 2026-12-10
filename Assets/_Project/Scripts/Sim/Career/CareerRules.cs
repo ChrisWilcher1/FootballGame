@@ -87,6 +87,7 @@ namespace FootballGame.Sim.Career
         public int Grade; public string Letter;
         public Challenge Challenge; public bool Met;
         public int DevPoints;
+        public int BigPlays;   // big-play development already counted in DevPoints
         public string Kind;
         public bool MadePlayoffs, SeasonOver, Playoffs, Champion, Promoted;
         public int SeasonGrade; public string Record;
@@ -325,8 +326,13 @@ namespace FootballGame.Sim.Career
         public static Challenge ChallengeFor(CareerPos p, int gameNo) { var c = Challenges(p); return c[gameNo % c.Length]; }
         public static bool ChallengeMet(Challenge ch, StatLine s) => (s ?? new StatLine()).Get(ch.Stat) >= ch.Min;
 
-        /// <summary>Development points for a game: grade A 4, B 3, C 2, D 1, F 0; +1 for a win; +2 for the challenge.</summary>
-        public static int DevForGame(int grade, bool win, bool met) => (grade >= 90 ? 4 : grade >= 80 ? 3 : grade >= 70 ? 2 : grade >= 60 ? 1 : 0) + (win ? 1 : 0) + (met ? 2 : 0);
+        /// <summary>
+        /// Development points for a game, mostly from your own play: grade A 4, B 3, C 2, D 1, F 0 (the grade is
+        /// your stat line), +1 per big play by you (up to <see cref="CareerStar.BigPlayCap"/>), +2 for the
+        /// challenge, and a smaller +1 for a team win.
+        /// </summary>
+        public static int DevForGame(int grade, bool win, bool met, int bigPlays = 0) =>
+            (grade >= 90 ? 4 : grade >= 80 ? 3 : grade >= 70 ? 2 : grade >= 60 ? 1 : 0) + Math.Max(0, Math.Min(CareerStar.BigPlayCap, bigPlays)) + (win ? 1 : 0) + (met ? 2 : 0);
 
         public enum Drill { Routes, Tackling, Pocket, Running }
         public static Drill DrillFor(CareerPos p) => p == CareerPos.QB ? Drill.Pocket : IsDefense(p) ? Drill.Tackling : p == CareerPos.RB ? Drill.Running : Drill.Routes;
@@ -368,7 +374,7 @@ namespace FootballGame.Sim.Career
         }
 
         /// <summary>Record your game (score, your stats); plays the rest of the week; returns what happened.</summary>
-        public static GameOutcome RecordGame(CareerSave save, int us, int them, StatLine stats)
+        public static GameOutcome RecordGame(CareerSave save, int us, int them, StatLine stats, int bigPlays = 0)
         {
             var L = save.League;
             var ng = Next(save);
@@ -379,7 +385,8 @@ namespace FootballGame.Sim.Career
             int g = Grade(save.Player.Pos, stats);
             var ch = ChallengeFor(save.Player.Pos, save.Games);
             bool met = ChallengeMet(ch, stats);
-            int dev = DevForGame(g, win, met);
+            bigPlays = Math.Max(0, Math.Min(CareerStar.BigPlayCap, bigPlays));
+            int dev = DevForGame(g, win, met, bigPlays);
             save.Dev.Bank += dev; save.Dev.Earned += dev; save.Games++;
             save.SeasonStats.Add(stats); save.CareerStats.Add(stats); save.Grades.Add(g);
             foreach (var key in StatLine.RecordKeys)
@@ -395,7 +402,7 @@ namespace FootballGame.Sim.Career
             if (g >= 95) Achieve(save, "a_plus", "A+ game");
             if (stats.RushTd + stats.RecTd + stats.PassTd + stats.DefTd > 0) Achieve(save, "first_td", "First touchdown");
 
-            var o = new GameOutcome { Win = win, Grade = g, Letter = Letter(g), Challenge = ch, Met = met, DevPoints = dev, Kind = ng.Kind };
+            var o = new GameOutcome { Win = win, Grade = g, Letter = Letter(g), Challenge = ch, Met = met, DevPoints = dev, BigPlays = bigPlays, Kind = ng.Kind };
             if (ng.Kind == "regular")
             {
                 L.Results.Add(new Result { Kind = "regular", A = 0, B = ng.Opp, Sa = us, Sb = them });
