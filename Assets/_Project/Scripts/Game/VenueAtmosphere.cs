@@ -120,6 +120,7 @@ namespace FootballGame.Game
                 case Backdrop.Mesas:
                 {
                     var rock = Mat(lit, new Color(0.7f, 0.36f, 0.22f), 0.05f, StrataTexture());
+                    if (rock.HasProperty("_Cull")) rock.SetFloat("_Cull", 0f);   // generated mesh: safe from either side
                     for (int i = 0; i < 9; i++)
                     {
                         float a = (i / 9f * 360f + R() * 25f) * Mathf.Deg2Rad, r = 215f + R() * 55f;
