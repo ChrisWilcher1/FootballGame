@@ -99,8 +99,12 @@ namespace FootballGame.Tests
                 MatchRunner.Autoplay = false; GameSetup.Started = false; CareerSession.OpenHub = true;
                 yield return SceneManager.LoadSceneAsync("Match");
                 yield return Wait(1.0f);
-                Assert.IsNotNull(Object.FindFirstObjectByType<CareerScreen>(), "the hub opens again after the game");
+                var hub = Object.FindFirstObjectByType<CareerScreen>();
+                Assert.IsNotNull(hub, "the hub opens again after the game");
                 Shot("5_hub_after");
+                hub.ShowStats();
+                yield return Wait(0.3f);
+                Shot("6_stats");
             }
             finally
             {

@@ -212,7 +212,7 @@ namespace FootballGame.Game
             }
         }
 
-        void ShowStats()
+        public void ShowStats()
         {
             var save = CareerSession.Save;
             var p = NewPage();
