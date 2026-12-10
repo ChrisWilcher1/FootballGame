@@ -144,7 +144,7 @@ namespace FootballGame.Sim.Net
     public sealed class LanMatch : IDisposable
     {
         public const int Port = 47777;
-        public const int ProtocolVersion = 1;
+        public const int ProtocolVersion = 2;   // 2: the guest's team in Hello, rematches
         const byte PHello = (byte)'V', PPing = (byte)'P', PPong = (byte)'Q', PStart = (byte)'S';
         const int Pings = 6;
 
@@ -155,6 +155,8 @@ namespace FootballGame.Sim.Net
         public LockstepPeer Peer { get; private set; }
         public int RttMs { get; private set; }
         public readonly bool IsHost;
+        /// <summary>The team this phone's player picked (the guest's goes to the host in Hello; -1 = whatever the host set).</summary>
+        public int MyTeam = -1;
 
         TcpListener _listener;
         TcpClient _client;
@@ -260,7 +262,7 @@ namespace FootballGame.Sim.Net
             }
         }
 
-        byte[] Hello() => new[] { PHello, (byte)ProtocolVersion };
+        byte[] Hello() => new[] { PHello, (byte)ProtocolVersion, (byte)(MyTeam < 0 ? 255 : MyTeam) };
 
         void SendPing() { _pingSent = _clock.ElapsedTicks; Send(new[] { PPing }); }
 
@@ -269,7 +271,9 @@ namespace FootballGame.Sim.Net
             switch (p[0])
             {
                 case PHello:
-                    if (p.Length < 2 || p[1] != ProtocolVersion) Fail("The other phone runs a different version");
+                    if (p.Length < 2 || p[1] != ProtocolVersion) { Fail("The other phone runs a different version"); break; }
+                    // the guest plays the team they picked, unless it's the host's own
+                    if (IsHost && p.Length >= 3 && p[2] < FootballGame.Sim.Teams.League.Teams.Length && p[2] != _setup.Home) _setup.Away = p[2];
                     break;
                 case PPing: Send(new[] { PPong }); break;
                 case PPong:
@@ -334,6 +338,9 @@ namespace FootballGame.Sim.Net
 
         /// <summary>The link, for a live game (closed means the other phone left).</summary>
         public IMatchLink Link => _link;
+
+        /// <summary>Both phones asked for a rematch: the next game over the same connection.</summary>
+        public void Rematch() { if (Peer != null && Peer.RematchReady) Peer = Peer.Rematch(); }
 
         /// <summary>Called on <see cref="Dispose"/> (an internet game frees its relay connection here).</summary>
         public Action OnDispose;

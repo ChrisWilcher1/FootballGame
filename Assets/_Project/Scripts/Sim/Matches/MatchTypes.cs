@@ -26,6 +26,7 @@ namespace FootballGame.Sim.Matches
         public bool KickGo;                 // kick now with KickPower / KickAim (Snap alone = automatic kick)
         public double KickPower;            // 0..1; past Match.KickSweetMax the kick gets wild
         public double KickAim;              // degrees off the default line; + = toward +x in the sim frame
+        public bool Auto;                   // the CPU moves this side's controlled player this tick (test bots; a player who stepped away)
     }
 
     public enum EvKind { Toast, Big, Whistle, Score, Turnover, FirstDown, Hit, Catch, Throw, Snap, Info, Kick }

@@ -30,9 +30,11 @@ namespace FootballGame.Tests
             if (m.Phase == Phase.PreSnap && kicker && m.PhaseT > 1.0 && r.Next() < 0.04) inp.Snap = true;
             if (m.Phase == Phase.Live && off) { double x = r.Next(); if (x < 0.012) inp.PassX = true; else if (x < 0.02) inp.PassZ = true; else if (x < 0.025) inp.Action = true; }
             if (m.Phase == Phase.Live && !off && r.Next() < 0.03) inp.Action = true;
+            if (_auto) inp = new MatchInput { Auto = true, Snap = inp.Snap };   // the CPU moves "my" player: real football, real scores
             p.Local(inp);
         }
 
+        static bool _auto;
         static int[] _snaps = new int[2];
 
         static (LockstepPeer a, LockstepPeer b, LoopbackLink la) Play(uint seedA, uint seedB, int latency, int delay, int maxTicks = 60 * 60 * 40, bool adaptive = true)
@@ -53,7 +55,20 @@ namespace FootballGame.Tests
                 la.Advance();
                 if (a.DesyncTick >= 0 || b.DesyncTick >= 0) break;
             }
+            _lastLinks = (la, lb);
             return (a, b, la);
+        }
+
+        static (LoopbackLink a, LoopbackLink b) _lastLinks;
+
+        static void AutoBot(LockstepPeer p, SimRandom r)
+        {
+            var m = p.Match; bool off = p.Side == m.Poss;
+            if (off && m.NeedConvChoice) p.Call(CmdKind.Conv, "1");
+            else if (off && m.NeedOffenseCall) p.Call(CmdKind.Offense, Playbook.Plays[(int)(r.Next() * Playbook.Plays.Length)].Id);
+            if (!off && m.NeedDefenseCall) p.Call(CmdKind.Defense, DefenseCalls.Calls[(int)(r.Next() * DefenseCalls.Calls.Length)].Id);
+            bool kicker = m.Kick == KickKind.Kickoff ? !off : off;
+            p.Local(new MatchInput { Auto = true, Snap = m.Phase == Phase.PreSnap && kicker && m.PhaseT > 1.2 });
         }
 
         [Test]
@@ -212,6 +227,52 @@ namespace FootballGame.Tests
             Assert.IsTrue(FootballGame.Game.OnlineSession.IsInternetCode("k3x q7p"));
             Assert.IsFalse(FootballGame.Game.OnlineSession.IsInternetCode("ABCD-EFG"));
             Assert.AreEqual("K3XQ7P", FootballGame.Game.OnlineSession.Clean(" k3x-q7p "));
+        }
+    
+        [Test]
+        public void AWholeGamePlaysToTheFinalWhistleOnBothPhones()
+        {
+            _auto = true;
+            try
+            {
+                foreach (var (lat, delay) in new[] { (2, 3), (7, 3) })
+                {
+                    var (a, b, _) = Play(31, 31, lat, delay, 60 * 60 * 20);
+                    var m = a.Match; var n = b.Match;
+                    TestContext.WriteLine($"latency {lat} delay {delay} -> {a.Delay}/{b.Delay}: {m.Phase}/{n.Phase} after {m.TickNo}/{n.TickNo} ticks, {m.Score.H}-{m.Score.A} / {n.Score.H}-{n.Score.A}, overtime {m.Ot.Active} period {m.Ot.Period}, snaps {_snaps[0]}/{_snaps[1]}, checks {a.Checked}/{b.Checked}, stalls {a.Stalls}/{b.Stalls}");
+                    Assert.AreEqual(-1, a.DesyncTick); Assert.AreEqual(-1, b.DesyncTick);
+                    Assert.AreEqual(Phase.Final, m.Phase, "the game ends"); Assert.AreEqual(Phase.Final, n.Phase, "on both phones");
+                    Assert.AreEqual(m.Score.H, n.Score.H); Assert.AreEqual(m.Score.A, n.Score.A);
+                    Assert.AreNotEqual(m.Score.H, m.Score.A, "someone wins");
+                    Assert.Greater(m.Score.H + m.Score.A, 0, "points were scored");
+                    Assert.AreEqual(-1, MatchSession.Replay(MatchLog.FromBytes(a.Session.Log.ToBytes())).firstBadTick, "the game replays from its log");
+
+                    // a rematch over the same link: one phone asks, later the other; the new game starts in step
+                    var (la, lb) = (_lastLinks.a, _lastLinks.b);
+                    b.AskRematch();
+                    for (int i = 0; i < 30; i++) { a.Pump(0); b.Pump(0); la.Advance(); }
+                    Assert.IsTrue(a.TheyWantRematch); Assert.IsFalse(a.RematchReady);
+                    a.AskRematch();
+                    for (int i = 0; i < 30 && !b.RematchReady; i++) { a.Pump(0); b.Pump(0); la.Advance(); }
+                    Assert.IsTrue(a.RematchReady); Assert.IsTrue(b.RematchReady);
+                    var a2 = a.Rematch(); var b2 = b.Rematch();
+                    Assert.AreEqual(a2.Session.Log.Setup.Seed, b2.Session.Log.Setup.Seed);
+                    Assert.AreNotEqual(a.Session.Log.Setup.Seed, a2.Session.Log.Setup.Seed);
+                    var rr = new[] { new SimRandom(1), new SimRandom(2) };
+                    for (int w = 0; w < 60 * 60 * 3; w++)
+                    {
+                        AutoBot(a2, rr[0]); AutoBot(b2, rr[1]);
+                        a2.Pump(1); b2.Pump(1); a2.Match.Events.Clear(); b2.Match.Events.Clear();
+                        la.Advance();
+                        if (a2.DesyncTick >= 0 || b2.DesyncTick >= 0) break;
+                    }
+                    TestContext.WriteLine($"  rematch: {a2.Match.TickNo}/{b2.Match.TickNo} ticks, {a2.Match.Score.H}-{a2.Match.Score.A}, checks {a2.Checked}/{b2.Checked}");
+                    Assert.AreEqual(-1, a2.DesyncTick); Assert.AreEqual(-1, b2.DesyncTick);
+                    Assert.Greater(a2.Match.TickNo, 60 * 60 * 2, "the rematch runs");
+                    Assert.Greater(a2.Checked, 60);
+                }
+            }
+            finally { _auto = false; }
         }
     }
 }

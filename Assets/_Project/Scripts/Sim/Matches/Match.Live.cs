@@ -60,7 +60,7 @@ namespace FootballGame.Sim.Matches
             if (PlayT > 25) { var hc = Ball.Holder; if (hc != null) EndPlay(hc.Offense ? End.Tackled : End.DefDowned, hc.B.X, hc.B.Z); else EndPlay(End.Incomplete, Ball.X, Ball.Z); return; }
             // a kick play runs its own script until someone fields the ball
             if (Kick != KickKind.None && !_ret) { KickPre(dt); return; }
-            for (int s = 0; s < 2 && Phase == Phase.Live; s++) if (SideHuman(s)) InSide(s, HumanButtons);
+            for (int s = 0; s < 2 && Phase == Phase.Live; s++) if (SideHuman(s) && !_inp[s].Auto) InSide(s, HumanButtons);
             if (Phase != Phase.Live) return;
 
             if (PThrow != null && Ball.Holder == QB)

@@ -60,7 +60,7 @@ namespace FootballGame.Sim.Net
     /// </summary>
     public sealed class LockstepPeer
     {
-        const byte PInput = (byte)'I', PHash = (byte)'H', PDelay = (byte)'D';
+        const byte PInput = (byte)'I', PHash = (byte)'H', PDelay = (byte)'D', PRematch = (byte)'R';
         /// <summary>The most input delay the game will grow to (200 ms).</summary>
         public const int MaxDelay = 12;
         const int Window = 60, LateToGrow = 2, CalmToShrink = 10;
@@ -116,6 +116,37 @@ namespace FootballGame.Sim.Net
 
         public Match Match => Session.Match;
 
+        /// <summary>This phone asked for a rematch (after it, this game sends nothing more).</summary>
+        public bool WantRematch { get; private set; }
+        /// <summary>The other phone asked for a rematch. Everything it sends after that belongs to the next game, so this game stops reading.</summary>
+        public bool TheyWantRematch { get; private set; }
+        public bool RematchReady => WantRematch && TheyWantRematch;
+
+        public void AskRematch()
+        {
+            if (WantRematch) return;
+            WantRematch = true;
+            _link.Send(new byte[] { PRematch, 0, 0, 0, 0 });
+        }
+
+        /// <summary>
+        /// The next game over the same connection, once both asked: same teams and sides, a new seed both phones
+        /// work out the same way, the delay the two agreed at the handshake.
+        /// </summary>
+        public LockstepPeer Rematch()
+        {
+            if (!RematchReady) throw new InvalidOperationException("both phones must ask for the rematch");
+            return new LockstepPeer(NextSetup(Session.Log.Setup), Side, _link, StartDelay) { Adaptive = Adaptive };
+        }
+
+        public static MatchSetup NextSetup(MatchSetup s)
+        {
+            s.Seed = s.Seed * 1664525u + 1013904223u;
+            s.HomeSeed = s.HomeSeed * 22695477u + 1u;
+            s.AwaySeed = s.AwaySeed * 22695477u + 7u;
+            return s;
+        }
+
         /// <summary>A play call (or try choice) from this side; it goes out with the next input.</summary>
         public void Call(CmdKind kind, string id) { if (kind != CmdKind.Input) _calls.Add((kind, id)); }
 
@@ -125,7 +156,7 @@ namespace FootballGame.Sim.Net
         /// </summary>
         public bool Local(in MatchInput input)
         {
-            if (_stamped >= Match.TickNo + Delay) return false;
+            if (WantRematch || _stamped >= Match.TickNo + Delay) return false;
             // after the delay grew, the gap is filled with the same input (only the first carries the play calls)
             bool first = true;
             do
@@ -142,7 +173,7 @@ namespace FootballGame.Sim.Net
         /// <summary>Reads what arrived and runs every tick both sides have input for. Returns the ticks run.</summary>
         public int Pump(int maxTicks = int.MaxValue)
         {
-            while (_link.TryReceive(out var p)) Read(p);
+            while (!TheyWantRematch && _link.TryReceive(out var p)) Read(p);
             int ran = 0;
             while (Match.Phase != Phase.Final && ran < maxTicks)
             {
@@ -204,6 +235,7 @@ namespace FootballGame.Sim.Net
             {
                 byte type = r.ReadByte();
                 int tick = r.ReadInt32();
+                if (type == PRematch) { TheyWantRematch = true; return; }
                 if (type == PHash) { _theirs[tick] = r.ReadUInt64(); Compare(tick); return; }
                 if (type == PDelay) { if (Adaptive) Delay = Math.Max(StartDelay, Math.Min(MaxDelay, (int)r.ReadByte())); return; }
                 if (type != PInput) throw new InvalidDataException("unknown packet");

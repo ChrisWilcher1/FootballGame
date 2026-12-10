@@ -68,12 +68,12 @@ namespace FootballGame.Game
             if (error != null) { LastError = error; Debug.LogWarning("Head-to-head: " + error); }
             var p = NewPage();
             Title(p, "HEAD-TO-HEAD", OnlineSession.Internet ? "PLAY A FRIEND ANYWHERE  ·  OR ON THE SAME WI-FI" : "TWO PHONES ON THE SAME WI-FI");
-            var h = League.Teams[Home]; var a = League.Teams[Away];
+            var h = League.Teams[Home];
 
             var host = Img(p, "HostBox", _round, Panel); UiKit.Place(host, new Vector2(0.5f, 0.5f), new Vector2(-420, -20), new Vector2(720, 520));
             Label(host, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(660, 50), 44, "HOST A GAME", Gold, FontStyle.BoldAndItalic);
-            Label(host, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(640, 80), 28, $"YOU PLAY THE {h.City} {h.Name}\nYOUR FRIEND PLAYS THE {a.City} {a.Name}".ToUpperInvariant(), Color.white);
-            Label(host, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(640, 40), 22, "PICK THE TEAMS ON THE TITLE SCREEN FIRST", Soft);
+            Label(host, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(640, 80), 28, $"YOU PLAY THE {h.City} {h.Name}\nYOUR FRIEND PICKS THEIR OWN TEAM".ToUpperInvariant(), Color.white);
+            Label(host, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(640, 40), 22, "PICK YOUR TEAM ON THE TITLE SCREEN FIRST", Soft);
             if (OnlineSession.Internet)
             {
                 Button(host, new Vector2(0.5f, 0f), new Vector2(0, 150), new Vector2(480, 110), "HOST", 60, Gold, Host, Ink);
@@ -84,6 +84,7 @@ namespace FootballGame.Game
             var join = Img(p, "JoinBox", _round, Panel); UiKit.Place(join, new Vector2(0.5f, 0.5f), new Vector2(420, -20), new Vector2(720, 520));
             Label(join, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(660, 50), 44, "JOIN A GAME", Gold, FontStyle.BoldAndItalic);
             Label(join, new Vector2(0.5f, 1f), new Vector2(0, -130), new Vector2(640, 40), 26, "TYPE THE CODE ON YOUR FRIEND'S SCREEN", Color.white);
+            Label(join, new Vector2(0.5f, 0f), new Vector2(0, 175), new Vector2(640, 34), 22, $"YOU PLAY THE {h.City} {h.Name}".ToUpperInvariant(), Soft);
             var box = Img(join, "Code", _round, new Color(1, 1, 1, 0.1f)); UiKit.Place(box, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(520, 100));
             box.GetComponent<Image>().raycastTarget = true;
             var text = UiKit.Label(box, "", 60, Color.white); text.resizeTextForBestFit = false;
@@ -138,6 +139,7 @@ namespace FootballGame.Game
         void Begin(LanMatch lan, bool hosting, bool internet)
         {
             _lan = lan; _internet = internet;
+            _lan.MyTeam = Home;   // a guest plays the team they picked (unless it's the host's)
             if (_lan.Now == LanMatch.State.Failed) { var e = _lan.Status; _lan.Dispose(); _lan = null; ShowChoice(e); return; }
             ShowWaiting(hosting);
         }

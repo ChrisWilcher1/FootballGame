@@ -120,7 +120,7 @@ namespace FootballGame.Sim.Matches
         public Player O(OffRole r) => Off[(int)r];
         public Player D(DefRole r) => Def[(int)r];
         public Player QB => Off[(int)OffRole.QB];
-        public bool IsHuman(Player p) => p != null && Human >= 0 && _ctrl[p.TeamIdx & 1] == p && SideHuman(p.TeamIdx);
+        public bool IsHuman(Player p) => p != null && Human >= 0 && _ctrl[p.TeamIdx & 1] == p && SideHuman(p.TeamIdx) && !_inp[p.TeamIdx & 1].Auto;
         AttrContext Ctx(Player p) => new AttrContext { Cpu = Human >= 0 && p.TeamIdx != Human && !Versus };
         double Eff(Player p, Rating r) => Attr.Eff(p.A, r, Ctx(p));
 

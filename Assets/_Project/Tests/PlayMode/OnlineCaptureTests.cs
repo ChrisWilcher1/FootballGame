@@ -121,6 +121,147 @@ namespace FootballGame.Tests
             }
         }
 
+        /// <summary>
+        /// A whole head-to-head game to the final whistle on the real game screen (the CPU moves both phones'
+        /// players; the play calls are real), then a rematch both phones ask for: the guest first, so the host's
+        /// screen shows the request, then the host taps REMATCH and the next game kicks off over the same connection.
+        /// Films the end (Logs/online/7_final.png and on). Runs silent and at 6x speed.
+        /// </summary>
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator AWholeGameThenARematch()
+        {
+            Directory.CreateDirectory("Logs/online");
+            float oldVolume = AudioListener.volume;
+            AudioListener.volume = 0f;
+            var log = new System.Text.StringBuilder();
+            LanMatch guest = null;
+            try
+            {
+                MatchRunner.Autoplay = false; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false;
+                MatchRunner.OnlineAutopilot = true;
+                yield return SceneManager.LoadSceneAsync("Match");
+                yield return Wait(1.0f);
+                var front = Object.FindFirstObjectByType<FrontEnd>();
+                typeof(FrontEnd).GetMethod("OpenOnline", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(front, null);
+                yield return Wait(0.4f);
+                var screen = Object.FindFirstObjectByType<OnlineScreen>();
+                typeof(OnlineScreen).GetMethod("HostLan", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(screen, null);
+                yield return Wait(0.4f);
+                var lan = (LanMatch)typeof(OnlineScreen).GetField("_lan", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(screen);
+                Assert.IsNotNull(lan, "hosting failed: " + screen.LastError);
+                guest = LanMatch.Join(lan.Code);
+                int pick = screen.Home == 6 ? 5 : 6;
+                guest.MyTeam = pick;
+                float t = 0;
+                while (guest.Now != LanMatch.State.Ready && guest.Now != LanMatch.State.Failed && t < 10f) { guest.Poll(); yield return null; t += Time.unscaledDeltaTime; }
+                Assert.AreEqual(LanMatch.State.Ready, guest.Now, guest.Status);
+                yield return Wait(1.5f);
+                var host = OnlineSession.Peer;
+                Assert.IsNotNull(host);
+                Assert.AreEqual(pick, host.Session.Log.Setup.Away, "the guest plays the team they picked");
+                var m = host.Match; var g = guest.Peer;
+                var r = new SimRandom(11);
+                Time.timeScale = 6f;
+                t = 0;
+                while (t < 900f && (m.Phase != Phase.Final || g.Match.Phase != Phase.Final))
+                {
+                    for (int i = 0; i < 12; i++) { AutoBot(g, r); g.Pump(); g.Match.Events.Clear(); }
+                    HostCalls(host, m, r);
+                    if (host.DesyncTick >= 0 || g.DesyncTick >= 0) break;
+                    yield return null; t += Time.unscaledDeltaTime;
+                }
+                Time.timeScale = 1f;
+                log.AppendLine($"game: {m.Phase}/{g.Match.Phase} after {t:0} s, ticks {m.TickNo}/{g.Match.TickNo}, score {m.Score.H}-{m.Score.A} / {g.Match.Score.H}-{g.Match.Score.A}, overtime {m.Ot.Active}, checks {host.Checked}/{g.Checked}, desync {host.DesyncTick}/{g.DesyncTick}, delay {host.Delay}/{g.Delay}");
+                Assert.AreEqual(-1, host.DesyncTick); Assert.AreEqual(-1, g.DesyncTick);
+                Assert.AreEqual(Phase.Final, m.Phase, "the game reached the final whistle");
+                Assert.AreEqual(m.Score.H, g.Match.Score.H); Assert.AreEqual(m.Score.A, g.Match.Score.A);
+                yield return Wait(2.5f);
+                var hud = Object.FindFirstObjectByType<MatchHud>();
+                Assert.IsTrue(hud.MenuOpen, "the final card shows");
+                Shot("7_final");
+                Assert.IsNotNull(CardButton("REMATCH"), "the final card offers a rematch");
+
+                // the other phone asks first
+                g.AskRematch();
+                yield return Wait(1.0f);
+                Shot("8_opponent_wants_rematch");
+                var again = CardButton("REMATCH");
+                Assert.IsNotNull(again);
+                again.onClick.Invoke();
+                t = 0;
+                while (!g.RematchReady && t < 10f) { g.Pump(0); yield return null; t += Time.unscaledDeltaTime; }
+                Assert.IsTrue(g.RematchReady, "the host's rematch reached the other phone");
+                guest.Rematch();
+                var g2 = guest.Peer;
+                Assert.AreNotSame(g, g2);
+                yield return Wait(1.5f);
+                var host2 = OnlineSession.Peer;
+                Assert.IsNotNull(host2, "the rematch is online");
+                Assert.AreNotSame(host, host2);
+                var runner = Object.FindFirstObjectByType<MatchRunner>();
+                var m2 = (Match)typeof(MatchRunner).GetField("_m", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(runner);
+                Assert.AreSame(host2.Match, m2, "the game screen plays the rematch");
+                Assert.AreEqual(host2.Session.Log.Setup.Seed, g2.Session.Log.Setup.Seed, "both phones play the same new game");
+                Assert.AreNotEqual(host.Session.Log.Setup.Seed, host2.Session.Log.Setup.Seed, "a new game, not a replay");
+                t = 0;
+                bool shot = false;
+                while (t < 20f)
+                {
+                    for (int i = 0; i < 2; i++) { AutoBot(g2, r); g2.Pump(); g2.Match.Events.Clear(); }
+                    HostCalls(host2, m2, r);
+                    if (!shot && t > 4f) { Shot("9_rematch"); shot = true; }
+                    if (host2.DesyncTick >= 0 || g2.DesyncTick >= 0) break;
+                    yield return null; t += Time.unscaledDeltaTime;
+                }
+                log.AppendLine($"rematch: ticks {m2.TickNo}/{g2.Match.TickNo}, score {m2.Score.H}-{m2.Score.A}, checks {host2.Checked}/{g2.Checked}, desync {host2.DesyncTick}/{g2.DesyncTick}");
+                Assert.AreEqual(-1, host2.DesyncTick); Assert.AreEqual(-1, g2.DesyncTick);
+                Assert.Greater(m2.TickNo, 60 * 8, "the rematch is being played");
+                Assert.Greater(host2.Checked, 3);
+            }
+            finally
+            {
+                Time.timeScale = 1f;
+                MatchRunner.OnlineAutopilot = false;
+                guest?.Dispose();
+                OnlineSession.End();
+                GameSetup.Started = false; GameSetup.Online = false;
+                AudioListener.volume = oldVolume;
+                File.WriteAllText("Logs/online/full_game_report.txt", log.ToString());
+            }
+        }
+
+        static void AutoBot(LockstepPeer p, SimRandom r)
+        {
+            var m = p.Match; bool off = p.Side == m.Poss;
+            if (off && m.NeedConvChoice) p.Call(CmdKind.Conv, r.Next() < 0.7 ? "1" : "2");
+            else if (off && m.NeedOffenseCall) p.Call(CmdKind.Offense, m.Down == 4 && m.CanPunt ? "punt" : Playbook.Plays[(int)(r.Next() * Playbook.Plays.Length)].Id);
+            if (!off && m.NeedDefenseCall) p.Call(CmdKind.Defense, DefenseCalls.Calls[(int)(r.Next() * DefenseCalls.Calls.Length)].Id);
+            bool kicker = m.Kick == KickKind.Kickoff ? !off : off;
+            p.Local(new MatchInput { Auto = true, Snap = m.Phase == Phase.PreSnap && kicker && m.PhaseT > 1.2 });
+        }
+
+        /// <summary>The host phone's own play calls (what tapping a card does), picked here.</summary>
+        static void HostCalls(LockstepPeer host, Match m, SimRandom r)
+        {
+            if (m.Phase != Phase.PlayCall) return;
+            bool off = m.Poss == host.Side;
+            if (off && m.NeedConvChoice) host.Call(CmdKind.Conv, "1");
+            else if (off && m.NeedOffenseCall) host.Call(CmdKind.Offense, m.Down == 4 && m.CanPunt ? "punt" : Playbook.Plays[(int)(r.Next() * Playbook.Plays.Length)].Id);
+            else if (!off && m.NeedDefenseCall) host.Call(CmdKind.Defense, DefenseCalls.Calls[(int)(r.Next() * DefenseCalls.Calls.Length)].Id);
+        }
+
+        /// <summary>The menu card whose title is <paramref name="title"/>, as a button the test can tap.</summary>
+        static UnityEngine.UI.Button CardButton(string title)
+        {
+            foreach (var b in Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None))
+            {
+                if (!b.gameObject.activeInHierarchy) continue;
+                foreach (var tx in b.GetComponentsInChildren<UnityEngine.UI.Text>())
+                    if (tx.text == title) return b;
+            }
+            return null;
+        }
+
         static IEnumerator Wait(float seconds)
         {
             float t = 0f;

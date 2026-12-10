@@ -34,6 +34,8 @@ namespace FootballGame.Game
         public bool CpuOnly;
         /// <summary>Set by the in-game capture test: a full CPU-vs-CPU game with the broadcast (commentary, celebrations) on, no front end.</summary>
         public static bool Autoplay;
+        /// <summary>Tests only: in a head-to-head game the CPU moves this phone's player (play calls and snaps still come from the test).</summary>
+        public static bool OnlineAutopilot;
         public static uint SeedOverride;
 
         const float Y = PlayerView.YardsToMeters;
@@ -324,10 +326,12 @@ namespace FootballGame.Game
             {
                 MoveX = s.x, MoveZ = s.y, Turbo = _ctl.Turbo,
                 PassX = p.Pass1, PassZ = p.Pass2, PassRB = p.Pass3,
-                Action = p.Action, Spin = p.Spin, Switch = p.Switch, Snap = p.Snap,
+                Action = p.Action, Spin = p.Spin, Switch = p.Switch,
                 PassLob = p.PassLob, AimX = p.AimX, AimZ = p.AimZ, ThrowAway = p.ThrowAway,
                 JukeDir = p.JukeDir, StiffArm = p.StiffArm, HitStick = p.HitStick,
-                KickGo = p.KickGo, KickPower = p.KickPower, KickAim = p.KickAim * KickAimSign()
+                KickGo = p.KickGo, KickPower = p.KickPower, KickAim = p.KickAim * KickAimSign(),
+                Auto = _peer != null && OnlineAutopilot,
+                Snap = p.Snap || (_peer != null && OnlineAutopilot && _m.Phase == Phase.PreSnap && _m.PhaseT > 1.2)
             };
         }
 
@@ -621,8 +625,8 @@ namespace FootballGame.Game
                     }
                     else if (_peer != null)
                     {
-                        var items = new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") };
-                        _hud.ShowCards(head, $"HEAD-TO-HEAD  ·  {hs.City} {hs.Name} vs {aws.City} {aws.Name}", items, Leave);
+                        _finalHead = head;
+                        ShowOnlineFinal($"HEAD-TO-HEAD  ·  {hs.City} {hs.Name} vs {aws.City} {aws.Name}");
                     }
                     else
                     {
@@ -795,10 +799,62 @@ namespace FootballGame.Game
             return offense ? _m.Poss == _peer.Side : _m.Poss != _peer.Side;
         }
 
+        string _finalHead;
+        int _rematchSeen;   // 0 nothing, 1 they asked, 2 they left
+
+        void ShowOnlineFinal(string sub)
+        {
+            var items = new List<CardItem>
+            {
+                new CardItem("REMATCH", _peer.TheyWantRematch ? "Your opponent is ready" : "Same teams, new game", "rematch"),
+                new CardItem("MAIN MENU", "Back to the title screen", "menu"),
+            };
+            _hud.ShowCards(_finalHead, sub, items, id =>
+            {
+                if (id != "rematch") { Leave(id); return; }
+                _peer.AskRematch();
+                _hud.HideMenu();
+                if (!_peer.RematchReady)
+                    _hud.ShowCards(_finalHead, "REMATCH  ·  WAITING FOR YOUR OPPONENT", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+            });
+        }
+
+        /// <summary>After the final whistle: a rematch both phones asked for starts; the other phone leaving or asking shows up.</summary>
+        void WatchFinal()
+        {
+            _peer.Pump(0);   // read only: the other phone's rematch request
+            if (_peer.RematchReady) { StartRematch(); return; }
+            var link = OnlineSession.Lan?.Link;
+            if ((link == null || link.Closed) && _rematchSeen < 2)
+            {
+                _rematchSeen = 2;
+                _hud.HideMenu();
+                _hud.ShowCards(_finalHead, "YOUR OPPONENT LEFT", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+            }
+            else if (_peer.TheyWantRematch && !_peer.WantRematch && _rematchSeen == 0)
+            {
+                _rematchSeen = 1;
+                _hud.HideMenu();
+                ShowOnlineFinal("YOUR OPPONENT WANTS A REMATCH");
+            }
+        }
+
+        bool _rematching;
+        void StartRematch()
+        {
+            if (_rematching) return;
+            _rematching = true;
+            OnlineSession.Lan.Rematch();
+            Time.timeScale = 1f;
+            GameSetup.Online = true; GameSetup.Started = true;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+        }
+
         /// <summary>The other phone: waiting for it, or it's gone, or the two games disagree.</summary>
         void WatchOnline()
         {
-            if (_onlineOver || _m.Phase == Phase.Final) return;
+            if (_onlineOver) return;
+            if (_m.Phase == Phase.Final) { if (_menuShown && _finalHead != null) WatchFinal(); return; }
             var link = OnlineSession.Lan?.Link;
             string why = link == null || link.Closed ? "YOUR OPPONENT LEFT" : _peer.DesyncTick >= 0 ? "THE TWO GAMES FELL OUT OF SYNC" : _peer.Waiting > 600 ? "CONNECTION LOST" : null;
             if (why != null)
