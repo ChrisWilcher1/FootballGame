@@ -216,7 +216,7 @@ namespace FootballGame.Game
         {
             var save = CareerSession.Save;
             var p = NewPage();
-            Title(p, "STATS & RECORDS", CareerTeams.Tag(save.Player) + "  ·  " + save.Player.Pos + "  ·  " + save.Games + " CAREER GAMES");
+            Title(p, "STATS & RECORDS", CareerTeams.Tag(save.Player) + "  ·  " + save.Player.Pos + "  ·  " + save.Games + (save.Games == 1 ? " CAREER GAME" : " CAREER GAMES"));
 
             // season and career totals for your position
             var box = Img(p, "Totals", _round, Panel);
@@ -235,7 +235,7 @@ namespace FootballGame.Game
             int sum = 0; foreach (var g in save.Grades) sum += g;
             if (save.Grades.Count > 0)
                 Label(box, new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(700, 36), 26,
-                    $"SEASON GRADE SO FAR: {CareerRules.Letter(Mathf.RoundToInt(sum / (float)save.Grades.Count))}  ({save.Grades.Count} GAMES)", Gold);
+                    $"SEASON GRADE SO FAR: {CareerRules.Letter(Mathf.RoundToInt(sum / (float)save.Grades.Count))}  ({save.Grades.Count} {(save.Grades.Count == 1 ? "GAME" : "GAMES")})", Gold);
 
             // best games, achievements, past seasons
             var side = Img(p, "Records", _round, Panel);

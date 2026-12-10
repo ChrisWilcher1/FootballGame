@@ -1,0 +1,30 @@
+using System;
+
+namespace FootballGame.Sim.Matches
+{
+    public sealed partial class Match
+    {
+        /// <summary>Ticks simulated so far: the clock online commands and replays are stamped with.</summary>
+        public int TickNo { get; private set; }
+
+        /// <summary>
+        /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position and velocity,
+        /// the ball, the random stream). Two machines running the same seed and the same inputs must give the same
+        /// value every tick; online play compares it to catch a desync, and replays check it to prove a result.
+        /// </summary>
+        public ulong StateHash()
+        {
+            ulong h = 14695981039346656037UL;
+            void Mix(long v) { unchecked { for (int i = 0; i < 8; i++) { h ^= (byte)(v >> (i * 8)); h *= 1099511628211UL; } } }
+            void D(double v) => Mix(BitConverter.DoubleToInt64Bits(v));
+            Mix(TickNo); Mix((int)Phase); D(PhaseT); Mix(Poss); D(Los); D(FirstDown); Mix(Down);
+            Mix(Score.H); Mix(Score.A); D(Clock); Mix(Half); Mix((int)Kick); Mix((int)Conv);
+            foreach (var p in All) { D(p.B.X); D(p.B.Z); D(p.B.Vx); D(p.B.Vz); D(p.B.Face); }
+            D(Ball.X); D(Ball.Y); D(Ball.Z); D(Ball.Vx); D(Ball.Vy); D(Ball.Vz);
+            Mix(Ball.Holder != null ? Ball.Holder.B.Id : -1);
+            Mix(Ctrl != null ? Ctrl.B.Id : -1);
+            Mix(Rng.State);
+            return h;
+        }
+    }
+}

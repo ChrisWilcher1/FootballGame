@@ -113,6 +113,7 @@ namespace FootballGame.Sim.Matches
         public void Tick(in MatchInput input, double dt)
         {
             _in = input;
+            TickNo++;
             PhaseT += dt;
             switch (Phase)
             {
