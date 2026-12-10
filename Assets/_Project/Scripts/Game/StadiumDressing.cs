@@ -19,8 +19,8 @@ namespace FootballGame.Game
         Material _downMat;
         int _shownDown = -1;
         Material _template;
-        readonly Text[] _boardScore = new Text[2], _boardClock = new Text[2], _boardDown = new Text[2];
-        readonly Image[] _boardPossH = new Image[2], _boardPossA = new Image[2];
+        readonly Text[] _boardScore = new Text[6], _boardClock = new Text[6], _boardDown = new Text[6];
+        readonly Image[] _boardPossH = new Image[6], _boardPossA = new Image[6];
 
         public void Build(Material template, Material glow, TeamStyle home, TeamStyle away)
         {
@@ -173,7 +173,7 @@ namespace FootballGame.Game
                 if (_downMat.HasProperty("_BaseMap")) _downMat.SetTexture("_BaseMap", tex);
                 if (_downMat.HasProperty("_MainTex")) _downMat.SetTexture("_MainTex", tex);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < _boardScore.Length; i++)
             {
                 if (_boardScore[i] == null) continue;
                 _boardScore[i].text = $"{scoreH}   -   {scoreA}";
@@ -183,13 +183,34 @@ namespace FootballGame.Game
             }
         }
 
-        void Board(int i, Vector3 posYd, float yaw, TeamStyle home, TeamStyle away)
+        /// <summary>
+        /// A center-hung "halo" over midfield: four boards in a 44-yard square, one facing each side of the bowl,
+        /// showing the same score, clock and down as the end zone boards, hung on cables from the roof.
+        /// </summary>
+        public void Halo(float yYd, float roofYd, TeamStyle home, TeamStyle away)
+        {
+            Board(2, new Vector3(22.6f, yYd, 50f), 90f, home, away, false);
+            Board(3, new Vector3(-22.6f, yYd, 50f), -90f, home, away, false);
+            Board(4, new Vector3(0f, yYd, 72.6f), 0f, home, away, false);
+            Board(5, new Vector3(0f, yYd, 27.4f), 180f, home, away, false);
+            var trim = Mat(new Color(0.05f, 0.05f, 0.06f), 0.4f);
+            Box("HaloCap", new Vector3(0f, yYd + 8.6f, 50f), new Vector3(46f, 1.2f, 46f), trim);
+            Box("HaloBase", new Vector3(0f, yYd - 8.6f, 50f), new Vector3(46f, 1.2f, 46f), trim);
+            float cable = roofYd - (yYd + 9f);
+            if (cable > 0.5f)
+                foreach (float sx in new[] { -18f, 18f })
+                    foreach (float sz in new[] { -18f, 18f })
+                        Box("HaloCable", new Vector3(sx, yYd + 9f + cable * 0.5f, 50f + sz), new Vector3(0.25f, cable, 0.25f), trim);
+        }
+
+        void Board(int i, Vector3 posYd, float yaw, TeamStyle home, TeamStyle away, bool legs = true)
         {
             var frame = Box("BoardFrame", posYd, new Vector3(44f, 16f, 1.5f), Mat(new Color(0.05f, 0.05f, 0.06f), 0.4f));
             frame.transform.localRotation = Quaternion.Euler(0, yaw, 0);
             // supports
-            foreach (float sx in new[] { -14f, 14f })
-                Box("BoardLeg", new Vector3(posYd.x + sx, posYd.y * 0.5f - 4f, posYd.z + (yaw == 0 ? -1f : 1f)), new Vector3(1.2f, posYd.y - 8f, 1.2f), Mat(new Color(0.15f, 0.15f, 0.17f), 0.3f));
+            if (legs)
+                foreach (float sx in new[] { -14f, 14f })
+                    Box("BoardLeg", new Vector3(posYd.x + sx, posYd.y * 0.5f - 4f, posYd.z + (yaw == 0 ? -1f : 1f)), new Vector3(1.2f, posYd.y - 8f, 1.2f), Mat(new Color(0.15f, 0.15f, 0.17f), 0.3f));
 
             var go = new GameObject("VideoBoard", typeof(Canvas));
             go.transform.SetParent(transform, false);
@@ -199,7 +220,7 @@ namespace FootballGame.Game
             rt.sizeDelta = new Vector2(1640, 580);
             float k = 42f * Y / 1640f;
             rt.localScale = new Vector3(k, k, k);
-            Vector3 face = yaw == 0f ? Vector3.forward : Vector3.back;
+            Vector3 face = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
             rt.localPosition = posYd * Y + face * 0.8f * Y;
             rt.localRotation = Quaternion.Euler(0, yaw + 180f, 0);   // UI faces -z of its transform
 

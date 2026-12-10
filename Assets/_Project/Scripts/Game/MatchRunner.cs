@@ -57,6 +57,14 @@ namespace FootballGame.Game
         StadiumDressing _dressing;
         int _celeTeam, _seenH, _seenA;
         float _attractEnd;
+        VenueStyle _venue;
+        StadiumInfo _stadium;
+        // establishing shot before the opening kickoff: the camera sweeps in over the venue while the matchup card shows
+        const float FlyDur = 4.2f;
+        float _flyT;
+        bool _flyCut;
+        /// <summary>The venue the match is played at (the home team's stadium).</summary>
+        public VenueStyle Venue => _venue;
 
         void Awake()
         {
@@ -81,12 +89,15 @@ namespace FootballGame.Game
             _clock = new SimClock();
 
             Color hc = ToColor(home.Primary), ac = ToColor(away.Primary);
-            Art.FieldPainter.Build(transform, FieldMaterial, PostMaterial != null ? PostMaterial : LineMaterial, home.Style, away.Style);
-            StadiumBuilder.Build(transform, StandsMaterial, WallMaterial, GlowMaterial != null ? GlowMaterial : LineMaterial, hc, ac);
+            _venue = Venues.ForTeam(hi);
+            var glowMat = GlowMaterial != null ? GlowMaterial : LineMaterial;
+            Art.FieldPainter.Build(transform, FieldMaterial, PostMaterial != null ? PostMaterial : LineMaterial, home.Style, away.Style, _venue.Turf);
+            _stadium = StadiumBuilder.Build(transform, StandsMaterial, WallMaterial, glowMat, _venue, hc, ac);
             var dressGo = new GameObject("StadiumDressing");
             dressGo.transform.SetParent(transform, false);
             _dressing = dressGo.AddComponent<StadiumDressing>();
             _dressing.Build(HomeMaterial, GlowMaterial, home.Style, away.Style);
+            if (_venue.Halo) _dressing.Halo(_stadium.HaloY, _stadium.RoofTop, home.Style, away.Style);
             _los = Line("LineOfScrimmage", LosMaterial);
             _fd = Line("FirstDownLine", FirstDownMaterial);
             // kickoff tee: a small orange stand the ball sits on until it's kicked (it stays on the spot afterwards)
@@ -140,6 +151,7 @@ namespace FootballGame.Game
                 _cam.Target = _focus;
             }
             BroadcastLook.Apply(transform, _camera);
+            VenueAtmosphere.Apply(transform, _venue, _camera, glowMat);
             _ctl = gameObject.AddComponent<MatchControls>();
             _hud = gameObject.AddComponent<MatchHud>();
             _audio = gameObject.AddComponent<GameAudio>();
@@ -154,9 +166,30 @@ namespace FootballGame.Game
             else if (!CpuOnly)
             {
                 string diff = difficulty == Difficulty.AllPro ? "ALL-PRO" : difficulty.ToString().ToUpperInvariant();
-                _hud.ShowMatchup(home.Style, away.Style, $"7-ON-7  ·  TWO 2:00 HALVES  ·  {diff}");
+                _hud.ShowMatchup(home.Style, away.Style, $"LIVE FROM {_venue.Name.ToUpperInvariant()}  ·  {home.Style.City.ToUpperInvariant()}  ·  {diff}");
+                _flyT = FlyDur; _flyCut = true;
             }
             PushAll(true);
+        }
+
+        /// <summary>
+        /// The opening shot: from high over the stadium (inside the roof for a dome) the camera sweeps around and
+        /// down onto the field, settling near the broadcast angle, then the broadcast camera eases back in.
+        /// </summary>
+        void Flyover()
+        {
+            if (_cam == null) return;
+            float k = 1f - Mathf.Clamp01(_flyT / FlyDur), e = Mathf.SmoothStep(0f, 1f, k);
+            bool inside = _venue.Roof == RoofKind.Dome || _venue.Roof == RoofKind.Translucent;
+            const float Y = PlayerView.YardsToMeters;
+            Vector3 center = new Vector3(0f, 0f, 50f * Y);
+            float ang = Mathf.Lerp(inside ? 235f : 215f, 160f, e) * Mathf.Deg2Rad;
+            float r = inside ? Mathf.Lerp(48f, 40f, e) : Mathf.Lerp(150f, 40f, e);
+            float h = inside ? Mathf.Lerp(Mathf.Min(36f, _stadium.Top * Y - 6f), 20f, e) : Mathf.Lerp(150f, 20f, e);
+            var pos = center + new Vector3(Mathf.Sin(ang) * r, h, Mathf.Cos(ang) * r);
+            var look = Vector3.Lerp(center, _focus != null ? _focus.localPosition : center, e);
+            _cam.Shot(transform.TransformPoint(pos), transform.TransformPoint(look), _flyCut);
+            _flyCut = false;
         }
 
         void Update()
@@ -179,6 +212,7 @@ namespace FootballGame.Game
             float simDt = Time.deltaTime;
             if (_hitStop > 0f) { _hitStop -= Time.unscaledDeltaTime; simDt *= 0.08f; }
             if (_td.Holding(_m)) simDt = 0f;   // the dead-ball pause waits for the scorer's dance
+            if (_flyT > 0f) { _flyT -= Time.deltaTime; simDt = 0f; Flyover(); }
             int n = _clock.Accumulate(simDt);
             // presses wait for a frame that runs a tick (at 120 fps half the frames run none)
             var presses = n > 0 ? _ctl.Consume() : default;

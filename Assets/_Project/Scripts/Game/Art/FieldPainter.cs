@@ -15,9 +15,9 @@ namespace FootballGame.Game.Art
         const float Y = PlayerView.YardsToMeters;
         const float X0 = -32f, X1 = 32f, Z0 = -14f, Z1 = 114f; // painted area, yards
 
-        public static void Build(Transform parent, Material template, Material postMat, TeamStyle home, TeamStyle away, int texW = 1024, int texH = 2048)
+        public static void Build(Transform parent, Material template, Material postMat, TeamStyle home, TeamStyle away, bool turf = false, int texW = 1024, int texH = 2048)
         {
-            var tex = Paint(texW, texH, home, away);
+            var tex = Paint(texW, texH, home, away, turf);
             var m = new Material(template);
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
@@ -46,14 +46,14 @@ namespace FootballGame.Game.Art
             apron.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             apron.transform.localScale = new Vector3(110 * Y, 190 * Y, 1f);
             var am = new Material(template);
-            if (am.HasProperty("_BaseColor")) am.SetColor("_BaseColor", new Color(0.1f, 0.27f, 0.12f));
+            if (am.HasProperty("_BaseColor")) am.SetColor("_BaseColor", turf ? new Color(0.09f, 0.3f, 0.14f) : new Color(0.1f, 0.27f, 0.12f));
             apron.GetComponent<MeshRenderer>().sharedMaterial = am;
 
             GoalPost(root, -10f, -1, postMat);
             GoalPost(root, 110f, 1, postMat);
         }
 
-        static Texture2D Paint(int W, int H, TeamStyle home, TeamStyle away)
+        static Texture2D Paint(int W, int H, TeamStyle home, TeamStyle away, bool turf)
         {
             Color homeEz = LogoPainter.C(home.Primary), awayEz = LogoPainter.C(away.Primary);
             var homePal = LogoPainter.Colors(home);
@@ -66,7 +66,10 @@ namespace FootballGame.Game.Art
             var px = new Color32[W * H];
             float hw = (float)Field.HalfWidth, hash = (float)Field.HashHalf;
             float ypx = (X1 - X0) / W, zpx = (Z1 - Z0) / H; // yards per pixel
+            // natural grass: mowed stripes every five yards; synthetic turf: an even, bluer green with faint stripes
             Color grassA = new Color(0.17f, 0.45f, 0.18f), grassB = new Color(0.14f, 0.39f, 0.15f), border = new Color(0.12f, 0.33f, 0.14f);
+            if (turf) { grassA = new Color(0.13f, 0.44f, 0.2f); grassB = new Color(0.125f, 0.42f, 0.195f); border = new Color(0.11f, 0.36f, 0.17f); }
+            float grain = turf ? 0.03f : 0.07f;
             Color white = new Color(0.97f, 0.97f, 0.95f);
             uint seed = 2166136261;
             for (int j = 0; j < H; j++)
@@ -85,7 +88,7 @@ namespace FootballGame.Game.Art
                     // grain noise
                     seed = seed * 1664525u + 1013904223u;
                     float n = ((seed >> 9) & 0xFF) / 255f - 0.5f;
-                    c *= 1f + n * 0.07f;
+                    c *= 1f + n * grain;
 
                     float paint = 0f;
                     // six-foot white border outside the sidelines and end lines
