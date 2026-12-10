@@ -80,6 +80,7 @@ namespace FootballGame.Sim.Matches
             if (Ball.Holder == QB && Play.Type == PlayType.Pass && !Scramble && !Thrown && QB.B.Z > Los + 0.3)
             {
                 Scramble = true;
+                StatRush(QB);
                 Emit(EvKind.Toast, "SCRAMBLE!");
             }
 

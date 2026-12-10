@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using FootballGame.Sim.Career;
+using FootballGame.Sim.Matches;
 using FootballGame.Sim.Players;
 using FootballGame.Sim.Teams;
 using NUnit.Framework;

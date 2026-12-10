@@ -108,8 +108,11 @@ namespace FootballGame.Sim.Matches
                     ? Math.Max(-0.8, ContactMath.FallForward(car.A.Weight, cb.Speed, d.A.Weight, db.Speed, Math.Cos(rel))) * 0.5
                     : -Math.Max(-0.8, ContactMath.FallForward(car.A.Weight, cb.Speed, d.A.Weight, db.Speed, Math.Cos(rel))) * 0.5;
                 double tz = cb.Z + fall;
+                bool sack = car == QB && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los;
+                StatTackle(d, car, sack);
                 if (Rng.Next() < fum && !Ot.Active)
                 {
+                    StatFumble(car, d);
                     StartFumble(car, PThrow != null && car == QB ? "STRIP SACK!" : "FUMBLE!");
                     PThrow = null;
                     cb.Down = true; car.Stun = 1.0;
@@ -142,6 +145,7 @@ namespace FootballGame.Sim.Matches
                 car.SetAct(Act.Stumble, ContactMath.StumbleTime(Eff(car, Rating.AGI), Eff(car, Rating.STR)), lat > 0 ? 1 : -1);
                 cb.Vx *= 0.8; cb.Vz *= 0.8;
             }
+            StatMissedTackle(d);
             Emit(EvKind.Toast, txt, cb.X, cb.Z);
             return false;
         }

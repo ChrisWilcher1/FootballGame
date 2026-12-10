@@ -263,6 +263,7 @@ namespace FootballGame.Sim.Matches
         void Handoff(Player rb)
         {
             Ball.Holder = rb; QB.B.Carrying = false; rb.B.Carrying = true; Handed = true; _possT = PlayT;
+            StatRush(rb);
             if (HumanOnOffense) Ctrl = rb;
             AutoSwitch(rb);
         }

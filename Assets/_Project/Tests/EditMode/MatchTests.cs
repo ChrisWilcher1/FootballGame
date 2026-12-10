@@ -105,5 +105,32 @@ namespace FootballGame.Tests
             Assert.Greater(Count("Hit:"), 20, "ball carriers get tackled");
             foreach (var kv in total) TestContext.WriteLine($"{kv.Key} x{kv.Value}");
         }
-    }
+    
+        [Test]
+        public void BoxScoreAddsUp()
+        {
+            var (m, ev) = RunGame(4242);
+            Assert.AreEqual(Phase.Final, m.Phase);
+            int att = 0, comp = 0, rec = 0, tgt = 0, pyd = 0, recyd = 0, ptd = 0, rectd = 0, ints = 0, dints = 0, car = 0, tkl = 0, sacks = 0, sacked = 0, rtd = 0;
+            foreach (var kv in m.Stats.All)
+            {
+                var s = kv.Value;
+                att += s.Att; comp += s.Comp; rec += s.Rec; tgt += s.Tgt; pyd += s.PassYd; recyd += s.RecYd; ptd += s.PassTd; rectd += s.RecTd;
+                ints += s.Int; dints += s.DefInt; car += s.Car; tkl += s.Tkl; sacks += s.Sack; sacked += s.Sacked; rtd += s.RushTd;
+                Assert.LessOrEqual(s.Comp, s.Att, kv.Key.Name + " completions");
+                Assert.LessOrEqual(s.Rec, s.Tgt, kv.Key.Name + " catches");
+            }
+            Assert.Greater(att, 10, "passes thrown");
+            Assert.AreEqual(comp, rec, "every completion has a catcher");
+            Assert.AreEqual(pyd, recyd, "passing yards = receiving yards");
+            Assert.AreEqual(ptd, rectd, "every TD pass has a TD catch");
+            Assert.AreEqual(ints, dints, "every interception thrown is one caught");
+            Assert.AreEqual(sacks, sacked);
+            Assert.Greater(car, 3, "runs");
+            Assert.Greater(tkl, 20, "tackles");
+            int tds = 0; ev.TryGetValue("Score:TOUCHDOWN!", out tds);
+            Assert.LessOrEqual(ptd + rtd, tds, "offensive TDs never exceed touchdowns scored");
+            TestContext.WriteLine($"att {att} comp {comp} pyd {pyd} ptd {ptd} int {ints} car {car} rtd {rtd} tkl {tkl} sacks {sacks} TDs {tds}");
+        }
+}
 }

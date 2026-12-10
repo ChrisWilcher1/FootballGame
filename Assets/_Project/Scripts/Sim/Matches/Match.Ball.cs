@@ -54,6 +54,7 @@ namespace FootballGame.Sim.Matches
             Target = r;
             if (HumanOnOffense) Ctrl = r;
             else if (AutoSwitchOnThrow) AutoSwitchToSpot(px, pz);
+            StatThrow(QB, r);
             Emit(EvKind.Throw, d > 20 ? "DEEP SHOT" : "", sx, sz);
         }
 
@@ -126,6 +127,7 @@ namespace FootballGame.Sim.Matches
             {
                 _swatT = -99;
                 if (Rng.Next() < 0.38 + (Eff(ud, Rating.CTH) - 55) / 220) { Interception(ud); return; }
+                StatPassDefended("SWATTED!", rec, ud);
                 LoosePass("SWATTED!"); return;
             }
             if (rec != null)
@@ -140,15 +142,16 @@ namespace FootballGame.Sim.Matches
                     double pInt = Attr.InterceptionChance(dfd.A, mode, _intMult, Ctx(dfd));
                     double edge = pc - Attr.CatchChance(rec.A, mode, bulletClose, null, Ctx(rec)) + SimMath.Clamp((Dist(dfd, px, pz) - Dist(rec, px, pz)) * 0.05, -0.06, 0.06);
                     if (r < pInt - edge * 0.3) { Interception(dfd); return; }
-                    if (r < pInt + 0.47 - (Eff(rec, Rating.CTH) - 72) / 180 - edge) { LoosePass("BROKEN UP"); return; }
+                    if (r < pInt + 0.47 - (Eff(rec, Rating.CTH) - 72) / 180 - edge) { StatPassDefended("BROKEN UP", rec, dfd); LoosePass("BROKEN UP"); return; }
                 }
-                else if (Rng.Next() > pc) { LoosePass("DROPPED!"); return; }
+                else if (Rng.Next() > pc) { StatPassDefended("DROPPED!", rec, null); LoosePass("DROPPED!"); return; }
                 if (!ArcadeRules.CatchInBounds(rec.B.X, rec.B.Z, Field.HalfWidth)) { LoosePass("OUT OF BOUNDS"); return; }
                 if (Field.HalfWidth - Math.Abs(rec.B.X) < 0.9) Emit(EvKind.Toast, "TOE TAP!");
                 Ball.Holder = rec; rec.B.Carrying = true; _possT = PlayT;
                 AutoSwitch(rec);
                 rec.SetAct(Act.Catch, 0.25);
                 if (HumanOnOffense) Ctrl = rec;
+                StatCatch(rec, dfd ?? NearestTo(Def, rec));
                 Emit(EvKind.Catch, contested ? "CONTESTED CATCH!" : "CAUGHT", rec.B.X, rec.B.Z);
                 return;
             }
@@ -167,6 +170,7 @@ namespace FootballGame.Sim.Matches
         {
             Ball.Holder = d; d.B.Carrying = true; _possT = PlayT;
             _turnover = PossEnd.Int;
+            StatInterception(d);
             d.SetAct(Act.Catch, 0.25);
             if (HumanOnDefense) Ctrl = d;
             else if (HumanOnOffense) Ctrl = NearestTo(Off, d);
