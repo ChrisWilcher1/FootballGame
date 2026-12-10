@@ -211,9 +211,12 @@ namespace FootballGame.Presentation.Players
             // heel up, whips through straight at contact and follows through high
             if (_kick > 0.001f)
             {
+                // dir 1 = punt: contact higher (about hip height off a dropped ball) and a bigger follow-through;
+                // kickoff / field goal: contact low off the tee or the hold, driving through it
+                bool punt = dir == 1;
                 float kp = Seg(poseT, 0f, 0.35f), ks = Seg(poseT, 0.35f, 0.6f), kf = Seg(poseT, 0.6f, 1f);
-                float tK = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(-5f, 38f, kp), -80f, ks), -105f, kf);
-                float kK = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(20f, 100f, kp), 6f, ks), 22f, kf);
+                float tK = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(-5f, punt ? 25f : 42f, kp), punt ? -95f : -62f, ks), punt ? -135f : -100f, kf);
+                float kK = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(20f, punt ? 70f : 105f, kp), punt ? 2f : 10f, ks), punt ? 8f : 25f, kf);
                 thighR = Mathf.Lerp(thighR, tK, _kick); kneeR = Mathf.Lerp(kneeR, kK, _kick);
                 thighL = Mathf.Lerp(thighL, -14f, _kick); kneeL = Mathf.Lerp(kneeL, 24f, _kick);
             }
@@ -321,8 +324,18 @@ namespace FootballGame.Presentation.Players
             if (_kick > 0.001f)
             {
                 float ks = Seg(poseT, 0.3f, 0.7f);
-                armL = Mathf.Lerp(armL, Mathf.Lerp(-40f, -75f, ks), _kick); rollL = Mathf.Lerp(rollL, Mathf.Lerp(-55f, -20f, ks), _kick); elbowL = Mathf.Lerp(elbowL, 20f, _kick);
-                armR = Mathf.Lerp(armR, Mathf.Lerp(-20f, 10f, ks), _kick); rollR = Mathf.Lerp(rollR, 60f, _kick); elbowR = Mathf.Lerp(elbowR, 15f, _kick);
+                if (dir == 1)
+                {
+                    // punter: the ball held out at arm's length, then dropped as the leg comes through, arms going wide
+                    float drop = Seg(poseT, 0.3f, 0.5f);
+                    armL = Mathf.Lerp(armL, Mathf.Lerp(-75f, -55f, drop), _kick); elbowL = Mathf.Lerp(elbowL, Mathf.Lerp(15f, 10f, drop), _kick); rollL = Mathf.Lerp(rollL, Mathf.Lerp(10f, -70f, drop), _kick);
+                    armR = Mathf.Lerp(armR, Mathf.Lerp(-75f, -10f, drop), _kick); elbowR = Mathf.Lerp(elbowR, Mathf.Lerp(15f, 10f, drop), _kick); rollR = Mathf.Lerp(rollR, Mathf.Lerp(-10f, 65f, drop), _kick);
+                }
+                else
+                {
+                    armL = Mathf.Lerp(armL, Mathf.Lerp(-40f, -75f, ks), _kick); rollL = Mathf.Lerp(rollL, Mathf.Lerp(-55f, -20f, ks), _kick); elbowL = Mathf.Lerp(elbowL, 20f, _kick);
+                    armR = Mathf.Lerp(armR, Mathf.Lerp(-20f, 10f, ks), _kick); rollR = Mathf.Lerp(rollR, 60f, _kick); elbowR = Mathf.Lerp(elbowR, 15f, _kick);
+                }
             }
             // holder: both hands low and out in front, fingertip on top of the ball
             armL = Mathf.Lerp(armL, -58f, _hold); elbowL = Mathf.Lerp(elbowL, 25f, _hold); rollL = Mathf.Lerp(rollL, 12f, _hold);
@@ -343,7 +356,7 @@ namespace FootballGame.Presentation.Players
                 - _stance0 * 0.31f - _stance1 * 0.22f - _stance2 * 0.12f - _pedal * 0.2f
                 - _block * 0.2f * (1f - _crouch) - _lunge * 0.3f - _dive * 0.2f
                 + _cele * hop * 0.18f - _sad * 0.02f + (moving ? 0f : breath * 0.006f)
-                - rising * 0.5f - _hold * 0.48f - buckle * 0.15f - (!moving && !stance ? 0.06f * (1f - _down) : 0f);
+                - rising * 0.5f - _hold * 0.48f - buckle * 0.15f + (dir == 1 ? _kick * 0.07f * Seg(poseT, 0.5f, 0.7f) * (1f - Seg(poseT, 0.8f, 1f)) : 0f) - (!moving && !stance ? 0.06f * (1f - _down) : 0f);
             r.Pelvis.localPosition = new Vector3(sway + _juke * 0.12f, hip, 0);
             float hipTwist = s * 9f * gait;
             r.Pelvis.localRotation = Quaternion.Euler(_stance0 * 60f, hipTwist + Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(0f, -25f, load), 15f, whip), 25f, follow) * _throw, -sway * 120f);

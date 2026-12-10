@@ -52,8 +52,8 @@ namespace FootballGame.Sim.Rules
         public const double KickoffSpot = 65, SafetyKickSpot = 80, KickoffTouchback = 25;
         /// <summary>Field goal: the kick is from 7 yards behind the line, the posts 10 yards past the goal line.</summary>
         public static double FieldGoalDistance(double los) => 100 - los + 17;
-        /// <summary>Chance a field goal is good from this distance (yards): automatic up close, about 3 in 4 from 50.</summary>
-        public static double FieldGoalOdds(double dist) => Math.Max(0.25, Math.Min(0.985, 0.995 - Math.Max(0, dist - 30) * 0.0135));
+        /// <summary>Chance a field goal is good from this distance (yards): automatic up close, about 85% from 38, 70% from 48, 60% from 55.</summary>
+        public static double FieldGoalOdds(double dist) => Math.Max(0.25, Math.Min(0.985, 0.995 - Math.Max(0, dist - 28) * 0.015));
         /// <summary>Where the defense takes over after a miss: the spot of the kick, or its 20 if that is closer to its goal.</summary>
         public static double MissedFieldGoalStart(double los) => Math.Max(DriveStart, 100 - (los - 7));
         public const double DriveStart = 20, ConvOne = 97, ConvTwo = 90, OtStart = 50;

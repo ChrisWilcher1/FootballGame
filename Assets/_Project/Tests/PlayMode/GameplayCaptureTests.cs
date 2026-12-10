@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using FootballGame.Game;
+using FootballGame.Presentation.Players;
 using FootballGame.Sim.Matches;
 using NUnit.Framework;
 using UnityEngine;
@@ -172,13 +173,38 @@ namespace FootballGame.Tests
             return Render(_closeCam);
         }
 
-        // two men in contact, from the side of the line between them, low and tight, so arms and hands read
+        // two men in contact, from the side of the line between them, low and tight, so arms and hands read.
+        // Of the two sides, take the one with the clearest view (no third body between the camera and the pair),
+        // and back off as they separate so both stay in frame after a shed.
         static Texture2D RenderPair(Vector3 a, Vector3 b)
         {
             RenderClose(a, false);
+            _closeCam.nearClipPlane = 0.25f;
             Vector3 mid = (a + b) * 0.5f, ab = b - a; ab.y = 0f;
             Vector3 side = ab.sqrMagnitude > 1e-4f ? Vector3.Cross(Vector3.up, ab.normalized) : Vector3.right;
-            _closeCam.transform.position = mid + side * 2.4f + Vector3.up * 1.15f;
+            float dist = 3.0f + Mathf.Clamp(ab.magnitude - 1f, 0f, 4f) * 0.9f;
+            var bodies = Object.FindObjectsByType<MatchPlayerView>(FindObjectsSortMode.None);
+            Vector3 best = mid + side * dist; float bestClear = -1f;
+            foreach (float sgn in new[] { 1f, -1f })
+            {
+                foreach (float lift in new[] { 1.25f, 2.1f })
+                {
+                    Vector3 cam = mid + side * (dist * sgn) + Vector3.up * lift;
+                    float clear = 99f;
+                    foreach (var v in bodies)
+                    {
+                        if (v == null || !v.gameObject.activeInHierarchy) continue;
+                        Vector3 p = v.transform.position;
+                        if ((p - a).sqrMagnitude < 0.5f || (p - b).sqrMagnitude < 0.5f) continue;
+                        Vector3 q = p + Vector3.up * 1f, seg = (mid + Vector3.up * 0.95f) - cam;
+                        float t = Mathf.Clamp01(Vector3.Dot(q - cam, seg) / seg.sqrMagnitude);
+                        clear = Mathf.Min(clear, Vector3.Distance(q, cam + seg * t));
+                    }
+                    clear -= lift > 2f ? 0.35f : 0f;   // prefer the low view when both are clear
+                    if (clear > bestClear) { bestClear = clear; best = cam; }
+                }
+            }
+            _closeCam.transform.position = best;
             _closeCam.transform.LookAt(mid + Vector3.up * 0.95f);
             return Render(_closeCam);
         }

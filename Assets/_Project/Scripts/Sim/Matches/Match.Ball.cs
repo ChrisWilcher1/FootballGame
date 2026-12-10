@@ -92,6 +92,13 @@ namespace FootballGame.Sim.Matches
                 }
                 Ball.RotX += dt * (4 + SimMath.Hypot(Ball.Vx, Ball.Vz) * 3); Ball.RotZ += dt * 3;
                 if (_looseIsPass) { if (Ball.LooseT > 0.55) EndPlay(End.Incomplete, Ball.X, Ball.Z); return; }
+                if (Kick == KickKind.Punt && !_fielded)
+                {
+                    // a punt nobody fielded: into the end zone is a touchback, over the sideline it's dead there
+                    if (Ball.Z >= 100) { Emit(EvKind.Toast, "TOUCHBACK", Ball.X, 100); EndPlay(End.DefDowned, Ball.X, 100); return; }
+                    if (Math.Abs(Ball.X) > Field.HalfWidth) { EndPlay(End.DefDowned, Ball.X, Ball.Z); return; }
+                }
+                if (Kick == KickKind.Kickoff && !_fielded && Ball.Z <= 0) { Emit(EvKind.Toast, "TOUCHBACK", Ball.X, 0); EndPlay(End.Touchback, Ball.X, Ball.Z); return; }
                 FumbleRecovery();
             }
         }

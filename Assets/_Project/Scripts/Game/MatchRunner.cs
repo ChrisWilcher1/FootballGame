@@ -89,6 +89,16 @@ namespace FootballGame.Game
             _dressing.Build(HomeMaterial, GlowMaterial, home.Style, away.Style);
             _los = Line("LineOfScrimmage", LosMaterial);
             _fd = Line("FirstDownLine", FirstDownMaterial);
+            // kickoff tee: a small orange stand the ball sits on until it's kicked (it stays on the spot afterwards)
+            var teeGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(teeGo.GetComponent<Collider>());
+            teeGo.name = "KickoffTee";
+            teeGo.transform.SetParent(transform, false);
+            teeGo.transform.localScale = new Vector3(0.13f, 0.045f, 0.13f);
+            var teeSrc = HomeMaterial != null ? HomeMaterial : WallMaterial;
+            if (teeSrc != null) { var tm = new Material(teeSrc); tm.color = new Color(1f, 0.42f, 0.05f); teeGo.GetComponent<MeshRenderer>().sharedMaterial = tm; }
+            teeGo.SetActive(false);
+            _tee = teeGo.transform;
 
             // one model per roster spot: each team has an offensive and a defensive unit of seven
             var uniforms = new[] { Uniform.ForTeam(HomeMaterial, home.Style, true), Uniform.ForTeam(HomeMaterial, away.Style, false) };
@@ -284,6 +294,9 @@ namespace FootballGame.Game
             if (snap || possChanged) _ball.Snap();
 
             _los.position = World(0, _m.Los) + Vector3.up * 0.012f;
+            bool teeOn = _m.Kick == KickKind.Kickoff && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.Live || _m.Phase == Phase.Dead);
+            if (_tee.gameObject.activeSelf != teeOn) _tee.gameObject.SetActive(teeOn);
+            if (teeOn && !_m.Kicked) _tee.position = World(_m.Ball.X, _m.Ball.Z, 0.05);
             _fd.position = World(0, _m.FirstDown) + Vector3.up * 0.011f;
             _fd.gameObject.SetActive(_m.FirstDown < 100 && _m.Conv == ConvType.None);
 
@@ -659,6 +672,8 @@ namespace FootballGame.Game
         }
 
         // ------------------------------------------------------------ props
+
+        Transform _tee;
 
         Transform Line(string name, Material m)
         {

@@ -254,7 +254,7 @@ namespace FootballGame.Sim.Matches
                 Move.MoveToward(kb, tx, tz, 6.6, dt, 9);
                 foreach (var d in Def) if (d != Kicker) Move.MoveToward(d.B, d.B.X, K + 1.0, 4.6, dt, 6);
                 foreach (var o in Off) Move.MoveToward(o.B, o.B.X, o.B.Z, 0, dt);
-                if (_kickAt < 0 && (SimMath.Hypot(kb.X - tx, kb.Z - tz) < 0.8 || PlayT > 1.7)) { Kicker.SetAct(Act.Kick, 0.6); _kickAt = PlayT + 0.2; }
+                if (_kickAt < 0 && (SimMath.Hypot(kb.X - tx, kb.Z - tz) < 0.8 || PlayT > 1.7)) { Kicker.SetAct(Act.Kick, 0.6); _kickAt = PlayT + 0.34; }
                 if (_kickAt >= 0 && PlayT >= _kickAt) BootKickoff();
                 return;
             }
@@ -314,7 +314,7 @@ namespace FootballGame.Sim.Matches
                 if (Ball.Holder == QB)
                 {
                     Move.MoveToward(QB.B, QB.B.X, L - 11, 2.2, dt);
-                    if (_kickAt < 0 && PlayT > 0.95) { QB.SetAct(Act.Kick, 0.6); _kickAt = PlayT + 0.22; }
+                    if (_kickAt < 0 && PlayT > 0.9) { QB.SetAct(Act.Kick, 0.7, 1); _kickAt = PlayT + 0.4; }
                     if (_kickAt >= 0 && PlayT >= _kickAt) BootPunt();
                 }
                 else Move.MoveToward(QB.B, QB.B.X, QB.B.Z, 0, dt);
@@ -380,7 +380,7 @@ namespace FootballGame.Sim.Matches
                 {
                     double tx = bx - 0.45, tz = hz - 0.55;
                     Move.MoveToward(kb, tx, tz, 4.6, dt, 9);
-                    if (_kickAt < 0 && (SimMath.Hypot(kb.X - tx, kb.Z - tz) < 0.6 || PlayT > 1.6)) { Kicker.SetAct(Act.Kick, 0.6); _kickAt = PlayT + 0.18; }
+                    if (_kickAt < 0 && (SimMath.Hypot(kb.X - tx, kb.Z - tz) < 0.6 || PlayT > 1.6)) { Kicker.SetAct(Act.Kick, 0.6); _kickAt = PlayT + 0.34; }
                 }
                 else Move.MoveToward(kb, kb.X, kb.Z, 0, dt);
                 if (_kickAt >= 0 && PlayT >= _kickAt) BootFieldGoal();
@@ -461,6 +461,8 @@ namespace FootballGame.Sim.Matches
             Player r = null; double rd = 2.6;
             if (Returner != null && !Returner.B.Down && Dist(Returner, lx, lz) < rd) r = Returner;
             else foreach (var p in team) { if (p.B.Down) continue; double k = Dist(p, lx, lz); if (k < rd) { rd = k; r = p; } }
+            // a punt coming down inside his 7: he lets it go and hopes it bounces into the end zone
+            if (Kick == KickKind.Punt && lz >= 93) r = null;
             if (r == null)
             {
                 // nobody there: it bounces around until someone falls on it
@@ -482,8 +484,8 @@ namespace FootballGame.Sim.Matches
             }
             if (Kick == KickKind.Punt)
             {
-                // a cover man on top of him as it comes down: fair catch
-                foreach (var o in Off) if (!o.B.Down && Dist(o, r) < 3.0) { _fairCatch = true; break; }
+                // a cover man closing on him as it comes down: he waves for the fair catch
+                foreach (var o in Off) if (!o.B.Down && Dist(o, r) < 6.5) { _fairCatch = true; break; }
                 if (_fairCatch)
                 {
                     Ball.Holder = r; r.B.Carrying = true;
@@ -540,6 +542,9 @@ namespace FootballGame.Sim.Matches
             if (car == p) { CarrierAI(p, dt); return; }
             if (car == null)
             {
+                // a bouncing punt nobody fielded: the return team stays off it (touching it makes it live for the
+                // kicking team), the cover men try to down it
+                if (Ball.Loose && Kick == KickKind.Punt && !_fielded && !p.Offense) { Move.MoveToward(b, b.X, Math.Min(b.Z, Ball.Z - 4), b.Caps.Top * 0.5, dt); return; }
                 if (Ball.Loose) Move.MoveToward(b, Ball.X, Ball.Z, b.Caps.Top, dt, 9);
                 else Move.MoveToward(b, b.X, b.Z, 0, dt);
                 return;
@@ -608,7 +613,7 @@ namespace FootballGame.Sim.Matches
                 {
                     if (_turnover != PossEnd.None && _turnover != PossEnd.Punt) return false;   // a loose ball the return team fell on: a normal change of possession
                     double start = z >= 100 ? ArcadeRules.DriveStart : SimMath.Clamp(100 - z, 1, 99);
-                    ResultText = z >= 100 ? "TOUCHBACK" : _fairCatch ? "FAIR CATCH" : "PUNT RETURN";
+                    ResultText = z >= 100 ? "TOUCHBACK" : _fairCatch ? "FAIR CATCH" : !_fielded ? "PUNT OUT OF BOUNDS" : "PUNT RETURN";
                     _after = ArcadeRules.After(new AfterInput { Off = off, End = PossEnd.Punt, Start = start, Score = Score, Ot = Ot });
                     Bx = SimMath.Clamp(-x, -Field.HashHalf, Field.HashHalf);
                     return true;

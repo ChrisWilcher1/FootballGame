@@ -41,6 +41,8 @@ namespace FootballGame.Game
             }
         }
 
+        double _retZ = double.NaN;   // where the current kick was fielded
+
         void Situation(Match m)
         {
             int diff = System.Math.Abs(m.Score.H - m.Score.A);
@@ -73,6 +75,12 @@ namespace FootballGame.Game
                     break;
                 case EvKind.Kick:
                     _audio.Crowd("ooh", e.Text == "FIELD GOAL" ? 0.3f : 0.45f);
+                    _retZ = double.NaN;
+                    if (e.Text == "KICKOFF") _booth.Call("KICKOFF", 2, 0f, 0.8f);
+                    else if (e.Text == "PUNT") _booth.Call("PUNT", 2, 0.35f, 0.8f);
+                    break;
+                case EvKind.Info:
+                    if (e.Text == "RETURN") _retZ = e.Z;
                     break;
                 case EvKind.Throw:
                     _deepThrow = e.Text == "DEEP SHOT";
@@ -92,7 +100,9 @@ namespace FootballGame.Game
                         case "DROPPED!": _spoke = true; _booth.Call("DROPPED!", 2, 0.5f); _audio.Crowd("ooh", 0.5f); break;
                         case "HALFTIME": _booth.Call("HALFTIME", 4, 0.9f); _booth.PA("HALFTIME"); break;
                         case "FINAL": _booth.Call("FINAL", 5, 0.9f); _booth.PA("FINAL"); break;
-                        case "WIDE LEFT!": case "WIDE RIGHT!": case "SHORT!": _audio.Crowd(homeBall ? "groan" : "int", 0.7f); break;
+                        case "IT'S GOOD!": _booth.Call("FG_GOOD", 4, 0.45f); break;
+                        case "WIDE LEFT!": case "WIDE RIGHT!": _booth.Call("FG_MISS", 4, 0.5f); _audio.Crowd(homeBall ? "groan" : "int", 0.7f); break;
+                        case "SHORT!": _booth.Call("FG_SHORT", 4, 0f); _booth.Color("FG_MISS", 0.6f); _audio.Crowd(homeBall ? "groan" : "int", 0.7f); break;
                     }
                     break;
                 case EvKind.Turnover:
@@ -121,12 +131,16 @@ namespace FootballGame.Game
                         case "GANG TACKLE": _booth.Call("GANG TACKLE", 2, 0f, 0.4f); break;
                         case "SCRAMBLE!": _booth.Call("SCRAMBLE!", 2, 0f, 0.6f); break;
                         case "THROWN AWAY": _spoke = true; _booth.Call("THROWN AWAY", 1, 0f, 0.4f); break;
+                        case "TOUCHBACK": _booth.Call("TOUCHBACK", 1, 0f, 0.6f); break;
+                        case "FAIR CATCH": _booth.Call("FAIR_CATCH", 1, 0f, 0.7f); break;
                     }
                     break;
                 case EvKind.Hit:
                     if (e.Text == "BIG HIT!") { _spoke = true; _booth.Call("BIG HIT!", 3, 0.6f); _audio.Crowd("ooh", 0.7f); }
                     break;
                 case EvKind.Whistle:
+                    // a long kick or punt return
+                    if (m.Kick != KickKind.None && !double.IsNaN(_retZ) && System.Math.Abs(m.Ball.Z - _retZ) >= 25) { _booth.Call("RETURN_BIG", 3, 0.4f); _retZ = double.NaN; break; }
                     if (_spoke || m.Poss != _snapPoss) break;
                     _spoke = true;
                     double gain = m.Ball.Z - _snapLos;
