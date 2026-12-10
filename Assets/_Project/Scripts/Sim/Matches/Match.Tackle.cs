@@ -133,7 +133,7 @@ namespace FootballGame.Sim.Matches
             string txt;
             if (mv == CarrierMove.Juke && front) { txt = "JUKED!"; db.Vx *= 0.9; db.Vz *= 0.9; }
             else if (mv == CarrierMove.Spin && !front) { txt = "SPUN AWAY!"; db.Vx *= 0.9; db.Vz *= 0.9; }
-            else if (mv != CarrierMove.None) { txt = mv == CarrierMove.Juke ? "JUKED!" : "SPUN AWAY!"; db.Vx *= 0.5; db.Vz *= 0.5; }
+            else if (mv != CarrierMove.None) { txt = mv == CarrierMove.Juke ? "JUKED!" : mv == CarrierMove.Stiff ? "STIFF ARM!" : mv == CarrierMove.Truck ? "TRUCKED!" : "SPUN AWAY!"; db.Vx *= 0.5; db.Vz *= 0.5; }
             else
             {
                 txt = hum ? (odds.Why == TackleWhy.Early ? "TOO EARLY" : odds.Why == TackleWhy.NoPress ? "PRESS TACKLE!" : odds.Why == TackleWhy.Angle ? "BAD ANGLE" : "BROKEN TACKLE") : "BROKEN TACKLE";

@@ -14,7 +14,7 @@ namespace FootballGame.Game
     {
         readonly GameAudio _audio;
         readonly Commentary _booth;
-        bool _deepThrow, _spoke, _opened, _twoMin, _closeLate, _blowout, _redZoneCalled;
+        bool _deepThrow, _spoke, _opened, _twoMin, _closeLate, _blowout, _redZoneCalled, _picked;
         double _snapLos;
         int _snapPoss;
         Phase _lastPhase = Phase.Final;
@@ -37,6 +37,8 @@ namespace FootballGame.Game
                     // the PA "Defense! Defense!" only rides the crowd's own chant, never a quiet crowd
                     if (_audio.Crowd("defense", 0.5f)) _booth.PA("PA_DEFENSE", 0.2f);
                 }
+                // lining up for the try after a touchdown
+                if (m.Phase == Phase.PreSnap && m.Conv != ConvType.None) _booth.Call(m.Conv == ConvType.Two ? "TRY_2" : "TRY_1", 2, 0f, 0.8f);
                 _lastPhase = m.Phase;
             }
         }
@@ -67,7 +69,7 @@ namespace FootballGame.Game
             switch (e.Kind)
             {
                 case EvKind.Snap:
-                    _spoke = false; _deepThrow = false; _snapLos = m.Los; _snapPoss = m.Poss;
+                    _spoke = false; _deepThrow = false; _picked = false; _snapLos = m.Los; _snapPoss = m.Poss;
                     _booth.NewPlay();
                     // kick plays: no snap call and no gain/loss call at the whistle (the yardage means nothing there)
                     if (m.Kick != KickKind.None) { _spoke = true; break; }
@@ -103,12 +105,24 @@ namespace FootballGame.Game
                         case "FINAL": _booth.Call("FINAL", 5, 0.9f); _booth.PA("FINAL"); break;
                         case "IT'S GOOD!": _booth.Call("FG_GOOD", 4, 0.45f); break;
                         case "WIDE LEFT!": case "WIDE RIGHT!": _booth.Call("FG_MISS", 4, 0.5f); _audio.Crowd(homeBall ? "groan" : "int", 0.7f); break;
+                        case "SWATTED!": _spoke = true; _booth.Call("SWATTED!", 2, 0.3f); _audio.Crowd("ooh", 0.5f); break;
+                        case "GOOD!": _spoke = true; _booth.Call("TRY_GOOD", 4, 0f); _audio.Crowd(homeBall ? "td_roar" : "groan", 0.6f); break;
+                        case "NO GOOD": _spoke = true; _booth.Call("TRY_FAILED", 4, 0.4f); _audio.Crowd(homeBall ? "groan" : "int", 0.6f); break;
+                        case "OVERTIME": _booth.PA("OVERTIME"); _booth.Call("OVERTIME", 4, 1f); break;
                         case "SHORT!": _booth.Call("FG_SHORT", 4, 0f); _booth.Color("FG_MISS", 0.6f); _audio.Crowd(homeBall ? "groan" : "int", 0.7f); break;
                     }
                     break;
                 case EvKind.Turnover:
                     _spoke = true;
-                    if (e.Text == "PICKED OFF!") _booth.Call("PICKED OFF!", 5, 0.8f);
+                    if (e.Text == "FUMBLE!" || e.Text == "STRIP SACK!")
+                    {
+                        // the ball is loose, not yet lost: the recovery call says who has it
+                        _booth.Call(e.Text, 5, e.Text == "STRIP SACK!" ? 0.6f : 0.4f);
+                        _audio.Crowd("ooh", 0.8f);
+                        break;
+                    }
+                    if (e.Text == "PICKED OFF!") { _picked = true; _booth.Call("PICKED OFF!", 5, 0.8f); }
+                    else if (e.Text.Contains("RECOVER")) _booth.Call("RECOVERED!", 4, 0f);
                     else if (e.Text == "TURNOVER ON DOWNS") _booth.Call("TURNOVER ON DOWNS", 4, 0.6f);
                     else _booth.Call("TURNOVER", 5, 0.7f);
                     _audio.Crowd(homeBall ? "groan" : "int", 0.9f);   // possession hasn't flipped yet when this fires
@@ -117,6 +131,7 @@ namespace FootballGame.Game
                     _spoke = true;
                     if (e.Text == "SAFETY!") _booth.Call("SAFETY!", 5, 0.7f);
                     else if (e.Text == "FIELD GOAL!") { }   // no field goal lines recorded yet: the crowd carries it
+                    else if (_picked) { _booth.Call("PICK_SIX", 5, 0.9f); _booth.PA("TOUCHDOWN!", 0.6f); }
                     else { _booth.Call("TOUCHDOWN!", 5, 0.85f); _booth.PA("TOUCHDOWN!", 0.6f); }
                     _audio.Crowd(homeBall ? "td_roar" : "groan", 1f);
                     break;
@@ -128,7 +143,13 @@ namespace FootballGame.Game
                 case EvKind.Toast:
                     switch (e.Text)
                     {
-                        case "JUKED!": case "SPUN AWAY!": _booth.Call("JUKED!", 2, 0f, 0.6f); _audio.PlayCut(); break;
+                        case "JUKED!": _booth.Call("JUKED!", 2, 0f, 0.6f); _audio.PlayCut(); break;
+                        case "SPUN AWAY!": _booth.Call("SPUN AWAY!", 2, 0.4f, 0.7f); _audio.PlayCut(); break;
+                        case "STIFF ARM!": _booth.Call("STIFF ARM!", 2, 0.4f, 0.7f); _audio.Crowd("ooh", 0.4f); break;
+                        case "TRUCKED!": _booth.Call("TRUCKED!", 3, 0.5f); _audio.Crowd("ooh", 0.6f); break;
+                        case "BROKEN TACKLE": _booth.Call("BROKEN TACKLE", 2, 0.3f, 0.7f); break;
+                        case "TOE TAP!": _booth.Call("TOE TAP!", 3, 0.6f); _audio.Crowd("ooh", 0.5f); break;
+                        case "RECOVERED!": case "SCOOPED UP": case "OFFENSE RECOVERS": _booth.Call("RECOVERED!", 3, 0f); break;
                         case "GANG TACKLE": _booth.Call("GANG TACKLE", 2, 0f, 0.4f); break;
                         case "SCRAMBLE!": _booth.Call("SCRAMBLE!", 2, 0f, 0.6f); break;
                         case "THROWN AWAY": _spoke = true; _booth.Call("THROWN AWAY", 1, 0f, 0.4f); break;
@@ -142,7 +163,12 @@ namespace FootballGame.Game
                     break;
                 case EvKind.Whistle:
                     // a long kick or punt return
-                    if (m.Kick != KickKind.None && !double.IsNaN(_retZ) && System.Math.Abs(m.Ball.Z - _retZ) >= 25) { _booth.Call("RETURN_BIG", 3, 0.4f); _retZ = double.NaN; break; }
+                    if (m.Kick != KickKind.None && !double.IsNaN(_retZ))
+                    {
+                        if (System.Math.Abs(m.Ball.Z - _retZ) >= 25) _booth.Call("RETURN_BIG", 3, 0.4f);
+                        else _booth.Call("KICK_RETURN", 2, 0f, 0.5f);   // the kick call already used the routine slot
+                        _retZ = double.NaN; break;
+                    }
                     if (_spoke || m.Poss != _snapPoss) break;
                     _spoke = true;
                     double gain = m.Ball.Z - _snapLos;

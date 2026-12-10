@@ -155,6 +155,7 @@ namespace FootballGame.Game
             _ctl = gameObject.AddComponent<MatchControls>();
             _hud = gameObject.AddComponent<MatchHud>();
             _audio = gameObject.AddComponent<GameAudio>();
+            _audio.SetVenue(_venue);
             if (!_attract && !CpuOnly) _director = new BroadcastDirector(_audio);
             _hud.SetTeams(home.Style, away.Style);
             _hud.OnPause = Pause;
@@ -409,7 +410,7 @@ namespace FootballGame.Game
                     case EvKind.FirstDown: _hud.Banner(e.Text, 1.2f); _audio.Roar(0.35f); break;
                     case EvKind.Toast:
                         _hud.Toast(e.Text);
-                        if (e.Text == "JUKED!" || e.Text == "SPUN AWAY!" || e.Text == "BROKEN TACKLE") { _audio.Roar(0.45f); Haptics.Light(); }
+                        if (e.Text == "JUKED!" || e.Text == "SPUN AWAY!" || e.Text == "STIFF ARM!" || e.Text == "TRUCKED!" || e.Text == "BROKEN TACKLE") { _audio.Roar(0.45f); Haptics.Light(); }
                         break;
                     case EvKind.Hit:
                         _hud.Toast(e.Text);

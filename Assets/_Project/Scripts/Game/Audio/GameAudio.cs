@@ -58,6 +58,23 @@ namespace FootballGame.Game
         }
 
         /// <summary>Crowd reaction 0..1 (a first down is small, a touchdown or a pick is 1).</summary>
+        /// <summary>The crowd bed that fits the venue: a dome's enclosed roar, a night game's louder crowd with
+        /// clapping, or an open-air day crowd (the generic bed when those aren't bundled). Starts at a random point.</summary>
+        public void SetVenue(FootballGame.Sim.Teams.VenueStyle v)
+        {
+            if (v == null || Bank == null) return;
+            bool roofed = v.Roof == FootballGame.Sim.Teams.RoofKind.Dome || v.Roof == FootballGame.Sim.Teams.RoofKind.Translucent;
+            bool night = v.Sky == FootballGame.Sim.Teams.SkyKind.Night || v.Sky == FootballGame.Sim.Teams.SkyKind.Dusk;
+            string key = roofed ? "crowd_bed_dome" : night ? "crowd_bed_night" : "crowd_bed_open";
+            if (!Bank.HasSfx(key)) key = "crowd_bed";
+            if (!Bank.HasSfx(key)) return;
+            var clip = Bank.Sfx(key);
+            if (clip == null) return;
+            _crowd.clip = clip;
+            _crowd.time = Random.Range(0f, clip.length * 0.95f);
+            _crowd.Play();
+        }
+
         public void Roar(float amount) { _excite = Mathf.Max(_excite, Mathf.Clamp01(amount)); }
         public void PlayWhistle() { if (!Key("whistle", 0.8f, 0.03f)) _sfx.PlayOneShot(_whistle, 0.55f); }
         public void PlayHit(float power, bool gang = false)
