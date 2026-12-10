@@ -38,7 +38,8 @@ namespace FootballGame.Game
                     if (_audio.Crowd("defense", 0.5f)) _booth.PA("PA_DEFENSE", 0.2f);
                 }
                 // lining up for the try after a touchdown
-                if (m.Phase == Phase.PreSnap && m.Conv != ConvType.None) _booth.Call(m.Conv == ConvType.Two ? "TRY_2" : "TRY_1", 2, 0f, 0.8f);
+                // (priority 3: the touchdown play already used its routine line, and the try has not snapped yet)
+                if (m.Phase == Phase.PreSnap && m.Conv != ConvType.None) _booth.Call(m.Conv == ConvType.Two ? "TRY_2" : "TRY_1", 3, 0f, 0.8f);
                 _lastPhase = m.Phase;
             }
         }
@@ -166,7 +167,7 @@ namespace FootballGame.Game
                     if (m.Kick != KickKind.None && !double.IsNaN(_retZ))
                     {
                         if (System.Math.Abs(m.Ball.Z - _retZ) >= 25) _booth.Call("RETURN_BIG", 3, 0.4f);
-                        else _booth.Call("KICK_RETURN", 2, 0f, 0.5f);   // the kick call already used the routine slot
+                        else _booth.Call("KICK_RETURN", 3, 0f, 0.5f);   // priority 3: the kick call already used the play's routine slot
                         _retZ = double.NaN; break;
                     }
                     if (_spoke || m.Poss != _snapPoss) break;

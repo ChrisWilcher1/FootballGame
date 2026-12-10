@@ -22,9 +22,12 @@ namespace FootballGame.Game
         readonly Text[] _boardScore = new Text[6], _boardClock = new Text[6], _boardDown = new Text[6];
         readonly Image[] _boardPossH = new Image[6], _boardPossA = new Image[6];
 
+        Material _glow;
+
         public void Build(Material template, Material glow, TeamStyle home, TeamStyle away)
         {
             _template = template;
+            _glow = glow;
             if (glow != null) Signage(glow, home, away);
             float hw = (float)Field.HalfWidth;
             var orange = Mat(new Color(1f, 0.42f, 0.05f), 0.3f);
@@ -196,6 +199,18 @@ namespace FootballGame.Game
             var trim = Mat(new Color(0.05f, 0.05f, 0.06f), 0.4f);
             Box("HaloCap", new Vector3(0f, yYd + 8.6f, 50f), new Vector3(46f, 1.2f, 46f), trim);
             Box("HaloBase", new Vector3(0f, yYd - 8.6f, 50f), new Vector3(46f, 1.2f, 46f), trim);
+            // LED ring around the bottom of the halo, logos and names scrolling round
+            if (_glow != null)
+            {
+                var ring = new Material(_glow);
+                SetTex(ring, Ribbon(home, away));
+                float ry = yYd - 10.4f;
+                Quad("HaloRingE", new Vector3(23.05f, ry, 50f), Quaternion.Euler(0, -90, 0), new Vector2(46f, 2.4f), ring, 2f);
+                Quad("HaloRingW", new Vector3(-23.05f, ry, 50f), Quaternion.Euler(0, 90, 0), new Vector2(46f, 2.4f), ring, 2f);
+                Quad("HaloRingN", new Vector3(0f, ry, 73.05f), Quaternion.Euler(0, 180, 0), new Vector2(46f, 2.4f), ring, 2f);
+                Quad("HaloRingS", new Vector3(0f, ry, 26.95f), Quaternion.Euler(0, 0, 0), new Vector2(46f, 2.4f), ring, 2f);
+                Box("HaloRingBack", new Vector3(0f, ry, 50f), new Vector3(46f, 2.4f, 46f), Mat(new Color(0.05f, 0.05f, 0.06f), 0.4f));
+            }
             float cable = roofYd - (yYd + 9f);
             if (cable > 0.5f)
                 foreach (float sx in new[] { -18f, 18f })

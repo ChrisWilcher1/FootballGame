@@ -18,7 +18,7 @@ namespace FootballGame.Game
 
         struct Look { public Color Zenith, Horizon, Ground, Sun, AmbSky, AmbEq, AmbGround; public float SunPitch, SunYaw, SunI, Shadow; }
 
-        public static void Apply(Transform parent, VenueStyle v, Camera cam, Material glow)
+        public static void Apply(Transform parent, VenueStyle v, Camera cam, Material glow, Material lit)
         {
             bool roofed = v.Roof == RoofKind.Dome || v.Roof == RoofKind.Translucent;
             var look = LookFor(v.Sky);
@@ -56,6 +56,197 @@ namespace FootballGame.Game
                 cam.farClipPlane = Mathf.Max(cam.farClipPlane, SkyRadius * 1.9f);
             }
             if (!roofed) Sky(parent, v, look, glow);
+            if (lit != null) Surroundings(parent, v, look, glow, lit);
+        }
+
+        // ------------------------------------------------------------------ the ground and what stands on it
+
+        /// <summary>
+        /// Everything outside the bowl, for the flyover and blimp shots: the ground out to the sky (a plaza and
+        /// parking right around the stadium, then water, desert, grass or city), and the backdrop in 3D: a
+        /// downtown of towers with windows, red flat-topped mesas, or rolling hills. Lit by the venue's light.
+        /// </summary>
+        static void Surroundings(Transform parent, VenueStyle v, Look look, Material glow, Material lit)
+        {
+            var root = new GameObject("Surroundings").transform;
+            root.SetParent(parent, false);
+            root.localPosition = new Vector3(0f, 0f, 50f * Y);
+            uint seed = 4242u + (uint)v.Name.Length * 977u;
+            float R() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216f; }
+
+            Color outer = v.Backdrop == Backdrop.Water ? new Color(0.09f, 0.2f, 0.29f)
+                        : v.Backdrop == Backdrop.Mesas ? new Color(0.74f, 0.56f, 0.38f)
+                        : v.Backdrop == Backdrop.Hills ? new Color(0.2f, 0.3f, 0.15f)
+                        : v.Backdrop == Backdrop.Skyline ? new Color(0.36f, 0.36f, 0.37f)
+                        : new Color(0.26f, 0.34f, 0.22f);
+            Disc(root, "Ground", SkyRadius * 1.02f, -0.3f, Mat(lit, outer, v.Backdrop == Backdrop.Water ? 0.85f : 0.05f, null));
+            // the stadium's own grounds: asphalt plaza and parking with painted bays
+            Disc(root, "Plaza", v.Backdrop == Backdrop.Water ? 125f : 150f, -0.15f, Mat(lit, new Color(0.3f, 0.3f, 0.32f), 0.1f, ParkingTexture()), 10f);
+
+            switch (v.Backdrop)
+            {
+                case Backdrop.Skyline:
+                case Backdrop.Water:
+                {
+                    // downtown: a cluster of towers behind the far end (across the water for a harbor)
+                    var windows = new Material(glow);
+                    var wt = WindowTexture(v.Sky);
+                    windows.SetTexture("_BaseMap", wt);
+                    if (windows.HasProperty("_BaseColor")) windows.SetColor("_BaseColor", Color.white);
+                    float dir = v.Backdrop == Backdrop.Water ? 0f : 35f;
+                    for (int i = 0; i < 34; i++)
+                    {
+                        float a = (dir + (R() - 0.5f) * 80f) * Mathf.Deg2Rad;
+                        float r = 190f + R() * 110f;
+                        float w = 16f + R() * 22f, d = 16f + R() * 22f;
+                        float h = Mathf.Lerp(30f, 170f, R() * R()) * (1.2f - Mathf.Abs(Mathf.Repeat(a * Mathf.Rad2Deg - dir + 180f, 360f) - 180f) / 80f);
+                        h = Mathf.Max(24f, h);
+                        var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        b.name = "Tower";
+                        Object.Destroy(b.GetComponent<Collider>());
+                        b.transform.SetParent(root, false);
+                        b.transform.localPosition = new Vector3(Mathf.Sin(a) * r, h * 0.5f, Mathf.Cos(a) * r);
+                        b.transform.localRotation = Quaternion.Euler(0f, a * Mathf.Rad2Deg + (R() - 0.5f) * 20f, 0f);
+                        b.transform.localScale = new Vector3(w, h, d);
+                        var mr = b.GetComponent<MeshRenderer>();
+                        mr.sharedMaterial = windows;
+                        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        var pb = new MaterialPropertyBlock();
+                        pb.SetVector("_BaseMap_ST", new Vector4(Mathf.Round(w / 4f), Mathf.Round(h / 4f), R(), R()));
+                        mr.SetPropertyBlock(pb);
+                    }
+                    break;
+                }
+                case Backdrop.Mesas:
+                {
+                    var rock = Mat(lit, new Color(0.7f, 0.36f, 0.22f), 0.05f, StrataTexture());
+                    for (int i = 0; i < 9; i++)
+                    {
+                        float a = (i / 9f * 360f + R() * 25f) * Mathf.Deg2Rad, r = 215f + R() * 55f;
+                        float w = 50f + R() * 50f, h = 22f + R() * 40f;
+                        var m = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        m.name = "Mesa";
+                        Object.Destroy(m.GetComponent<Collider>());
+                        m.transform.SetParent(root, false);
+                        m.transform.localPosition = new Vector3(Mathf.Sin(a) * r, h * 0.5f - 1f, Mathf.Cos(a) * r);
+                        m.transform.localScale = new Vector3(w, h * 0.5f, w * (0.5f + R() * 0.6f));
+                        m.transform.localRotation = Quaternion.Euler(0f, R() * 180f, 0f);
+                        var mr = m.GetComponent<MeshRenderer>();
+                        mr.sharedMaterial = rock;
+                        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    }
+                    break;
+                }
+                case Backdrop.Hills:
+                {
+                    var grass = Mat(lit, new Color(0.17f, 0.27f, 0.13f), 0.05f, null);
+                    for (int i = 0; i < 10; i++)
+                    {
+                        float a = (i / 10f * 360f + R() * 20f) * Mathf.Deg2Rad, r = 200f + R() * 50f;
+                        float w = 100f + R() * 80f, h = 30f + R() * 45f;
+                        var hill = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                        hill.name = "Hill";
+                        Object.Destroy(hill.GetComponent<Collider>());
+                        hill.transform.SetParent(root, false);
+                        hill.transform.localPosition = new Vector3(Mathf.Sin(a) * r, 0f, Mathf.Cos(a) * r);
+                        hill.transform.localScale = new Vector3(w, h * 2f, w * 0.7f);
+                        var mr = hill.GetComponent<MeshRenderer>();
+                        mr.sharedMaterial = grass;
+                        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    }
+                    break;
+                }
+            }
+        }
+
+        static Material Mat(Material lit, Color c, float smooth, Texture2D tex)
+        {
+            var m = new Material(lit);
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
+            return m;
+        }
+
+        static void Disc(Transform root, string name, float radius, float y, Material m, float tiles = 0f)
+        {
+            var d = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            d.name = name;
+            Object.Destroy(d.GetComponent<Collider>());
+            d.transform.SetParent(root, false);
+            d.transform.localPosition = new Vector3(0f, y - 0.01f, 0f);
+            d.transform.localScale = new Vector3(radius * 2f, 0.01f, radius * 2f);
+            var mr = d.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = m;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (tiles > 0f)
+            {
+                var pb = new MaterialPropertyBlock();
+                pb.SetVector("_BaseMap_ST", new Vector4(tiles, tiles, 0, 0));
+                mr.SetPropertyBlock(pb);
+            }
+        }
+
+        /// <summary>Tower faces, one tile = four floors by four bays: lit offices at night, glass by day.</summary>
+        static Texture2D WindowTexture(SkyKind sky)
+        {
+            const int S = 64;
+            var px = new Color32[S * S];
+            uint seed = 31337;
+            float R() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216f; }
+            Color frame = sky == SkyKind.Night ? new Color(0.03f, 0.035f, 0.05f) : sky == SkyKind.Dusk ? new Color(0.16f, 0.13f, 0.18f)
+                        : sky == SkyKind.Overcast ? new Color(0.42f, 0.44f, 0.47f) : new Color(0.36f, 0.4f, 0.47f);
+            for (int cy = 0; cy < 4; cy++)
+                for (int cx = 0; cx < 4; cx++)
+                {
+                    float k = R();
+                    Color win = sky == SkyKind.Night ? (k < 0.55f ? new Color(1f, 0.84f, 0.55f) * (0.7f + 0.3f * R()) : new Color(0.06f, 0.07f, 0.1f))
+                              : sky == SkyKind.Dusk ? (k < 0.35f ? new Color(1f, 0.8f, 0.5f) * 0.8f : new Color(0.45f, 0.3f, 0.35f))
+                              : sky == SkyKind.Overcast ? new Color(0.58f, 0.62f, 0.66f) * (0.9f + 0.1f * k)
+                              : new Color(0.52f, 0.64f, 0.78f) * (0.85f + 0.2f * k);
+                    for (int y = 0; y < 16; y++)
+                        for (int x = 0; x < 16; x++)
+                        {
+                            bool glass = x >= 2 && x < 14 && y >= 3 && y < 13;
+                            px[(cy * 16 + y) * S + cx * 16 + x] = glass ? win : frame;
+                        }
+                }
+            var t = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            t.SetPixels32(px); t.Apply(true, true);
+            return t;
+        }
+
+        /// <summary>Asphalt with rows of white parking bays.</summary>
+        static Texture2D ParkingTexture()
+        {
+            const int S = 128;
+            var px = new Color32[S * S];
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    float n = 0.85f + 0.15f * Mathf.PerlinNoise(x * 0.1f, y * 0.1f);
+                    bool line = (y % 64 < 40 && x % 10 == 0) || y % 64 == 40 || y % 64 == 0;
+                    px[y * S + x] = line ? new Color(0.85f, 0.85f, 0.82f) : new Color(n, n, n);
+                }
+            var t = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat };
+            t.SetPixels32(px); t.Apply(true, true);
+            return t;
+        }
+
+        /// <summary>Layered rock bands for the mesas.</summary>
+        static Texture2D StrataTexture()
+        {
+            const int S = 64;
+            var px = new Color32[S * S];
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    float band = 0.82f + 0.18f * Mathf.Sin(y * 0.6f + Mathf.PerlinNoise(x * 0.1f, y * 0.05f) * 3f);
+                    px[y * S + x] = new Color(band, band * 0.97f, band * 0.94f);
+                }
+            var t = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat };
+            t.SetPixels32(px); t.Apply(true, true);
+            return t;
         }
 
         static Look LookFor(SkyKind sky)

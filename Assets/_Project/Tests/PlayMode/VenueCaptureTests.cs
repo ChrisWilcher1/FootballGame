@@ -55,7 +55,7 @@ namespace FootballGame.Tests
                         yield return null;
                         t += Time.deltaTime;
                         if (t > 5f) { frameSum += Time.unscaledDeltaTime; frames++; }
-                        if (t >= at[next]) { yield return new WaitForEndOfFrame(); shots[next] = Render(main); next++; }
+                        if (t >= at[next]) { shots[next] = Render(main); next++; }   // (WaitForEndOfFrame never fires in batchmode)
                     }
                     var probe = new GameObject("ProbeCam").AddComponent<Camera>();
                     probe.CopyFrom(main);

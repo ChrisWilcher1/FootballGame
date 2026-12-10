@@ -151,7 +151,7 @@ namespace FootballGame.Game
                 _cam.Target = _focus;
             }
             BroadcastLook.Apply(transform, _camera);
-            VenueAtmosphere.Apply(transform, _venue, _camera, glowMat);
+            VenueAtmosphere.Apply(transform, _venue, _camera, glowMat, StandsMaterial);
             _ctl = gameObject.AddComponent<MatchControls>();
             _hud = gameObject.AddComponent<MatchHud>();
             _audio = gameObject.AddComponent<GameAudio>();

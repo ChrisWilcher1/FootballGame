@@ -51,7 +51,10 @@ namespace FootballGame.Game
             mats[Ribbon] = new Material(glow);
             Tex(mats[Ribbon], null, Color.Lerp(home, Color.white, 0.25f));
             mats[Concrete] = new Material(template);
-            Tex(mats[Concrete], null, Hex(v.Concrete));
+            Tex(mats[Concrete], PanelTexture(), Hex(v.Concrete));
+            var facade = new Material(template);
+            Tex(facade, FacadeTexture(lit), Hex(v.Concrete));
+            if (facade.HasProperty("_Smoothness")) facade.SetFloat("_Smoothness", 0.25f);
             if (mats[Concrete].HasProperty("_Smoothness")) mats[Concrete].SetFloat("_Smoothness", 0.15f);
             var pad = new Material(wall);
             Tex(pad, null, Color.Lerp(home, Color.black, 0.55f));
@@ -112,12 +115,25 @@ namespace FootballGame.Game
                     }
                     Slope(root, t.Name, c, s.d, lat, half, t.Off0, t.H0, t.Off1, t.H1, mats[t.Mat]);
                 }
+                // the outside of the stadium: a facade from the ground to the rim behind the top row
+                {
+                    Vector3 fc = s.c + s.d * (outer + 0.4f);
+                    float len = s.d.x != 0f ? (EndZ1 - EndZ0) + outer * 2f + 2f : (sideX + outer + 1f) * 2f;
+                    if (horseshoe && s.d.x != 0f)
+                    {
+                        float zMin = EndZ0 - outer - 1f, zMax = EndZ1 + 6f;
+                        fc.z = (zMin + zMax) * 0.5f; len = zMax - zMin;
+                    }
+                    fc.y = top * 0.5f;
+                    var size = s.d.x != 0f ? new Vector3(0.8f, top, len) : new Vector3(len, top, 0.8f);
+                    Box(root, "Facade", fc, size, facade, new Vector2(len / 14f, 1f));
+                }
                 if (horseshoe && s.d.x != 0f)
                 {
-                    // the stand's open end: a tall concrete end wall facing the open side
+                    // the stand's open end: the same facade, with the concourse levels showing
                     float zEnd = EndZ1 + 6f;
                     var endWall = new Vector3(s.c.x + s.d.x * (outer * 0.5f), top * 0.5f, zEnd + 0.4f);
-                    Box(root, "StandEnd", endWall, new Vector3(outer, top, 0.8f), mats[Concrete]);
+                    Box(root, "StandEnd", endWall, new Vector3(outer, top, 0.8f), facade, new Vector2(outer / 14f, 1f));
                 }
             }
 
@@ -305,7 +321,7 @@ namespace FootballGame.Game
             }
         }
 
-        static GameObject Box(Transform parent, string name, Vector3 posYd, Vector3 sizeYd, Material m)
+        static GameObject Box(Transform parent, string name, Vector3 posYd, Vector3 sizeYd, Material m, Vector2 tiles = default)
         {
             var c = GameObject.CreatePrimitive(PrimitiveType.Cube);
             c.name = name;
@@ -316,6 +332,15 @@ namespace FootballGame.Game
             var r = c.GetComponent<MeshRenderer>();
             r.sharedMaterial = m;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") != null)
+            {
+                // panels about 10 yards across on the big faces (a cube's top face maps x and z)
+                if (tiles == default) tiles = new Vector2(Mathf.Max(1f, Mathf.Abs(sizeYd.x) / 10f), Mathf.Max(1f, Mathf.Abs(sizeYd.z) / 10f));
+                var pb = new MaterialPropertyBlock();
+                r.GetPropertyBlock(pb);
+                pb.SetVector("_BaseMap_ST", new Vector4(tiles.x, tiles.y, 0, 0));
+                r.SetPropertyBlock(pb);
+            }
             return c;
         }
 
@@ -383,20 +408,67 @@ namespace FootballGame.Game
         {
             const int W = 256, H = 256;
             var px = new Color32[W * H];
-            Color panel = translucent ? new Color(0.9f, 0.92f, 0.94f) : Color.Lerp(structure, new Color(0.08f, 0.1f, 0.14f), 0.7f);
-            Color rib = translucent ? new Color(0.62f, 0.66f, 0.72f) : Color.Lerp(structure, Color.black, 0.35f);
+            // translucent: pale sky-blue panels (daylight coming through) between white ribs
+            Color panel = translucent ? new Color(0.7f, 0.82f, 0.93f) : Color.Lerp(structure, new Color(0.08f, 0.1f, 0.14f), 0.7f);
+            Color rib = translucent ? new Color(0.97f, 0.97f, 0.98f) : Color.Lerp(structure, Color.black, 0.35f);
             for (int y = 0; y < H; y++)
             {
                 float t = y / (float)H;   // 0 base .. 1 crown
                 for (int x = 0; x < W; x++)
                 {
                     Color c = panel;
-                    if (translucent) c *= 0.9f + 0.1f * t;              // brighter toward the crown
+                    if (translucent)
+                    {
+                        // brighter toward the crown, with soft cloud shadows drifting over the panels
+                        c = Color.Lerp(c, Color.white, 0.25f * t);
+                        c *= 0.9f + 0.1f * Mathf.PerlinNoise(x * 0.03f, y * 0.05f);
+                    }
                     else c *= 0.75f + 0.35f * t;
                     bool ribX = x % 32 < 2, ribY = y % 32 < 2;
                     if (ribX || ribY) c = rib;
                     // catwalk ring of lights partway up a dark dome
                     if (!translucent && y > 70 && y < 76 && (x % 8) < 4) c = new Color(1.4f, 1.35f, 1.2f);
+                    px[y * W + x] = c;
+                }
+            }
+            return Finish(px, W, H, TextureWrapMode.Repeat);
+        }
+
+        /// <summary>Structure: precast panels with joints and a little weathering (tinted by the venue's color).</summary>
+        static Texture2D PanelTexture()
+        {
+            const int S = 128;
+            var px = new Color32[S * S];
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    float n = 0.9f + 0.12f * Mathf.PerlinNoise(x * 0.08f, y * 0.08f);
+                    bool joint = x % 64 < 2 || y % 32 < 2;
+                    float g = joint ? 0.62f : n;
+                    px[y * S + x] = new Color(g, g, g);
+                }
+            return Finish(px, S, S, TextureWrapMode.Repeat);
+        }
+
+        /// <summary>The outside wall: concrete piers, two concourse bands of glass (lit at night) and a top cornice.</summary>
+        static Texture2D FacadeTexture(bool lit)
+        {
+            const int W = 128, H = 256;
+            var px = new Color32[W * H];
+            Color glass = lit ? new Color(1f, 0.86f, 0.6f) : new Color(0.22f, 0.3f, 0.38f);
+            for (int y = 0; y < H; y++)
+            {
+                float v = y / (float)H;
+                bool band = (v > 0.18f && v < 0.3f) || (v > 0.55f && v < 0.66f);
+                for (int x = 0; x < W; x++)
+                {
+                    bool pier = x % 64 < 10;
+                    bool mullion = x % 16 < 1;
+                    float n = 0.88f + 0.12f * Mathf.PerlinNoise(x * 0.05f, y * 0.05f);
+                    Color c = new Color(n, n, n);
+                    if (band && !pier) c = mullion ? new Color(0.35f, 0.35f, 0.37f) : glass * (0.85f + 0.15f * Mathf.PerlinNoise(x * 0.2f, y * 0.1f));
+                    if (v > 0.94f) c = new Color(0.75f, 0.75f, 0.77f);   // cornice
+                    if (pier) c *= 1.06f;
                     px[y * W + x] = c;
                 }
             }
