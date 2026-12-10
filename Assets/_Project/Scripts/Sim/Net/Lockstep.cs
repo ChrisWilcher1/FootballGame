@@ -187,7 +187,7 @@ namespace FootballGame.Sim.Net
             else if (_minMargin >= 3) { if (++_calm >= CalmToShrink) { want = Math.Max(StartDelay, _asked - 1); _calm = 0; } }
             else _calm = 0;
             _arrivals = 0; _late = 0; _minMargin = int.MaxValue;
-            if (want != _asked) { _asked = want; _link.Send(new[] { PDelay, 0, 0, 0, 0, (byte)want }); }
+            if (want != _asked) { _asked = want; _link.Send(new byte[] { PDelay, 0, 0, 0, 0, (byte)want }); }
         }
 
         void Compare(int tick)
