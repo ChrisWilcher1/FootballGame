@@ -123,7 +123,7 @@ namespace FootballGame.Tests
             var ch = CareerRules.ChallengeFor(CareerPos.RB, 0);
             Assert.IsTrue(CareerRules.ChallengeMet(ch, new StatLine { RushYd = 60 })); Assert.IsFalse(CareerRules.ChallengeMet(ch, new StatLine { RushYd = 59 }));
             var s = CareerRules.NewCareer(Me, Pts, 10);
-            Assert.AreEqual(3, CareerRules.Train(s, 5)); Assert.AreEqual(0, CareerRules.Train(s, 5));   // one drill a week
+            Assert.AreEqual(2, CareerRules.Train(s, 5)); Assert.AreEqual(0, CareerRules.Train(s, 5));   // one drill a week, a small bonus
             CareerRules.RecordGame(s, 14, 7, Good); Assert.AreEqual(1, CareerRules.Train(s, 2));
             Assert.AreEqual(CareerRules.Drill.Pocket, CareerRules.DrillFor(CareerPos.QB));
             Assert.AreEqual(CareerRules.Drill.Tackling, CareerRules.DrillFor(CareerPos.CB));

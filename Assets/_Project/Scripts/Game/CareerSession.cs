@@ -19,6 +19,10 @@ namespace FootballGame.Game
         /// <summary>Open the career hub instead of the title screen on the next reload.</summary>
         public static bool OpenHub;
 
+        /// <summary>Today as yyyymmdd (the daily challenge); tests can pin it.</summary>
+        public static int TodayOverride;
+        public static int Today { get { if (TodayOverride > 0) return TodayOverride; var d = System.DateTime.Now; return d.Year * 10000 + d.Month * 100 + d.Day; } }
+
         /// <summary>Tests point this somewhere disposable.</summary>
         public static string PathOverride;
         static string FilePath => PathOverride ?? Path.Combine(Application.persistentDataPath, "career.json");

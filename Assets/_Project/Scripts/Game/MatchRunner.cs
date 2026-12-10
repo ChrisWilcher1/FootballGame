@@ -578,9 +578,22 @@ namespace FootballGame.Game
                     {
                         var o = RecordCareerGame(us, them);
                         var line = _m.Stats.For(_mySpot);
-                        var items = new List<CardItem> { new CardItem("CONTINUE", "Back to your career", "career") };
-                        string big = o.BigPlays > 0 ? $" ({o.BigPlays} BIG PLAY{(o.BigPlays == 1 ? "" : "S")})" : "";
-                        _hud.ShowCards(head, $"{CareerTeams.Tag(_career.Player)}  ·  GRADE {o.Letter}  ·  {CareerStatText(line)}  ·  +{o.DevPoints} DEV{big}", items, Leave);
+                        // the post-game grade card: your grade, where the development came from, what the coach thinks
+                        var why = new List<string>();
+                        int gradePts = o.Grade >= 90 ? 4 : o.Grade >= 80 ? 3 : o.Grade >= 70 ? 2 : o.Grade >= 60 ? 1 : 0;
+                        if (gradePts > 0) why.Add($"GRADE +{gradePts}");
+                        if (o.BigPlays > 0) why.Add($"BIG PLAYS +{o.BigPlays}");
+                        if (o.Met) why.Add("CHALLENGE +2");
+                        if (o.Win) why.Add("WIN +1");
+                        if (o.DailyMet) why.Add("DAILY +1");
+                        var items = new List<CardItem>
+                        {
+                            new CardItem("GRADE " + o.Letter, CareerStatText(line), "career", null, _career.Player.Pos.ToString()),
+                            new CardItem($"+{o.DevPoints} DEVELOPMENT", why.Count > 0 ? string.Join("  ·  ", why) : "A quiet day", "career", null, "PROGRESS"),
+                            new CardItem($"COACH TRUST {o.Trust}", (o.TrustDelta >= 0 ? "+" : "") + o.TrustDelta + (o.RoleUp ? "  ·  YOU'RE NOW " + o.Role + "!" : o.RoleDown ? "  ·  DOWN TO " + o.Role : "  ·  " + o.Role), "career", null, "COACH"),
+                            new CardItem("CONTINUE", "Back to your career", "career"),
+                        };
+                        _hud.ShowCards(head, CareerTeams.Tag(_career.Player) + (o.Challenge != null ? "  ·  CHALLENGE " + (o.Met ? "MET" : "MISSED") : ""), items, Leave);
                     }
                     else
                     {
@@ -719,7 +732,7 @@ namespace FootballGame.Game
         GameOutcome RecordCareerGame(int us, int them)
         {
             if (_careerOutcome != null) return _careerOutcome;
-            var o = _careerOutcome = CareerRules.RecordGame(_career, us, them, _m.Stats.For(_mySpot), _bigPlays);
+            var o = _careerOutcome = CareerRules.RecordGame(_career, us, them, _m.Stats.For(_mySpot), _bigPlays, CareerSession.Today);
             var opp = _m.Teams[_careerGame.Home ? 1 : 0].Style;
             CareerSession.LastOutcome = o; CareerSession.LastDrill = null;
             CareerSession.LastScore = $"{(o.Win ? "W" : "L")} {us}-{them} vs {opp.City} {opp.Name}";
@@ -788,8 +801,11 @@ namespace FootballGame.Game
         void AddFeatured(List<CardItem> items, bool offense, HashSet<string> taken)
         {
             if (_career == null || _drill != null || CareerRules.IsDefense(_career.Player.Pos) == offense) return;
-            foreach (var f in CareerStar.For(_career.Player.Pos))
+            var all = CareerStar.For(_career.Player.Pos);
+            int n = System.Math.Min(all.Length, CareerRise.FeaturedCount(_career));
+            for (int i = 0; i < n; i++)
             {
+                var f = all[i];
                 if (offense)
                 {
                     var p = Playbook.ById(f.Id);

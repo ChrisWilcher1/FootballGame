@@ -43,6 +43,15 @@ namespace FootballGame.Sim.Career
     [Serializable] public sealed class SeasonSummary { public int Season, W, L, Grade; public string Tier; public bool Playoffs, Champion, Promoted; }
     [Serializable] public sealed class Dev { public int Bank, Earned, Spent; }
 
+    /// <summary>A short post-game story moment: one line, two choices, each with a visible effect.</summary>
+    [Serializable]
+    public sealed class StoryBeat
+    {
+        public string Id, Text;
+        public string ALabel, AEffect, BLabel, BEffect;
+        public int ATrust, AFans, ADev, BTrust, BFans, BDev;
+    }
+
     [Serializable]
     public sealed class LeagueSeason
     {
@@ -75,6 +84,15 @@ namespace FootballGame.Sim.Career
         public List<StatRecord> Records = new List<StatRecord>();
         public List<Achievement> Achievements = new List<Achievement>();
         public List<SeasonSummary> History = new List<SeasonSummary>();
+        // v2, "Rise": none of this resets between seasons
+        public int Trust = 40;                // coach trust 0-100: your role on the depth chart comes from it
+        public int Fans;                      // your following 0-100: story choices and big plays move it
+        public int Club;                      // your club in the current tier (index into the tier's club list)
+        public bool HasStory;                 // a post-game story moment is waiting
+        public StoryBeat Story = new StoryBeat();
+        public List<int> Offers = new List<int>();   // after a promotion: clubs a tier up that want you (pro tier: League teams)
+        public int DailyDone;                 // the last day (yyyymmdd) whose daily challenge was met
+        public int Dailies;
     }
 
     /// <summary>Your next game.</summary>
@@ -91,13 +109,16 @@ namespace FootballGame.Sim.Career
         public string Kind;
         public bool MadePlayoffs, SeasonOver, Playoffs, Champion, Promoted;
         public int SeasonGrade; public string Record;
+        public int TrustDelta, Trust, FansDelta;
+        public string Role; public bool RoleUp, RoleDown;
+        public Challenge Daily; public bool DailyMet;
     }
 
     public sealed class Challenge { public string Id, Text, Stat; public int Min; }
 
     public static class CareerRules
     {
-        public const int Version = 1;
+        public const int Version = 2;   // 2: coach trust, fans, club choice, story moments, daily challenge
 
         public static readonly Tier[] Tiers =
         {
@@ -158,16 +179,20 @@ namespace FootballGame.Sim.Career
 
         // ------------------------------------------------------------------ league and schedule
 
-        public static LeagueSeason NewLeague(int tier, int season, uint seed, int proTeam = 0)
+        public static LeagueSeason NewLeague(int tier, int season, uint seed, int proTeam = 0, int myClub = 0)
         {
             var T = Tiers[tier];
             var r = new SimRandom(unchecked(seed * 31u + (uint)tier * 7u + (uint)season));
             var L = new LeagueSeason { Tier = tier, Season = season, Seed = seed };
             if (T.Clubs != null)
             {
+                // your club takes slot 0; the others keep their order
+                var names = new List<string>(T.Clubs);
+                myClub = Math.Max(0, Math.Min(names.Count - 1, myClub));
+                if (myClub > 0) { var mine = names[myClub]; names.RemoveAt(myClub); names.Insert(0, mine); }
                 for (int i = 0; i < 8; i++)
                 {
-                    var c = new Club { Id = i, Name = T.Clubs[i], Me = i == 0, Str = i == 0 ? T.Str : (int)Math.Round(T.Str + (r.Next() - 0.5) * 10) };
+                    var c = new Club { Id = i, Name = names[i], Me = i == 0, Str = i == 0 ? T.Str : (int)Math.Round(T.Str + (r.Next() - 0.5) * 10) };
                     c.Abbr = Abbr(c.Name);
                     L.Teams.Add(c);
                 }
@@ -344,13 +369,13 @@ namespace FootballGame.Sim.Career
 
         static int TrainKey(LeagueSeason L) => L.WeekNo + (L.HasPlayoff ? 100 * L.Playoff.Round : 0);
 
-        /// <summary>Training: one drill a week; 0-5 good reps give 0-3 points.</summary>
+        /// <summary>Training is an optional bonus: one drill a week; 2-3 good reps give 1 point, 4-5 give 2.</summary>
         public static int Train(CareerSave save, int reps)
         {
             var L = save.League;
             if (L.Over || L.Trained == TrainKey(L)) return 0;
             L.Trained = TrainKey(L);
-            int pts = reps >= 5 ? 3 : reps >= 3 ? 2 : reps >= 1 ? 1 : 0;
+            int pts = reps >= 4 ? 2 : reps >= 2 ? 1 : 0;
             save.Dev.Bank += pts; save.Dev.Earned += pts;
             return pts;
         }
@@ -367,14 +392,14 @@ namespace FootballGame.Sim.Career
             return save;
         }
 
-        static void Achieve(CareerSave save, string id, string text)
+        internal static void Achieve(CareerSave save, string id, string text)
         {
             foreach (var a in save.Achievements) if (a.Id == id) return;
             save.Achievements.Add(new Achievement { Id = id, Text = text, Season = save.Season, Tier = Tiers[save.TierNo].Id });
         }
 
         /// <summary>Record your game (score, your stats); plays the rest of the week; returns what happened.</summary>
-        public static GameOutcome RecordGame(CareerSave save, int us, int them, StatLine stats, int bigPlays = 0)
+        public static GameOutcome RecordGame(CareerSave save, int us, int them, StatLine stats, int bigPlays = 0, int today = 0)
         {
             var L = save.League;
             var ng = Next(save);
@@ -432,6 +457,7 @@ namespace FootballGame.Sim.Career
                 else if (P.Round == 1) { SimRound(L, r); P.Games.Add(new PlayoffGame { Round = 2, A = Winner(P.Games[0]), B = Winner(P.Games[1]) }); P.Round = 2; }
                 else { P.Champion = 0; FinishSeason(save, o); }
             }
+            CareerRise.AfterGame(save, o, stats, today, r);
             return o;
         }
 
@@ -466,6 +492,8 @@ namespace FootballGame.Sim.Career
             if (champ) Achieve(save, "champ_" + T.Id, T.Name + " champions");
             if (promoted) Achieve(save, "up_" + T.Id, "Moved up from the " + T.Name);
             save.History.Add(new SeasonSummary { Season = save.Season, Tier = T.Id, W = me.W, L = me.L, Playoffs = playoffs, Champion = champ, Grade = sg, Promoted = promoted });
+            save.Offers.Clear();
+            if (promoted) CareerRise.MakeOffers(save, sg, champ);
             L.Over = true;
             o.SeasonOver = true; o.SeasonGrade = sg; o.Playoffs = playoffs; o.Champion = champ; o.Promoted = promoted; o.Record = me.W + "-" + me.L;
         }
@@ -475,9 +503,15 @@ namespace FootballGame.Sim.Career
         {
             if (!save.League.Over) throw new InvalidOperationException("season still running");
             var last = save.History.Count > 0 ? save.History[save.History.Count - 1] : null;
-            if (last != null && last.Promoted) save.TierNo = Math.Min(Tiers.Length - 1, save.TierNo + 1);
+            if (last != null && last.Promoted)
+            {
+                save.TierNo = Math.Min(Tiers.Length - 1, save.TierNo + 1);
+                // you join the club you picked from the offers (the first offer if you didn't pick)
+                if (save.Offers.Count > 0) CareerRise.Sign(save, save.Offers[0]);
+            }
+            save.Offers.Clear();
             save.Season++; save.Grades.Clear(); save.SeasonStats = new StatLine();
-            save.League = NewLeague(save.TierNo, save.Season, save.Seed, save.ProTeam);
+            save.League = NewLeague(save.TierNo, save.Season, save.Seed, save.ProTeam, save.Club);
         }
 
         /// <summary>A loaded save: a newer version is never touched (returns false); older ones get missing parts filled in.</summary>
@@ -490,7 +524,9 @@ namespace FootballGame.Sim.Career
             s.SeasonStats = s.SeasonStats ?? new StatLine(); s.CareerStats = s.CareerStats ?? new StatLine();
             s.Grades = s.Grades ?? new List<int>(); s.Records = s.Records ?? new List<StatRecord>();
             s.Achievements = s.Achievements ?? new List<Achievement>(); s.History = s.History ?? new List<SeasonSummary>();
-            if (s.League == null || s.League.Teams == null || s.League.Teams.Count != 8) s.League = NewLeague(s.TierNo, s.Season, s.Seed, s.ProTeam);
+            s.Story = s.Story ?? new StoryBeat(); s.Offers = s.Offers ?? new List<int>();
+            if (s.V < 2) { s.Trust = 40; s.Fans = 0; s.Club = 0; s.HasStory = false; s.Offers.Clear(); s.DailyDone = 0; s.Dailies = 0; }
+            if (s.League == null || s.League.Teams == null || s.League.Teams.Count != 8) s.League = NewLeague(s.TierNo, s.Season, s.Seed, s.ProTeam, s.Club);
             s.V = Version;
             return true;
         }
