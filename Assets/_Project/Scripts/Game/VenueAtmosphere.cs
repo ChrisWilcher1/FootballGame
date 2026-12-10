@@ -93,13 +93,13 @@ namespace FootballGame.Game
                     var wt = WindowTexture(v.Sky);
                     windows.SetTexture("_BaseMap", wt);
                     if (windows.HasProperty("_BaseColor")) windows.SetColor("_BaseColor", Color.white);
-                    float dir = v.Backdrop == Backdrop.Water ? 0f : 35f;
-                    for (int i = 0; i < 34; i++)
+                    float dir = v.Backdrop == Backdrop.Water ? 0f : 35f, spread = v.Backdrop == Backdrop.Water ? 80f : 200f;
+                    for (int i = 0; i < 40; i++)
                     {
-                        float a = (dir + (R() - 0.5f) * 80f) * Mathf.Deg2Rad;
+                        float a = (dir + (R() - 0.5f) * spread) * Mathf.Deg2Rad;
                         float r = 190f + R() * 110f;
                         float w = 16f + R() * 22f, d = 16f + R() * 22f;
-                        float h = Mathf.Lerp(30f, 170f, R() * R()) * (1.2f - Mathf.Abs(Mathf.Repeat(a * Mathf.Rad2Deg - dir + 180f, 360f) - 180f) / 80f);
+                        float h = Mathf.Lerp(30f, 170f, R() * R()) * (1.2f - Mathf.Abs(Mathf.Repeat(a * Mathf.Rad2Deg - dir + 180f, 360f) - 180f) / spread);
                         h = Mathf.Max(24f, h);
                         var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
                         b.name = "Tower";
@@ -124,14 +124,13 @@ namespace FootballGame.Game
                     {
                         float a = (i / 9f * 360f + R() * 25f) * Mathf.Deg2Rad, r = 215f + R() * 55f;
                         float w = 50f + R() * 50f, h = 22f + R() * 40f;
-                        var m = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                        m.name = "Mesa";
-                        Object.Destroy(m.GetComponent<Collider>());
+                        var m = new GameObject("Mesa");
                         m.transform.SetParent(root, false);
-                        m.transform.localPosition = new Vector3(Mathf.Sin(a) * r, h * 0.5f - 1f, Mathf.Cos(a) * r);
-                        m.transform.localScale = new Vector3(w, h * 0.5f, w * (0.5f + R() * 0.6f));
+                        m.transform.localPosition = new Vector3(Mathf.Sin(a) * r, -0.5f, Mathf.Cos(a) * r);
+                        m.transform.localScale = new Vector3(w, h, w * (0.45f + R() * 0.5f));
                         m.transform.localRotation = Quaternion.Euler(0f, R() * 180f, 0f);
-                        var mr = m.GetComponent<MeshRenderer>();
+                        m.AddComponent<MeshFilter>().sharedMesh = MesaMesh(R() * 100f);
+                        var mr = m.AddComponent<MeshRenderer>();
                         mr.sharedMaterial = rock;
                         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     }
@@ -157,6 +156,40 @@ namespace FootballGame.Game
                     break;
                 }
             }
+        }
+
+        /// <summary>
+        /// A unit mesa (1 across, 1 tall): an irregular flat top on near-vertical cliffs that stand on a wide talus
+        /// slope. The strata texture runs with height, so the rock bands wrap the cliffs horizontally.
+        /// </summary>
+        static Mesh MesaMesh(float noiseSeed)
+        {
+            const int N = 28;
+            // profile from the ground up: (radius scale, height)
+            var prof = new[] { (1f, 0f), (0.72f, 0.28f), (0.6f, 0.36f), (0.56f, 0.97f), (0.53f, 1f), (0f, 1f) };
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var uv = new System.Collections.Generic.List<Vector2>();
+            var tris = new System.Collections.Generic.List<int>();
+            for (int p = 0; p < prof.Length; p++)
+                for (int s = 0; s <= N; s++)
+                {
+                    float phi = s / (float)N * Mathf.PI * 2f;
+                    float wob = 0.82f + 0.36f * Mathf.PerlinNoise(noiseSeed + Mathf.Cos(phi) * 1.3f, noiseSeed + Mathf.Sin(phi) * 1.3f);
+                    float rr = prof[p].Item1 * 0.5f * (p == 0 ? 0.5f + wob * 0.6f : wob);
+                    verts.Add(new Vector3(Mathf.Cos(phi) * rr, prof[p].Item2, Mathf.Sin(phi) * rr));
+                    uv.Add(new Vector2(s / (float)N * 6f, prof[p].Item2 * 3f));
+                }
+            for (int p = 0; p < prof.Length - 1; p++)
+                for (int s = 0; s < N; s++)
+                {
+                    int a = p * (N + 1) + s, b = a + 1, c = a + N + 1, d = c + 1;
+                    tris.Add(a); tris.Add(c); tris.Add(b);
+                    tris.Add(b); tris.Add(c); tris.Add(d);
+                }
+            var mesh = new Mesh { name = "Mesa" };
+            mesh.SetVertices(verts); mesh.SetUVs(0, uv); mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            return mesh;
         }
 
         static Material Mat(Material lit, Color c, float smooth, Texture2D tex)
@@ -200,7 +233,7 @@ namespace FootballGame.Game
                 for (int cx = 0; cx < 4; cx++)
                 {
                     float k = R();
-                    Color win = sky == SkyKind.Night ? (k < 0.55f ? new Color(1f, 0.84f, 0.55f) * (0.7f + 0.3f * R()) : new Color(0.06f, 0.07f, 0.1f))
+                    Color win = sky == SkyKind.Night ? (k < 0.4f ? new Color(1f, 0.86f, 0.6f) * (0.6f + 0.3f * R()) : new Color(0.05f, 0.06f, 0.09f))
                               : sky == SkyKind.Dusk ? (k < 0.35f ? new Color(1f, 0.8f, 0.5f) * 0.8f : new Color(0.45f, 0.3f, 0.35f))
                               : sky == SkyKind.Overcast ? new Color(0.58f, 0.62f, 0.66f) * (0.9f + 0.1f * k)
                               : new Color(0.52f, 0.64f, 0.78f) * (0.85f + 0.2f * k);
@@ -211,7 +244,7 @@ namespace FootballGame.Game
                             px[(cy * 16 + y) * S + cx * 16 + x] = glass ? win : frame;
                         }
                 }
-            var t = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            var t = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 8 };
             t.SetPixels32(px); t.Apply(true, true);
             return t;
         }

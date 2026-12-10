@@ -132,8 +132,7 @@ namespace FootballGame.Game
                 {
                     // the stand's open end: the same facade, with the concourse levels showing
                     float zEnd = EndZ1 + 6f;
-                    var endWall = new Vector3(s.c.x + s.d.x * (outer * 0.5f), top * 0.5f, zEnd + 0.4f);
-                    Box(root, "StandEnd", endWall, new Vector3(outer, top, 0.8f), facade, new Vector2(outer / 14f, 1f));
+                    StandEnd(root, s.c.x, s.d.x, zEnd + 0.4f, tiers, outer, top, facade);
                 }
             }
 
@@ -206,6 +205,13 @@ namespace FootballGame.Game
                 Box(root, "RoofSide", new Vector3(sx * (xIn + xOut) * 0.5f, y, 50f), new Vector3(xOut - xIn, 1.4f, zOut1 - zOut0), steel);
             Box(root, "RoofEndN", new Vector3(0f, y, (zOut0 + zA) * 0.5f), new Vector3(xIn * 2f, 1.4f, zA - zOut0), steel);
             Box(root, "RoofEndS", new Vector3(0f, y, (zB + zOut1) * 0.5f), new Vector3(xIn * 2f, 1.4f, zOut1 - zB), steel);
+            // ribs across the fixed roof so it reads as structure, not one slab
+            for (float z = zOut0 + 10f; z < zOut1 - 5f; z += 18f)
+                foreach (float sx in new[] { -1f, 1f })
+                    Box(root, "RoofRib", new Vector3(sx * (xIn + xOut) * 0.5f, y + 1.3f, z), new Vector3(xOut - xIn, 1.2f, 1.4f), steel);
+            for (float x = -xIn + 9f; x < xIn - 4f; x += 18f)
+                foreach (float z in new[] { (zOut0 + zA) * 0.5f, (zB + zOut1) * 0.5f })
+                    Box(root, "RoofRib", new Vector3(x, y + 1.3f, z), new Vector3(1.4f, 1.2f, zA - zOut0), steel);
             // the two trusses spanning the field, each an arch of three pieces
             foreach (float z in new[] { 22f, 78f })
             {
@@ -290,6 +296,43 @@ namespace FootballGame.Game
         }
 
         // ------------------------------------------------------------------ pieces
+
+        /// <summary>The end of a stand seen from the open side: a wall cut to the stand's own profile (it follows
+        /// the rake of each deck up to the rim), not a rectangle rising from the field wall.</summary>
+        static void StandEnd(Transform root, float cx, float dx, float z, Tier[] tiers, float outer, float top, Material m)
+        {
+            var pts = new System.Collections.Generic.List<Vector2>();
+            foreach (var t in tiers) { pts.Add(new Vector2(t.Off0, t.H0)); pts.Add(new Vector2(t.Off1, t.H1)); }
+            pts.Add(new Vector2(outer, top));
+            pts.Sort((a, b) => a.x.CompareTo(b.x));
+            // keep the profile rising: each point at least as high as the one before
+            for (int i = 1; i < pts.Count; i++) if (pts[i].y < pts[i - 1].y) pts[i] = new Vector2(pts[i].x, pts[i - 1].y);
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var uv = new System.Collections.Generic.List<Vector2>();
+            var tris = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float x = cx + dx * pts[i].x;
+                verts.Add(new Vector3(x, pts[i].y, z) * Y); uv.Add(new Vector2(pts[i].x / 14f, pts[i].y / top));
+                verts.Add(new Vector3(x, 0f, z) * Y); uv.Add(new Vector2(pts[i].x / 14f, 0f));
+            }
+            for (int i = 0; i < pts.Count - 1; i++)
+            {
+                int a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+                // both windings: seen from the field and from outside
+                tris.Add(a); tris.Add(c); tris.Add(b); tris.Add(b); tris.Add(c); tris.Add(d);
+                tris.Add(a); tris.Add(b); tris.Add(c); tris.Add(b); tris.Add(d); tris.Add(c);
+            }
+            var mesh = new Mesh { name = "StandEnd" };
+            mesh.SetVertices(verts); mesh.SetUVs(0, uv); mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            var go = new GameObject("StandEnd");
+            go.transform.SetParent(root, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
 
         /// <summary>A raked strip: inner edge at (off0, h0) from the side's center line, outer edge at (off1, h1).</summary>
         static void Slope(Transform root, string name, Vector3 c, Vector3 d, Vector3 lat, float half, float off0, float h0, float off1, float h1, Material m, bool twoSided = false)
