@@ -168,7 +168,7 @@ namespace FootballGame.Game
             {
                 var drill = CareerRules.DrillFor(save.Player.Pos);
                 if (CareerRules.CanTrain(save))
-                    Button(p, new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(640, 76), "WEEKLY DRILL: " + CareerRules.DrillName(drill).ToUpperInvariant() + "  (UP TO +3)", 28, Sel, PlayDrill);
+                    Button(p, new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(820, 76), "WEEKLY DRILL: " + CareerRules.DrillName(drill).ToUpperInvariant() + "  ·  UP TO +3", 30, Sel, PlayDrill);
                 else
                     Label(p, new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(640, 40), 24, "DRILL DONE THIS WEEK  ·  NEXT ONE AFTER THE GAME", Soft);
             }
@@ -182,6 +182,93 @@ namespace FootballGame.Game
                     if (!_confirmDelete) { _confirmDelete = true; ShowHub(); return; }
                     _confirmDelete = false; CareerSession.Delete(); _draft = null; ShowCreate();
                 });
+        }
+
+        // ------------------------------------------------------------------ stats and records
+
+
+        public static string StatName(string key)
+        {
+            switch (key)
+            {
+                case "att": return "PASS ATTEMPTS"; case "comp": return "COMPLETIONS"; case "pyd": return "PASSING YARDS"; case "ptd": return "TD PASSES";
+                case "int": return "INTERCEPTIONS THROWN"; case "car": return "CARRIES"; case "ryd": return "RUSHING YARDS"; case "rtd": return "RUSHING TDS";
+                case "tgt": return "TARGETS"; case "rec": return "CATCHES"; case "recyd": return "RECEIVING YARDS"; case "rectd": return "RECEIVING TDS";
+                case "drop": return "DROPS"; case "fum": return "FUMBLES"; case "tkl": return "TACKLES"; case "sack": return "SACKS"; case "tfl": return "TACKLES FOR LOSS";
+                case "pbu": return "PASSES BROKEN UP"; case "dint": return "INTERCEPTIONS"; case "ff": return "FORCED FUMBLES"; case "dtd": return "DEFENSIVE TDS";
+                default: return key.ToUpperInvariant();
+            }
+        }
+
+        /// <summary>The stats that matter for a position, most important first.</summary>
+        public static string[] KeysFor(CareerPos p)
+        {
+            switch (p)
+            {
+                case CareerPos.QB: return new[] { "comp", "att", "pyd", "ptd", "int", "car", "ryd", "rtd" };
+                case CareerPos.RB: return new[] { "car", "ryd", "rtd", "rec", "recyd", "rectd", "fum" };
+                case CareerPos.WR: case CareerPos.TE: return new[] { "tgt", "rec", "recyd", "rectd", "drop", "car", "ryd" };
+                default: return new[] { "tkl", "sack", "tfl", "pbu", "dint", "ff", "dtd" };
+            }
+        }
+
+        void ShowStats()
+        {
+            var save = CareerSession.Save;
+            var p = NewPage();
+            Title(p, "STATS & RECORDS", CareerTeams.Tag(save.Player) + "  ·  " + save.Player.Pos + "  ·  " + save.Games + " CAREER GAMES");
+
+            // season and career totals for your position
+            var box = Img(p, "Totals", _round, Panel);
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(-470, -60), new Vector2(760, 620));
+            Label(box, new Vector2(1f, 1f), new Vector2(-250, -34), new Vector2(160, 36), 26, "SEASON " + save.Season, Gold);
+            Label(box, new Vector2(1f, 1f), new Vector2(-90, -34), new Vector2(160, 36), 26, "CAREER", Gold);
+            var keys = KeysFor(save.Player.Pos);
+            for (int i = 0; i < keys.Length; i++)
+            {
+                float y = -90 - i * 58;
+                if (i % 2 == 0) { var band = Img(box, "Band", _round, new Color(1, 1, 1, 0.04f)); UiKit.Place(band, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(730, 52)); }
+                Label(box, new Vector2(0f, 1f), new Vector2(230, y), new Vector2(420, 44), 26, StatName(keys[i]), Color.white, TextAnchor.MiddleLeft);
+                Label(box, new Vector2(1f, 1f), new Vector2(-250, y), new Vector2(160, 44), 30, save.SeasonStats.Get(keys[i]).ToString(), Color.white);
+                Label(box, new Vector2(1f, 1f), new Vector2(-90, y), new Vector2(160, 44), 30, save.CareerStats.Get(keys[i]).ToString(), Soft);
+            }
+            int sum = 0; foreach (var g in save.Grades) sum += g;
+            if (save.Grades.Count > 0)
+                Label(box, new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(700, 36), 26,
+                    $"SEASON GRADE SO FAR: {CareerRules.Letter(Mathf.RoundToInt(sum / (float)save.Grades.Count))}  ({save.Grades.Count} GAMES)", Gold);
+
+            // best games, achievements, past seasons
+            var side = Img(p, "Records", _round, Panel);
+            UiKit.Place(side, new Vector2(0.5f, 0.5f), new Vector2(430, -60), new Vector2(980, 620));
+            Label(side, new Vector2(0f, 1f), new Vector2(250, -34), new Vector2(460, 36), 26, "BEST GAMES", Gold);
+            int row = 0;
+            foreach (var r in save.Records)
+            {
+                if (row >= 6) break;
+                float y = -80 - row++ * 44;
+                Label(side, new Vector2(0f, 1f), new Vector2(250, y), new Vector2(460, 40), 24, StatName(r.Key) + ": " + r.Value, Color.white, TextAnchor.MiddleLeft);
+            }
+            if (row == 0) Label(side, new Vector2(0f, 1f), new Vector2(250, -80), new Vector2(460, 40), 24, "PLAY A GAME TO SET YOUR FIRST MARKS", Soft, TextAnchor.MiddleLeft);
+            Label(side, new Vector2(1f, 1f), new Vector2(-250, -34), new Vector2(460, 36), 26, "ACHIEVEMENTS", Gold);
+            row = 0;
+            for (int i = save.Achievements.Count - 1; i >= 0 && row < 6; i--)
+            {
+                var a = save.Achievements[i];
+                Label(side, new Vector2(1f, 1f), new Vector2(-250, -80 - row++ * 44), new Vector2(460, 40), 24, a.Text.ToUpperInvariant() + "  ·  S" + a.Season, Color.white, TextAnchor.MiddleLeft);
+            }
+            if (row == 0) Label(side, new Vector2(1f, 1f), new Vector2(-250, -80), new Vector2(460, 40), 24, "NONE YET", Soft, TextAnchor.MiddleLeft);
+            Label(side, new Vector2(0.5f, 1f), new Vector2(0, -370), new Vector2(940, 36), 26, "SEASONS", Gold);
+            if (save.History.Count == 0) Label(side, new Vector2(0.5f, 1f), new Vector2(0, -416), new Vector2(940, 40), 24, "YOUR FIRST SEASON IS UNDER WAY", Soft);
+            for (int i = 0; i < save.History.Count && i < 5; i++)
+            {
+                var h = save.History[save.History.Count - 1 - i];
+                string tier = h.Tier; foreach (var t in CareerRules.Tiers) if (t.Id == h.Tier) tier = t.Name;
+                string tag = h.Champion ? "CHAMPIONS" : h.Promoted ? "PROMOTED" : h.Playoffs ? "PLAYOFFS" : "";
+                Label(side, new Vector2(0.5f, 1f), new Vector2(0, -416 - i * 40), new Vector2(940, 38), 24,
+                    $"SEASON {h.Season}  ·  {tier.ToUpperInvariant()}  ·  {h.W}-{h.L}  ·  GRADE {CareerRules.Letter(h.Grade)}" + (tag != "" ? "  ·  " + tag : ""), Color.white);
+            }
+
+            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(380, 90), "BACK", 46, Gold, ShowHub, Ink);
         }
 
         static string StatusLine(CareerSave save)
@@ -198,7 +285,8 @@ namespace FootballGame.Game
         {
             var box = Img(p, "You", _round, Panel);
             UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(-560, -40), new Vector2(560, 600));
-            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(520, 40), 30, "YOUR RATINGS", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            Label(box, new Vector2(0f, 1f), new Vector2(170, -34), new Vector2(300, 40), 30, "YOUR RATINGS", Gold, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+            Button(box, new Vector2(1f, 1f), new Vector2(-90, -34), new Vector2(150, 46), "STATS", 26, Btn, ShowStats);
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(520, 28), 22,
                 $"DEVELOPMENT POINTS: {save.Dev.Bank}   ·   TIER CAP {CareerRules.Cap(save)}", save.Dev.Bank > 0 ? Color.white : Soft);
             var keys = CareerRules.KeyRatings(save.Player.Pos);

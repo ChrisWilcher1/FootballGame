@@ -119,6 +119,8 @@ namespace FootballGame.Game
             int human = CpuOnly || _attract || Autoplay ? -1 : humanSide;
             _m = _drill != null ? new Match(home, away, seed, _drill, difficulty, human) : new Match(home, away, seed, difficulty, human);
             if (_career != null && CareerRules.IsDefense(_career.Player.Pos)) _m.DefStartRole = CareerRules.Slot(_career.Player.Pos);
+            // in a career game you play your own unit; the other one is played for you, fast-forwarded
+            if (_career != null && _drill == null) _m.HumanUnit = CareerRules.IsDefense(_career.Player.Pos) ? 1 : 0;
             Controls.ControlSettings.ApplyTo(_m);
             _clock = new SimClock();
 
@@ -246,8 +248,13 @@ namespace FootballGame.Game
             // menus first: play calling pauses nothing in the sim (the play clock is not running)
             UpdateMenus();
 
-            // hit-stop: a big hit freezes the action for a few frames so the impact lands
+            // career: while your unit is off the field the CPU plays it out at triple speed
+            bool ff = _career != null && _drill == null && _m.Human >= 0 && !_m.HumanOnOffense && !_m.HumanOnDefense
+                      && _m.Phase != Phase.Final && _m.Phase != Phase.Halftime && _flyT <= 0f;
+            if (!_paused && (ff || _fastForward)) Time.timeScale = ff ? 3f : 1f;   // only touches the time scale when fast-forward starts or stops
+            _fastForward = ff;
             float simDt = Time.deltaTime;
+            // hit-stop: a big hit freezes the action for a few frames so the impact lands
             if (_hitStop > 0f) { _hitStop -= Time.unscaledDeltaTime; simDt *= 0.08f; }
             if (_td.Holding(_m)) simDt = 0f;   // the dead-ball pause waits for the scorer's dance
             if (_flyT > 0f) { _flyT -= Time.deltaTime; simDt = 0f; Flyover(); }
@@ -492,7 +499,14 @@ namespace FootballGame.Game
             string half = _m.Ot.Active ? "OT" : _m.Half == 1 ? "1ST" : "2ND";
             string time = _m.Ot.Active ? "--" : $"{(int)(_m.Clock / 60)}:{(int)(_m.Clock % 60):00}";
             bool red = _m.Los >= 80 && _m.Conv == ConvType.None && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.PlayCall);
-            _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, _m.DownText() + "  ·  " + _m.SpotText(), half, time, red);
+            if (_drill != null)
+            {
+                // practice: the bug shows the drill, the rep and the good reps instead of downs and the game clock
+                int rep = System.Math.Min(_drill.Rep + (_m.Phase == Phase.Dead || _m.Phase == Phase.Final ? 0 : 1), _drill.Reps);
+                _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, $"{_drill.Name} DRILL  ·  REP {rep} OF {_drill.Reps}  ·  {_drill.Good} GOOD", "PRACTICE", "", false);
+            }
+            else
+                _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, _m.DownText() + "  ·  " + _m.SpotText(), half, time, red);
             _dressing.UpdateState(_los.position, _fd.position, _fd.gameObject.activeSelf, _m.Down, _m.Score.H, _m.Score.A, _m.Poss, half + "  " + time, _m.DownText().ToUpperInvariant());
             bool showResult = _m.Phase == Phase.Dead || _m.Phase == Phase.PlayCall;
             _hud.Result(showResult ? _m.ResultText : "");
@@ -530,9 +544,12 @@ namespace FootballGame.Game
                 if (_m.Kick == KickKind.Kickoff) hint = _m.HumanKicks ? pull : "KICKOFF";
                 else if (_m.Kick == KickKind.Punt) hint = _m.HumanOnOffense ? pull : "PUNT · YOUR MAN RETURNS IT";
                 else if (_m.Kick == KickKind.FieldGoal) hint = _m.HumanOnOffense ? pull : "FIELD GOAL TRY";
+                else if (_drill != null) hint = _drill.Goal.ToUpperInvariant() + (_m.HumanOnOffense ? " · TAP SNAP" : "");
+                else if (_m.Human < 0) hint = "";
                 else hint = _m.HumanOnOffense ? "TAP SNAP · THEN TAP A RECEIVER TO THROW" : "SWITCH TO PICK YOUR DEFENDER";
             }
             else if (_m.Phase == Phase.Live && _m.HumanOnDefense && _m.Ball.Holder != null && _m.Ball.Holder.Offense) hint = "GET CLOSE · TAP TACKLE";
+            if (_fastForward) hint = _m.HumanUnit == 0 ? "DEFENSE ON THE FIELD  ·  SIMULATING" : "YOUR OFFENSE HAS THE BALL  ·  SIMULATING";
             _hud.Hint(hint);
         }
 
@@ -701,6 +718,7 @@ namespace FootballGame.Game
             return o;
         }
         GameOutcome _careerOutcome;
+        bool _fastForward;
 
         /// <summary>The drill is done: its good reps become development points (once a week) and the save is written.</summary>
         int RecordDrill()

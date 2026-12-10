@@ -69,8 +69,13 @@ namespace FootballGame.Sim.Matches
         string _offPick, _defPick;
         double _aiSnapT;
 
-        public bool HumanOnOffense => Human >= 0 && Poss == Human;
-        public bool HumanOnDefense => Human >= 0 && Poss != Human;
+        /// <summary>
+        /// Career mode plays only your own unit: 0 = the human plays offense only, 1 = defense only, -1 = both
+        /// (a normal game). The other unit is played by the CPU for the human's team.
+        /// </summary>
+        public int HumanUnit = -1;
+        public bool HumanOnOffense => Human >= 0 && Poss == Human && HumanUnit != 1;
+        public bool HumanOnDefense => Human >= 0 && Poss != Human && HumanUnit != 0;
         public TeamInfo OffTeam => Teams[Poss];
         public TeamInfo DefTeam => Teams[1 - Poss];
         public bool NeedOffenseCall => Phase == Phase.PlayCall && HumanOnOffense && _offPick == null && !ConvPending;

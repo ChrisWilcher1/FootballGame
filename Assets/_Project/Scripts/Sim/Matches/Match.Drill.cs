@@ -23,7 +23,7 @@ namespace FootballGame.Sim.Matches
         public double LastGain;
 
         public string Name => Kind == DrillKind.Pass ? "PASSING" : Kind == DrillKind.Run ? "RUNNING" : "TACKLING";
-        public string Goal => Kind == DrillKind.Pass ? "Complete it for 5+ yards" : Kind == DrillKind.Run ? "Gain 4+ yards" : "Hold them to 3 yards or less";
+        public string Goal => Kind == DrillKind.Pass ? "Complete it for 5+ yards" : Kind == DrillKind.Run ? "Gain 3+ yards" : "Hold them to 3 yards or less";
         public bool Done => Rep >= Reps;
 
         /// <summary>Was this snap a good rep? Gains are from the line of scrimmage, in the offense's frame.</summary>
@@ -32,7 +32,7 @@ namespace FootballGame.Sim.Matches
             switch (k)
             {
                 case DrillKind.Pass: return !turnover && !incomplete && (td || gain >= 5);
-                case DrillKind.Run: return !turnover && (td || gain >= 4);
+                case DrillKind.Run: return !turnover && (td || gain >= 3);
                 default: return turnover || (!td && !incomplete && gain <= 3);
             }
         }

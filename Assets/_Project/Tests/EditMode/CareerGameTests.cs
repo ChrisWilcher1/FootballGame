@@ -133,6 +133,13 @@ namespace FootballGame.Tests
             Assert.AreEqual(1, m.Human);
             Assert.AreEqual(m.Poss == 1, m.HumanOnOffense);
             Assert.AreEqual(m.Poss != 1, m.HumanOnDefense);
+            // a career linebacker plays only the defense: never the human's offense
+            m.HumanUnit = 1;
+            Assert.IsFalse(m.Poss == 1 && m.HumanOnOffense);
+            Assert.AreEqual(m.Poss != 1, m.HumanOnDefense);
+            m.HumanUnit = 0;
+            Assert.AreEqual(m.Poss == 1, m.HumanOnOffense);
+            Assert.IsFalse(m.Poss != 1 && m.HumanOnDefense, "an offensive player never plays defense");
         }
     }
 }
