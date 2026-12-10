@@ -219,7 +219,7 @@ namespace FootballGame.Game
             }
         }
 
-        static float ShedLen(int move) => move == 2 ? 1.1f : 0.8f;
+        static float ShedLen(int move) => move == 2 ? 1.25f : move == 1 ? 0.95f : 0.8f;
 
         /// <summary>The rusher beats the block, three different ways, each with its own finish:
         /// swim (chop the near arm down, swing the other over the blocker's shoulder and clear it down past his back),
@@ -239,7 +239,7 @@ namespace FootballGame.Game
             // bull rush: the pair is driven straight back, then the blocker is recovered as he gets shucked
             if (p.Move == 2)
             {
-                Vector3 back = -oF0 * (0.6f * Seg(t, 0.05f, 0.6f) * (1f - Seg(t, 0.75f, 1.1f)));
+                Vector3 back = -oF0 * (1.1f * Seg(t, 0.05f, 0.7f) * (1f - Seg(t, 0.85f, 1.25f)));
                 blocker.transform.position += back; rusher.transform.position += back;
             }
             // never through each other: feet at least 0.72 m apart, and the blocker's helmet out of the rusher's chest
@@ -280,48 +280,53 @@ namespace FootballGame.Game
                 case 1:   // rip
                 {
                     // dip the shoulder: hips down, chest low, leaning into the corner (feet stay planted)
-                    float dip = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.75f));
-                    d.Pelvis.localPosition += Vector3.down * (0.14f * dip);
-                    d.Torso.localRotation = d.Torso.localRotation * Quaternion.Euler(26f * dip, -10f * s * dip, -18f * s * dip);
+                    float dip = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.85f));
+                    d.Pelvis.localPosition += Vector3.down * (0.2f * dip);
+                    d.Torso.localRotation = d.Torso.localRotation * Quaternion.Euler(32f * dip, -12f * s * dip, -24f * s * dip);
                     ContactIK.Plant(d, daL, daR, dip);
                     // far hand slaps the blocker's near wrist down first
                     ContactIK.Arm(d, !rNearLeft, oNearFore.position + Vector3.down * 0.2f, dPoleFar, Seg(t, 0f, 0.08f) * (1f - Seg(t, 0.2f, 0.35f)));
                     // near arm: cocked low at his own hip, uppercuts up under the blocker's armpit and through past the shoulder
                     Transform rArm = rNearLeft ? d.ArmL : d.ArmR;
-                    Vector3 lo = rArm.position + Vector3.down * 0.5f + d.Torso.forward * 0.08f;
-                    Vector3 pit = oNear.position + Vector3.down * 0.14f, hi = oNear.position + up * 0.28f - oF * 0.22f;
+                    // (bigger and held longer than before: in game it read as a level arm across the chest)
+                    Vector3 lo = rArm.position + Vector3.down * 0.62f + d.Torso.forward * 0.05f;
+                    Vector3 pit = oNear.position + Vector3.down * 0.24f - oF * 0.05f, hi = oNear.position + up * 0.5f - oF * 0.32f;
                     Vector3 clearR = rArm.position + Vector3.down * 0.45f - d.Torso.forward * 0.1f;   // then back down to a running arm
-                    Vector3 tgt = t < 0.25f ? Vector3.Lerp(lo, pit, Seg(t, 0.05f, 0.25f)) : t < 0.45f ? Vector3.Lerp(pit, hi, Seg(t, 0.25f, 0.45f)) : Vector3.Lerp(hi, clearR, Seg(t, 0.45f, 0.62f));
+                    Vector3 tgt = t < 0.28f ? Vector3.Lerp(lo, pit, Seg(t, 0.08f, 0.28f)) : t < 0.5f ? Vector3.Lerp(pit, hi, Seg(t, 0.28f, 0.5f))
+                                : t < 0.62f ? hi : Vector3.Lerp(hi, clearR, Seg(t, 0.62f, 0.8f));
                     Vector3 pole = d.Torso.rotation * new Vector3(rNearLeft ? -0.3f : 0.3f, -1f, 0.2f);   // elbow down and in: an uppercut, not a swing
                     ContactIK.Arm(d, rNearLeft, tgt, pole, Seg(t, 0f, 0.1f) * rel);
                     // the rip lifts the blocker's near arm off him
                     Vector3 lifted = oNear.position + up * 0.1f + o.Torso.right * (0.35f * s) - oF * 0.1f;
-                    ContactIK.Arm(o, s < 0, lifted, o.Torso.rotation * new Vector3(s < 0 ? -0.6f : 0.6f, -0.5f, -0.5f), Seg(t, 0.25f, 0.4f) * (1f - Seg(t, 0.55f, 0.75f)));
+                    ContactIK.Arm(o, s < 0, lifted + up * 0.15f, o.Torso.rotation * new Vector3(s < 0 ? -0.6f : 0.6f, -0.5f, -0.5f), Seg(t, 0.28f, 0.45f) * (1f - Seg(t, 0.65f, 0.85f)));
                     break;
                 }
                 default:  // bull rush, then shuck
                 {
                     float lk = Seg(t, 0f, 0.2f);
                     Vector3 chest = ContactIK.Chest(o, 0.7f, 0.14f);
-                    float onChest = Seg(t, 0f, 0.08f) * (1f - Seg(t, 0.6f, 0.8f));
+                    float onChest = Seg(t, 0f, 0.08f) * (1f - Seg(t, 0.72f, 0.92f));
                     for (int sd = -1; sd <= 1; sd += 2)
                     {
                         Vector3 hit = chest - o.Torso.right * (0.14f * sd);
                         ContactIK.Arm(d, sd < 0, Vector3.Lerp(dLoad + d.Torso.right * (0.1f * sd), hit, 0.4f + 0.6f * lk), d.Torso.rotation * new Vector3(0.35f * sd, -1f, -0.3f), onChest);
                     }
                     // low and driving, then standing up into the shuck
-                    float driveLow = Seg(t, 0f, 0.15f) * (1f - Seg(t, 0.6f, 0.9f));
+                    float driveLow = Seg(t, 0f, 0.15f) * (1f - Seg(t, 0.72f, 1.0f));
                     d.Pelvis.localPosition += Vector3.down * (0.12f * driveLow);
                     d.Torso.localRotation = d.Torso.localRotation * Quaternion.Euler(24f * driveLow, 0f, 0f);
                     ContactIK.Plant(d, daL, daR, driveLow);
                     // shuck: the far hand grabs the blocker's far pad and throws him across
-                    float shuck = Seg(t, 0.6f, 0.8f);
+                    float shuck = Seg(t, 0.72f, 0.92f);
                     Vector3 farPad = oFar.position + oF * 0.05f - o.Torso.right * (0.3f * s * shuck);
                     ContactIK.Arm(d, !rNearLeft, farPad, dPoleFar, Seg(t, 0.55f, 0.65f) * rel);
                     // the blocker: knocked back on his heels, then turned and thrown aside
-                    float heels = Seg(t, 0.05f, 0.3f) * (1f - Seg(t, 0.7f, 1.0f));
-                    float thrown = shuck * (1f - Seg(t, 0.85f, 1.1f));
-                    o.Root.localRotation = o.Root.localRotation * Quaternion.Euler(-9f * heels, -28f * s * thrown, 12f * s * thrown);
+                    float heels = Seg(t, 0.05f, 0.3f) * (1f - Seg(t, 0.8f, 1.1f));
+                    float thrown = shuck * (1f - Seg(t, 0.95f, 1.25f));
+                    // driven back: on his heels, chest up, hips behind him (it read as standing tall before)
+                    o.Root.localRotation = o.Root.localRotation * Quaternion.Euler(-16f * heels, -28f * s * thrown, 12f * s * thrown);
+                    o.Torso.localRotation = o.Torso.localRotation * Quaternion.Euler(-14f * heels, 0f, 0f);
+                    o.Head.localRotation = o.Head.localRotation * Quaternion.Euler(-12f * heels, 0f, 0f);
                     blocker.transform.position += -o.Torso.right * (0.3f * s * thrown);
                     // his hands stay on the rusher's arms, losing
                     for (int sd = -1; sd <= 1; sd += 2)

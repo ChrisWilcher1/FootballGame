@@ -239,7 +239,7 @@ namespace FootballGame.Presentation.Players
             float breath = Mathf.Sin(_idleT * 1.7f + vr * 5f);
             if (!moving) { armL += -10f + breath * 2f; armR += -10f - breath * 2f; elbowL = 30f; elbowR = 30f; rollL = -12f; rollR = 12f; }
             // carry: ball tucked high and tight on the right; the left arm still pumps
-            armR = Mathf.Lerp(armR, -28f, _carry); elbowR = Mathf.Lerp(elbowR, 115f, _carry); rollR = Mathf.Lerp(rollR, -6f, _carry);
+            armR = Mathf.Lerp(armR, -16f, _carry); elbowR = Mathf.Lerp(elbowR, 102f, _carry); rollR = Mathf.Lerp(rollR, 4f, _carry);   // low at the side, not high on the chest
             // passer: ball at the chest in both hands
             armL = Mathf.Lerp(armL, -38f, _passer); armR = Mathf.Lerp(armR, -38f, _passer);
             elbowL = Mathf.Lerp(elbowL, 105f, _passer); elbowR = Mathf.Lerp(elbowR, 105f, _passer);
