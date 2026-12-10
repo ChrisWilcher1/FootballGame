@@ -162,5 +162,50 @@ namespace FootballGame.Tests
                 }
             }
         }
+
+        /// <summary>An outside link (what the internet relay hands over), wrapped so the handshake can see it close.</summary>
+        sealed class OutsideLink : IMatchLink
+        {
+            public readonly LoopbackLink L;
+            public OutsideLink(LoopbackLink l) { L = l; }
+            public bool Closed { get; set; }
+            public string Error => Closed ? "closed" : null;
+            public void Send(byte[] p) => L.Send(p);
+            public bool TryReceive(out byte[] p) => L.TryReceive(out p);
+            public void Dispose() => Closed = true;
+        }
+
+        [Test]
+        public void AnInternetLinkShakesHandsLikeTheSameWiFi()
+        {
+            var setup = Setup(77);
+            var (la, lb) = LoopbackLink.Pair(4);
+            var host = LanMatch.Pending(true, setup, "GETTING AN INVITE CODE");
+            var guest = LanMatch.Pending(false, default, "FINDING THE GAME");
+            int driven = 0;
+            host.Driver = () => driven++;
+            host.SetCode("K3XQ7P");
+            host.Poll(); guest.Poll();
+            Assert.AreEqual(LanMatch.State.Hosting, host.Now); Assert.AreEqual(LanMatch.State.Connecting, guest.Now);
+            Assert.AreEqual("K3XQ7P", host.Code);
+            Assert.AreEqual(1, driven, "the relay connection is driven from Poll");
+            host.Attach(new OutsideLink(la)); guest.Attach(new OutsideLink(lb));
+            for (int i = 0; i < 400 && (host.Now != LanMatch.State.Ready || guest.Now != LanMatch.State.Ready); i++) { host.Poll(); guest.Poll(); la.Advance(); }
+            Assert.AreEqual(LanMatch.State.Ready, host.Now, host.Status); Assert.AreEqual(LanMatch.State.Ready, guest.Now, guest.Status);
+            Assert.AreEqual(0, host.Peer.Side); Assert.AreEqual(1, guest.Peer.Side);
+            Assert.AreEqual(host.Peer.Delay, guest.Peer.Delay);
+            Assert.AreEqual(setup.Seed, guest.Peer.Session.Log.Setup.Seed, "the guest plays the host's game");
+            bool freed = false; host.OnDispose = () => freed = true;
+            host.Dispose(); guest.Dispose();
+            Assert.IsTrue(freed, "leaving frees the relay connection");
+        }
+
+        [Test]
+        public void InternetAndWiFiCodesAreToldApart()
+        {
+            Assert.IsTrue(FootballGame.Game.OnlineSession.IsInternetCode("k3x q7p"));
+            Assert.IsFalse(FootballGame.Game.OnlineSession.IsInternetCode("ABCD-EFG"));
+            Assert.AreEqual("K3XQ7P", FootballGame.Game.OnlineSession.Clean(" k3x-q7p "));
+        }
     }
 }

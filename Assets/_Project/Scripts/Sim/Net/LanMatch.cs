@@ -12,7 +12,14 @@ namespace FootballGame.Sim.Net
     /// A TCP connection carrying whole packets (4-byte length, then the bytes). Never blocks the caller on reads:
     /// <see cref="TryReceive"/> only takes what has already arrived. Nagle is off so small input packets go at once.
     /// </summary>
-    public sealed class TcpLink : INetLink, IDisposable
+    /// <summary>A live link to the other phone that can drop: closed means the other phone left or the line died.</summary>
+    public interface IMatchLink : INetLink, IDisposable
+    {
+        bool Closed { get; }
+        string Error { get; }
+    }
+
+    public sealed class TcpLink : IMatchLink
     {
         readonly TcpClient _c;
         readonly NetworkStream _s;
@@ -151,8 +158,10 @@ namespace FootballGame.Sim.Net
 
         TcpListener _listener;
         TcpClient _client;
-        TcpLink _link;
+        IMatchLink _link;
         MatchSetup _setup;
+        /// <summary>For a game over the internet: called first on every <see cref="Poll"/> to drive the outside connection.</summary>
+        public Action Driver;
         readonly Stopwatch _clock = Stopwatch.StartNew();
         readonly List<long> _rtts = new List<long>();
         long _pingSent = -1;
@@ -192,9 +201,30 @@ namespace FootballGame.Sim.Net
             return m;
         }
 
+        /// <summary>
+        /// A handshake over a link that something else connects (internet play through a relay): starts hosting or
+        /// connecting with no socket of its own; call <see cref="Attach"/> once the link is up.
+        /// </summary>
+        public static LanMatch Pending(bool host, MatchSetup setup, string status)
+            => new LanMatch(host) { _setup = setup, Now = host ? State.Hosting : State.Connecting, Status = status };
+
+        public void SetCode(string code) => Code = code;
+        public void SetStatus(string status) { if (Now != State.Failed) Status = status; }
+        public void FailWith(string why) => Fail(why);
+
+        /// <summary>The outside link is connected: shake hands over it exactly as on the same Wi-Fi.</summary>
+        public void Attach(IMatchLink link)
+        {
+            if (Now == State.Failed) { link.Dispose(); return; }
+            _link = link;
+            Send(Hello());
+            Now = State.Handshake; Status = "CONNECTED · CHECKING THE LINE";
+            if (IsHost) SendPing();
+        }
+
         public void Poll()
         {
-            try { Step(); }
+            try { Driver?.Invoke(); if (Now != State.Failed) Step(); }
             catch (Exception e) { Fail(e.Message); }
         }
 
@@ -203,7 +233,7 @@ namespace FootballGame.Sim.Net
             switch (Now)
             {
                 case State.Hosting:
-                    if (_listener.Pending())
+                    if (_listener != null && _listener.Pending())
                     {
                         _link = new TcpLink(_listener.AcceptTcpClient());
                         _listener.Stop(); _listener = null;
@@ -213,6 +243,7 @@ namespace FootballGame.Sim.Net
                     }
                     break;
                 case State.Connecting:
+                    if (_connecting == null) break;
                     if (_connecting.IsCompleted)
                     {
                         _client.EndConnect(_connecting);
@@ -302,10 +333,15 @@ namespace FootballGame.Sim.Net
         }
 
         /// <summary>The link, for a live game (closed means the other phone left).</summary>
-        public TcpLink Link => _link;
+        public IMatchLink Link => _link;
+
+        /// <summary>Called on <see cref="Dispose"/> (an internet game frees its relay connection here).</summary>
+        public Action OnDispose;
 
         public void Dispose()
         {
+            var d = OnDispose; OnDispose = null;
+            try { d?.Invoke(); } catch { }
             try { _listener?.Stop(); } catch { }
             _link?.Dispose();
             try { _client?.Close(); } catch { }

@@ -31,6 +31,9 @@ namespace FootballGame.Game
         Text _status;
         InputField _field;
         bool _starting;
+        Text _code;
+        string _shownCode;
+        bool _internet;
 
         void Start()
         {
@@ -64,14 +67,19 @@ namespace FootballGame.Game
         {
             if (error != null) { LastError = error; Debug.LogWarning("Head-to-head: " + error); }
             var p = NewPage();
-            Title(p, "HEAD-TO-HEAD", "TWO PHONES ON THE SAME WI-FI");
+            Title(p, "HEAD-TO-HEAD", OnlineSession.Internet ? "PLAY A FRIEND ANYWHERE  ·  OR ON THE SAME WI-FI" : "TWO PHONES ON THE SAME WI-FI");
             var h = League.Teams[Home]; var a = League.Teams[Away];
 
             var host = Img(p, "HostBox", _round, Panel); UiKit.Place(host, new Vector2(0.5f, 0.5f), new Vector2(-420, -20), new Vector2(720, 520));
             Label(host, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(660, 50), 44, "HOST A GAME", Gold, FontStyle.BoldAndItalic);
             Label(host, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(640, 80), 28, $"YOU PLAY THE {h.City} {h.Name}\nYOUR FRIEND PLAYS THE {a.City} {a.Name}".ToUpperInvariant(), Color.white);
             Label(host, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(640, 40), 22, "PICK THE TEAMS ON THE TITLE SCREEN FIRST", Soft);
-            Button(host, new Vector2(0.5f, 0f), new Vector2(0, 90), new Vector2(480, 110), "HOST", 60, Gold, Host, Ink);
+            if (OnlineSession.Internet)
+            {
+                Button(host, new Vector2(0.5f, 0f), new Vector2(0, 150), new Vector2(480, 110), "HOST", 60, Gold, Host, Ink);
+                Button(host, new Vector2(0.5f, 0f), new Vector2(0, 50), new Vector2(440, 64), "HOST ON THIS WI-FI", 26, Btn, HostLan);
+            }
+            else Button(host, new Vector2(0.5f, 0f), new Vector2(0, 90), new Vector2(480, 110), "HOST", 60, Gold, HostLan, Ink);
 
             var join = Img(p, "JoinBox", _round, Panel); UiKit.Place(join, new Vector2(0.5f, 0.5f), new Vector2(420, -20), new Vector2(720, 520));
             Label(join, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(660, 50), 44, "JOIN A GAME", Gold, FontStyle.BoldAndItalic);
@@ -79,7 +87,7 @@ namespace FootballGame.Game
             var box = Img(join, "Code", _round, new Color(1, 1, 1, 0.1f)); UiKit.Place(box, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(520, 100));
             box.GetComponent<Image>().raycastTarget = true;
             var text = UiKit.Label(box, "", 60, Color.white); text.resizeTextForBestFit = false;
-            var hint = UiKit.Label(box, "ABCD-EFG", 60, new Color(1, 1, 1, 0.25f)); hint.resizeTextForBestFit = false;
+            var hint = UiKit.Label(box, OnlineSession.Internet ? "CODE" : "ABCD-EFG", 60, new Color(1, 1, 1, 0.25f)); hint.resizeTextForBestFit = false;
             _field = box.gameObject.AddComponent<InputField>();
             _field.textComponent = text; _field.placeholder = hint; _field.targetGraphic = box.GetComponent<Image>();
             _field.characterLimit = 9; _field.lineType = InputField.LineType.SingleLine;
@@ -91,35 +99,55 @@ namespace FootballGame.Game
             Button(p, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(340, 84), "BACK", 40, Btn, Close);
         }
 
-        void ShowWaiting(string code)
+        void ShowWaiting(bool hosting)
         {
             var p = NewPage();
-            Title(p, code != null ? "YOUR INVITE CODE" : "JOINING", code != null ? "YOUR FRIEND TYPES THIS ON THEIR PHONE  ·  SAME WI-FI" : "LOOKING FOR THE GAME ON THIS WI-FI");
-            if (code != null)
+            _code = null; _shownCode = null;
+            string where = _internet ? "ANYWHERE" : "SAME WI-FI";
+            Title(p, hosting ? "YOUR INVITE CODE" : "JOINING",
+                hosting ? "YOUR FRIEND TYPES THIS ON THEIR PHONE  ·  " + where : _internet ? "LOOKING FOR YOUR FRIEND'S GAME" : "LOOKING FOR THE GAME ON THIS WI-FI");
+            if (hosting)
             {
                 var box = Img(p, "CodeBox", _round, Panel); UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(900, 240));
                 var edge = Img(box, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0.5f, 1f), new Vector2(0, -3), new Vector2(900, 6));
-                Label(box, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860, 200), 150, code, Gold, FontStyle.BoldAndItalic);
+                _code = Label(box, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860, 200), 150, "", Gold, FontStyle.BoldAndItalic);
+                ShowCode();
             }
             _status = Label(p, new Vector2(0.5f, 0.5f), new Vector2(0, -150), new Vector2(1400, 50), 34, "", Color.white, FontStyle.Bold);
             Button(p, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(340, 84), "CANCEL", 40, Btn, Cancel);
         }
 
-        void Host()
+        MatchSetup NewSetup()
         {
             uint seed = (uint)Environment.TickCount | 1u;
-            var setup = new MatchSetup { Seed = seed, Home = Home, Away = Away, HomeSeed = seed ^ 0x51u, AwaySeed = seed ^ 0xA7u, Difficulty = GameSetup.Difficulty };
-            _lan = LanMatch.Host(setup);
-            if (_lan.Now == LanMatch.State.Failed) { var e = _lan.Status; _lan.Dispose(); _lan = null; ShowChoice(e); return; }
-            ShowWaiting(_lan.Code);
+            return new MatchSetup { Seed = seed, Home = Home, Away = Away, HomeSeed = seed ^ 0x51u, AwaySeed = seed ^ 0xA7u, Difficulty = GameSetup.Difficulty };
         }
+
+        /// <summary>Host over the internet (Relay) when it's in the build, else on this Wi-Fi.</summary>
+        void Host() { if (OnlineSession.Internet) Begin(OnlineSession.InternetHost(NewSetup()), true, true); else HostLan(); }
+
+        void HostLan() => Begin(LanMatch.Host(NewSetup()), true, false);
 
         void Join()
         {
             string code = _field != null ? _field.text : "";
-            _lan = LanMatch.Join(code);
+            bool internet = OnlineSession.Internet && OnlineSession.IsInternetCode(code);
+            Begin(internet ? OnlineSession.InternetJoin(OnlineSession.Clean(code)) : LanMatch.Join(code), false, internet);
+        }
+
+        void Begin(LanMatch lan, bool hosting, bool internet)
+        {
+            _lan = lan; _internet = internet;
             if (_lan.Now == LanMatch.State.Failed) { var e = _lan.Status; _lan.Dispose(); _lan = null; ShowChoice(e); return; }
-            ShowWaiting(null);
+            ShowWaiting(hosting);
+        }
+
+        /// <summary>An internet code arrives a moment after HOST (the relay hands it out): dots until then.</summary>
+        void ShowCode()
+        {
+            if (_code == null || _lan == null || _lan.Code == _shownCode && _code.text.Length > 0) return;
+            _shownCode = _lan.Code;
+            _code.text = _shownCode ?? "· · ·";
         }
 
         void Cancel() { _lan?.Dispose(); _lan = null; ShowChoice(); }
@@ -128,7 +156,9 @@ namespace FootballGame.Game
         {
             if (_lan == null || _starting) return;
             _lan.Poll();
+            if (_lan == null) return;
             if (_status != null) _status.text = _lan.Status;
+            ShowCode();
             if (_lan.Now == LanMatch.State.Failed) { var e = _lan.Status; _lan.Dispose(); _lan = null; ShowChoice(e); return; }
             if (_lan.Now == LanMatch.State.Ready)
             {
