@@ -148,7 +148,13 @@ namespace FootballGame.Sim.Net
         }
 
         /// <summary>A play call (or try choice) from this side; it goes out with the next input.</summary>
-        public void Call(CmdKind kind, string id) { if (kind != CmdKind.Input) _calls.Add((kind, id)); }
+        public void Call(CmdKind kind, string id)
+        {
+            if (kind == CmdKind.Input) return;
+            // the latest pick of each kind wins: tapping cards (or a bot calling every frame) while waiting never piles up
+            _calls.RemoveAll(c => c.Item1 == kind);
+            _calls.Add((kind, id));
+        }
 
         /// <summary>
         /// This side's input for the next free tick (Delay ahead of the match). Returns false, and sends nothing,
