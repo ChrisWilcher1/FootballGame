@@ -60,7 +60,10 @@ namespace FootballGame.Sim.Net
     /// </summary>
     public sealed class LockstepPeer
     {
-        const byte PInput = (byte)'I', PHash = (byte)'H';
+        const byte PInput = (byte)'I', PHash = (byte)'H', PDelay = (byte)'D';
+        /// <summary>The most input delay the game will grow to (200 ms).</summary>
+        public const int MaxDelay = 12;
+        const int Window = 60, LateToGrow = 2, CalmToShrink = 10;
 
         sealed class Frame
         {
@@ -69,7 +72,18 @@ namespace FootballGame.Sim.Net
         }
 
         public readonly MatchSession Session;
-        public readonly int Side, Delay;
+        public readonly int Side;
+        /// <summary>
+        /// How many ticks ahead this side stamps its input. It starts where the handshake put it and adapts: each side
+        /// watches how early the other's input arrives and, when it comes too late to run on time, asks the other side
+        /// to stamp further ahead (and, after a long calm stretch with room to spare, less far, never under the start).
+        /// Either side's lead is its own business, so a change never makes the two games differ.
+        /// </summary>
+        public int Delay { get; private set; }
+        public readonly int StartDelay;
+        /// <summary>Tests only: keep the delay fixed.</summary>
+        public bool Adaptive = true;
+        int _arrivals, _late, _minMargin = int.MaxValue, _calm, _asked;
         readonly INetLink _link;
         readonly Dictionary<int, Frame>[] _frames = { new Dictionary<int, Frame>(), new Dictionary<int, Frame>() };
         readonly List<(CmdKind, string)> _calls = new List<(CmdKind, string)>();
@@ -94,7 +108,7 @@ namespace FootballGame.Sim.Net
             // side's own context, so it plays identically on both phones; LockstepTests check exactly that)
             setup.Versus = true; setup.Human = SameHumanOnBothPhones ? 0 : side;
             Session = new MatchSession(setup);
-            Side = side & 1; Delay = Math.Max(1, delay); _link = link;
+            Side = side & 1; Delay = StartDelay = Math.Max(1, delay); _asked = Delay; _link = link;
             // the first Delay ticks run on empty input from both sides: nobody could have pressed anything yet
             for (int t = 1; t <= Delay; t++) for (int s = 0; s < 2; s++) _frames[s][t] = new Frame();
             _stamped = Delay;
@@ -112,11 +126,16 @@ namespace FootballGame.Sim.Net
         public bool Local(in MatchInput input)
         {
             if (_stamped >= Match.TickNo + Delay) return false;
-            int tick = ++_stamped;
-            var f = new Frame { Input = InputCodec.Quantize(input) };
-            f.Calls.AddRange(_calls); _calls.Clear();
-            _frames[Side][tick] = f;
-            _link.Send(InputPacket(tick, (byte)Side, f));
+            // after the delay grew, the gap is filled with the same input (only the first carries the play calls)
+            bool first = true;
+            do
+            {
+                int tick = ++_stamped;
+                var f = new Frame { Input = InputCodec.Quantize(input) };
+                if (first) { f.Calls.AddRange(_calls); _calls.Clear(); first = false; }
+                _frames[Side][tick] = f;
+                _link.Send(InputPacket(tick, (byte)Side, f));
+            } while (_stamped < Match.TickNo + Delay);
             return true;
         }
 
@@ -150,6 +169,27 @@ namespace FootballGame.Sim.Net
             return ran;
         }
 
+        /// <summary>
+        /// The other side's input for a tick arrived <paramref name="margin"/> ticks before this phone needs it;
+        /// <paramref name="late"/> when this phone had already stopped to wait for it. Every <see cref="Window"/>
+        /// arrivals, ask the other side to stamp further ahead if inputs came late, or a tick less after a long calm
+        /// with room to spare.
+        /// </summary>
+        void Arrived(int margin, bool late)
+        {
+            if (!Adaptive) return;
+            _arrivals++;
+            if (late) _late++;
+            _minMargin = Math.Min(_minMargin, margin);
+            if (_arrivals < Window) return;
+            int want = _asked;
+            if (_late >= LateToGrow) { want = Math.Min(MaxDelay, _asked + (_late > Window / 4 ? 2 : 1)); _calm = 0; }
+            else if (_minMargin >= 3) { if (++_calm >= CalmToShrink) { want = Math.Max(StartDelay, _asked - 1); _calm = 0; } }
+            else _calm = 0;
+            _arrivals = 0; _late = 0; _minMargin = int.MaxValue;
+            if (want != _asked) { _asked = want; _link.Send(new[] { PDelay, 0, 0, 0, 0, (byte)want }); }
+        }
+
         void Compare(int tick)
         {
             if (!_mine.TryGetValue(tick, out var a) || !_theirs.TryGetValue(tick, out var b)) return;
@@ -165,12 +205,14 @@ namespace FootballGame.Sim.Net
                 byte type = r.ReadByte();
                 int tick = r.ReadInt32();
                 if (type == PHash) { _theirs[tick] = r.ReadUInt64(); Compare(tick); return; }
+                if (type == PDelay) { if (Adaptive) Delay = Math.Max(StartDelay, Math.Min(MaxDelay, (int)r.ReadByte())); return; }
                 if (type != PInput) throw new InvalidDataException("unknown packet");
                 int side = r.ReadByte() & 1;
                 var f = new Frame { Input = InputCodec.Read(r.ReadBytes(InputCodec.Size), 0) };
                 int n = r.ReadByte();
                 for (int i = 0; i < n; i++) f.Calls.Add(((CmdKind)r.ReadByte(), r.ReadString()));
                 if (tick > Match.TickNo) _frames[side][tick] = f;
+                if (side != Side) Arrived(tick - Match.TickNo, Waiting > 0);
             }
         }
 

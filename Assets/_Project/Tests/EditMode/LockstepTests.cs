@@ -35,18 +35,18 @@ namespace FootballGame.Tests
 
         static int[] _snaps = new int[2];
 
-        static (LockstepPeer a, LockstepPeer b, LoopbackLink la) Play(uint seedA, uint seedB, int latency, int delay, int maxTicks = 60 * 60 * 40)
+        static (LockstepPeer a, LockstepPeer b, LoopbackLink la) Play(uint seedA, uint seedB, int latency, int delay, int maxTicks = 60 * 60 * 40, bool adaptive = true)
         {
             var (la, lb) = LoopbackLink.Pair(latency);
-            var a = new LockstepPeer(Setup(seedA), 0, la, delay);
-            var b = new LockstepPeer(Setup(seedB), 1, lb, delay);
+            var a = new LockstepPeer(Setup(seedA), 0, la, delay) { Adaptive = adaptive };
+            var b = new LockstepPeer(Setup(seedB), 1, lb, delay) { Adaptive = adaptive };
             var r = new[] { new SimRandom(seedA * 3 + 1), new SimRandom(seedA * 7 + 5) };
             var sticks = new MatchInput[2];
             _snaps = new int[2];
             for (int wall = 0; wall < maxTicks && (a.Match.Phase != Phase.Final || b.Match.Phase != Phase.Final); wall++)
             {
                 Bot(a, r[0], ref sticks[0]); Bot(b, r[1], ref sticks[1]);
-                a.Pump(); b.Pump();
+                a.Pump(1); b.Pump(1);   // one tick per frame at most, like the game
                 foreach (var e in a.Match.Events) if (e.Kind == EvKind.Snap) _snaps[0]++;
                 foreach (var e in b.Match.Events) if (e.Kind == EvKind.Snap) _snaps[1]++;
                 a.Match.Events.Clear(); b.Match.Events.Clear();
@@ -59,12 +59,13 @@ namespace FootballGame.Tests
         [Test]
         public void TwoPhonesPlayTheSameGame()
         {
-            foreach (var (lat, delay) in new[] { (2, 3), (6, 3) })
+            foreach (var (lat, delay, adaptive) in new[] { (2, 3, true), (6, 3, false), (6, 3, true), (10, 4, true) })
             {
                 // twelve minutes of wall time: what matters is that the two phones never disagree, not who wins
-                var (a, b, link) = Play(77, 77, lat, delay, 60 * 60 * 12);
+                const int wall = 60 * 60 * 12;
+                var (a, b, link) = Play(77, 77, lat, delay, wall, adaptive);
                 var m = a.Match;
-                TestContext.WriteLine($"latency {lat} delay {delay}: {m.Phase}, half {m.Half} clock {m.Clock:0.0} running {m.ClockRunning}, {m.Score.H}-{m.Score.A} after {m.TickNo}/{b.Match.TickNo} ticks; snaps {_snaps[0]}/{_snaps[1]}; stalls {a.Stalls}/{b.Stalls}; checks {a.Checked}/{b.Checked}; {link.Sent} packets, {link.Bytes} bytes from home");
+                TestContext.WriteLine($"latency {lat} delay {delay}{(adaptive ? " adaptive" : " fixed")} -> {a.Delay}/{b.Delay}: speed {100.0 * m.TickNo / wall:0}%, {m.Phase}, half {m.Half} clock {m.Clock:0.0} running {m.ClockRunning}, {m.Score.H}-{m.Score.A} after {m.TickNo}/{b.Match.TickNo} ticks; snaps {_snaps[0]}/{_snaps[1]}; stalls {a.Stalls}/{b.Stalls}; checks {a.Checked}/{b.Checked}; {link.Sent} packets, {link.Bytes} bytes from home");
                 Assert.AreEqual(-1, a.DesyncTick); Assert.AreEqual(-1, b.DesyncTick);
                 Assert.Greater(a.Checked, 100, "fingerprints were compared all along");
                 Assert.Greater(_snaps[0], 20, "plays were run");
@@ -73,7 +74,12 @@ namespace FootballGame.Tests
                 if (m.Phase != Phase.Final) a.Session.Finish();
                 var bytes = a.Session.Log.ToBytes();
                 Assert.AreEqual(-1, MatchSession.Replay(MatchLog.FromBytes(bytes)).firstBadTick);
-                if (lat > delay) Assert.Greater(a.Stalls + b.Stalls, 0, "more latency than input delay means waiting");
+                if (lat > delay && adaptive)
+                {
+                    Assert.Greater(m.TickNo, wall * 85 / 100, "the delay grew to cover the latency, so the game runs at (nearly) full speed");
+                    Assert.GreaterOrEqual(a.Delay, System.Math.Min(LockstepPeer.MaxDelay, lat + 1));
+                }
+                else if (lat > delay) Assert.Greater(a.Stalls + b.Stalls, 0, "more latency than input delay means waiting");
                 else Assert.LessOrEqual(a.Stalls, delay, "latency under the input delay only waits while the first inputs travel");
             }
         }
