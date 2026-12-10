@@ -94,6 +94,19 @@ namespace FootballGame.Game
                     windows.SetTexture("_BaseMap", wt);
                     if (windows.HasProperty("_BaseColor")) windows.SetColor("_BaseColor", Color.white);
                     float dir = v.Backdrop == Backdrop.Water ? 0f : 35f, spread = v.Backdrop == Backdrop.Water ? 80f : 200f;
+                    if (v.Backdrop == Backdrop.Water)
+                    {
+                        // downtown stands on its own shore across the harbor, not on the water
+                        var land = Mat(lit, new Color(0.24f, 0.24f, 0.26f), 0.1f, null);
+                        var shore = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        shore.name = "Downtown";
+                        Object.Destroy(shore.GetComponent<Collider>());
+                        shore.transform.SetParent(root, false);
+                        shore.transform.localPosition = new Vector3(0f, -0.18f, 250f);
+                        shore.transform.localScale = new Vector3(330f, 0.01f, 150f);
+                        shore.GetComponent<MeshRenderer>().sharedMaterial = land;
+                        shore.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    }
                     for (int i = 0; i < 40; i++)
                     {
                         float a = (dir + (R() - 0.5f) * spread) * Mathf.Deg2Rad;
@@ -142,8 +155,8 @@ namespace FootballGame.Game
                     var grass = Mat(lit, new Color(0.17f, 0.27f, 0.13f), 0.05f, null);
                     for (int i = 0; i < 10; i++)
                     {
-                        float a = (i / 10f * 360f + R() * 20f) * Mathf.Deg2Rad, r = 200f + R() * 50f;
-                        float w = 100f + R() * 80f, h = 30f + R() * 45f;
+                        float a = (i / 10f * 360f + R() * 20f) * Mathf.Deg2Rad, r = 235f + R() * 40f;
+                        float w = 150f + R() * 90f, h = 10f + R() * 16f;
                         var hill = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                         hill.name = "Hill";
                         Object.Destroy(hill.GetComponent<Collider>());
@@ -234,7 +247,7 @@ namespace FootballGame.Game
                 for (int cx = 0; cx < 4; cx++)
                 {
                     float k = R();
-                    Color win = sky == SkyKind.Night ? (k < 0.4f ? new Color(1f, 0.86f, 0.6f) * (0.6f + 0.3f * R()) : new Color(0.05f, 0.06f, 0.09f))
+                    Color win = sky == SkyKind.Night ? (k < 0.14f ? new Color(1f, 0.86f, 0.6f) * (0.6f + 0.3f * R()) : k < 0.28f ? new Color(0.75f, 0.85f, 1f) * (0.55f + 0.3f * R()) : new Color(0.04f, 0.05f, 0.08f))
                               : sky == SkyKind.Dusk ? (k < 0.35f ? new Color(1f, 0.8f, 0.5f) * 0.8f : new Color(0.45f, 0.3f, 0.35f))
                               : sky == SkyKind.Overcast ? new Color(0.58f, 0.62f, 0.66f) * (0.9f + 0.1f * k)
                               : new Color(0.52f, 0.64f, 0.78f) * (0.85f + 0.2f * k);
