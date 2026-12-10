@@ -476,8 +476,8 @@ namespace FootballGame.Game
                     {
                         // a text card with a tag (the opponent wants a rematch): gold edge and a gold tag on top
                         card.GetComponent<Image>().color = new Color(0.2f, 0.17f, 0.06f, 0.98f);
-                        var tag = Img(card, "Tag", _round, Gold); UiKit.Place(tag, new Vector2(0.5f, 1f), new Vector2(0, 14), new Vector2(170, 32), new Vector2(0.5f, 1f));
-                        var tt = TextAt(tag, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(160, 28), 19, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic); tt.text = it.Tag; tt.color = Ink;
+                        var tag = Img(card, "Tag", _round, Gold); UiKit.Place(tag, new Vector2(0.5f, 1f), new Vector2(0, 18), new Vector2(220, 40), new Vector2(0.5f, 1f));
+                        var tt = TextAt(tag, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(210, 36), 26, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic); tt.text = it.Tag; tt.color = Ink;
                     }
                 }
                 _cards.Add(card.gameObject);
