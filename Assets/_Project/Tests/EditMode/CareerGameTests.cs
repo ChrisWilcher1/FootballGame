@@ -67,9 +67,11 @@ namespace FootballGame.Tests
                 Assert.IsTrue(seen.Add(a.City + a.Name));
                 var v = CareerTeams.VenueFor(L, i);
                 StringAssert.StartsWith(a.City, v.Name);
-                Assert.That(v.Decks, Is.InRange(2, 3));
+                Assert.AreEqual(1, v.Decks, "local grounds have one deck");
                 Assert.Less(v.Capacity, 15000, "local-league grounds are small");
             }
+            foreach (var c in L.Teams) StringAssert.IsMatch("^[A-Z]{3}$", c.Abbr, "scoreboard abbreviation for " + c.Name);
+            Assert.AreEqual("RIV", L.Teams[0].Abbr, "Riverside Rams");
             Assert.AreEqual("Capital City", CareerTeams.Split("Capital City Kings").City);
             Assert.AreEqual("Kings", CareerTeams.Split("Capital City Kings").Name);
         }

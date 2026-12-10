@@ -243,19 +243,19 @@ namespace FootballGame.Game
                 var venue = CareerTeams.VenueFor(L, ng.Home ? 0 : ng.Opp);
                 string kind = ng.Kind == "semi" ? "PLAYOFF SEMIFINAL" : ng.Kind == "final" ? "CHAMPIONSHIP" : "WEEK " + ng.Week;
                 Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(480, 40), 30, "NEXT: " + kind, Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
-                var lg = Img(box, "OppLogo", LogoPainter.Sprite(opp, 256), Color.white); UiKit.Place(lg, new Vector2(0.5f, 1f), new Vector2(0, -160), new Vector2(170, 170));
+                var lg = Img(box, "OppLogo", LogoPainter.Sprite(opp, 256), Color.white); UiKit.Place(lg, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(150, 150));
                 lg.GetComponent<Image>().preserveAspect = true;
-                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -268), new Vector2(480, 30), 24, (ng.Home ? "VS  " : "AT  ") + opp.City.ToUpperInvariant(), Soft);
-                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -306), new Vector2(480, 50), 44, opp.Name.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
-                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -346), new Vector2(480, 26), 20, venue.Name.ToUpperInvariant() + "  ·  STRENGTH " + L.Teams[ng.Opp].Str, Soft);
+                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -250), new Vector2(480, 30), 24, (ng.Home ? "VS  " : "AT  ") + opp.City.ToUpperInvariant(), Soft);
+                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -288), new Vector2(480, 50), 44, opp.Name.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -328), new Vector2(480, 26), 20, venue.Name.ToUpperInvariant() + "  ·  STRENGTH " + L.Teams[ng.Opp].Str, Soft);
                 var ch = CareerRules.ChallengeFor(save.Player.Pos, save.Games);
-                var cb = Img(box, "Challenge", _round, new Color(1, 0.8f, 0.18f, 0.12f)); UiKit.Place(cb, new Vector2(0.5f, 1f), new Vector2(0, -410), new Vector2(470, 70));
+                var cb = Img(box, "Challenge", _round, new Color(1, 0.8f, 0.18f, 0.12f)); UiKit.Place(cb, new Vector2(0.5f, 1f), new Vector2(0, -390), new Vector2(470, 70));
                 Label(cb, new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(450, 26), 20, "GAME CHALLENGE  (+2 DEVELOPMENT)", Gold);
                 Label(cb, new Vector2(0.5f, 0.5f), new Vector2(0, -14), new Vector2(450, 30), 24, ch.Text.ToUpperInvariant(), Color.white);
                 string[] diffs = { "ROOKIE", "PRO", "ALL-PRO" };
-                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 150), new Vector2(300, 52), "DIFFICULTY: " + diffs[(int)GameSetup.Difficulty], 22, Btn,
+                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 142), new Vector2(300, 48), "DIFFICULTY: " + diffs[(int)GameSetup.Difficulty], 22, Btn,
                     () => { GameSetup.Difficulty = (Difficulty)(((int)GameSetup.Difficulty + 1) % 3); ShowHub(); });
-                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(420, 100), "PLAY GAME", 54, Gold, PlayGame, Ink);
+                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 62), new Vector2(420, 96), "PLAY GAME", 54, Gold, PlayGame, Ink);
                 return;
             }
             // season over

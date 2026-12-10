@@ -59,7 +59,15 @@ namespace FootballGame.Game
             var pad = new Material(wall);
             Tex(pad, null, Color.Lerp(home, Color.black, 0.55f));
 
-            Tier[] tiers = three
+            bool one = v.Decks <= 1;
+            Tier[] tiers = one
+                ? new[]
+                {
+                    // a small ground (career mode's lower leagues): one raked deck and a concrete rim, no suites
+                    new Tier { Name = "LowerDeck", Off0 = 0.5f, H0 = 1.6f, Off1 = 17f, H1 = 9.5f, Mat = Crowd },
+                    new Tier { Name = "Rim", Off0 = 17f, H0 = 9.2f, Off1 = 17.5f, H1 = 11f, Ext = 1f, Mat = Concrete },
+                }
+                : three
                 ? new[]
                 {
                     new Tier { Name = "LowerDeck", Off0 = 0.5f, H0 = 1.6f, Off1 = 20f, H1 = 12.5f, Mat = Crowd },
@@ -78,7 +86,7 @@ namespace FootballGame.Game
                     new Tier { Name = "UpperDeck", Off0 = 22f, H0 = 22f, Off1 = 46f, H1 = 42f, Ext = 12f, Mat = Crowd },
                     new Tier { Name = "Rim", Off0 = 46f, H0 = 41.5f, Off1 = 46.5f, H1 = 45f, Ext = 14f, Mat = Concrete },
                 };
-            float top = three ? 55f : 45f, outer = three ? 54.5f : 46.5f;
+            float top = one ? 11f : three ? 55f : 45f, outer = one ? 17.5f : three ? 54.5f : 46.5f;
             var info = new StadiumInfo { Top = top, RoofTop = top, HaloY = top - 8f, Outer = outer };
             bool horseshoe = v.Bowl == BowlKind.Horseshoe;
 

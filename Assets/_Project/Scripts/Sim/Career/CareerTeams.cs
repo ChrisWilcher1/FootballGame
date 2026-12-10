@@ -75,7 +75,7 @@ namespace FootballGame.Sim.Career
                 Bowl = ((h >> 9) & 1u) == 0 ? BowlKind.Bowl : BowlKind.Horseshoe,
                 Sky = dome ? SkyKind.Night : skies[(h >> 2) % (uint)skies.Length],
                 Backdrop = dome ? Backdrop.None : backs[(h >> 6) % (uint)backs.Length],
-                Decks = tier >= 2 && ((h >> 11) & 1u) == 1 ? 3 : 2,
+                Decks = tier == 0 ? 1 : tier == 1 ? (((h >> 11) & 1u) == 1 ? 2 : 1) : ((h >> 11) & 1u) == 1 ? 3 : 2,
                 Turf = dome || tier == 0 && ((h >> 3) & 1u) == 1,
                 Halo = dome,
                 Seats = st.Primary, Concrete = 0x8C9097,

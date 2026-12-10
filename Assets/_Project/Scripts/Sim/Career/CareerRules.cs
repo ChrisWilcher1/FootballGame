@@ -145,9 +145,13 @@ namespace FootballGame.Sim.Career
         static double Clamp(double v, double a, double b) => Math.Max(a, Math.Min(b, v));
         static string Abbr(string name)
         {
+            // "Riverside Rams" -> RIV (the place, like a scoreboard would), "Oak Hill Owls" -> OHO (initials)
+            var words = name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length == 0) return "CLB";
+            if (words.Length <= 2 && words[0].Length >= 3) return words[0].Substring(0, 3).ToUpperInvariant();
             var sb = new System.Text.StringBuilder();
-            foreach (var w in name.Split(' ')) if (w.Length > 0 && sb.Length < 3) sb.Append(char.ToUpperInvariant(w[0]));
-            while (sb.Length < 3) sb.Append('X');
+            foreach (var w in words) if (sb.Length < 3) sb.Append(char.ToUpperInvariant(w[0]));
+            for (int i = 1; sb.Length < 3 && i < words[0].Length; i++) sb.Append(char.ToUpperInvariant(words[0][i]));
             return sb.ToString();
         }
 

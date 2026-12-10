@@ -18,7 +18,7 @@ namespace FootballGame.Sim.Teams
         public BowlKind Bowl;
         public SkyKind Sky;
         public Backdrop Backdrop;
-        public int Decks = 2;              // 2 or 3 seating decks
+        public int Decks = 2;              // 1 (a small lower-league ground), 2 or 3 seating decks
         public bool Turf;                  // synthetic turf instead of natural grass
         public bool Halo;                  // a center-hung video board over midfield
         public bool ShadeCanopy;           // open stadium with a cantilevered roof over the press-box sideline
