@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace FootballGame.Sim.Teams
 {
-    public enum PlayType { Pass, Run }
+    public enum PlayType { Pass, Run, Kick }
     public enum RouteEnd { Continue, Sit }
 
     /// <summary>A route leg: (inward, forward) yards. Inward = toward the ball (for X and Z); for the RB of a
@@ -90,5 +90,14 @@ namespace FootballGame.Sim.Teams
             foreach (var p in Plays) if (p.Id == id) return p;
             return Plays[0];
         }
+    }
+
+    /// <summary>The kicking plays. They are not in the playbook menu: the kickoff starts on its own, and punt and
+    /// field goal are offered on 4th down.</summary>
+    public static class Kicks
+    {
+        public static readonly OffPlay Kickoff = new OffPlay { Id = "kickoff", Name = "KICKOFF", Desc = "Kick it deep", Type = PlayType.Kick };
+        public static readonly OffPlay Punt = new OffPlay { Id = "punt", Name = "PUNT", Desc = "Flip the field", Type = PlayType.Kick };
+        public static readonly OffPlay FieldGoal = new OffPlay { Id = "fg", Name = "FIELD GOAL", Desc = "Three points", Type = PlayType.Kick };
     }
 }

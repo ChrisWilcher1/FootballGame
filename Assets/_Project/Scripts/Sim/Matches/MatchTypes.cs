@@ -1,5 +1,7 @@
 namespace FootballGame.Sim.Matches
 {
+    public enum KickKind { None, Kickoff, Punt, FieldGoal }
+
     public enum Phase { PlayCall, PreSnap, Live, Dead, Halftime, Final }
 
     /// <summary>One tick of player input, already mapped to field directions (offense frame is handled by the match).
@@ -22,7 +24,7 @@ namespace FootballGame.Sim.Matches
         public bool HitStick;               // defender: TACKLE was held: bigger hit, bigger risk
     }
 
-    public enum EvKind { Toast, Big, Whistle, Score, Turnover, FirstDown, Hit, Catch, Throw, Snap, Info }
+    public enum EvKind { Toast, Big, Whistle, Score, Turnover, FirstDown, Hit, Catch, Throw, Snap, Info, Kick }
 
     public struct MatchEvent
     {

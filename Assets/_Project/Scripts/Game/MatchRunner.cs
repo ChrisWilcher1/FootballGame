@@ -291,7 +291,9 @@ namespace FootballGame.Game
             {
                 Vector3 f;
                 float zoom = 1f, up = 0f;
-                if (_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) { f = World(_m.Bx, _m.Los - 3); zoom = 0.82f; }
+                if ((_m.Phase == Phase.PreSnap || (_m.Phase == Phase.Live && !_m.Kicked)) && _m.Kick == KickKind.Kickoff) { f = World(0, _m.Los - 8); zoom = 1.25f; }
+                else if (_m.Phase == Phase.PreSnap && _m.Kick == KickKind.Punt) { f = World(_m.Bx, _m.Los - 6); zoom = 1.05f; }
+                else if (_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) { f = World(_m.Bx, _m.Los - 3); zoom = 0.82f; }
                 else if (_m.PitchU >= 0)
                 {
                     var qb = _m.QB.B; var rbb = _m.O(OffRole.RB).B; float u = (float)_m.PitchU;
@@ -364,7 +366,21 @@ namespace FootballGame.Game
                         _audio.PlayCatch(e.Text != "CAUGHT"); Haptics.Light();
                         break;
                     case EvKind.Whistle: _audio.PlayWhistle(); break;
-                    case EvKind.Snap: _audio.PlaySnap(); break;
+                    case EvKind.Snap: if (e.Text == "HIKE") _audio.PlaySnap(); break;
+                    case EvKind.Kick:
+                    {
+                        _audio.PlayKick(); Haptics.Light();
+                        int ki = _m.Kicker != null ? _m.All.IndexOf(_m.Kicker) : -1;
+                        if (ki >= 0 && _views[ki] != null) GameplayLog.Note(e.Text == "KICKOFF" ? "kick_kickoff" : e.Text == "PUNT" ? "kick_punt" : "kick_fg", _views[ki].transform);
+                        break;
+                    }
+                    case EvKind.Info:
+                        if (e.Text == "RETURN" && _m.Returner != null)
+                        {
+                            int ri = _m.All.IndexOf(_m.Returner);
+                            if (ri >= 0 && _views[ri] != null) GameplayLog.Note(_m.Kick == KickKind.Punt ? "punt_return" : "kick_return", _views[ri].transform);
+                        }
+                        break;
                 }
             }
             _m.Events.Clear();
@@ -401,7 +417,13 @@ namespace FootballGame.Game
             }
             else _ctl.ShowAimAt(Vector3.zero, false);
             string hint = "";
-            if (_m.Phase == Phase.PreSnap) hint = _m.HumanOnOffense ? "TAP SNAP · THEN TAP A RECEIVER TO THROW" : "SWITCH TO PICK YOUR DEFENDER";
+            if (_m.Phase == Phase.PreSnap)
+            {
+                if (_m.Kick == KickKind.Kickoff) hint = "KICKOFF";
+                else if (_m.Kick == KickKind.Punt) hint = _m.HumanOnOffense ? "TAP SNAP TO PUNT" : "PUNT · YOUR MAN RETURNS IT";
+                else if (_m.Kick == KickKind.FieldGoal) hint = _m.HumanOnOffense ? "TAP SNAP TO KICK" : "FIELD GOAL TRY";
+                else hint = _m.HumanOnOffense ? "TAP SNAP · THEN TAP A RECEIVER TO THROW" : "SWITCH TO PICK YOUR DEFENDER";
+            }
             else if (_m.Phase == Phase.Live && _m.HumanOnDefense && _m.Ball.Holder != null && _m.Ball.Holder.Offense) hint = "GET CLOSE · TAP TACKLE";
             _hud.Hint(hint);
         }
@@ -441,6 +463,10 @@ namespace FootballGame.Game
                 {
                     _menuShown = true;
                     var items = new List<CardItem>();
+                    // 4th down: the kicks come first
+                    if (_m.CanFieldGoal)
+                        items.Add(new CardItem("FIELD GOAL", $"{System.Math.Round(ArcadeRules.FieldGoalDistance(_m.Los))} yards · {System.Math.Round(ArcadeRules.FieldGoalOdds(ArcadeRules.FieldGoalDistance(_m.Los)) * 100)}% from here", "fg", null, "KICK"));
+                    if (_m.CanPunt) items.Add(new CardItem("PUNT", "Flip the field and make them go the long way", "punt", null, "KICK"));
                     foreach (var p in Playbook.Plays)
                     {
                         string form = Playbook.Formations.TryGetValue(p.Form, out var fm) ? fm.Name : "SHOTGUN";
@@ -553,7 +579,8 @@ namespace FootballGame.Game
             if (r.ForearmR == null || r.ForearmL == null) return;
             Vector3 handR = r.ForearmR.position + r.ForearmR.rotation * new Vector3(0f, -0.27f, 0f);
             Vector3 handL = r.ForearmL.position + r.ForearmL.rotation * new Vector3(0f, -0.27f, 0f);
-            bool passer = (h == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble) || h.IsAct(Act.Catch);   // a fresh catch: still in both hands
+            bool passer = (h == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble) || h.IsAct(Act.Catch)   // a fresh catch: still in both hands
+                          || (_m.Kick == KickKind.Punt && h == _m.Kicker && !_m.Kicked);                      // the punter holds it out in front
             Vector3 pos; Quaternion rot;
             if (passer)
             {
@@ -601,7 +628,7 @@ namespace FootballGame.Game
             ControlMode mode = ControlMode.Hidden;
             if (_m.Human >= 0 && !_hud.MenuOpen)
             {
-                if (_m.Phase == Phase.PreSnap) mode = _m.HumanOnOffense ? ControlMode.PreSnapOffense : ControlMode.PreSnapDefense;
+                if (_m.Phase == Phase.PreSnap) mode = _m.Kick == KickKind.Kickoff ? ControlMode.Hidden : _m.HumanOnOffense ? ControlMode.PreSnapOffense : ControlMode.PreSnapDefense;
                 else if (_m.Phase == Phase.Live && _m.Ctrl != null)
                 {
                     var c = _m.Ctrl;
@@ -678,7 +705,7 @@ namespace FootballGame.Game
                 if (!p.B.Down && ((p.Slot * 37 + p.TeamIdx * 11) % 5) < 3) return Pose.Dejected;
             }
             if (p.B.Down) return Pose.Down;
-            if (_m.Phase == Phase.PreSnap) return Pose.Stance;
+            if (_m.Phase == Phase.PreSnap) return p.Act == Act.Hold ? Pose.Hold : Pose.Stance;
             bool on = p.ActT > 0;
             switch (p.Act)
             {
@@ -691,6 +718,8 @@ namespace FootballGame.Game
                 case Act.Spin: if (on) return Pose.Spin; break;
                 case Act.Fake: if (on) return Pose.Fake; break;
                 case Act.Pitch: if (on) return Pose.Pitch; break;
+                case Act.Kick: if (on) return Pose.Kick; break;
+                case Act.Hold: if (on) return Pose.Hold; break;
             }
             if (p.Eng != null) return Pose.Block;
             // reach for the ball as it arrives: the target, and any defender close to where it comes down

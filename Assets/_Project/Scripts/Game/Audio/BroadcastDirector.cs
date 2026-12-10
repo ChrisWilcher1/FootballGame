@@ -67,7 +67,12 @@ namespace FootballGame.Game
                 case EvKind.Snap:
                     _spoke = false; _deepThrow = false; _snapLos = m.Los; _snapPoss = m.Poss;
                     _booth.NewPlay();
+                    // kick plays: no snap call and no gain/loss call at the whistle (the yardage means nothing there)
+                    if (m.Kick != KickKind.None) { _spoke = true; break; }
                     _booth.Call("SNAP", 0, 0f, 0.1f);
+                    break;
+                case EvKind.Kick:
+                    _audio.Crowd("ooh", e.Text == "FIELD GOAL" ? 0.3f : 0.45f);
                     break;
                 case EvKind.Throw:
                     _deepThrow = e.Text == "DEEP SHOT";
@@ -87,6 +92,7 @@ namespace FootballGame.Game
                         case "DROPPED!": _spoke = true; _booth.Call("DROPPED!", 2, 0.5f); _audio.Crowd("ooh", 0.5f); break;
                         case "HALFTIME": _booth.Call("HALFTIME", 4, 0.9f); _booth.PA("HALFTIME"); break;
                         case "FINAL": _booth.Call("FINAL", 5, 0.9f); _booth.PA("FINAL"); break;
+                        case "WIDE LEFT!": case "WIDE RIGHT!": case "SHORT!": _audio.Crowd(homeBall ? "groan" : "int", 0.7f); break;
                     }
                     break;
                 case EvKind.Turnover:
@@ -99,6 +105,7 @@ namespace FootballGame.Game
                 case EvKind.Score:
                     _spoke = true;
                     if (e.Text == "SAFETY!") _booth.Call("SAFETY!", 5, 0.7f);
+                    else if (e.Text == "FIELD GOAL!") { }   // no field goal lines recorded yet: the crowd carries it
                     else { _booth.Call("TOUCHDOWN!", 5, 0.85f); _booth.PA("TOUCHDOWN!", 0.6f); }
                     _audio.Crowd(homeBall ? "td_roar" : "groan", 1f);
                     break;

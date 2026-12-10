@@ -51,6 +51,8 @@ namespace FootballGame.Sim.Matches
 
             // safety valve: no play runs forever
             if (PlayT > 25) { var hc = Ball.Holder; if (hc != null) EndPlay(hc.Offense ? End.Tackled : End.DefDowned, hc.B.X, hc.B.Z); else EndPlay(End.Incomplete, Ball.X, Ball.Z); return; }
+            // a kick play runs its own script until someone fields the ball
+            if (Kick != KickKind.None && !_ret) { KickPre(dt); return; }
             HumanButtons();
             if (Phase != Phase.Live) return;
 
@@ -332,7 +334,7 @@ namespace FootballGame.Sim.Matches
             if (car == null) return Ball.Fl != null && (p == Target || (!p.Offense && Dist(p, Ball.Fl.Ex, Ball.Fl.Ez) < 10));
             if (p == car) return !(p == QB && !Scramble && !Handed);
             // chasing a runner: always sprint once he's past the line (a 14-yard cutoff let breakaways go untouched)
-            if (car.Offense != p.Offense) return (car != QB || Scramble || Handed) && (Dist(p, car) < 14 || (car.Offense ? car.B.Z > Los : car.B.Z < Los));
+            if (car.Offense != p.Offense) return Kick != KickKind.None || (car != QB || Scramble || Handed) && (Dist(p, car) < 14 || (car.Offense ? car.B.Z > Los : car.B.Z < Los));
             return false;
         }
 

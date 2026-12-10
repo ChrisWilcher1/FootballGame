@@ -19,6 +19,7 @@ namespace FootballGame.Sim.Matches
             var b = e.B;
             if (b.Down) { b.Vx *= 0.85; b.Vz *= 0.85; return; }
             if (e.Lunge) return;
+            if (Kick != KickKind.None) { ReturnAI(e, dt); return; }
             double top = b.Caps.Top;
             var car = Ball.Holder;
 

@@ -4,7 +4,7 @@ using FootballGame.Sim.Rules;
 
 namespace FootballGame.Sim.Matches
 {
-    public enum End { Tackled, OutOfBounds, Incomplete, Touchdown, Safety, DefTouchdown, DefDowned }
+    public enum End { Tackled, OutOfBounds, Incomplete, Touchdown, Safety, DefTouchdown, DefDowned, FieldGoal, Touchback }
 
     public sealed partial class Match
     {
@@ -30,6 +30,9 @@ namespace FootballGame.Sim.Matches
             bool clockLeft = Clock > 0;
             if (Clock <= 0 && !Ot.Active) _halfOver = true;
 
+            // kick plays: touchbacks, returns, fair catches and field goals are spotted by the kicking rules
+            if (Kick != KickKind.None && EndKick(kind, x, z, off)) { _turnover = PossEnd.None; ClockRunning = false; return; }
+
             // conversion try: good only on a touchdown
             if (Conv != ConvType.None)
             {
@@ -45,13 +48,13 @@ namespace FootballGame.Sim.Matches
             switch (kind)
             {
                 case End.Touchdown:
-                    ResultText = "TOUCHDOWN " + OffTeam.Abbr;
+                    ResultText = (Kick == KickKind.Kickoff ? "KICK RETURN TD " : "TOUCHDOWN ") + OffTeam.Abbr;
                     Emit(EvKind.Score, "TOUCHDOWN!", x, z);
                     _after = ArcadeRules.After(new AfterInput { Off = off, End = PossEnd.TD, Score = Score, Ot = Ot });
                     clockStops = true;
                     break;
                 case End.DefTouchdown:
-                    ResultText = (_turnover == PossEnd.Int ? "PICK SIX " : "SCOOP AND SCORE ") + DefTeam.Abbr;
+                    ResultText = (_turnover == PossEnd.Int ? "PICK SIX " : _turnover == PossEnd.Punt ? "PUNT RETURN TD " : "SCOOP AND SCORE ") + DefTeam.Abbr;
                     Emit(EvKind.Score, "TOUCHDOWN!", x, z);
                     _after = ArcadeRules.After(new AfterInput { Off = off, End = PossEnd.IntTD, Score = Score, Ot = Ot });
                     clockStops = true;
@@ -107,6 +110,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>Down and distance text for the scoreboard, e.g. "2nd & 7" or "1st & GOAL".</summary>
         public string DownText()
         {
+            if (Kick == KickKind.Kickoff && (Phase == Phase.PreSnap || Phase == Phase.Live)) return "KICKOFF";
             if (Conv != ConvType.None) return Conv == ConvType.Two ? "2-PT TRY" : "1-PT TRY";
             if (ConvPending) return "TRY";
             double togo = FirstDown - Los;

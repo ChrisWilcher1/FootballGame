@@ -9,6 +9,8 @@ namespace FootballGame.Sim.Matches
         public Player Tgt;
         public AttributeModel.ThrowType Type;
         public bool Away; // thrown away out of bounds
+        public bool Snap; // a long snap to the punter or the holder
+        public bool Kick; // a kicked ball (kickoff, punt, field goal): tumbles end over end
     }
 
     public sealed class BallState

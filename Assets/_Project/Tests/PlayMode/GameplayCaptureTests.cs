@@ -27,6 +27,7 @@ namespace FootballGame.Tests
         {
             "presnap_stance", "block_engaged", "shed_swim", "shed_rip", "shed_bull", "tackle_wrap", "tackle_broken",
             "catch_hands", "catch_contested", "breakup_swat", "stiff_arm", "td_floss", "td_cwalk", "td_rally",
+            "kick_kickoff", "kick_punt", "kick_fg", "kick_return", "punt_return",
         };
         const int PerKind = 2, Cell = 384;
         static readonly float[] Close = { 0.12f, 0.4f, 0.8f };
@@ -95,7 +96,7 @@ namespace FootballGame.Tests
             if (n >= PerKind) return;
             _taken[key] = n + 1;
             bool td = key.StartsWith("td_");
-            float[] times = key == "presnap_stance" ? new[] { 0.8f, 1.1f, 1.4f } : td ? new[] { 1.5f, 3.2f, 4.8f } : Close;
+            float[] times = key == "presnap_stance" ? new[] { 0.8f, 1.1f, 1.4f } : td ? new[] { 1.5f, 3.2f, 4.8f } : key.StartsWith("kick_") && key != "kick_return" ? new[] { 0.02f, 0.12f, 0.3f } : Close;
             for (int i = 0; i < times.Length; i++) _pending.Add(new Shot { Kind = key, N = n, At = at, Aux = GameplayLog.Aux, Follow = GameplayLog.Follow, Follow2 = GameplayLog.Follow2, When = _now + times[i], Idx = i });
             _pending.Add(new Shot { Kind = key, N = n, At = at, Aux = GameplayLog.Aux, Follow = GameplayLog.Follow, Follow2 = GameplayLog.Follow2, When = _now + times[1], Idx = 3, Broadcast = true });
         }

@@ -27,6 +27,8 @@ namespace FootballGame.Sim.Matches
         void SetupPlay(OffPlay pl, DefCall call)
         {
             Play = pl; Call = call;
+            Kick = KickKind.None; _ret = false; _kicked = false; _held = false; Kicker = null; Returner = null;
+            _readInit = false;   // the passer's reads are per play (they were only ever set up on the first pass play)
             PlayT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
             Flip = Rng.Next() < 0.5 ? -1 : 1;
             // ball on the hash nearest the last spot (field center on the first play of a drive)
@@ -125,6 +127,7 @@ namespace FootballGame.Sim.Matches
         void TickPreSnap(double dt)
         {
             if (ClockRunning && !Ot.Active && Clock > 0) Clock = Math.Max(0, Clock - dt);
+            if (Kick == KickKind.Kickoff) { if (PhaseT > 1.6) Snap(); return; }
             if (HumanOnDefense && _in.Switch) SwitchDefender(true);
             if (HumanOnOffense) { if (_in.Snap || PhaseT > 12) Snap(); }
             else if (PhaseT > _aiSnapT) Snap();
@@ -135,6 +138,7 @@ namespace FootballGame.Sim.Matches
             SetPhase(Phase.Live);
             PlayT = 0;
             foreach (var p in All) if (p.Act == Act.Stance) p.SetAct(Act.None, 0);
+            if (Kick != KickKind.None) { KickSnap(); return; }
             Ball.Holder = QB;
             QB.B.Carrying = true;
             if (!Ot.Active) ClockRunning = true;

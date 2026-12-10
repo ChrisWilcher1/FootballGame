@@ -72,7 +72,9 @@ namespace FootballGame.Sim.Matches
                 Ball.RotX = -Math.Atan2(4 * f.H * (1 - 2 * u) / f.T, SimMath.Hypot(f.Ex - f.Sx, f.Ez - f.Sz) / f.T + 0.01) * 0.85;
                 Ball.RotY = Math.Atan2(f.Ex - f.Sx, f.Ez - f.Sz + 0.001);
                 Ball.Spin += dt * 16; Ball.RotZ = Ball.Spin;
-                if (u >= 1) ResolveFlight(f);
+                // a kickoff or a field goal tumbles end over end (a punt spirals like a pass)
+                if (f.Kick && Kick != KickKind.Punt) { Ball.RotX = -f.t * 11; Ball.RotZ = 0; }
+                if (u >= 1) { if (f.Kick || f.Snap) ResolveKickFlight(f); else ResolveFlight(f); }
                 return;
             }
             if (Ball.Loose)
@@ -189,16 +191,32 @@ namespace FootballGame.Sim.Matches
             if (best == null) return;
             Ball.Loose = false;
             Ball.Holder = best; best.B.Carrying = true; _possT = PlayT;
+            if (!best.Offense && Kick == KickKind.Punt)
+            {
+                // the return team picks up a punt that bounced, or its own fumble: still a return, not a turnover
+                Emit(EvKind.Toast, _fielded ? "RECOVERED!" : "SCOOPED UP", best.B.X, best.B.Z);
+                _fielded = true; _turnover = PossEnd.Punt; Returner = best;
+                if (HumanOnDefense) Ctrl = best; else if (HumanOnOffense) Ctrl = NearestTo(Off, best);
+                return;
+            }
             if (!best.Offense)
             {
                 _turnover = PossEnd.FumLost;
                 if (HumanOnDefense) Ctrl = best; else if (HumanOnOffense) Ctrl = NearestTo(Off, best);
-                Emit(EvKind.Turnover, "DEFENSE RECOVERS!", best.B.X, best.B.Z);
+                Emit(EvKind.Turnover, Kick == KickKind.Kickoff ? "KICKING TEAM RECOVERS!" : Kick == KickKind.Punt ? "RECOVERED!" : "DEFENSE RECOVERS!", best.B.X, best.B.Z);
             }
             else
             {
+                if (Kick == KickKind.Punt && !_fielded)
+                {
+                    // the punting team downs a punt nobody fielded: the receiving team's ball right there
+                    Emit(EvKind.Toast, "DOWNED", best.B.X, best.B.Z);
+                    EndPlay(End.Tackled, best.B.X, best.B.Z);
+                    return;
+                }
                 if (HumanOnOffense) Ctrl = best;
-                Emit(EvKind.Toast, "OFFENSE RECOVERS", best.B.X, best.B.Z);
+                if (Kick == KickKind.Punt) { _turnover = PossEnd.None; Emit(EvKind.Turnover, "RECOVERED!", best.B.X, best.B.Z); }
+                else Emit(EvKind.Toast, Kick != KickKind.None ? "RECOVERED!" : "OFFENSE RECOVERS", best.B.X, best.B.Z);
             }
         }
     }

@@ -87,7 +87,8 @@ namespace FootballGame.Sim.Matches
             for (int i = 0; i < Roles.Count; i++) { Def[i] = new Player(id++, false, i); All.Add(Def[i]); }
             foreach (var p in All) _bodies.Add(p.B);
             _firstPoss = Rng.Next() < 0.5 ? 0 : 1;
-            StartDrive(_firstPoss, ArcadeRules.DriveStart);
+            if (ArcadeRules.Kicking) StartKickoff(_firstPoss, ArcadeRules.KickoffSpot);
+            else StartDrive(_firstPoss, ArcadeRules.DriveStart);
         }
 
         public Player O(OffRole r) => Off[(int)r];
@@ -132,6 +133,7 @@ namespace FootballGame.Sim.Matches
         void BeginPlayCall()
         {
             _offPick = null; _defPick = null;
+            Kick = KickKind.None;
             SetPhase(Phase.PlayCall);
             LoadUnits();
             if (!HumanOnOffense) { if (ConvPending) ChooseConversion(Rng.Next() < 0.3); _offPick = CpuOffCall(); }
@@ -155,6 +157,8 @@ namespace FootballGame.Sim.Matches
 
         string CpuOffCall()
         {
+            var kick = CpuFourthDown();
+            if (kick != null) return kick;
             var opts = Playbook.Plays;
             double togo = FirstDown - Los;
             // short yardage and the goal line lean on quick throws and runs; long yardage on the deeper concepts
@@ -184,7 +188,10 @@ namespace FootballGame.Sim.Matches
         void TickPlayCall()
         {
             if (ConvPending) return;
-            if (_offPick != null && _defPick != null) SetupPlay(Playbook.ById(_offPick), DefenseCalls.ById(_defPick));
+            if (_offPick == null || _defPick == null) return;
+            if (_offPick == "punt") SetupKick(Kicks.Punt, KickKind.Punt);
+            else if (_offPick == "fg") SetupKick(Kicks.FieldGoal, KickKind.FieldGoal);
+            else SetupPlay(Playbook.ById(_offPick), DefenseCalls.ById(_defPick));
         }
 
         /// <summary>Puts each team's units on the field for this possession.</summary>
@@ -232,7 +239,8 @@ namespace FootballGame.Sim.Matches
                 if (a.Next == NextKind.Drive)
                 {
                     if (_halfOver || (Clock <= 0 && !Ot.Active)) { EndHalf(); return; }
-                    StartDrive(a.NextSide, a.NextStart);
+                    if (a.Kickoff) StartKickoff(a.NextSide, a.KickFrom);
+                    else StartDrive(a.NextSide, a.NextStart);
                     return;
                 }
             }
@@ -260,7 +268,8 @@ namespace FootballGame.Sim.Matches
             Half = 2;
             Clock = ArcadeRules.PeriodSec;
             ClockRunning = false;
-            StartDrive(1 - _firstPoss, ArcadeRules.DriveStart);
+            if (ArcadeRules.Kicking) StartKickoff(1 - _firstPoss, ArcadeRules.KickoffSpot);
+            else StartDrive(1 - _firstPoss, ArcadeRules.DriveStart);
         }
 
         void Final(string why)

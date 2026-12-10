@@ -91,6 +91,7 @@ namespace FootballGame.Game
         public void PlaySnap() { if (!Key("snap_cadence", 0.7f, 0.02f)) _sfx.PlayOneShot(_snap, 0.6f); }
         public void PlayCut() => Key("juke_cut", 0.8f, 0.08f);
         public void PlayThrow() => Key("throw_whoosh", 0.7f, 0.08f);
+        public void PlayKick() => Key("kick", 0.85f, 0.06f);
         public void PlayUi(string key) => Key(key, 0.5f, 0f);
 
         /// <summary>
