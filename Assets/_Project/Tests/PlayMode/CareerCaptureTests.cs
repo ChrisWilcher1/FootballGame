@@ -71,6 +71,33 @@ namespace FootballGame.Tests
                 Assert.IsNotNull(screen);
                 Shot("2d_hub_after_drill");
 
+                // 2e. a game you play: the play-call cards lead with the plays built around your player, and the
+                // gold ring and name tag ride on him at the line (this game is left unfinished)
+                MatchRunner.Autoplay = false;
+                screen.PlayGame();
+                yield return null;
+                yield return Wait(6.0f);
+                var liveRunner = Object.FindFirstObjectByType<MatchRunner>();
+                var lm = (Match)typeof(MatchRunner).GetField("_m", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(liveRunner);
+                var pos = CareerSession.Save.Player.Pos;
+                bool def = FootballGame.Sim.Career.CareerRules.IsDefense(pos);
+                var kick = new MatchInput { KickGo = true };
+                for (int i = 0; i < 60 * 60 * 20 && !(def ? lm.NeedDefenseCall : lm.NeedOffenseCall); i++) { lm.Tick(kick, 1.0 / 60); lm.Events.Clear(); }
+                Assert.IsTrue(def ? lm.NeedDefenseCall : lm.NeedOffenseCall, "your unit gets to call a play");
+                yield return Wait(0.8f);
+                Shot("2e_featured_plays");
+                var feat = FootballGame.Sim.Career.CareerStar.For(pos)[0].Id;
+                if (def) lm.ChooseDefense(feat); else lm.ChooseOffense(feat);
+                for (int i = 0; i < 600 && lm.Phase != Phase.PreSnap; i++) { lm.Tick(default, 1.0 / 60); lm.Events.Clear(); }
+                yield return Wait(1.0f);
+                Shot("2f_star_at_the_line");
+                log.AppendLine($"featured: {pos} -> {feat}, phase {lm.Phase}");
+                MatchRunner.Autoplay = false; GameSetup.Started = false; CareerSession.OpenHub = true;
+                yield return SceneManager.LoadSceneAsync("Match");
+                yield return Wait(1.0f);
+                screen = Object.FindFirstObjectByType<CareerScreen>();
+                Assert.IsNotNull(screen);
+
                 // 3. play the week-one game (the CPU plays it for us)
                 MatchRunner.Autoplay = true;
                 screen.PlayGame();
@@ -101,10 +128,34 @@ namespace FootballGame.Tests
                 yield return Wait(1.0f);
                 var hub = Object.FindFirstObjectByType<CareerScreen>();
                 Assert.IsNotNull(hub, "the hub opens again after the game");
-                Shot("5_hub_after");
+                Assert.IsTrue(CareerSession.Save.HasStory, "a story moment waits after the game");
+                Shot("5_hub_story");
+                log.AppendLine($"story: {CareerSession.Save.Story.Text} [{CareerSession.Save.Story.ALabel} / {CareerSession.Save.Story.BLabel}]");
+                hub.AnswerStory(0);
+                yield return Wait(0.3f);
+                Assert.IsFalse(CareerSession.Save.HasStory);
+                Shot("5b_hub_after");
                 hub.ShowStats();
                 yield return Wait(0.3f);
                 Shot("6_stats");
+
+                // 7. play out the season with big games: promotion brings offers, and you pick where to sign
+                var save = CareerSession.Save;
+                var great = new StatLine { Tgt = 8, Rec = 7, RecYd = 120, RecTd = 2, Car = 12, RushYd = 90, RushTd = 1, Att = 14, Comp = 11, PassYd = 160, PassTd = 2, Tkl = 7, Sack = 2, DefInt = 1, Pbu = 2 };
+                while (FootballGame.Sim.Career.CareerRules.Next(save) != null) FootballGame.Sim.Career.CareerRules.RecordGame(save, 35, 7, great, 3);
+                save.HasStory = false;
+                CareerSession.Write();
+                hub.Refresh();
+                yield return Wait(0.3f);
+                log.AppendLine($"season: promoted {save.History[save.History.Count - 1].Promoted}, offers {save.Offers.Count}, trust {save.Trust}, fans {save.Fans}, legacy {FootballGame.Sim.Career.CareerRise.Legacy(save)}");
+                Shot("7_offers");
+                if (save.Offers.Count > 1) FootballGame.Sim.Career.CareerRise.ChooseOffer(save, save.Offers[save.Offers.Count - 1]);
+                FootballGame.Sim.Career.CareerRules.NextSeason(save);
+                CareerSession.LastOutcome = null; CareerSession.Write();
+                hub.Refresh();
+                yield return Wait(0.3f);
+                log.AppendLine($"new club: {save.League.Teams[0].Name} ({FootballGame.Sim.Career.CareerRules.Tiers[save.TierNo].Name})");
+                Shot("8_new_club");
             }
             finally
             {

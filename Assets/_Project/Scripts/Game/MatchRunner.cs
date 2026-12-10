@@ -249,11 +249,16 @@ namespace FootballGame.Game
             // menus first: play calling pauses nothing in the sim (the play clock is not running)
             UpdateMenus();
 
-            // career: while your unit is off the field the CPU plays it out at triple speed
+            // career: while your unit is off the field the CPU plays it out fast; the big moments slow to real
+            // speed as highlights (a long gain, a turnover, a score), so that half of the game doesn't vanish
             bool ff = _career != null && _drill == null && _m.Human >= 0 && !_m.HumanOnOffense && !_m.HumanOnDefense
                       && _m.Phase != Phase.Final && _m.Phase != Phase.Halftime && _flyT <= 0f;
-            if (!_paused && (ff || _fastForward)) Time.timeScale = ff ? 3f : 1f;   // only touches the time scale when fast-forward starts or stops
+            if (ff && _m.Phase == Phase.PlayCall && OfferClutch()) return;
+            if (ff) WatchHighlight();
+            if (!_paused && (ff || _fastForward)) Time.timeScale = ff ? (_highlight ? 1f : 6f) : 1f;
+            if (!ff) _highlight = false;
             _fastForward = ff;
+            EndClutch();
             float simDt = Time.deltaTime;
             // hit-stop: a big hit freezes the action for a few frames so the impact lands
             if (_hitStop > 0f) { _hitStop -= Time.unscaledDeltaTime; simDt *= 0.08f; }
@@ -440,6 +445,7 @@ namespace FootballGame.Game
         {
             foreach (var e in _m.Events)
             {
+                if (_fastForward && (e.Kind == EvKind.Big || e.Kind == EvKind.Turnover || e.Kind == EvKind.Score || (e.Kind == EvKind.Catch && e.Text != "CAUGHT"))) StartHighlight();
                 _director?.OnEvent(e, _m);
                 switch (e.Kind)
                 {
@@ -741,6 +747,70 @@ namespace FootballGame.Game
         }
         GameOutcome _careerOutcome;
         bool _fastForward;
+
+        // ---------------------------------------------------------------- the simmed side: highlights and the clutch stand
+
+        bool _highlight;
+        int _highlights, _clutchPoss = -1;
+        bool _clutchOffered;
+        public const int HighlightsPerSeries = 3;
+
+        void StartHighlight()
+        {
+            if (_highlight || _highlights >= HighlightsPerSeries || _m.Phase != Phase.Live) return;
+            _highlight = true; _highlights++;
+            _hud.Toast("HIGHLIGHT", 1.2f);
+        }
+
+        /// <summary>While the other unit plays: a long run after the catch or a broken play slows to real speed; the next snap speeds up again.</summary>
+        void WatchHighlight()
+        {
+            if (_m.Phase == Phase.PreSnap) { if (_highlight) _highlight = false; }
+            var h = _m.Ball.Holder;
+            if (_m.Phase == Phase.Live && h != null && h.Offense && h.B.Z - _m.Los > 12) StartHighlight();
+            if (_m.Poss != _ffPoss) { _ffPoss = _m.Poss; _highlights = 0; }
+        }
+        int _ffPoss = -1;
+
+        /// <summary>
+        /// The clutch stand: late in the second half of a close game, when the other unit is about to take the field,
+        /// you can choose to play that series yourself. Offered once a game; skipping it simulates as usual.
+        /// </summary>
+        bool OfferClutch()
+        {
+            if (_clutchOffered || _menuShown || _hud.MenuOpen || _m.Ot.Active || _m.Half != 2) return false;
+            if (_m.Clock > ArcadeRules.PeriodSec * 0.35) return false;
+            int me = _careerGame.Home ? 0 : 1;
+            int us = me == 0 ? _m.Score.H : _m.Score.A, them = me == 0 ? _m.Score.A : _m.Score.H;
+            if (System.Math.Abs(us - them) > 8) return false;
+            _clutchOffered = true;
+            _paused = true; Time.timeScale = 0f;
+            bool theirBall = _m.Poss != me;
+            string unit = theirBall ? "DEFENSE" : "OFFENSE";
+            string sub = $"{(us > them ? "UP" : us < them ? "DOWN" : "TIED")} {(us == them ? "" : System.Math.Abs(us - them).ToString())}  ·  {(int)(_m.Clock / 60)}:{(int)(_m.Clock % 60):00} LEFT";
+            var items = new List<CardItem>
+            {
+                new CardItem("PLAY THIS SERIES", theirBall ? "Take the defense and make the stop" : "Take the offense and win it", "clutch", null, "CLUTCH"),
+                new CardItem("SIMULATE IT", "Watch the highlights", "sim"),
+            };
+            _hud.ShowCards("CLUTCH STAND  ·  " + unit, sub, items, id =>
+            {
+                _paused = false; Time.timeScale = 1f; _hud.HideMenu();
+                if (id == "clutch") { _clutchPoss = _m.Poss; _m.HumanUnit = -1; _m.TakeOverUnits(); _menuShown = false; _hud.Banner("CLUTCH STAND", 1.6f, "YOU HAVE THE " + unit); }
+            });
+            return true;
+        }
+
+        /// <summary>The clutch series is over when the ball changes hands (or the game ends): back to your own unit.</summary>
+        void EndClutch()
+        {
+            if (_clutchPoss < 0) return;
+            if (_m.Poss != _clutchPoss || _m.Phase == Phase.Final || _m.Ot.Active)
+            {
+                _clutchPoss = -1;
+                _m.HumanUnit = CareerRules.IsDefense(_career.Player.Pos) ? 1 : 0;
+            }
+        }
 
         // ---------------------------------------------------------------- your career player is the star
 

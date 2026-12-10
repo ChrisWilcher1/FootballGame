@@ -192,6 +192,17 @@ namespace FootballGame.Sim.Matches
             Down = 1;
         }
 
+        /// <summary>
+        /// After the human takes over a unit during the play call (the career's clutch stand): the CPU's pick for that
+        /// unit is dropped so the human calls the play.
+        /// </summary>
+        public void TakeOverUnits()
+        {
+            if (Phase != Phase.PlayCall) return;
+            if (OffHuman && !ConvPending) _offPick = null;
+            if (DefHuman) _defPick = null;
+        }
+
         public void ChooseOffense(string playId) { if (Phase == Phase.PlayCall && !ConvPending) _offPick = playId; }
         public void ChooseDefense(string callId) { if (Phase == Phase.PlayCall) _defPick = callId; }
 

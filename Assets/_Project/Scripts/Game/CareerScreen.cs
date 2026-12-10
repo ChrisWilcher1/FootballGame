@@ -190,6 +190,15 @@ namespace FootballGame.Game
             if (save.HasStory) StoryMoment(p, save);
         }
 
+        /// <summary>Answer the waiting story moment (0 or 1, -1 skips) and redraw the hub; the buttons call this too.</summary>
+        public void AnswerStory(int choice)
+        {
+            CareerRise.ApplyStory(CareerSession.Save, choice); CareerSession.Write(); ShowHub();
+        }
+
+        /// <summary>Redraw the hub (after the save changed underneath it).</summary>
+        public void Refresh() => ShowHub();
+
         /// <summary>The post-game story moment: one line, two choices with their effect shown, or skip.</summary>
         void StoryMoment(RectTransform p, CareerSave save)
         {
@@ -206,11 +215,11 @@ namespace FootballGame.Game
                 int choice = i;
                 string label = i == 0 ? b.ALabel : b.BLabel, effect = i == 0 ? b.AEffect : b.BEffect;
                 var btn = Button(box, new Vector2(0.5f, 0f), new Vector2(i == 0 ? -280 : 280, 190), new Vector2(520, 110), label.ToUpperInvariant(), 30, i == 0 ? Sel : Btn,
-                    () => { CareerRise.ApplyStory(save, choice); CareerSession.Write(); ShowHub(); });
+                    () => AnswerStory(choice));
                 Label(box, new Vector2(0.5f, 0f), new Vector2(i == 0 ? -280 : 280, 112), new Vector2(520, 34), 24, effect, Gold);
             }
             Button(box, new Vector2(0.5f, 0f), new Vector2(0, 48), new Vector2(240, 56), "SKIP", 26, Btn,
-                () => { CareerRise.ApplyStory(save, -1); CareerSession.Write(); ShowHub(); });
+                () => AnswerStory(-1));
         }
 
         // ------------------------------------------------------------------ stats and records
