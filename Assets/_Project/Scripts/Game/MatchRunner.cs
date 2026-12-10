@@ -806,7 +806,7 @@ namespace FootballGame.Game
         {
             var items = new List<CardItem>
             {
-                new CardItem("REMATCH", _peer.TheyWantRematch ? "Your opponent is ready" : "Same teams, new game", "rematch"),
+                new CardItem("REMATCH", _peer.TheyWantRematch ? "Your opponent is ready" : "Same teams, new game", "rematch", null, _peer.TheyWantRematch ? "THEY'RE IN" : null),
                 new CardItem("MAIN MENU", "Back to the title screen", "menu"),
             };
             _hud.ShowCards(_finalHead, sub, items, id =>
