@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using FootballGame.Sim.Net;
 using Unity.Collections;
@@ -88,7 +89,7 @@ namespace FootballGame.Online
                         case NetworkEvent.Type.Data:
                             var bytes = new NativeArray<byte>(reader.Length, Allocator.Temp);
                             reader.ReadBytes(bytes);
-                            _in.Enqueue(bytes.ToArray());
+                            Unbatch(bytes.ToArray());
                             bytes.Dispose();
                             break;
                         case NetworkEvent.Type.Disconnect:
@@ -105,9 +106,10 @@ namespace FootballGame.Online
         public void Send(byte[] packet)
         {
             if (Closed) return;
+            if (packet.Length > MaxPacket) { Close("a packet was too big (" + packet.Length + " bytes)"); return; }
             _out.Enqueue(packet);
-            if (_out.Count > MaxBacklog) { Close("the connection stopped moving"); return; }
-            Flush();
+            if (_out.Count > MaxBacklog) Close("the connection stopped moving");
+            // sent with everything else queued this frame, at the next update (end of frame at the latest)
         }
 
         public bool TryReceive(out byte[] packet)
@@ -118,19 +120,58 @@ namespace FootballGame.Online
             return false;
         }
 
+        const int MaxPacket = 900, Batch = 1000;
+
+        /// <summary>
+        /// Everything queued goes out batched: as many packets as fit in one relay message (each with a 2-byte length),
+        /// so a frame's inputs, hashes and calls cost one slot of the reliable window, not one each. When the window
+        /// or the send queue is full, the rest waits for the next frame.
+        /// </summary>
         void Flush()
         {
             if (!Connected || Closed || !_c.IsCreated) return;
             while (_out.Count > 0)
             {
-                var p = _out.Peek();
-                if (_d.BeginSend(_pipe, _c, out var w) != 0) break;          // the reliable window is full: next frame
-                var na = new NativeArray<byte>(p, Allocator.Temp);
-                w.WriteBytes(na);
-                na.Dispose();
-                if (w.HasFailedWrites) { _d.AbortSend(w); Close("a packet was too big"); return; }
-                if (_d.EndSend(w) < 0) break;
-                _out.Dequeue();
+                int size = 0, n = 0;
+                foreach (var p in _out) { if (size + 2 + p.Length > Batch && n > 0) break; size += 2 + p.Length; n++; }
+                if (_d.BeginSend(_pipe, _c, out var w, size) != 0) break;          // the reliable window is full: next frame
+                var buf = new NativeArray<byte>(size, Allocator.Temp);
+                int at = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    var p = _out.Dequeue();
+                    buf[at++] = (byte)(p.Length & 0xFF); buf[at++] = (byte)(p.Length >> 8);
+                    for (int k = 0; k < p.Length; k++) buf[at++] = p[k];
+                    _sending.Add(p);
+                }
+                w.WriteBytes(buf);
+                buf.Dispose();
+                if (w.HasFailedWrites || _d.EndSend(w) < 0)
+                {
+                    if (w.HasFailedWrites) _d.AbortSend(w);
+                    // put them back in front, in order, and try next frame
+                    var rest = new List<byte[]>(_sending); rest.AddRange(_out); _out.Clear(); foreach (var p in rest) _out.Enqueue(p);
+                    _sending.Clear();
+                    if (++_failedSends > 300) Close("the connection stopped moving");
+                    break;
+                }
+                _sending.Clear(); _failedSends = 0;
+            }
+        }
+
+        readonly List<byte[]> _sending = new List<byte[]>();
+        int _failedSends;
+
+        void Unbatch(byte[] m)
+        {
+            int at = 0;
+            while (at + 2 <= m.Length)
+            {
+                int len = m[at] | (m[at + 1] << 8); at += 2;
+                if (len < 0 || at + len > m.Length) { Close("a garbled message"); return; }
+                var p = new byte[len];
+                Array.Copy(m, at, p, 0, len); at += len;
+                _in.Enqueue(p);
             }
         }
 
