@@ -29,9 +29,29 @@ namespace FootballGame.Online
         public bool Closed { get; private set; }
         public string Error { get; private set; }
 
+        /// <summary>
+        /// Every live link is updated once a frame by this, whoever else reads it: the relay needs its keep-alives and
+        /// queued packets sent even while nothing reads the link (a scene loading, a phone already Ready waiting for the other).
+        /// </summary>
+        sealed class Pump : MonoBehaviour
+        {
+            public static readonly List<RelayLink> Live = new List<RelayLink>();
+            static Pump _me;
+            public static void Add(RelayLink l)
+            {
+                Live.Add(l);
+                if (_me != null) return;
+                var go = new GameObject("RelayPump");
+                DontDestroyOnLoad(go);
+                _me = go.AddComponent<Pump>();
+            }
+            void LateUpdate() { for (int i = Live.Count - 1; i >= 0; i--) Live[i].Tick(true); }
+        }
+
         public RelayLink(RelayServerData relay, bool host)
         {
             _host = host;
+            Pump.Add(this);
             var s = new NetworkSettings();
             s.WithRelayParameters(ref relay);
             s.WithNetworkConfigParameters(disconnectTimeoutMS: 10000);
@@ -43,9 +63,13 @@ namespace FootballGame.Online
             else _c = _d.Connect(relay.Endpoint);
         }
 
-        public void Update()
+        public void Update() => Tick(false);
+
+        /// <summary>Once a frame from readers; the end-of-frame pump always runs, so what was sent this frame goes out now.</summary>
+        void Tick(bool endOfFrame)
         {
-            if (Closed || !_d.IsCreated || _frame == Time.frameCount) return;
+            if (Closed || !_d.IsCreated) return;
+            if (!endOfFrame && _frame == Time.frameCount) return;
             _frame = Time.frameCount;
             _d.ScheduleUpdate().Complete();
             if (_host && !_c.IsCreated)
@@ -118,6 +142,7 @@ namespace FootballGame.Online
 
         public void Dispose()
         {
+            Pump.Live.Remove(this);
             Close("closed");
             if (!_d.IsCreated) return;
             if (_c.IsCreated) { _d.Disconnect(_c); _d.ScheduleUpdate().Complete(); }
