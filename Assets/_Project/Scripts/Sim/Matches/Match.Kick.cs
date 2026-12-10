@@ -314,7 +314,7 @@ namespace FootballGame.Sim.Matches
                 if (Ball.Holder == QB)
                 {
                     Move.MoveToward(QB.B, QB.B.X, L - 11, 2.2, dt);
-                    if (_kickAt < 0 && PlayT > 0.9) { QB.SetAct(Act.Kick, 0.7, 1); _kickAt = PlayT + 0.4; }
+                    if (_kickAt < 0 && PlayT > 0.9) { QB.SetAct(Act.Kick, 0.7, 1); _kickAt = PlayT + 0.4; Emit(EvKind.Info, "PUNT DROP", QB.B.X, QB.B.Z); }
                     if (_kickAt >= 0 && PlayT >= _kickAt) BootPunt();
                 }
                 else Move.MoveToward(QB.B, QB.B.X, QB.B.Z, 0, dt);
@@ -415,9 +415,9 @@ namespace FootballGame.Sim.Matches
             }
             else
             {
-                double side = Rng.Next() < 0.5 ? -1 : 1;
-                postX = side * Rng.Range(3.6, 6.5);
-                _fgText = side < 0 ? "WIDE LEFT!" : "WIDE RIGHT!";
+                double w = Rng.Range(-6.5, 6.5);
+                postX = w < 0 ? Math.Min(w, -3.6) : Math.Max(w, 3.6);
+                _fgText = postX < 0 ? "WIDE LEFT!" : "WIDE RIGHT!";
             }
             // it crosses the plane of the posts (z = 110) at u = toPosts / (ez - sz) of the flight
             double uPost = shortK ? 1 : toPosts / (ez - sz);
@@ -485,7 +485,8 @@ namespace FootballGame.Sim.Matches
             if (Kick == KickKind.Punt)
             {
                 // a cover man closing on him as it comes down: he waves for the fair catch
-                foreach (var o in Off) if (!o.B.Down && Dist(o, r) < 6.5) { _fairCatch = true; break; }
+                foreach (var o in Off) if (!o.B.Down && Dist(o, r) < 9) { _fairCatch = true; break; }
+                if (lz >= 86) _fairCatch = true;   // fielded inside his own 14: no risk worth taking
                 if (_fairCatch)
                 {
                     Ball.Holder = r; r.B.Carrying = true;

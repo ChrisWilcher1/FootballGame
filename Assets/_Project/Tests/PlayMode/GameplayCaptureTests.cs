@@ -28,7 +28,7 @@ namespace FootballGame.Tests
         {
             "presnap_stance", "block_engaged", "shed_swim", "shed_rip", "shed_bull", "tackle_wrap", "tackle_broken",
             "catch_hands", "catch_contested", "breakup_swat", "stiff_arm", "td_floss", "td_cwalk", "td_rally",
-            "kick_kickoff", "kick_punt", "kick_fg", "kick_return", "punt_return",
+            "kick_kickoff", "punt_drop", "kick_punt", "kick_fg", "kick_return", "punt_return",
         };
         const int PerKind = 2, Cell = 384;
         static readonly float[] Close = { 0.12f, 0.4f, 0.8f };
@@ -97,7 +97,7 @@ namespace FootballGame.Tests
             if (n >= PerKind) return;
             _taken[key] = n + 1;
             bool td = key.StartsWith("td_");
-            float[] times = key == "presnap_stance" ? new[] { 0.8f, 1.1f, 1.4f } : td ? new[] { 1.5f, 3.2f, 4.8f } : key.StartsWith("kick_") && key != "kick_return" ? new[] { 0.02f, 0.12f, 0.3f } : Close;
+            float[] times = key == "presnap_stance" ? new[] { 0.8f, 1.1f, 1.4f } : td ? new[] { 1.5f, 3.2f, 4.8f } : key == "punt_drop" ? new[] { 0.05f, 0.2f, 0.33f } : key.StartsWith("kick_") && key != "kick_return" ? new[] { 0.02f, 0.12f, 0.3f } : Close;
             for (int i = 0; i < times.Length; i++) _pending.Add(new Shot { Kind = key, N = n, At = at, Aux = GameplayLog.Aux, Follow = GameplayLog.Follow, Follow2 = GameplayLog.Follow2, When = _now + times[i], Idx = i });
             _pending.Add(new Shot { Kind = key, N = n, At = at, Aux = GameplayLog.Aux, Follow = GameplayLog.Follow, Follow2 = GameplayLog.Follow2, When = _now + times[1], Idx = 3, Broadcast = true });
         }
@@ -114,6 +114,7 @@ namespace FootballGame.Tests
                 if (s.Broadcast) tex = RenderMain();
                 else if (s.Kind == "presnap_stance") tex = RenderStance(at, s.Follow2 != null ? s.Follow2.position : s.Aux);
                 else if (s.Kind.StartsWith("td_")) tex = RenderFront(at, s.Follow != null ? s.Follow.forward : Vector3.forward, s.Kind == "td_rally");
+                else if (s.Kind.EndsWith("_return") && s.Follow != null) tex = RenderCarrySide(at, s.Follow);
                 else if (s.Follow2 != null) tex = RenderPair(at, s.Follow2.position);
                 else tex = RenderClose(at, false);
                 if (tex == null) continue;
@@ -169,6 +170,17 @@ namespace FootballGame.Tests
             Vector3 right = Vector3.Cross(Vector3.up, fwd);
             float k = wide ? 2.2f : 1f;
             _closeCam.transform.position = at + fwd * (2.8f * k) + right * (1.0f * k) + Vector3.up * (1.3f + (wide ? 1.4f : 0f));
+            _closeCam.transform.LookAt(at + Vector3.up * 1.0f);
+            return Render(_closeCam);
+        }
+
+        // a ball carrier from his right side and a little ahead, where the ball is tucked
+        static Texture2D RenderCarrySide(Vector3 at, Transform t)
+        {
+            RenderClose(at, false);
+            Vector3 fwd = t.forward; fwd.y = 0f; fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : Vector3.forward;
+            Vector3 right = Vector3.Cross(Vector3.up, fwd);
+            _closeCam.transform.position = at + right * 2.6f + fwd * 1.2f + Vector3.up * 1.35f;
             _closeCam.transform.LookAt(at + Vector3.up * 1.0f);
             return Render(_closeCam);
         }

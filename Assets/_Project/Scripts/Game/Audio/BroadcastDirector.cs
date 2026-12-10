@@ -76,8 +76,9 @@ namespace FootballGame.Game
                 case EvKind.Kick:
                     _audio.Crowd("ooh", e.Text == "FIELD GOAL" ? 0.3f : 0.45f);
                     _retZ = double.NaN;
-                    if (e.Text == "KICKOFF") _booth.Call("KICKOFF", 2, 0f, 0.8f);
-                    else if (e.Text == "PUNT") _booth.Call("PUNT", 2, 0.35f, 0.8f);
+                    // big enough to get past the quiet spell after the 4th-down call (a punt was never heard at priority 2)
+                    if (e.Text == "KICKOFF") _booth.Call("KICKOFF", 3, 0f, 0.85f);
+                    else if (e.Text == "PUNT") _booth.Call("PUNT", 3, 0.35f, 1f);
                     break;
                 case EvKind.Info:
                     if (e.Text == "RETURN") _retZ = e.Z;
@@ -131,8 +132,8 @@ namespace FootballGame.Game
                         case "GANG TACKLE": _booth.Call("GANG TACKLE", 2, 0f, 0.4f); break;
                         case "SCRAMBLE!": _booth.Call("SCRAMBLE!", 2, 0f, 0.6f); break;
                         case "THROWN AWAY": _spoke = true; _booth.Call("THROWN AWAY", 1, 0f, 0.4f); break;
-                        case "TOUCHBACK": _booth.Call("TOUCHBACK", 1, 0f, 0.6f); break;
-                        case "FAIR CATCH": _booth.Call("FAIR_CATCH", 1, 0f, 0.7f); break;
+                        case "TOUCHBACK": _booth.Call("TOUCHBACK", 2, 0f, 0.8f); break;
+                        case "FAIR CATCH": _booth.Call("FAIR_CATCH", 2, 0f, 0.9f); break;
                     }
                     break;
                 case EvKind.Hit:

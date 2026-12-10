@@ -388,6 +388,11 @@ namespace FootballGame.Game
                         break;
                     }
                     case EvKind.Info:
+                        if (e.Text == "PUNT DROP" && _m.Kicker != null)
+                        {
+                            int pi = _m.All.IndexOf(_m.Kicker);
+                            if (pi >= 0 && _views[pi] != null) GameplayLog.Note("punt_drop", _views[pi].transform);
+                        }
                         if (e.Text == "RETURN" && _m.Returner != null)
                         {
                             int ri = _m.All.IndexOf(_m.Returner);
