@@ -57,7 +57,10 @@ namespace FootballGame.Sim.Matches
         public double PlayT { get; private set; }
         public double Bx { get; private set; }
         public double Flip { get; private set; } = 1;
-        public Player Ctrl { get; private set; }
+        /// <summary>The man the human controls (in a two-player game: the one on the side whose input is being handled; outside that, the local side's).</summary>
+        public Player Ctrl { get => _ctrl[CxSide]; private set => _ctrl[CxSide] = value; }
+        /// <summary>The man each side's human controls (null when that side is CPU or has no man yet).</summary>
+        public Player CtrlOf(int side) => _ctrl[side & 1];
         public Player Target { get; private set; }  // the receiver the last pass went to
         public bool Thrown { get; private set; }
         public bool Handed { get; private set; }
@@ -65,7 +68,14 @@ namespace FootballGame.Sim.Matches
         public PendingThrow PThrow { get; private set; }
         public bool Returning => Ball.Holder != null && !Ball.Holder.Offense; // defense has the ball
         public double LastGainLine { get; private set; }
-        MatchInput _in;
+        // ---- per-side human state: index 0 home, 1 away. The code that handles one human's input runs with that
+        // side as the context (InSide), so Ctrl, _in and the press timers below mean that human's.
+        readonly Player[] _ctrl = new Player[2];
+        readonly MatchInput[] _inp = new MatchInput[2];
+        int _cx = -1;
+        int CxSide => _cx >= 0 ? _cx : Human >= 0 ? Human : 0;
+        MatchInput _in => _inp[CxSide];
+        void InSide(int side, Action a) { int prev = _cx; _cx = side & 1; try { a(); } finally { _cx = prev; } }
         string _offPick, _defPick;
         double _aiSnapT;
 
@@ -74,16 +84,25 @@ namespace FootballGame.Sim.Matches
         /// (a normal game). The other unit is played by the CPU for the human's team.
         /// </summary>
         public int HumanUnit = -1;
-        public bool HumanOnOffense => Human >= 0 && Poss == Human && HumanUnit != 1;
-        public bool HumanOnDefense => Human >= 0 && Poss != Human && HumanUnit != 0;
+        /// <summary>Both teams are human (online head-to-head). <see cref="Human"/> is then the local side.</summary>
+        public bool Versus;
+        public bool SideHuman(int side) => Human >= 0 && (Versus || side == Human);
+        bool PlaysUnit(int side, bool offense) => SideHuman(side) && (side != Human || HumanUnit < 0 || HumanUnit == (offense ? 0 : 1));
+        /// <summary>A human runs the offense this play / the defense this play (either human, in a two-player game).</summary>
+        public bool OffHuman => PlaysUnit(Poss, true);
+        public bool DefHuman => PlaysUnit(1 - Poss, false);
+        /// <summary>The local (or context) human is on offense / on defense right now.</summary>
+        public bool HumanOnOffense => Poss == CxSide && OffHuman;
+        public bool HumanOnDefense => Poss != CxSide && DefHuman;
         public TeamInfo OffTeam => Teams[Poss];
         public TeamInfo DefTeam => Teams[1 - Poss];
-        public bool NeedOffenseCall => Phase == Phase.PlayCall && HumanOnOffense && _offPick == null && !ConvPending;
-        public bool NeedDefenseCall => Phase == Phase.PlayCall && HumanOnDefense && _defPick == null;
-        public bool NeedConvChoice => Phase == Phase.PlayCall && ConvPending && HumanOnOffense;
+        public bool NeedOffenseCall => Phase == Phase.PlayCall && OffHuman && _offPick == null && !ConvPending;
+        public bool NeedDefenseCall => Phase == Phase.PlayCall && DefHuman && _defPick == null;
+        public bool NeedConvChoice => Phase == Phase.PlayCall && ConvPending && OffHuman;
 
-        public Match(TeamInfo home, TeamInfo away, uint seed, Difficulty difficulty = Difficulty.Pro, int human = 0)
+        public Match(TeamInfo home, TeamInfo away, uint seed, Difficulty difficulty = Difficulty.Pro, int human = 0, bool versus = false)
         {
+            Versus = versus && human >= 0;
             Attr = new AttributeModel { Difficulty = difficulty };
             Move = new MovementSystem(Attr);
             Rng = new SimRandom(seed);
@@ -101,8 +120,8 @@ namespace FootballGame.Sim.Matches
         public Player O(OffRole r) => Off[(int)r];
         public Player D(DefRole r) => Def[(int)r];
         public Player QB => Off[(int)OffRole.QB];
-        public bool IsHuman(Player p) => p != null && p == Ctrl && Human >= 0;
-        AttrContext Ctx(Player p) => new AttrContext { Cpu = Human >= 0 && p.TeamIdx != Human };
+        public bool IsHuman(Player p) => p != null && Human >= 0 && _ctrl[p.TeamIdx & 1] == p && SideHuman(p.TeamIdx);
+        AttrContext Ctx(Player p) => new AttrContext { Cpu = Human >= 0 && p.TeamIdx != Human && !Versus };
         double Eff(Player p, Rating r) => Attr.Eff(p.A, r, Ctx(p));
 
         void Emit(EvKind k, string text, double x = 0, double z = 0, double power = 0) =>
@@ -110,9 +129,22 @@ namespace FootballGame.Sim.Matches
 
         // ================================================================ flow
 
+        /// <summary>One tick with the local human's input (the other side, if human, keeps its last input).</summary>
         public void Tick(in MatchInput input, double dt)
         {
-            _in = input;
+            _inp[Human >= 0 ? Human : 0] = input;
+            Step(dt);
+        }
+
+        /// <summary>One tick with both sides' input (two-player games; a CPU side's input is ignored).</summary>
+        public void Tick(in MatchInput home, in MatchInput away, double dt)
+        {
+            _inp[0] = home; _inp[1] = away;
+            Step(dt);
+        }
+
+        void Step(double dt)
+        {
             TickNo++;
             PhaseT += dt;
             switch (Phase)
@@ -144,8 +176,8 @@ namespace FootballGame.Sim.Matches
             Kick = KickKind.None;
             SetPhase(Phase.PlayCall);
             LoadUnits();
-            if (!HumanOnOffense) { if (ConvPending) ChooseConversion(Rng.Next() < 0.3); _offPick = CpuOffCall(); }
-            if (!HumanOnDefense) _defPick = CpuDefCall();
+            if (!OffHuman) { if (ConvPending) ChooseConversion(Rng.Next() < 0.3); _offPick = CpuOffCall(); }
+            if (!DefHuman) _defPick = CpuDefCall();
         }
 
         /// <summary>Human offense after a touchdown: true = go for 2 from the 10, false = 1 from the 3.</summary>

@@ -52,8 +52,8 @@ namespace FootballGame.Sim.Matches
             Ball.Holder = null;
             Ball.Fl = new Flight { Sx = sx, Sz = sz, Sy = 2.1, Ex = px, Ez = pz, Ix = px0 + lx, Iz = pz0 + lz, T = TT, t = 0, H = ContactMath.ArcHeight(TT), Tgt = r, T0 = PlayT, Type = pt.Type };
             Target = r;
-            if (HumanOnOffense) Ctrl = r;
-            else if (AutoSwitchOnThrow) AutoSwitchToSpot(px, pz);
+            if (OffHuman) _ctrl[Poss] = r;
+            if (AutoSwitchOnThrow) AutoSwitchToSpot(px, pz);
             StatThrow(QB, r);
             Emit(EvKind.Throw, d > 20 ? "DEEP SHOT" : "", sx, sz);
         }
@@ -122,10 +122,10 @@ namespace FootballGame.Sim.Matches
             foreach (var q in Def) { if (q.B.Down) continue; double k = Dist(q, px, pz); if (k < dd) { dd = k; dfd = q; } }
 
             // the human defender's swat / pick
-            var ud = HumanOnDefense ? Ctrl : null;
-            if (ud != null && PlayT - _swatT < 0.8 && !ud.B.Down && Dist(ud, px, pz) < 2.1)
+            var ud = DefHuman ? _ctrl[1 - Poss] : null;
+            if (ud != null && PlayT - _swatTs[1 - Poss] < 0.8 && !ud.B.Down && Dist(ud, px, pz) < 2.1)
             {
-                _swatT = -99;
+                _swatTs[1 - Poss] = -99;
                 if (Rng.Next() < 0.38 + (Eff(ud, Rating.CTH) - 55) / 220) { Interception(ud); return; }
                 StatPassDefended("SWATTED!", rec, ud);
                 LoosePass("SWATTED!"); return;
@@ -150,7 +150,7 @@ namespace FootballGame.Sim.Matches
                 Ball.Holder = rec; rec.B.Carrying = true; _possT = PlayT;
                 AutoSwitch(rec);
                 rec.SetAct(Act.Catch, 0.25);
-                if (HumanOnOffense) Ctrl = rec;
+                if (OffHuman) _ctrl[Poss] = rec;
                 StatCatch(rec, dfd ?? NearestTo(Def, rec));
                 Emit(EvKind.Catch, contested ? "CONTESTED CATCH!" : "CAUGHT", rec.B.X, rec.B.Z);
                 return;
@@ -172,8 +172,8 @@ namespace FootballGame.Sim.Matches
             _turnover = PossEnd.Int;
             StatInterception(d);
             d.SetAct(Act.Catch, 0.25);
-            if (HumanOnDefense) Ctrl = d;
-            else if (HumanOnOffense) Ctrl = NearestTo(Off, d);
+            if (DefHuman) _ctrl[1 - Poss] = d;
+            if (OffHuman) _ctrl[Poss] = NearestTo(Off, d);
             Emit(EvKind.Turnover, "PICKED OFF!", d.B.X, d.B.Z);
         }
 
@@ -207,13 +207,15 @@ namespace FootballGame.Sim.Matches
                 // the return team picks up a punt that bounced, or its own fumble: still a return, not a turnover
                 Emit(EvKind.Toast, _fielded ? "RECOVERED!" : "SCOOPED UP", best.B.X, best.B.Z);
                 _fielded = true; _turnover = PossEnd.Punt; Returner = best;
-                if (HumanOnDefense) Ctrl = best; else if (HumanOnOffense) Ctrl = NearestTo(Off, best);
+                if (DefHuman) _ctrl[1 - Poss] = best;
+                if (OffHuman) _ctrl[Poss] = NearestTo(Off, best);
                 return;
             }
             if (!best.Offense)
             {
                 _turnover = PossEnd.FumLost;
-                if (HumanOnDefense) Ctrl = best; else if (HumanOnOffense) Ctrl = NearestTo(Off, best);
+                if (DefHuman) _ctrl[1 - Poss] = best;
+                if (OffHuman) _ctrl[Poss] = NearestTo(Off, best);
                 Emit(EvKind.Turnover, Kick == KickKind.Kickoff ? "KICKING TEAM RECOVERS!" : Kick == KickKind.Punt ? "RECOVERED!" : "DEFENSE RECOVERS!", best.B.X, best.B.Z);
             }
             else
@@ -225,7 +227,7 @@ namespace FootballGame.Sim.Matches
                     EndPlay(End.Tackled, best.B.X, best.B.Z);
                     return;
                 }
-                if (HumanOnOffense) Ctrl = best;
+                if (OffHuman) _ctrl[Poss] = best;
                 if (Kick == KickKind.Punt) { _turnover = PossEnd.None; Emit(EvKind.Turnover, "RECOVERED!", best.B.X, best.B.Z); }
                 else Emit(EvKind.Toast, Kick != KickKind.None ? "RECOVERED!" : "OFFENSE RECOVERS", best.B.X, best.B.Z);
             }

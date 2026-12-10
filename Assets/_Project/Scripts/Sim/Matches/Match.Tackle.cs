@@ -67,9 +67,10 @@ namespace FootballGame.Sim.Matches
             double qt; bool passive = false;
             if (hum)
             {
-                if (_pressT > -1 && PlayT - _pressT < 1.4)
+                double pressT = _pressTs[d.TeamIdx & 1];
+                if (pressT > -1 && PlayT - pressT < 1.4)
                 {
-                    double dl = PlayT - _pressT, W = ContactMath.TackleWindow(tak, btk) + 0.5;
+                    double dl = PlayT - pressT, W = ContactMath.TackleWindow(tak, btk) + 0.5;
                     qt = dl <= W ? 1 : SimMath.Clamp(1 - (dl - W) / 0.6, 0.7, 1);
                 }
                 else qt = 0.8;   // running into him without pressing still wraps most of the time (arcade assist)
@@ -85,7 +86,7 @@ namespace FootballGame.Sim.Matches
                 TSmall = d.Group == PositionGroup.CB || d.Group == PositionGroup.S
             });
             double help = hum && Human >= 0 ? 0.2 : 0;
-            bool hs = hum && _hitStick && qt >= 1;     // hit stick: timed right, it lands harder but misses more
+            bool hs = hum && _hitSticks[d.TeamIdx & 1] && qt >= 1;     // hit stick: timed right, it lands harder but misses more
             if (hs) help -= 0.05;
             double p = (odds.P + help) * ArcadeRules.TackleMult;
             if (car == QB && !Scramble && !Handed && !Thrown) p += 0.08;

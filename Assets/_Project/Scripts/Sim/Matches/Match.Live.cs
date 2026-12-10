@@ -23,13 +23,20 @@ namespace FootballGame.Sim.Matches
         /// <summary>Farthest a placed touch pass can be moved off the auto spot (yards).</summary>
         public const double MaxAim = 5.0;
 
-        double _bufT = -99; int _bufMove; double _bufDir;   // buffered carrier move: 1 juke, 2 spin, 3 stiff arm
-        bool _hitStick;
-
-        double _pressT = -99;   // when the human last pressed TACKLE / swat
-        double _swatT = -99;
-        double _swL = -99;      // last switch, for re-tap cycling
-        Player[] _swList;
+        // per side (see InSide): buffered carrier move (1 juke, 2 spin, 3 stiff arm), hit stick, when TACKLE / swat
+        // was last pressed, and the last switch for re-tap cycling
+        readonly double[] _bufTs = { -99, -99 }, _bufDirs = new double[2], _pressTs = { -99, -99 }, _swatTs = { -99, -99 }, _swLs = { -99, -99 };
+        readonly int[] _bufMoves = new int[2];
+        readonly bool[] _hitSticks = new bool[2];
+        readonly Player[][] _swLists = new Player[2][];
+        double _bufT { get => _bufTs[CxSide]; set => _bufTs[CxSide] = value; }
+        double _bufDir { get => _bufDirs[CxSide]; set => _bufDirs[CxSide] = value; }
+        int _bufMove { get => _bufMoves[CxSide]; set => _bufMoves[CxSide] = value; }
+        bool _hitStick { get => _hitSticks[CxSide]; set => _hitSticks[CxSide] = value; }
+        double _pressT { get => _pressTs[CxSide]; set => _pressTs[CxSide] = value; }
+        double _swatT { get => _swatTs[CxSide]; set => _swatTs[CxSide] = value; }
+        double _swL { get => _swLs[CxSide]; set => _swLs[CxSide] = value; }
+        Player[] _swList { get => _swLists[CxSide]; set => _swLists[CxSide] = value; }
 
         static double Dist(Player a, Player b) => SimMath.Hypot(a.B.X - b.B.X, a.B.Z - b.B.Z);
         static double Dist(Player a, double x, double z) => SimMath.Hypot(a.B.X - x, a.B.Z - z);
@@ -53,7 +60,7 @@ namespace FootballGame.Sim.Matches
             if (PlayT > 25) { var hc = Ball.Holder; if (hc != null) EndPlay(hc.Offense ? End.Tackled : End.DefDowned, hc.B.X, hc.B.Z); else EndPlay(End.Incomplete, Ball.X, Ball.Z); return; }
             // a kick play runs its own script until someone fields the ball
             if (Kick != KickKind.None && !_ret) { KickPre(dt); return; }
-            HumanButtons();
+            for (int s = 0; s < 2 && Phase == Phase.Live; s++) if (SideHuman(s)) InSide(s, HumanButtons);
             if (Phase != Phase.Live) return;
 
             if (PThrow != null && Ball.Holder == QB)
@@ -94,10 +101,10 @@ namespace FootballGame.Sim.Matches
             else if (Ball.Holder != QB) _qbRunT = 0;
 
             var car = Ball.Holder;
-            foreach (var p in Off) { if (IsHuman(p)) HumanMove(p, dt); else OffenseAI(p, dt); }
-            foreach (var d in Def) { if (IsHuman(d)) HumanMove(d, dt); else DefenseAI(d, dt); }
+            foreach (var p in Off) { if (IsHuman(p)) InSide(p.TeamIdx, () => HumanMove(p, dt)); else OffenseAI(p, dt); }
+            foreach (var d in Def) { if (IsHuman(d)) InSide(d.TeamIdx, () => HumanMove(d, dt)); else DefenseAI(d, dt); }
             Engagements(dt);
-            foreach (var p in All) Move.UpdateTurbo(p.B, IsHuman(p) ? _in.Turbo : CpuTurbo(p), IsHuman(p), dt);
+            foreach (var p in All) Move.UpdateTurbo(p.B, IsHuman(p) ? _inp[p.TeamIdx & 1].Turbo : CpuTurbo(p), IsHuman(p), dt);
             if (car != null) car.B.Breakaway = IsBreakaway(car);
 
             Move.Separate(_bodies);

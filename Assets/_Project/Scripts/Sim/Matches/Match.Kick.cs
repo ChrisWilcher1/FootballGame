@@ -229,9 +229,9 @@ namespace FootballGame.Sim.Matches
             }
 
             // who the human has: the returner when receiving, a cover man when kicking off or punting
-            if (HumanOnOffense) Ctrl = k == KickKind.Kickoff ? Returner : k == KickKind.Punt ? O(OffRole.X) : QB;
-            else if (HumanOnDefense) Ctrl = k == KickKind.Punt ? Returner : D(DefRole.LB);
-            else Ctrl = null;
+            _ctrl[0] = _ctrl[1] = null;
+            if (OffHuman) _ctrl[Poss] = k == KickKind.Kickoff ? Returner : k == KickKind.Punt ? O(OffRole.X) : QB;
+            if (DefHuman) _ctrl[1 - Poss] = k == KickKind.Punt ? Returner : D(DefRole.LB);
             _aiSnapT = Rng.Range(1.0, 1.6);
             SetPhase(Phase.PreSnap);
             Emit(EvKind.Info, pl.Name);
@@ -597,12 +597,13 @@ namespace FootballGame.Sim.Matches
             if (Kick == KickKind.Punt)
             {
                 _turnover = PossEnd.Punt;
-                if (HumanOnDefense) Ctrl = r; else if (HumanOnOffense) Ctrl = NearestTo(Off, r);
+                if (DefHuman) _ctrl[1 - Poss] = r;
+                if (OffHuman) _ctrl[Poss] = NearestTo(Off, r);
             }
             else
             {
-                if (HumanOnOffense) Ctrl = r;
-                else AutoSwitch(r);
+                if (OffHuman) _ctrl[Poss] = r;
+                AutoSwitch(r);
             }
             AssignReturnBlocks(r);
             Emit(EvKind.Info, "RETURN", r.B.X, r.B.Z);

@@ -34,45 +34,71 @@ namespace FootballGame.Tests
             }
         }
 
-        /// <summary>A scripted player: random but plausible play calls, stick moves every few ticks, snaps, throws and tackles.</summary>
-        static void Bot(MatchSession s, SimRandom r, ref MatchInput stick)
+        /// <summary>
+        /// A scripted player for one side: random but plausible play calls, stick moves every few ticks, snaps and
+        /// kicks, throws, jukes and tackles.
+        /// </summary>
+        static void Bot(MatchSession s, int side, SimRandom r, ref MatchInput stick)
         {
             var m = s.Match;
-            if (m.NeedConvChoice) s.Apply(new NetCommand { Kind = CmdKind.Conv, Id = r.Next() < 0.6 ? "1" : "2" });
-            else if (m.NeedOffenseCall)
+            bool off = side == m.Poss;
+            if (off && m.NeedConvChoice) s.Apply(new NetCommand { Side = (byte)side, Kind = CmdKind.Conv, Id = r.Next() < 0.6 ? "1" : "2" });
+            else if (off && m.NeedOffenseCall)
             {
                 string id = m.Down == 4 && m.CanFieldGoal && r.Next() < 0.7 ? "fg" : m.Down == 4 && m.CanPunt && r.Next() < 0.5 ? "punt"
                           : Playbook.Plays[(int)(r.Next() * Playbook.Plays.Length)].Id;
-                s.Apply(new NetCommand { Kind = CmdKind.Offense, Id = id });
+                s.Apply(new NetCommand { Side = (byte)side, Kind = CmdKind.Offense, Id = id });
             }
-            if (m.NeedDefenseCall) s.Apply(new NetCommand { Kind = CmdKind.Defense, Id = DefenseCalls.Calls[(int)(r.Next() * DefenseCalls.Calls.Length)].Id });
+            if (!off && m.NeedDefenseCall) s.Apply(new NetCommand { Side = (byte)side, Kind = CmdKind.Defense, Id = DefenseCalls.Calls[(int)(r.Next() * DefenseCalls.Calls.Length)].Id });
             if (m.TickNo % 20 == 0) { stick.MoveX = r.Range(-1, 1); stick.MoveZ = r.Range(-0.3, 1); stick.Turbo = r.Next() < 0.4; }
             var inp = stick;
-            if (m.Phase == Phase.PreSnap && (m.HumanOnOffense || m.HumanKicks) && m.PhaseT > 1.0 && r.Next() < 0.04) inp.Snap = true;
-            if (m.Phase == Phase.Live && m.HumanOnOffense)
+            bool kicker = m.Kick == KickKind.Kickoff ? !off : off;   // a kickoff's kicking team is the defense in the match frame
+            if (m.Phase == Phase.PreSnap && kicker && m.PhaseT > 1.0 && r.Next() < 0.04) inp.Snap = true;
+            if (m.Phase == Phase.Live && off)
             {
                 double x = r.Next();
                 if (x < 0.012) inp.PassX = true; else if (x < 0.02) inp.PassZ = true; else if (x < 0.025) inp.Action = true;
             }
-            if (m.Phase == Phase.Live && m.HumanOnDefense && r.Next() < 0.03) inp.Action = true;
-            s.Apply(new NetCommand { Kind = CmdKind.Input, Side = (byte)m.Human, Input = inp });
+            if (m.Phase == Phase.Live && !off && r.Next() < 0.03) inp.Action = true;
+            s.Apply(new NetCommand { Kind = CmdKind.Input, Side = (byte)side, Input = inp });
         }
 
-        static MatchLog PlayBotGame(uint seed)
+        static MatchLog PlayBotGame(uint seed, bool versus = false)
         {
-            var s = new MatchSession(new MatchSetup { Seed = seed, Home = 2, Away = 6, HomeSeed = 11, AwaySeed = 12, Difficulty = Difficulty.Pro, Human = 0 });
-            var r = new SimRandom(seed * 3 + 1);
-            var stick = default(MatchInput);
+            var s = new MatchSession(new MatchSetup { Seed = seed, Home = 2, Away = 6, HomeSeed = 11, AwaySeed = 12, Difficulty = Difficulty.Pro, Human = 0, Versus = versus });
+            var r = new[] { new SimRandom(seed * 3 + 1), new SimRandom(seed * 7 + 5) };
+            var sticks = new MatchInput[2];
+            int[] ctrlSeen = new int[2];
             while (s.Match.Phase != Phase.Final && s.Match.TickNo < 60 * 60 * 40)
             {
-                Bot(s, r, ref stick);
+                for (int side = 0; side < (versus ? 2 : 1); side++)
+                {
+                    Bot(s, side, r[side], ref sticks[side]);
+                    if (s.Match.Phase == Phase.Live && s.Match.CtrlOf(side) != null) ctrlSeen[side]++;
+                }
                 s.Step();
                 s.Match.Events.Clear();
             }
             Assert.AreEqual(Phase.Final, s.Match.Phase, "the bot's game finishes");
+            Assert.Greater(ctrlSeen[0], 0, "home controls a man");
+            if (versus) Assert.Greater(ctrlSeen[1], 0, "away controls a man too");
             s.Finish();
-            TestContext.WriteLine($"seed {seed}: final {s.Match.Score.H}-{s.Match.Score.A} after {s.Match.TickNo} ticks, {s.Log.Commands.Count} commands, {s.Log.ToBytes().Length} bytes");
+            TestContext.WriteLine($"seed {seed}{(versus ? " (two players)" : "")}: final {s.Match.Score.H}-{s.Match.Score.A} after {s.Match.TickNo} ticks, {s.Log.Commands.Count} commands, {s.Log.ToBytes().Length} bytes");
             return s.Log;
+        }
+
+        [Test]
+        public void TwoPlayersPlayAWholeGameAndItReplays()
+        {
+            var log = PlayBotGame(4242, versus: true);
+            int[] calls = new int[2];
+            foreach (var c in log.Commands) if (c.Kind == CmdKind.Offense || c.Kind == CmdKind.Defense) calls[c.Side]++;
+            Assert.Greater(calls[0], 5, "home called plays"); Assert.Greater(calls[1], 5, "away called plays");
+            var back = MatchLog.FromBytes(log.ToBytes());
+            Assert.IsTrue(back.Setup.Versus);
+            var (m, bad) = MatchSession.Replay(back);
+            Assert.AreEqual(-1, bad, "two-player replay drifted at tick " + bad);
+            Assert.IsTrue(m.Versus);
         }
 
         [Test]

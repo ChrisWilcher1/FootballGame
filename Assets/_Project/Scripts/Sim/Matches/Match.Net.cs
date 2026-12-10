@@ -22,7 +22,7 @@ namespace FootballGame.Sim.Matches
             foreach (var p in All) { D(p.B.X); D(p.B.Z); D(p.B.Vx); D(p.B.Vz); D(p.B.Face); }
             D(Ball.X); D(Ball.Y); D(Ball.Z); D(Ball.Vx); D(Ball.Vy); D(Ball.Vz);
             Mix(Ball.Holder != null ? Ball.Holder.B.Id : -1);
-            Mix(Ctrl != null ? Ctrl.B.Id : -1);
+            Mix(_ctrl[0] != null ? _ctrl[0].B.Id : -1); Mix(_ctrl[1] != null ? _ctrl[1].B.Id : -1);
             Mix(Rng.State);
             return h;
         }

@@ -103,9 +103,9 @@ namespace FootballGame.Sim.Matches
             Ball.X = bx; Ball.Z = L; Ball.Y = 0.25;
 
             // who the human controls
-            if (HumanOnOffense) Ctrl = QB;
-            else if (HumanOnDefense) Ctrl = D(DefStartRole >= 0 ? (DefRole)DefStartRole : DefRole.LB);
-            else Ctrl = null;
+            _ctrl[0] = _ctrl[1] = null;
+            if (OffHuman) _ctrl[Poss] = QB;
+            if (DefHuman) _ctrl[1 - Poss] = D(DefStartRole >= 0 && 1 - Poss == Human ? (DefRole)DefStartRole : DefRole.LB);
             _aiSnapT = Rng.Range(1.4, 2.4);
             SetPhase(Phase.PreSnap);
             Emit(EvKind.Info, pl.Name + " vs " + call.Name);
@@ -128,18 +128,20 @@ namespace FootballGame.Sim.Matches
         void TickPreSnap(double dt)
         {
             if (ClockRunning && !Ot.Active && Clock > 0) Clock = Math.Max(0, Clock - dt);
+            // the kicking team on a kickoff is the defense in the match frame
+            int ks = 1 - Poss, os = Poss;
             if (Kick == KickKind.Kickoff)
             {
-                if (!HumanKicks) { if (PhaseT > 1.6) Snap(); }
-                else if (_in.KickGo) { TakeHumanKick(); Snap(); }
-                else if (_in.Snap || PhaseT > 12) Snap();
+                if (!DefHuman) { if (PhaseT > 1.6) Snap(); }
+                else if (_inp[ks].KickGo) { InSide(ks, TakeHumanKick); Snap(); }
+                else if (_inp[ks].Snap || PhaseT > 12) Snap();
                 return;
             }
-            if (HumanOnDefense && _in.Switch) SwitchDefender(true);
-            if (HumanOnOffense)
+            if (DefHuman && _inp[ks].Switch) InSide(ks, () => SwitchDefender(true));
+            if (OffHuman)
             {
-                if (HumanKicks && _in.KickGo) { TakeHumanKick(); Snap(); }
-                else if (_in.Snap || PhaseT > 12) Snap();
+                if (Kick != KickKind.None && _inp[os].KickGo) { InSide(os, TakeHumanKick); Snap(); }
+                else if (_inp[os].Snap || PhaseT > 12) Snap();
             }
             else if (PhaseT > _aiSnapT) Snap();
         }

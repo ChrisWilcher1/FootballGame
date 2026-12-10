@@ -264,14 +264,15 @@ namespace FootballGame.Sim.Matches
         {
             Ball.Holder = rb; QB.B.Carrying = false; rb.B.Carrying = true; Handed = true; _possT = PlayT;
             StatRush(rb);
-            if (HumanOnOffense) Ctrl = rb;
+            if (OffHuman) _ctrl[Poss] = rb;
             AutoSwitch(rb);
         }
 
         /// <summary>On defense, when the ball changes hands and your man is far from it, hand you the best-placed defender.</summary>
-        void AutoSwitch(Player car)
+        void AutoSwitch(Player car) { if (DefHuman) InSide(1 - Poss, () => AutoSwitchCore(car)); }
+        void AutoSwitchCore(Player car)
         {
-            if (!HumanOnDefense || Ctrl == null || Ctrl.Offense) return;
+            if (Ctrl == null || Ctrl.Offense) return;
             if (Dist(Ctrl, car) < 9 && !Ctrl.B.Down && Ctrl.Eng == null) return;
             Player best = null; double bk = 1e9;
             foreach (var d in Def)
@@ -284,9 +285,10 @@ namespace FootballGame.Sim.Matches
         }
 
         /// <summary>On a throw against the human defense: take the defender best placed to play the catch point.</summary>
-        void AutoSwitchToSpot(double x, double z)
+        void AutoSwitchToSpot(double x, double z) { if (DefHuman) InSide(1 - Poss, () => AutoSwitchToSpotCore(x, z)); }
+        void AutoSwitchToSpotCore(double x, double z)
         {
-            if (!HumanOnDefense || Ctrl == null || Ctrl.Offense) return;
+            if (Ctrl == null || Ctrl.Offense) return;
             if (Dist(Ctrl, x, z) < 6 && !Ctrl.B.Down && Ctrl.Eng == null) return;
             Player best = null; double bk = 1e9;
             foreach (var d in Def)
@@ -464,11 +466,11 @@ namespace FootballGame.Sim.Matches
                 if (p.Eng == null || p.Eng.BlockOn != p) continue; // p is the man being blocked
                 var bl = p.Eng;
                 double rate = p.Offense ? 1 : 1;
-                if (IsHuman(p) && SimMath.Hypot(_in.MoveX, _in.MoveZ) > 0.5) rate = 1.5; // fighting the block
+                if (IsHuman(p) && SimMath.Hypot(_inp[p.TeamIdx & 1].MoveX, _inp[p.TeamIdx & 1].MoveZ) > 0.5) rate = 1.5; // fighting the block
                 if (!p.Offense && p.Job.Type == JobType.Rush && !Handed && !Thrown && Play.Type == PlayType.Pass && Rng.Next() < dt / 2.6 * Attr.RushWin(p.A, bl.A, false, Ctx(p)))
                 {
                     p.EngT = 0; // won with a move
-                    if (HumanOnOffense) Emit(EvKind.Toast, "BEAT HIS MAN");
+                    if (OffHuman) Emit(EvKind.Toast, "BEAT HIS MAN");
                 }
                 p.EngT -= dt * rate;
                 if (p.EngT <= 0 || bl.B.Down || p.B.Down) Release(p);

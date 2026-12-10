@@ -29,9 +29,13 @@ namespace FootballGame.Sim.Net
         public int Home, Away;            // League team indices
         public uint HomeSeed, AwaySeed;   // roster seeds
         public Difficulty Difficulty;
-        public int Human;                 // the human side (-1 CPU only); a two-player game sets it per side later
+        public int Human;                 // the local human side (-1 CPU only)
+        public bool Versus;               // both sides human (online head-to-head)
 
-        public Match Build() => new Match(League.Build(Home, HomeSeed), League.Build(Away, AwaySeed), Seed, Difficulty, Human);
+        public Match Build()
+        {
+            return new Match(League.Build(Home, HomeSeed), League.Build(Away, AwaySeed), Seed, Difficulty, Versus && Human < 0 ? 0 : Human, Versus);
+        }
     }
 
     /// <summary>
@@ -41,7 +45,7 @@ namespace FootballGame.Sim.Net
     /// </summary>
     public sealed class MatchLog
     {
-        public const int Version = 1;
+        public const int Version = 2;   // 2: two-player flag
         public const int CheckEvery = 60;
         public MatchSetup Setup;
         public readonly List<NetCommand> Commands = new List<NetCommand>();
@@ -56,7 +60,7 @@ namespace FootballGame.Sim.Net
             {
                 w.Write((byte)'F'); w.Write((byte)'G'); w.Write((byte)'L'); w.Write((byte)Version);
                 w.Write(Setup.Seed); w.Write(Setup.Home); w.Write(Setup.Away); w.Write(Setup.HomeSeed); w.Write(Setup.AwaySeed);
-                w.Write((int)Setup.Difficulty); w.Write(Setup.Human);
+                w.Write((int)Setup.Difficulty); w.Write(Setup.Human); w.Write(Setup.Versus);
                 w.Write(Commands.Count);
                 var buf = new byte[InputCodec.Size];
                 foreach (var c in Commands)
@@ -85,6 +89,7 @@ namespace FootballGame.Sim.Net
                     Seed = r.ReadUInt32(), Home = r.ReadInt32(), Away = r.ReadInt32(), HomeSeed = r.ReadUInt32(), AwaySeed = r.ReadUInt32(),
                     Difficulty = (Difficulty)r.ReadInt32(), Human = r.ReadInt32(),
                 };
+                if (v >= 2) log.Setup.Versus = r.ReadBoolean();
                 int n = r.ReadInt32();
                 for (int i = 0; i < n; i++)
                 {
@@ -140,16 +145,18 @@ namespace FootballGame.Sim.Net
             return true;
         }
 
-        /// <summary>One simulation tick with the human side's held input.</summary>
+        /// <summary>One simulation tick with each side's held input (a CPU side's is ignored by the match).</summary>
         public void Step()
         {
-            int side = Match.Human >= 0 ? Match.Human : 0;
-            Match.Tick(_held[side], Dt);
+            Match.Tick(_held[0], _held[1], Dt);
             // one-shot buttons count for one tick only; the stick, turbo and kick meter hold
-            var h = _held[side];
-            h.PassX = h.PassZ = h.PassRB = h.Action = h.Spin = h.Switch = h.Snap = h.ThrowAway = h.StiffArm = h.KickGo = false;
-            _held[side] = h;
-            _logged[side] = InputCodec.Quantize(h);
+            for (int side = 0; side < 2; side++)
+            {
+                var h = _held[side];
+                h.PassX = h.PassZ = h.PassRB = h.Action = h.Spin = h.Switch = h.Snap = h.ThrowAway = h.StiffArm = h.KickGo = false;
+                _held[side] = h;
+                _logged[side] = InputCodec.Quantize(h);
+            }
             if (Match.TickNo % MatchLog.CheckEvery == 0) Log.Checks.Add((Match.TickNo, Match.StateHash()));
         }
 
