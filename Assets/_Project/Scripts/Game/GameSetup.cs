@@ -8,5 +8,7 @@ namespace FootballGame.Game
         public static bool Started;
         public static int Home = 0, Away = 7;
         public static Difficulty Difficulty = Difficulty.Pro;
+        /// <summary>The game is the career's next game (teams, venue and your player come from <see cref="CareerSession"/>).</summary>
+        public static bool Career;
     }
 }

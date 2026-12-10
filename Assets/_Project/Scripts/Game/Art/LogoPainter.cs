@@ -112,7 +112,7 @@ namespace FootballGame.Game.Art
         /// <summary>Logo on a transparent background, for UI images.</summary>
         public static Texture2D Texture(TeamStyle s, int size = 256)
         {
-            string key = s.Abbr + "/" + size;
+            string key = s.Abbr + "/" + s.Name + "/" + size;
             if (Cache.TryGetValue(key, out var t) && t != null) return t;
             var pal = Colors(s);
             var px = new Color[size * size];

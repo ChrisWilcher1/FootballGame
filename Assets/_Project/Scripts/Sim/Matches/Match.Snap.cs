@@ -104,7 +104,7 @@ namespace FootballGame.Sim.Matches
 
             // who the human controls
             if (HumanOnOffense) Ctrl = QB;
-            else if (HumanOnDefense) Ctrl = D(DefRole.LB);
+            else if (HumanOnDefense) Ctrl = D(DefStartRole >= 0 ? (DefRole)DefStartRole : DefRole.LB);
             else Ctrl = null;
             _aiSnapT = Rng.Range(1.4, 2.4);
             SetPhase(Phase.PreSnap);

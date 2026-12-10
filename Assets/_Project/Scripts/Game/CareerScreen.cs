@@ -1,0 +1,382 @@
+using System;
+using System.Collections.Generic;
+using FootballGame.Game.Art;
+using FootballGame.Sim.Career;
+using FootballGame.Sim.Players;
+using FootballGame.Sim.Teams;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace FootballGame.Game
+{
+    /// <summary>
+    /// Career mode's screens, drawn over the attract game like the title: create your player (position, name,
+    /// number, skin tone, the pro team you hope to join), then the season hub (your club, the standings, your
+    /// ratings with development points to spend, the next game and its challenge). PLAY GAME reloads into the
+    /// real game as your club with you in the lineup; the result comes back here (<see cref="CareerSession"/>).
+    /// </summary>
+    public sealed class CareerScreen : MonoBehaviour
+    {
+        static readonly Color Gold = new Color(1f, 0.8f, 0.18f);
+        static readonly Color Ink = new Color(0.035f, 0.045f, 0.075f, 0.94f);
+        static readonly Color Panel = new Color(0.06f, 0.075f, 0.12f, 0.93f);
+        static readonly Color Btn = new Color(0.12f, 0.15f, 0.22f, 0.95f);
+        static readonly Color Sel = new Color(0.25f, 0.5f, 1f, 0.98f);
+        static readonly Color Soft = new Color(0.78f, 0.84f, 0.95f);
+
+        static readonly string[] Firsts = { "Jordan", "Marcus", "Tyler", "Devin", "Chris", "Andre", "Cole", "Isaiah", "Nate", "Darius", "Jalen", "Luke", "Mason", "Trey", "Caleb", "Miles" };
+        static readonly string[] Lasts = { "Carter", "Brooks", "Hayes", "Reed", "Walker", "Foster", "Graham", "Price", "Ellis", "Mercer", "Holloway", "Dawson", "Pryor", "Lyons", "Whitaker", "Sloan" };
+
+        /// <summary>Called when the player backs out to the title screen.</summary>
+        public Action OnClose;
+
+        Canvas _canvas;
+        RectTransform _root, _page;
+        Sprite _round, _slant, _fade, _circle;
+        CreatedPlayer _draft;
+        int _firstI, _lastI, _proTeam;
+        bool _confirmDelete;
+
+        void Start()
+        {
+            var go = new GameObject("CareerCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            go.transform.SetParent(transform, false);
+            _canvas = go.GetComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 95;
+            var scaler = go.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 1f;
+            _round = UiKit.RoundRect(64, 16); _slant = UiKit.Slant(512, 96, 0.35f); _fade = UiKit.Fade(64, false); _circle = UiKit.Circle(64);
+            _root = go.GetComponent<RectTransform>();
+            UiKit.Fill(Img(_root, "Dim", _fade, new Color(0.01f, 0.02f, 0.04f, 0.95f)));
+            UiKit.Fill(Img(_root, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.6f)));
+            if (CareerSession.Load() != null) ShowHub(); else ShowCreate();
+        }
+
+        RectTransform NewPage()
+        {
+            if (_page != null) Destroy(_page.gameObject);
+            _page = new GameObject("Page", typeof(RectTransform)).GetComponent<RectTransform>();
+            _page.SetParent(_root, false);
+            UiKit.Fill(_page);
+            return _page;
+        }
+
+        // ------------------------------------------------------------------ create a player
+
+        void ShowCreate()
+        {
+            if (_draft == null)
+            {
+                _firstI = UnityEngine.Random.Range(0, Firsts.Length); _lastI = UnityEngine.Random.Range(0, Lasts.Length);
+                _draft = new CreatedPlayer { First = Firsts[_firstI], Last = Lasts[_lastI], Number = 12, Pos = CareerPos.QB, Skin = 1 };
+            }
+            var p = NewPage();
+            Title(p, "NEW CAREER", "START IN THE LOCAL LEAGUE  ·  EARN YOUR WAY TO THE PROS");
+
+            // position
+            Label(p, new Vector2(0.5f, 1f), new Vector2(0, -250), new Vector2(900, 36), 28, "POSITION", Gold);
+            var all = (CareerPos[])Enum.GetValues(typeof(CareerPos));
+            for (int i = 0; i < all.Length; i++)
+            {
+                var pos = all[i];
+                Button(p, new Vector2(0.5f, 1f), new Vector2((i - (all.Length - 1) * 0.5f) * 196, -305), new Vector2(186, 66), pos.ToString(), 32,
+                    _draft.Pos == pos ? Sel : Btn, () => { _draft.Pos = pos; ShowCreate(); });
+            }
+            var keys = CareerRules.KeyRatings(_draft.Pos);
+            var names = new List<string>(); foreach (var k in keys) names.Add(RatingName(k));
+            Label(p, new Vector2(0.5f, 1f), new Vector2(0, -365), new Vector2(1500, 32), 24,
+                (CareerRules.IsDefense(_draft.Pos) ? "DEFENSE" : "OFFENSE") + "  ·  YOU DEVELOP: " + string.Join("  ·  ", names), Soft);
+
+            // name, number
+            Stepper(p, new Vector2(-470, -470), "FIRST NAME", _draft.First, d => { _firstI = (_firstI + d + Firsts.Length) % Firsts.Length; _draft.First = Firsts[_firstI]; ShowCreate(); });
+            Stepper(p, new Vector2(0, -470), "LAST NAME", _draft.Last, d => { _lastI = (_lastI + d + Lasts.Length) % Lasts.Length; _draft.Last = Lasts[_lastI]; ShowCreate(); });
+            Stepper(p, new Vector2(470, -470), "NUMBER", "#" + _draft.Number, d => { _draft.Number = (_draft.Number - 1 + d + 99) % 99 + 1; ShowCreate(); });
+
+            // skin tone
+            Label(p, new Vector2(0.5f, 1f), new Vector2(-470, -580), new Vector2(400, 32), 24, "SKIN TONE", Gold);
+            int n = PlayerModelBuilder_ToneCount();
+            for (int i = 0; i < n; i++)
+            {
+                int k = i;
+                var ring = Img(p, "Tone" + i, _circle, _draft.Skin == i ? Gold : new Color(1, 1, 1, 0.15f));
+                UiKit.Place(ring, new Vector2(0.5f, 1f), new Vector2(-470 + (i - (n - 1) * 0.5f) * 62, -635), new Vector2(56, 56));
+                var sw = Img(ring, "Swatch", _circle, Uniform.ToneColor(i)); UiKit.Place(sw, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(44, 44));
+                Clickable(ring, () => { _draft.Skin = k; ShowCreate(); });
+            }
+
+            // dream pro team
+            var s = League.Teams[_proTeam];
+            Stepper(p, new Vector2(300, -620), "PRO TEAM YOU'RE AIMING FOR", (s.City + " " + s.Name).ToUpperInvariant(),
+                d => { _proTeam = (_proTeam + d + League.Teams.Length) % League.Teams.Length; ShowCreate(); }, 620);
+
+            Button(p, new Vector2(0.5f, 0f), new Vector2(-300, 120), new Vector2(380, 96), "BACK", 44, Btn, Close);
+            Button(p, new Vector2(0.5f, 0f), new Vector2(160, 120), new Vector2(520, 110), "START CAREER", 56, Gold, StartCareer, Ink);
+        }
+
+        static int PlayerModelBuilder_ToneCount() => Uniform.ToneCount;
+
+        public void StartCareer()
+        {
+            var save = CareerRules.NewCareer(_draft, null, (uint)Environment.TickCount | 1u, _proTeam);
+            CareerSession.Save = save;
+            CareerSession.LastOutcome = null; CareerSession.LastScore = null;
+            CareerSession.Write();
+            ShowHub();
+        }
+
+        // ------------------------------------------------------------------ season hub
+
+        void ShowHub()
+        {
+            var save = CareerSession.Save;
+            var L = save.League;
+            var T = CareerRules.Tiers[save.TierNo];
+            var me = CareerTeams.StyleFor(L, 0);
+            var p = NewPage();
+
+            // header: tier, season, your club
+            var head = Img(p, "Header", _slant, new Color(0.08f, 0.1f, 0.16f, 0.97f));
+            UiKit.Place(head, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(1700, 96));
+            var edge = Img(head, "Edge", _slant, Gold); UiKit.Place(edge, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(1620, 6), new Vector2(0.5f, 0f));
+            var logo = Img(head, "Logo", LogoPainter.Sprite(me, 128), Color.white); UiKit.Place(logo, new Vector2(0f, 0.5f), new Vector2(120, 4), new Vector2(84, 84));
+            logo.GetComponent<Image>().preserveAspect = true;
+            Label(head, new Vector2(0f, 0.5f), new Vector2(520, 16), new Vector2(700, 50), 42, (me.City + " " + me.Name).ToUpperInvariant(), Color.white, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+            Label(head, new Vector2(0f, 0.5f), new Vector2(520, -22), new Vector2(700, 28), 22, CareerTeams.Tag(save.Player) + "  ·  " + save.Player.Pos, Soft, TextAnchor.MiddleLeft);
+            Label(head, new Vector2(1f, 0.5f), new Vector2(-330, 14), new Vector2(560, 44), 34, T.Name.ToUpperInvariant() + "  ·  SEASON " + save.Season, Gold, TextAnchor.MiddleRight, FontStyle.BoldAndItalic);
+            Label(head, new Vector2(1f, 0.5f), new Vector2(-330, -22), new Vector2(560, 28), 22, StatusLine(save), Soft, TextAnchor.MiddleRight);
+
+            // last game
+            if (CareerSession.LastOutcome != null)
+            {
+                var o = CareerSession.LastOutcome;
+                var bar = Img(p, "Last", _round, o.Win ? new Color(0.1f, 0.35f, 0.2f, 0.92f) : new Color(0.38f, 0.1f, 0.12f, 0.92f));
+                UiKit.Place(bar, new Vector2(0.5f, 1f), new Vector2(0, -158), new Vector2(1700, 52));
+                string ch = o.Challenge != null ? "  ·  CHALLENGE " + (o.Met ? "MET" : "MISSED") : "";
+                Label(bar, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1660, 44), 26,
+                    $"LAST GAME: {CareerSession.LastScore?.ToUpperInvariant()}  ·  GRADE {o.Letter}{ch}  ·  +{o.DevPoints} DEVELOPMENT", Color.white);
+            }
+
+            PlayerPanel(p, save);
+            StandingsPanel(p, save);
+            NextPanel(p, save);
+
+            Button(p, new Vector2(0f, 0f), new Vector2(190, 60), new Vector2(300, 70), "TITLE", 34, Btn, Close);
+            Button(p, new Vector2(1f, 0f), new Vector2(-230, 60), new Vector2(380, 70), _confirmDelete ? "TAP AGAIN TO DELETE" : "DELETE CAREER", 26,
+                _confirmDelete ? new Color(0.6f, 0.12f, 0.12f, 0.95f) : Btn, () =>
+                {
+                    if (!_confirmDelete) { _confirmDelete = true; ShowHub(); return; }
+                    _confirmDelete = false; CareerSession.Delete(); _draft = null; ShowCreate();
+                });
+        }
+
+        static string StatusLine(CareerSave save)
+        {
+            var L = save.League;
+            Standing mine = null; foreach (var st in CareerRules.Standings(L)) if (st.Id == 0) mine = st;
+            string rec = mine != null ? $"{mine.W}-{mine.L}" : "0-0";
+            if (L.Over) return "SEASON OVER  ·  " + rec;
+            if (L.HasPlayoff) return (L.Playoff.Round == 1 ? "PLAYOFFS: SEMIFINAL" : "PLAYOFFS: FINAL") + "  ·  " + rec;
+            return $"WEEK {L.WeekNo + 1} OF {L.Weeks.Count}  ·  {rec}";
+        }
+
+        void PlayerPanel(RectTransform p, CareerSave save)
+        {
+            var box = Img(p, "You", _round, Panel);
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(-560, -40), new Vector2(560, 600));
+            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(520, 40), 30, "YOUR RATINGS", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(520, 28), 22,
+                $"DEVELOPMENT POINTS: {save.Dev.Bank}   ·   TIER CAP {CareerRules.Cap(save)}", save.Dev.Bank > 0 ? Color.white : Soft);
+            var keys = CareerRules.KeyRatings(save.Player.Pos);
+            float rowH = Mathf.Min(56, 470f / keys.Length);
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var k = keys[i];
+                int v = CareerRules.RatingOf(save, k) ?? 70;
+                float y = -120 - i * rowH;
+                Label(box, new Vector2(0f, 1f), new Vector2(150, y), new Vector2(240, rowH - 6), 24, RatingName(k), Color.white, TextAnchor.MiddleLeft);
+                var track = Img(box, "Track", _round, new Color(1, 1, 1, 0.08f)); UiKit.Place(track, new Vector2(0f, 1f), new Vector2(355, y), new Vector2(150, 14));
+                float f = Mathf.InverseLerp(60, 99, v);
+                var fill = Img(track, "Fill", _round, Color.Lerp(new Color(0.9f, 0.55f, 0.2f), new Color(0.3f, 0.85f, 0.45f), f));
+                fill.anchorMin = new Vector2(0, 0); fill.anchorMax = new Vector2(f, 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
+                Label(box, new Vector2(0f, 1f), new Vector2(460, y), new Vector2(60, rowH - 6), 28, v.ToString(), Color.white);
+                if (CareerRules.CanRaise(save, k))
+                    Button(box, new Vector2(0f, 1f), new Vector2(522, y), new Vector2(54, 44), "+", 34, Sel, () => { CareerRules.Raise(save, k); CareerSession.Write(); ShowHub(); });
+            }
+        }
+
+        void StandingsPanel(RectTransform p, CareerSave save)
+        {
+            var L = save.League;
+            var box = Img(p, "Standings", _round, Panel);
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(40, -40), new Vector2(600, 600));
+            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(560, 40), 30, "STANDINGS", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            var st = CareerRules.Standings(L);
+            for (int i = 0; i < st.Count; i++)
+            {
+                var s = st[i];
+                var c = L.Teams[s.Id];
+                float y = -95 - i * 60;
+                if (c.Me) { var hl = Img(box, "Me", _round, new Color(0.25f, 0.5f, 1f, 0.35f)); UiKit.Place(hl, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(570, 54)); }
+                if (i == 3) { var cut = Img(box, "Cut", null, new Color(1, 0.8f, 0.18f, 0.5f)); UiKit.Place(cut, new Vector2(0.5f, 1f), new Vector2(0, y - 30), new Vector2(560, 2)); }
+                var lg = Img(box, "Logo", LogoPainter.Sprite(CareerTeams.StyleFor(L, s.Id), 64), Color.white); UiKit.Place(lg, new Vector2(0f, 1f), new Vector2(70, y), new Vector2(44, 44));
+                lg.GetComponent<Image>().preserveAspect = true;
+                Label(box, new Vector2(0f, 1f), new Vector2(30, y), new Vector2(30, 40), 24, (i + 1).ToString(), Soft);
+                Label(box, new Vector2(0f, 1f), new Vector2(255, y), new Vector2(300, 44), 26, c.Name.ToUpperInvariant(), Color.white, TextAnchor.MiddleLeft);
+                Label(box, new Vector2(1f, 1f), new Vector2(-170, y), new Vector2(90, 44), 28, $"{s.W}-{s.L}", Color.white);
+                Label(box, new Vector2(1f, 1f), new Vector2(-65, y), new Vector2(110, 44), 20, $"{s.Pf}-{s.Pa}", Soft);
+            }
+            Label(box, new Vector2(0.5f, 0f), new Vector2(0, 26), new Vector2(560, 26), 18, "TOP FOUR MAKE THE PLAYOFFS", Soft);
+        }
+
+        void NextPanel(RectTransform p, CareerSave save)
+        {
+            var L = save.League;
+            var box = Img(p, "Next", _round, Panel);
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(620, -40), new Vector2(520, 600));
+            var ng = CareerRules.Next(save);
+            if (ng != null)
+            {
+                var opp = CareerTeams.StyleFor(L, ng.Opp);
+                var venue = CareerTeams.VenueFor(L, ng.Home ? 0 : ng.Opp);
+                string kind = ng.Kind == "semi" ? "PLAYOFF SEMIFINAL" : ng.Kind == "final" ? "CHAMPIONSHIP" : "WEEK " + ng.Week;
+                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(480, 40), 30, "NEXT: " + kind, Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+                var lg = Img(box, "OppLogo", LogoPainter.Sprite(opp, 256), Color.white); UiKit.Place(lg, new Vector2(0.5f, 1f), new Vector2(0, -160), new Vector2(170, 170));
+                lg.GetComponent<Image>().preserveAspect = true;
+                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -268), new Vector2(480, 30), 24, (ng.Home ? "VS  " : "AT  ") + opp.City.ToUpperInvariant(), Soft);
+                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -306), new Vector2(480, 50), 44, opp.Name.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -346), new Vector2(480, 26), 20, venue.Name.ToUpperInvariant() + "  ·  STRENGTH " + L.Teams[ng.Opp].Str, Soft);
+                var ch = CareerRules.ChallengeFor(save.Player.Pos, save.Games);
+                var cb = Img(box, "Challenge", _round, new Color(1, 0.8f, 0.18f, 0.12f)); UiKit.Place(cb, new Vector2(0.5f, 1f), new Vector2(0, -410), new Vector2(470, 70));
+                Label(cb, new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(450, 26), 20, "GAME CHALLENGE  (+2 DEVELOPMENT)", Gold);
+                Label(cb, new Vector2(0.5f, 0.5f), new Vector2(0, -14), new Vector2(450, 30), 24, ch.Text.ToUpperInvariant(), Color.white);
+                string[] diffs = { "ROOKIE", "PRO", "ALL-PRO" };
+                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 150), new Vector2(300, 52), "DIFFICULTY: " + diffs[(int)GameSetup.Difficulty], 22, Btn,
+                    () => { GameSetup.Difficulty = (Difficulty)(((int)GameSetup.Difficulty + 1) % 3); ShowHub(); });
+                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(420, 100), "PLAY GAME", 54, Gold, PlayGame, Ink);
+                return;
+            }
+            // season over
+            var last = save.History.Count > 0 ? save.History[save.History.Count - 1] : null;
+            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(480, 40), 30, "SEASON " + save.Season + " COMPLETE", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            if (last != null)
+            {
+                var T = CareerRules.Tiers[save.TierNo];
+                string champ = L.Playoff.Champion >= 0 ? L.Teams[L.Playoff.Champion].Name.ToUpperInvariant() : "-";
+                var lines = new List<string>
+                {
+                    $"RECORD {last.W}-{last.L}",
+                    $"SEASON GRADE {CareerRules.Letter(last.Grade)} ({last.Grade})",
+                    last.Champion ? "CHAMPIONS!" : last.Playoffs ? "MADE THE PLAYOFFS" : "MISSED THE PLAYOFFS",
+                    "CHAMPION: " + champ,
+                };
+                if (last.Promoted) lines.Add("PROMOTED TO THE " + CareerRules.Tiers[Mathf.Min(save.TierNo + 1, CareerRules.Tiers.Length - 1)].Name.ToUpperInvariant() + "!");
+                else if (T.MinGrade >= 0) lines.Add($"TO MOVE UP: GRADE {T.MinGrade}+ AND A PLAYOFF SPOT");
+                for (int i = 0; i < lines.Count; i++)
+                    Label(box, new Vector2(0.5f, 1f), new Vector2(0, -110 - i * 58), new Vector2(480, 48), i == lines.Count - 1 && last.Promoted ? 32 : 28, lines[i],
+                        i == lines.Count - 1 && last.Promoted ? Gold : Color.white);
+            }
+            Button(box, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(420, 100), "NEXT SEASON", 50, Gold, () =>
+            {
+                CareerRules.NextSeason(save); CareerSession.LastOutcome = null; CareerSession.Write(); ShowHub();
+            }, Ink);
+        }
+
+        public void PlayGame()
+        {
+            GameSetup.Career = true;
+            GameSetup.Started = true;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+        }
+
+        void Close()
+        {
+            _confirmDelete = false;
+            OnClose?.Invoke();
+            Destroy(_canvas.gameObject);
+            Destroy(this);
+        }
+
+        // ------------------------------------------------------------------ widgets
+
+        void Title(RectTransform p, string title, string sub)
+        {
+            Label(p, new Vector2(0.5f, 1f), new Vector2(0, -95), new Vector2(1200, 120), 100, title, Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            var bar = Img(p, "TitleBar", _slant, Gold); UiKit.Place(bar, new Vector2(0.5f, 1f), new Vector2(0, -160), new Vector2(520, 12));
+            Label(p, new Vector2(0.5f, 1f), new Vector2(0, -196), new Vector2(1400, 40), 28, sub, Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+        }
+
+        void Stepper(RectTransform p, Vector2 pos, string label, string value, Action<int> step, float w = 420)
+        {
+            Label(p, new Vector2(0.5f, 1f), pos + new Vector2(0, 50), new Vector2(w, 32), 24, label, Gold);
+            var box = Img(p, label, _round, Panel); UiKit.Place(box, new Vector2(0.5f, 1f), pos, new Vector2(w, 72));
+            Label(box, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(w - 150, 60), 36, value.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            Button(box, new Vector2(0f, 0.5f), new Vector2(38, 0), new Vector2(64, 64), "<", 40, new Color(0, 0, 0, 0.45f), () => step(-1), Color.white, _circle);
+            Button(box, new Vector2(1f, 0.5f), new Vector2(-38, 0), new Vector2(64, 64), ">", 40, new Color(0, 0, 0, 0.45f), () => step(1), Color.white, _circle);
+        }
+
+        RectTransform Button(RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, string text, int fontSize, Color bg, Action click, Color? fg = null, Sprite sprite = null)
+        {
+            var b = Img(parent, "Btn " + text, sprite ?? _slant, bg);
+            UiKit.Place(b, anchor, pos, size);
+            Clickable(b, click);
+            var t = Label(b, new Vector2(0.5f, 0.5f), new Vector2(0, 2), size - new Vector2(30, 10), fontSize, text, fg ?? Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            if (fg.HasValue && fg.Value == Ink) t.GetComponent<Shadow>().enabled = false;
+            return b;
+        }
+
+        static void Clickable(RectTransform rt, Action click)
+        {
+            var img = rt.GetComponent<Image>(); img.raycastTarget = true;
+            rt.gameObject.AddComponent<UnityEngine.UI.Button>().onClick.AddListener(() => click());
+        }
+
+        static RectTransform Img(Transform parent, string name, Sprite sprite, Color c)
+        {
+            var rt = UiKit.Img(parent, name, sprite, c);
+            var img = rt.GetComponent<Image>();
+            if (sprite != null && sprite.border != Vector4.zero) img.type = Image.Type.Sliced;
+            return rt;
+        }
+
+        static Text Label(RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, int fontSize, string text, Color color,
+            TextAnchor align = TextAnchor.MiddleCenter, FontStyle style = FontStyle.Bold)
+        {
+            var holder = new GameObject("Text", typeof(RectTransform)).GetComponent<RectTransform>();
+            holder.SetParent(parent, false);
+            UiKit.Place(holder, anchor, pos, size);
+            return UiKit.Label(holder, text, fontSize, color, align, style);
+        }
+
+        public static string RatingName(Rating r)
+        {
+            switch (r)
+            {
+                case Rating.SPD: return "SPEED";
+                case Rating.ACL: return "ACCELERATION";
+                case Rating.AGI: return "AGILITY";
+                case Rating.STR: return "STRENGTH";
+                case Rating.AWR: return "AWARENESS";
+                case Rating.ACC: return "ACCURACY";
+                case Rating.PWR: return "ARM POWER";
+                case Rating.CAR: return "BALL SECURITY";
+                case Rating.BTK: return "BREAK TACKLE";
+                case Rating.VIS: return "VISION";
+                case Rating.CTH: return "CATCHING";
+                case Rating.RTE: return "ROUTE RUNNING";
+                case Rating.REL: return "RELEASE";
+                case Rating.JMP: return "JUMPING";
+                case Rating.RBK: return "RUN BLOCK";
+                case Rating.PBK: return "PASS BLOCK";
+                case Rating.TAK: return "TACKLE";
+                case Rating.PRS: return "PASS RUSH";
+                case Rating.BSH: return "BLOCK SHED";
+                case Rating.MCV: return "MAN COVERAGE";
+                case Rating.ZCV: return "ZONE COVERAGE";
+                default: return r.ToString();
+            }
+        }
+    }
+}

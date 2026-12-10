@@ -103,6 +103,9 @@ namespace FootballGame.Game
         readonly Dictionary<int, Material> _body = new Dictionary<int, Material>();
 
         /// <summary>Skin tone index for a roster seed.</summary>
+        public static int ToneCount => SkinTones.Length;
+        /// <summary>A skin tone's color, for the career create-a-player swatches.</summary>
+        public static Color ToneColor(int tone) => SkinTones[((tone % SkinTones.Length) + SkinTones.Length) % SkinTones.Length];
         public static int ToneFor(int seed) => (int)(((uint)seed * 2654435761u) >> 16) % SkinTones.Length;
 
         /// <summary>
@@ -154,10 +157,10 @@ namespace FootballGame.Game
         }
 
         /// <summary>A skin tone for a player, varied by roster seed so a team isn't one color.</summary>
-        public Material SkinFor(int seed)
+        public Material SkinFor(int seed, int tone = -1)
         {
             if (Skin != null && !HasHelmetArt) return Skin;
-            int k = ToneFor(seed);
+            int k = tone >= 0 ? tone % SkinTones.Length : ToneFor(seed);
             if (!SkinMats.TryGetValue(k, out var m) || m == null) { m = Tint(Template, SkinTones[k], 0.35f); SkinMats[k] = m; }
             return m;
         }
@@ -173,11 +176,12 @@ namespace FootballGame.Game
         /// <summary>Use the rigged model when its files are present (false: always the procedural stand-in).</summary>
         public static bool UseRiggedModel = true;
 
-        public static GameObject Create(string name, Uniform u, int number, float bulk = 1f, int skinSeed = 0)
+        /// <param name="tone">A fixed skin tone (career mode's created player), or -1 to vary it by roster seed.</param>
+        public static GameObject Create(string name, Uniform u, int number, float bulk = 1f, int skinSeed = 0, int tone = -1)
         {
             var asset = UseRiggedModel ? PlayerMeshAsset.Get() : null;
-            if (asset != null) return CreateRigged(name, u, number, skinSeed, asset);
-            return CreateProcedural(name, u, number, bulk, skinSeed);
+            if (asset != null) return CreateRigged(name, u, number, skinSeed, asset, tone);
+            return CreateProcedural(name, u, number, bulk, skinSeed, tone);
         }
 
         /// <summary>
@@ -185,7 +189,7 @@ namespace FootballGame.Game
         /// animation keeps the body's real proportions), the skinned body following them, and the jersey numbers
         /// riding the chest bone.
         /// </summary>
-        static GameObject CreateRigged(string name, Uniform u, int number, int skinSeed, PlayerMeshAsset a)
+        static GameObject CreateRigged(string name, Uniform u, int number, int skinSeed, PlayerMeshAsset a, int tone)
         {
             Vector3 J(string n) => a.Rest[a.Index(n)];
             var go = new GameObject(name);
@@ -207,7 +211,7 @@ namespace FootballGame.Game
                 if (sgn < 0) { rig.ArmL = sh; rig.ForearmL = fore; } else { rig.ArmR = sh; rig.ForearmR = fore; }
             }
             rig.Head = Pivot("Head", rig.Torso, new Vector3(0, neck.y - spine.y, 0));
-            rig.Tone = Uniform.ToneFor(skinSeed * 31 + number);
+            rig.Tone = tone >= 0 ? tone % Uniform.ToneCount : Uniform.ToneFor(skinSeed * 31 + number);
             PlayerSkin.Build(go, rig, a, u.BodyMaterial(a, rig.Tone));
             var chest = go.GetComponentInChildren<SkinnedMeshRenderer>().bones[a.Index("Spine01")];
             float cy = J("Spine01").y;
@@ -216,12 +220,12 @@ namespace FootballGame.Game
             return go;
         }
 
-        static GameObject CreateProcedural(string name, Uniform u, int number, float bulk, int skinSeed)
+        static GameObject CreateProcedural(string name, Uniform u, int number, float bulk, int skinSeed, int tone)
         {
-            var skin = u.SkinFor(skinSeed * 31 + number);
+            var skin = u.SkinFor(skinSeed * 31 + number, tone);
             var go = new GameObject(name);
             var rig = go.AddComponent<PlayerRig>();
-            rig.Tone = Uniform.ToneFor(skinSeed * 31 + number);
+            rig.Tone = tone >= 0 ? tone % Uniform.ToneCount : Uniform.ToneFor(skinSeed * 31 + number);
             rig.Root = Pivot("Root", go.transform, Vector3.zero);
             rig.Pelvis = Pivot("Pelvis", rig.Root, new Vector3(0, rig.HipHeight, 0));
             float w = bulk;

@@ -23,6 +23,8 @@ namespace FootballGame.Sim.Matches
 
         /// <summary>The team the local player controls (0 home, 1 away), or -1 for CPU vs CPU.</summary>
         public int Human = 0;
+        /// <summary>The defender the human starts each defensive snap on (a DefRole), or -1 for the middle linebacker. Career mode puts you on your own player.</summary>
+        public int DefStartRole = -1;
 
         public readonly Player[] Off = new Player[Roles.Count];
         public readonly Player[] Def = new Player[Roles.Count];

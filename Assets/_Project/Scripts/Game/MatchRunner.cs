@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using FootballGame.Presentation.BallViews;
 using FootballGame.Presentation.CameraRig;
 using FootballGame.Presentation.Players;
+using FootballGame.Sim.Career;
 using FootballGame.Sim.Core;
 using FootballGame.Sim.Matches;
 using FootballGame.Sim.Players;
@@ -56,6 +57,10 @@ namespace FootballGame.Game
         readonly TouchdownDirector _td = new TouchdownDirector();
         StadiumDressing _dressing;
         int _celeTeam, _seenH, _seenA;
+        // career game: the save, the fixture being played and your player's roster spot (null outside career mode)
+        CareerSave _career;
+        NextGame _careerGame;
+        RosterSpot _mySpot;
         float _attractEnd;
         VenueStyle _venue;
         StadiumInfo _stadium;
@@ -81,15 +86,34 @@ namespace FootballGame.Game
             int n = League.Teams.Length;
             int hi = GameSetup.Home, ai = GameSetup.Away;
             if (_attract) { hi = (int)(seed % (uint)n); ai = (hi + 1 + (int)((seed >> 8) % (uint)(n - 1))) % n; }
-            var home = League.Build(hi, seed ^ 0x51u);
-            var away = League.Build(ai, seed ^ 0xA7u);
+            TeamInfo home, away;
+            int humanSide = 0;
+            if (!_attract && GameSetup.Started && GameSetup.Career && CareerSession.Load() != null && CareerRules.Next(CareerSession.Save) != null)
+            {
+                // career: your club against this week's opponent, at the home club's ground
+                _career = CareerSession.Save;
+                _careerGame = CareerRules.Next(_career);
+                int hClub = _careerGame.Home ? 0 : _careerGame.Opp, aClub = _careerGame.Home ? _careerGame.Opp : 0;
+                home = CareerTeams.Build(_career, hClub, seed ^ 0x51u);
+                away = CareerTeams.Build(_career, aClub, seed ^ 0xA7u);
+                humanSide = _careerGame.Home ? 0 : 1;
+                _mySpot = CareerTeams.MySpot(_career, _careerGame.Home ? home : away);
+                _venue = CareerTeams.VenueFor(_career.League, hClub);
+            }
+            else
+            {
+                GameSetup.Career = false;
+                home = League.Build(hi, seed ^ 0x51u);
+                away = League.Build(ai, seed ^ 0xA7u);
+                _venue = Venues.ForTeam(hi);
+            }
             var difficulty = GameSetup.Started ? GameSetup.Difficulty : Difficulty;
-            _m = new Match(home, away, seed, difficulty, CpuOnly || _attract || Autoplay ? -1 : 0);
+            _m = new Match(home, away, seed, difficulty, CpuOnly || _attract || Autoplay ? -1 : humanSide);
+            if (_career != null && CareerRules.IsDefense(_career.Player.Pos)) _m.DefStartRole = CareerRules.Slot(_career.Player.Pos);
             Controls.ControlSettings.ApplyTo(_m);
             _clock = new SimClock();
 
             Color hc = ToColor(home.Primary), ac = ToColor(away.Primary);
-            _venue = Venues.ForTeam(hi);
             var glowMat = GlowMaterial != null ? GlowMaterial : LineMaterial;
             Art.FieldPainter.Build(transform, FieldMaterial, PostMaterial != null ? PostMaterial : LineMaterial, home.Style, away.Style, _venue.Turf);
             _stadium = StadiumBuilder.Build(transform, StandsMaterial, WallMaterial, glowMat, _venue, hc, ac);
@@ -120,7 +144,8 @@ namespace FootballGame.Game
                         var team = t == 0 ? home : away;
                         var spot = unit == 0 ? team.Offense[slot] : team.Defense[slot];
                         float bulk = spot.Group == PositionGroup.OL || spot.Group == PositionGroup.DL ? 1.18f : spot.Group == PositionGroup.LB ? 1.06f : 1f;
-                        var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk, t * 97 + unit * 13 + slot);
+                        int tone = _career != null && spot == _mySpot ? _career.Player.Skin : -1;
+                        var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk, t * 97 + unit * 13 + slot, tone);
                         go.transform.SetParent(transform, false);
                         var v = go.AddComponent<MatchPlayerView>();
                         if (unit == 0) v.StanceKind = slot <= (int)OffRole.RG ? 0 : slot == (int)OffRole.QB ? 2 : 1;
@@ -508,13 +533,25 @@ namespace FootballGame.Game
                 {
                     _menuShown = true;
                     var hs = _m.Teams[0].Style; var aws = _m.Teams[1].Style;
-                    var items = new List<CardItem>
+                    int me = _career != null ? (_careerGame.Home ? 0 : 1) : _m.Human >= 0 ? _m.Human : 0;
+                    int us = me == 0 ? _m.Score.H : _m.Score.A, them = me == 0 ? _m.Score.A : _m.Score.H;
+                    string head = (us > them ? "YOU WIN  " : us < them ? "YOU LOSE  " : "FINAL  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
+                    if (_career != null)
                     {
-                        new CardItem("REMATCH", "Same teams, new game", "again"),
-                        new CardItem("MAIN MENU", "Pick new teams", "menu"),
-                    };
-                    string head = (_m.Score.H > _m.Score.A ? "YOU WIN  " : _m.Score.H < _m.Score.A ? "YOU LOSE  " : "FINAL  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
-                    _hud.ShowCards(head, $"{hs.City} {hs.Name} vs {aws.City} {aws.Name}", items, Leave);
+                        var o = RecordCareerGame(us, them);
+                        var line = _m.Stats.For(_mySpot);
+                        var items = new List<CardItem> { new CardItem("CONTINUE", "Back to your career", "career") };
+                        _hud.ShowCards(head, $"{CareerTeams.Tag(_career.Player)}  ·  GRADE {o.Letter}  ·  {CareerStatText(line)}  ·  +{o.DevPoints} DEV", items, Leave);
+                    }
+                    else
+                    {
+                        var items = new List<CardItem>
+                        {
+                            new CardItem("REMATCH", "Same teams, new game", "again"),
+                            new CardItem("MAIN MENU", "Pick new teams", "menu"),
+                        };
+                        _hud.ShowCards(head, $"{hs.City} {hs.Name} vs {aws.City} {aws.Name}", items, Leave);
+                    }
                 }
                 return;
             }
@@ -583,7 +620,8 @@ namespace FootballGame.Game
                 new CardItem("RESUME", "Back to the game", "resume"),
                 new CardItem("CONTROLS", "Layout, assists, haptics", "controls"),
                 new CardItem("RESTART", "Same teams, from kickoff", "again"),
-                new CardItem("MAIN MENU", "Quit to team select", "menu"),
+                _career != null ? new CardItem("CAREER", "Quit to the career hub (this game isn't counted)", "career")
+                                : new CardItem("MAIN MENU", "Quit to team select", "menu"),
             };
             _hud.ShowCards("PAUSED", Situation(), items, id =>
             {
@@ -628,10 +666,40 @@ namespace FootballGame.Game
             });
         }
 
+        /// <summary>
+        /// The career game is over: your stat line and the score go into the career (grade, development points,
+        /// standings, the rest of the week's games) and the save is written straight away, so quitting the app
+        /// from the final screen loses nothing. A tie goes down as a loss, as in the career rules.
+        /// </summary>
+        GameOutcome RecordCareerGame(int us, int them)
+        {
+            if (_careerOutcome != null) return _careerOutcome;
+            var o = _careerOutcome = CareerRules.RecordGame(_career, us, them, _m.Stats.For(_mySpot));
+            var opp = _m.Teams[_careerGame.Home ? 1 : 0].Style;
+            CareerSession.LastOutcome = o;
+            CareerSession.LastScore = $"{(o.Win ? "W" : "L")} {us}-{them} vs {opp.City} {opp.Name}";
+            try { CareerSession.Write(); } catch (System.Exception e) { Debug.LogWarning("Career save failed: " + e.Message); }
+            return o;
+        }
+        GameOutcome _careerOutcome;
+
+        /// <summary>A short stat line for your position, e.g. "8/12  96 YDS  1 TD".</summary>
+        string CareerStatText(StatLine s)
+        {
+            switch (_career.Player.Pos)
+            {
+                case CareerPos.QB: return $"{s.Comp}/{s.Att}  {s.PassYd} YDS  {s.PassTd} TD" + (s.Int > 0 ? $"  {s.Int} INT" : "");
+                case CareerPos.RB: return $"{s.Car} CAR  {s.RushYd} YDS  {s.RushTd + s.RecTd} TD";
+                case CareerPos.WR: case CareerPos.TE: return $"{s.Rec} REC  {s.RecYd} YDS  {s.RecTd} TD";
+                default: return $"{s.Tkl} TKL  {s.Sack} SACK  {s.DefInt} INT  {s.Pbu} PBU";
+            }
+        }
+
         void Leave(string id)
         {
             Time.timeScale = 1f;
-            if (id == "menu") GameSetup.Started = false;
+            if (id == "menu") { GameSetup.Started = false; GameSetup.Career = false; }
+            if (id == "career") { GameSetup.Started = false; CareerSession.OpenHub = true; }
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
 
