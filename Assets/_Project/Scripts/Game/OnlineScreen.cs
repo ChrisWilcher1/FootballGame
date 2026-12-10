@@ -21,6 +21,8 @@ namespace FootballGame.Game
 
         public Action OnClose;
         public int Home, Away;
+        /// <summary>The last reason hosting or joining failed (shown on the page; tests read it).</summary>
+        public string LastError;
 
         Canvas _canvas;
         RectTransform _root, _page;
@@ -60,6 +62,7 @@ namespace FootballGame.Game
 
         void ShowChoice(string error = null)
         {
+            if (error != null) { LastError = error; Debug.LogWarning("Head-to-head: " + error); }
             var p = NewPage();
             Title(p, "HEAD-TO-HEAD", "TWO PHONES ON THE SAME WI-FI");
             var h = League.Teams[Home]; var a = League.Teams[Away];

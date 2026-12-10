@@ -102,15 +102,20 @@ namespace FootballGame.Sim.Net
         /// <summary>This phone's address on the local network (the first private IPv4 address), or null.</summary>
         public static IPAddress LocalAddress()
         {
+            // the interface the phone would use to reach the network first (Wi-Fi), then any private address
+            try
+            {
+                using (var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp))
+                {
+                    s.Connect(new IPEndPoint(IPAddress.Parse("10.255.255.255"), 1));   // no packet is sent; this only picks the outgoing interface
+                    if (s.LocalEndPoint is IPEndPoint ep && IsPrivate(ep.Address)) return ep.Address;
+                }
+            }
+            catch { }
             try
             {
                 foreach (var a in Dns.GetHostAddresses(Dns.GetHostName()))
                     if (a.AddressFamily == AddressFamily.InterNetwork && IsPrivate(a)) return a;
-                using (var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, 0))
-                {
-                    s.Connect("10.255.255.255", 1);   // no packet is sent; this only picks the outgoing interface
-                    if (s.LocalEndPoint is IPEndPoint ep && IsPrivate(ep.Address)) return ep.Address;
-                }
             }
             catch { }
             return null;
@@ -168,7 +173,7 @@ namespace FootballGame.Sim.Net
                 m.Code = InviteCode.FromAddress(me);
                 m.Now = State.Hosting; m.Status = "WAITING FOR YOUR OPPONENT";
             }
-            catch (Exception e) { m.Fail("Could not host: " + e.Message); }
+            catch (Exception e) { m.Fail("Could not host: " + e.GetType().Name + ": " + e.Message); }
             return m;
         }
 

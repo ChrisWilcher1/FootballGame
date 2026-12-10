@@ -63,7 +63,8 @@ namespace FootballGame.Tests
                 typeof(OnlineScreen).GetMethod("Host", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(screen, null);
                 yield return Wait(0.4f);
                 var lan = (LanMatch)typeof(OnlineScreen).GetField("_lan", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(screen);
-                Assert.IsNotNull(lan); Assert.AreEqual(LanMatch.State.Hosting, lan.Now, lan.Status);
+                if (lan == null) { Shot("3_host_failed"); log.AppendLine("host failed: " + screen.LastError); }
+                Assert.IsNotNull(lan, "hosting failed: " + screen.LastError); Assert.AreEqual(LanMatch.State.Hosting, lan.Now, lan.Status);
                 log.AppendLine("invite code " + lan.Code);
                 Shot("3_code");
 
