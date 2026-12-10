@@ -26,11 +26,7 @@ namespace FootballGame.Online
             OnlineSession.InternetJoin = Join;
         }
 
-        static async Task SignIn()
-        {
-            if (UnityServices.State != ServicesInitializationState.Initialized) await UnityServices.InitializeAsync();
-            if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
-        }
+        static Task SignIn() => AccountService.EnsureSignedIn();   // the player's account, or a guest
 
         public static LanMatch Host(MatchSetup setup)
         {
@@ -98,6 +94,7 @@ namespace FootballGame.Online
         static string Friendly(Exception e)
         {
             if (e.Message.StartsWith("No game found")) return e.Message;
+            if (e is InvalidOperationException && e.Message.Contains("set up")) return "Internet play isn't set up in this build yet. Use HOST ON THIS WI-FI for now";
             for (var x = e; x != null; x = x.InnerException)
                 if (x.GetType().Name == "UnityProjectNotLinkedException") return "Internet play isn't set up in this build yet. Use HOST ON THIS WI-FI for now";
             if (e is ServicesInitializationException || e.Message.IndexOf("project", StringComparison.OrdinalIgnoreCase) >= 0)

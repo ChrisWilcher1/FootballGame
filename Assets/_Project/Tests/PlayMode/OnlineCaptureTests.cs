@@ -262,6 +262,29 @@ namespace FootballGame.Tests
             return null;
         }
 
+        /// <summary>The ACCOUNT button on the title screen opens the sign-in screen (Logs/online/10_title_account.png, 11_account.png).</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheAccountScreen()
+        {
+            Directory.CreateDirectory("Logs/online");
+            float oldVolume = AudioListener.volume;
+            AudioListener.volume = 0f;
+            try
+            {
+                MatchRunner.Autoplay = false; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false;
+                yield return SceneManager.LoadSceneAsync("Match");
+                yield return Wait(3.0f);   // the quiet sign-in at launch
+                var front = Object.FindFirstObjectByType<FrontEnd>();
+                Assert.IsNotNull(Accounts.Open, "the account code is in the build");
+                Shot("10_title_account");
+                typeof(FrontEnd).GetMethod("OpenAccount", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(front, null);
+                yield return Wait(1.0f);
+                Shot("11_account");
+                File.WriteAllText("Logs/online/account_report.txt", "status: " + Accounts.Status());
+            }
+            finally { AudioListener.volume = oldVolume; }
+        }
+
         static IEnumerator Wait(float seconds)
         {
             float t = 0f;

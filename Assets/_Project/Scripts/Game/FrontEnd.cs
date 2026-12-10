@@ -94,6 +94,16 @@ namespace FootballGame.Game
             online.gameObject.AddComponent<Button>().onClick.AddListener(OpenOnline);
             var ot = Txt(online, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(400, 96), 64, FontStyle.BoldAndItalic);
             ot.text = "HEAD-TO-HEAD";
+            // the player's account (Game Center, Apple, Google, Facebook, Unity): top right
+            if (Accounts.Open != null)
+            {
+                var acct = Img(_root, "Account", _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
+                UiKit.Place(acct, new Vector2(1f, 1f), new Vector2(-250, -70), new Vector2(400, 76));
+                acct.GetComponent<Image>().raycastTarget = true;
+                acct.gameObject.AddComponent<Button>().onClick.AddListener(OpenAccount);
+                _account = Txt(acct, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(370, 60), 26, FontStyle.BoldAndItalic);
+                _account.text = "ACCOUNT";
+            }
             var tip = Txt(_root, new Vector2(0.5f, 0f), new Vector2(0, 32), new Vector2(1500, 40), 24, FontStyle.Bold);
             tip.text = "LEFT THUMB: MOVE (PUSH ALL THE WAY OUT FOR TURBO)   ·   RIGHT THUMB: THROW, JUKE, SPIN, TACKLE";
             var stampAsset = Resources.Load<TextAsset>("build_stamp");
@@ -110,6 +120,14 @@ namespace FootballGame.Game
             _root.gameObject.SetActive(false);
             var cs = gameObject.AddComponent<CareerScreen>();
             cs.OnClose = () => { if (_root != null) _root.gameObject.SetActive(true); };
+        }
+
+        Text _account;
+
+        void OpenAccount()
+        {
+            _root.gameObject.SetActive(false);
+            Accounts.Open(gameObject, () => { if (_root != null) _root.gameObject.SetActive(true); });
         }
 
         void OpenOnline()
@@ -177,6 +195,7 @@ namespace FootballGame.Game
         void Update()
         {
             _t += Time.unscaledDeltaTime;
+            if (_account != null && Accounts.Status != null) _account.text = Accounts.Status();
             if (_play != null) _play.localScale = Vector3.one * (1f + 0.035f * Mathf.Sin(_t * 4f));
             // gently bob the logos
             for (int i = 0; i < 2; i++)
