@@ -10,5 +10,7 @@ namespace FootballGame.Game
         public static Difficulty Difficulty = Difficulty.Pro;
         /// <summary>The game is the career's next game (teams, venue and your player come from <see cref="CareerSession"/>).</summary>
         public static bool Career;
+        /// <summary>With <see cref="Career"/>: this week's practice drill instead of the game.</summary>
+        public static bool Drill;
     }
 }

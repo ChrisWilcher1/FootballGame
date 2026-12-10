@@ -159,7 +159,19 @@ namespace FootballGame.Game
                     $"LAST GAME: {CareerSession.LastScore?.ToUpperInvariant()}  ·  GRADE {o.Letter}{ch}  ·  +{o.DevPoints} DEVELOPMENT", Color.white);
             }
 
+            if (CareerSession.LastDrill != null)
+                Label(p, new Vector2(0.5f, 1f), new Vector2(0, CareerSession.LastOutcome != null ? -205 : -158), new Vector2(1600, 32), 24,
+                    "THIS WEEK'S DRILL: " + CareerSession.LastDrill.ToUpperInvariant(), Gold);
+
             PlayerPanel(p, save);
+            if (CareerRules.Next(save) != null)
+            {
+                var drill = CareerRules.DrillFor(save.Player.Pos);
+                if (CareerRules.CanTrain(save))
+                    Button(p, new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(640, 76), "WEEKLY DRILL: " + CareerRules.DrillName(drill).ToUpperInvariant() + "  (UP TO +3)", 28, Sel, PlayDrill);
+                else
+                    Label(p, new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(640, 40), 24, "DRILL DONE THIS WEEK  ·  NEXT ONE AFTER THE GAME", Soft);
+            }
             StandingsPanel(p, save);
             NextPanel(p, save);
 
@@ -280,12 +292,22 @@ namespace FootballGame.Game
             }
             Button(box, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(420, 100), "NEXT SEASON", 50, Gold, () =>
             {
-                CareerRules.NextSeason(save); CareerSession.LastOutcome = null; CareerSession.Write(); ShowHub();
+                CareerRules.NextSeason(save); CareerSession.LastOutcome = null; CareerSession.LastDrill = null; CareerSession.Write(); ShowHub();
             }, Ink);
+        }
+
+        /// <summary>This week's practice drill on the real field (five reps); good reps become development points.</summary>
+        public void PlayDrill()
+        {
+            GameSetup.Career = true;
+            GameSetup.Drill = true;
+            GameSetup.Started = true;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
 
         public void PlayGame()
         {
+            GameSetup.Drill = false;
             GameSetup.Career = true;
             GameSetup.Started = true;
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);

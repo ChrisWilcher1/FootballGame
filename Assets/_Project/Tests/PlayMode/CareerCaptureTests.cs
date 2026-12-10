@@ -47,6 +47,30 @@ namespace FootballGame.Tests
                 yield return Wait(0.3f);
                 Shot("2_hub");
 
+                // 2b. the weekly drill on the real field (the CPU runs the reps), then back to the hub
+                Assert.IsTrue(FootballGame.Sim.Career.CareerRules.CanTrain(CareerSession.Save));
+                MatchRunner.Autoplay = true;
+                screen.PlayDrill();
+                yield return null;
+                yield return Wait(6.0f);
+                var drillRunner = Object.FindFirstObjectByType<MatchRunner>();
+                var dm = (Match)typeof(MatchRunner).GetField("_m", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(drillRunner);
+                Assert.IsNotNull(dm.Drill, "the drill scene runs a drill");
+                Shot("2b_drill");
+                for (int i = 0; i < 60 * 60 * 10 && dm.Phase != Phase.Final; i++) { dm.Tick(default, 1.0 / 60); dm.Events.Clear(); }
+                Assert.AreEqual(Phase.Final, dm.Phase);
+                yield return Wait(1.0f);
+                Assert.IsFalse(FootballGame.Sim.Career.CareerRules.CanTrain(CareerSession.Save), "the drill counted for this week");
+                Assert.IsNotNull(CareerSession.LastDrill);
+                log.AppendLine($"drill: {dm.Drill.Name} {dm.Drill.Good}/{dm.Drill.Reps} -> {CareerSession.LastDrill}");
+                Shot("2c_drill_done");
+                MatchRunner.Autoplay = false; GameSetup.Started = false; GameSetup.Drill = false; CareerSession.OpenHub = true;
+                yield return SceneManager.LoadSceneAsync("Match");
+                yield return Wait(1.0f);
+                screen = Object.FindFirstObjectByType<CareerScreen>();
+                Assert.IsNotNull(screen);
+                Shot("2d_hub_after_drill");
+
                 // 3. play the week-one game (the CPU plays it for us)
                 MatchRunner.Autoplay = true;
                 screen.PlayGame();
@@ -81,7 +105,7 @@ namespace FootballGame.Tests
             finally
             {
                 MatchRunner.Autoplay = false; MatchRunner.SeedOverride = 0;
-                GameSetup.Started = false; GameSetup.Career = false; CareerSession.OpenHub = false;
+                GameSetup.Started = false; GameSetup.Career = false; GameSetup.Drill = false; CareerSession.OpenHub = false;
                 CareerSession.Delete();
                 CareerSession.PathOverride = null;
                 AudioListener.volume = oldVolume;

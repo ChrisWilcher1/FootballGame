@@ -31,6 +31,7 @@ namespace FootballGame.Sim.Matches
             if (Clock <= 0 && !Ot.Active) _halfOver = true;
 
             StatsEndPlay(kind, z);
+            if (Drill != null) { EndDrillPlay(kind, z); return; }
             // kick plays: touchbacks, returns, fair catches and field goals are spotted by the kicking rules
             if (Kick != KickKind.None && EndKick(kind, x, z, off)) { _turnover = PossEnd.None; ClockRunning = false; return; }
 

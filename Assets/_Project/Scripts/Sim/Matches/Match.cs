@@ -159,6 +159,7 @@ namespace FootballGame.Sim.Matches
 
         string CpuOffCall()
         {
+            if (Drill != null) return DrillCpuCall();
             var kick = CpuFourthDown();
             if (kick != null) return kick;
             var opts = Playbook.Plays;
@@ -224,6 +225,7 @@ namespace FootballGame.Sim.Matches
 
         void NextAfterPlay()
         {
+            if (Drill != null) { NextDrillRep(); return; }
             if (_after.HasValue)
             {
                 var a = _after.Value;

@@ -61,6 +61,8 @@ namespace FootballGame.Game
         CareerSave _career;
         NextGame _careerGame;
         RosterSpot _mySpot;
+        DrillMode _drill;
+        int _drillPts = -1;
         float _attractEnd;
         VenueStyle _venue;
         StadiumInfo _stadium;
@@ -93,6 +95,12 @@ namespace FootballGame.Game
                 // career: your club against this week's opponent, at the home club's ground
                 _career = CareerSession.Save;
                 _careerGame = CareerRules.Next(_career);
+                if (GameSetup.Drill)
+                {
+                    // the weekly drill: your club at its own ground against a scout team playing like this week's opponent
+                    _drill = new DrillMode { Kind = CareerRules.FieldDrill(CareerRules.DrillFor(_career.Player.Pos)) };
+                    _careerGame = new NextGame { Kind = "drill", Week = _careerGame.Week, Opp = _careerGame.Opp, Home = true };
+                }
                 int hClub = _careerGame.Home ? 0 : _careerGame.Opp, aClub = _careerGame.Home ? _careerGame.Opp : 0;
                 home = CareerTeams.Build(_career, hClub, seed ^ 0x51u);
                 away = CareerTeams.Build(_career, aClub, seed ^ 0xA7u);
@@ -102,13 +110,14 @@ namespace FootballGame.Game
             }
             else
             {
-                GameSetup.Career = false;
+                GameSetup.Career = false; GameSetup.Drill = false;
                 home = League.Build(hi, seed ^ 0x51u);
                 away = League.Build(ai, seed ^ 0xA7u);
                 _venue = Venues.ForTeam(hi);
             }
             var difficulty = GameSetup.Started ? GameSetup.Difficulty : Difficulty;
-            _m = new Match(home, away, seed, difficulty, CpuOnly || _attract || Autoplay ? -1 : humanSide);
+            int human = CpuOnly || _attract || Autoplay ? -1 : humanSide;
+            _m = _drill != null ? new Match(home, away, seed, _drill, difficulty, human) : new Match(home, away, seed, difficulty, human);
             if (_career != null && CareerRules.IsDefense(_career.Player.Pos)) _m.DefStartRole = CareerRules.Slot(_career.Player.Pos);
             Controls.ControlSettings.ApplyTo(_m);
             _clock = new SimClock();
@@ -192,7 +201,10 @@ namespace FootballGame.Game
             else if (!CpuOnly)
             {
                 string diff = difficulty == Difficulty.AllPro ? "ALL-PRO" : difficulty.ToString().ToUpperInvariant();
-                _hud.ShowMatchup(home.Style, away.Style, $"LIVE FROM {_venue.Name.ToUpperInvariant()}  ·  {home.Style.City.ToUpperInvariant()}  ·  {diff}");
+                if (_drill != null)
+                    _hud.ShowMatchup(home.Style, away.Style, $"PRACTICE  ·  {_drill.Name} DRILL  ·  {_drill.Reps} REPS  ·  {_drill.Goal.ToUpperInvariant()}");
+                else
+                    _hud.ShowMatchup(home.Style, away.Style, $"LIVE FROM {_venue.Name.ToUpperInvariant()}  ·  {home.Style.City.ToUpperInvariant()}  ·  {diff}");
                 _flyT = FlyDur; _flyCut = true;
             }
             PushAll(true);
@@ -536,7 +548,13 @@ namespace FootballGame.Game
                     int me = _career != null ? (_careerGame.Home ? 0 : 1) : _m.Human >= 0 ? _m.Human : 0;
                     int us = me == 0 ? _m.Score.H : _m.Score.A, them = me == 0 ? _m.Score.A : _m.Score.H;
                     string head = (us > them ? "YOU WIN  " : us < them ? "YOU LOSE  " : "FINAL  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
-                    if (_career != null)
+                    if (_drill != null)
+                    {
+                        int pts = RecordDrill();
+                        var drillName = CareerRules.DrillName(CareerRules.DrillFor(_career.Player.Pos)).ToUpperInvariant();
+                        _hud.ShowCards($"DRILL COMPLETE  ·  {_drill.Good} OF {_drill.Reps} GOOD REPS", $"{drillName}  ·  +{pts} DEVELOPMENT", new List<CardItem> { new CardItem("CONTINUE", "Back to your career", "career") }, Leave);
+                    }
+                    else if (_career != null)
                     {
                         var o = RecordCareerGame(us, them);
                         var line = _m.Stats.For(_mySpot);
@@ -572,11 +590,12 @@ namespace FootballGame.Game
                     _menuShown = true;
                     var items = new List<CardItem>();
                     // 4th down: the kicks come first
-                    if (_m.CanFieldGoal)
+                    if (_m.CanFieldGoal && _drill == null)
                         items.Add(new CardItem("FIELD GOAL", $"{System.Math.Round(ArcadeRules.FieldGoalDistance(_m.Los))} yards · {System.Math.Round(ArcadeRules.FieldGoalOdds(ArcadeRules.FieldGoalDistance(_m.Los)) * 100)}% from here", "fg", null, "KICK"));
-                    if (_m.CanPunt) items.Add(new CardItem("PUNT", "Flip the field and make them go the long way", "punt", null, "KICK"));
+                    if (_m.CanPunt && _drill == null) items.Add(new CardItem("PUNT", "Flip the field and make them go the long way", "punt", null, "KICK"));
                     foreach (var p in Playbook.Plays)
                     {
+                        if (_drill != null && (p.Type == PlayType.Run) != (_drill.Kind == DrillKind.Run)) continue;   // a drill only offers its kind of play
                         string form = Playbook.Formations.TryGetValue(p.Form, out var fm) ? fm.Name : "SHOTGUN";
                         items.Add(new CardItem(p.Name, p.Desc, p.Id, Art.PlayArt.Offense(p), p.Type == PlayType.Run ? "RUN" : form));
                     }
@@ -676,12 +695,22 @@ namespace FootballGame.Game
             if (_careerOutcome != null) return _careerOutcome;
             var o = _careerOutcome = CareerRules.RecordGame(_career, us, them, _m.Stats.For(_mySpot));
             var opp = _m.Teams[_careerGame.Home ? 1 : 0].Style;
-            CareerSession.LastOutcome = o;
+            CareerSession.LastOutcome = o; CareerSession.LastDrill = null;
             CareerSession.LastScore = $"{(o.Win ? "W" : "L")} {us}-{them} vs {opp.City} {opp.Name}";
             try { CareerSession.Write(); } catch (System.Exception e) { Debug.LogWarning("Career save failed: " + e.Message); }
             return o;
         }
         GameOutcome _careerOutcome;
+
+        /// <summary>The drill is done: its good reps become development points (once a week) and the save is written.</summary>
+        int RecordDrill()
+        {
+            if (_drillPts >= 0) return _drillPts;
+            _drillPts = CareerRules.Train(_career, _drill.Good);
+            CareerSession.LastDrill = $"{CareerRules.DrillName(CareerRules.DrillFor(_career.Player.Pos))}: {_drill.Good} of {_drill.Reps} good reps, +{_drillPts}";
+            try { CareerSession.Write(); } catch (System.Exception e) { Debug.LogWarning("Career save failed: " + e.Message); }
+            return _drillPts;
+        }
 
         /// <summary>A short stat line for your position, e.g. "8/12  96 YDS  1 TD".</summary>
         string CareerStatText(StatLine s)
@@ -699,7 +728,7 @@ namespace FootballGame.Game
         {
             Time.timeScale = 1f;
             if (id == "menu") { GameSetup.Started = false; GameSetup.Career = false; }
-            if (id == "career") { GameSetup.Started = false; CareerSession.OpenHub = true; }
+            if (id == "career") { GameSetup.Started = false; GameSetup.Drill = false; CareerSession.OpenHub = true; }
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
 

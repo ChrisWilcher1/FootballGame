@@ -328,9 +328,13 @@ namespace FootballGame.Sim.Career
         /// <summary>Development points for a game: grade A 4, B 3, C 2, D 1, F 0; +1 for a win; +2 for the challenge.</summary>
         public static int DevForGame(int grade, bool win, bool met) => (grade >= 90 ? 4 : grade >= 80 ? 3 : grade >= 70 ? 2 : grade >= 60 ? 1 : 0) + (win ? 1 : 0) + (met ? 2 : 0);
 
-        public enum Drill { Routes, Tackling, Pocket }
-        public static Drill DrillFor(CareerPos p) => p == CareerPos.QB ? Drill.Pocket : IsDefense(p) ? Drill.Tackling : Drill.Routes;
-        public static string DrillName(Drill d) => d == Drill.Routes ? "Route timing" : d == Drill.Tackling ? "Tackling" : "Pocket presence";
+        public enum Drill { Routes, Tackling, Pocket, Running }
+        public static Drill DrillFor(CareerPos p) => p == CareerPos.QB ? Drill.Pocket : IsDefense(p) ? Drill.Tackling : p == CareerPos.RB ? Drill.Running : Drill.Routes;
+        public static string DrillName(Drill d) => d == Drill.Routes ? "Route timing" : d == Drill.Tackling ? "Tackling" : d == Drill.Running ? "Ball carrying" : "Pocket presence";
+        /// <summary>The on-field drill that trains it: passing reps for QBs and receivers, running reps for backs, tackling for defenders.</summary>
+        public static DrillKind FieldDrill(Drill d) => d == Drill.Tackling ? DrillKind.Tackle : d == Drill.Running ? DrillKind.Run : DrillKind.Pass;
+        /// <summary>This week's drill hasn't been done yet (and the season is still on).</summary>
+        public static bool CanTrain(CareerSave save) => !save.League.Over && save.League.Trained != TrainKey(save.League);
 
         static int TrainKey(LeagueSeason L) => L.WeekNo + (L.HasPlayoff ? 100 * L.Playoff.Round : 0);
 

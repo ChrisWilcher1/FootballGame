@@ -14,6 +14,8 @@ namespace FootballGame.Game
         /// <summary>The game just played, shown on the hub when it opens again.</summary>
         public static GameOutcome LastOutcome;
         public static string LastScore;
+        /// <summary>The drill just done, for the hub.</summary>
+        public static string LastDrill;
         /// <summary>Open the career hub instead of the title screen on the next reload.</summary>
         public static bool OpenHub;
 
@@ -48,7 +50,7 @@ namespace FootballGame.Game
 
         public static void Delete()
         {
-            Save = null; LastOutcome = null; LastScore = null;
+            Save = null; LastOutcome = null; LastScore = null; LastDrill = null;
             if (File.Exists(FilePath)) File.Delete(FilePath);
         }
     }
