@@ -99,7 +99,7 @@ namespace FootballGame.Online
         {
             if (e.Message.StartsWith("No game found")) return e.Message;
             for (var x = e; x != null; x = x.InnerException)
-                if (x is UnityProjectNotLinkedException) return "Internet play isn't set up in this build yet. Use HOST ON THIS WI-FI for now";
+                if (x.GetType().Name == "UnityProjectNotLinkedException") return "Internet play isn't set up in this build yet. Use HOST ON THIS WI-FI for now";
             if (e is ServicesInitializationException || e.Message.IndexOf("project", StringComparison.OrdinalIgnoreCase) >= 0)
                 return "Internet play isn't set up in this build yet: " + e.Message;
             if (e is RequestFailedException) return "Couldn't reach the game servers: " + e.Message;
