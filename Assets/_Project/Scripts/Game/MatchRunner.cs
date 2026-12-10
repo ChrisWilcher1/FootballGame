@@ -864,7 +864,7 @@ namespace FootballGame.Game
             int vi = -1;
             if (show) for (int i = 0; i < _m.All.Count; i++) if (_m.All[i].Spot == _mySpot) { vi = i; break; }
             if (vi < 0 || _views[vi] == null || !_views[vi].gameObject.activeSelf) { _hud.StarTag(_camera, Vector3.zero, null, false); return; }
-            _hud.StarTag(_camera, _views[vi].transform.position + Vector3.up * 2.75f, CareerTeams.Tag(_career.Player), true);
+            _hud.StarTag(_camera, _views[vi].transform.position + Vector3.up * 2.05f, CareerTeams.Tag(_career.Player), true);
         }
 
         /// <summary>Puts the plays built around your player at the front of the play-call cards.</summary>
