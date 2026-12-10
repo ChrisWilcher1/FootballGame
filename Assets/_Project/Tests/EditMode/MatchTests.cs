@@ -132,5 +132,5 @@ namespace FootballGame.Tests
             Assert.LessOrEqual(ptd + rtd, tds, "offensive TDs never exceed touchdowns scored");
             TestContext.WriteLine($"att {att} comp {comp} pyd {pyd} ptd {ptd} int {ints} car {car} rtd {rtd} tkl {tkl} sacks {sacks} TDs {tds}");
         }
-}
+    }
 }
