@@ -75,7 +75,7 @@ namespace FootballGame.Online
                 if (!auth.IsSignedIn)
                 {
                     if (auth.SessionTokenExists) await auth.SignInAnonymouslyAsync();   // the cached player, whatever they signed in with
-                    else if (NativeSignIn.OnIPhone && await TryGameCenter(false, false)) { }
+                    else if (NativeSignIn.OnIPhone && Cfg.gameCenterCapability && await TryGameCenter(false, false)) { }
                     else await auth.SignInAnonymouslyAsync();
                 }
                 Ready = true;
