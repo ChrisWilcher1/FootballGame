@@ -81,12 +81,18 @@ namespace FootballGame.Sim.Net
         /// <summary>Times <see cref="Pump"/> could not run the next tick because the other side's input hadn't arrived.</summary>
         public int Stalls { get; private set; }
         public int Checked { get; private set; }
+        /// <summary>Pumps in a row that found nothing to run (the other phone is late or gone).</summary>
+        public int Waiting { get; private set; }
+
+        /// <summary>Tests only: build both phones' match with Human = 0 (the old way) instead of each phone's own side.</summary>
+        public static bool SameHumanOnBothPhones;
 
         public LockstepPeer(MatchSetup setup, int side, INetLink link, int delay = 3)
         {
-            // both phones build the identical match (home's point of view, both sides human); which side this
-            // phone plays only decides whose input it sends
-            setup.Versus = true; setup.Human = 0;
+            // both phones build the same match with both sides human; Human is this phone's side, which only
+            // decides whose input it sends and what the screen follows (the sim reads each side's input in that
+            // side's own context, so it plays identically on both phones; LockstepTests check exactly that)
+            setup.Versus = true; setup.Human = SameHumanOnBothPhones ? 0 : side;
             Session = new MatchSession(setup);
             Side = side & 1; Delay = Math.Max(1, delay); _link = link;
             // the first Delay ticks run on empty input from both sides: nobody could have pressed anything yet
@@ -115,14 +121,15 @@ namespace FootballGame.Sim.Net
         }
 
         /// <summary>Reads what arrived and runs every tick both sides have input for. Returns the ticks run.</summary>
-        public int Pump()
+        public int Pump(int maxTicks = int.MaxValue)
         {
             while (_link.TryReceive(out var p)) Read(p);
             int ran = 0;
-            while (Match.Phase != Phase.Final)
+            while (Match.Phase != Phase.Final && ran < maxTicks)
             {
                 int next = Match.TickNo + 1;
-                if (!_frames[0].TryGetValue(next, out var f0) || !_frames[1].TryGetValue(next, out var f1)) { if (ran == 0) Stalls++; break; }
+                if (!_frames[0].TryGetValue(next, out var f0) || !_frames[1].TryGetValue(next, out var f1)) { if (ran == 0) { Stalls++; Waiting++; } break; }
+                Waiting = 0;
                 _frames[0].Remove(next); _frames[1].Remove(next);
                 // same order on both phones: home's calls, away's calls, then both inputs
                 foreach (var (k, id) in f0.Calls) Session.Apply(new NetCommand { Side = 0, Kind = k, Id = id });

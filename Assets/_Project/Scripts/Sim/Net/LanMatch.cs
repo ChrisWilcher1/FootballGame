@@ -1,0 +1,309 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using FootballGame.Sim.Players;
+
+namespace FootballGame.Sim.Net
+{
+    /// <summary>
+    /// A TCP connection carrying whole packets (4-byte length, then the bytes). Never blocks the caller on reads:
+    /// <see cref="TryReceive"/> only takes what has already arrived. Nagle is off so small input packets go at once.
+    /// </summary>
+    public sealed class TcpLink : INetLink, IDisposable
+    {
+        readonly TcpClient _c;
+        readonly NetworkStream _s;
+        readonly List<byte> _buf = new List<byte>();
+        readonly byte[] _chunk = new byte[4096];
+        public bool Closed { get; private set; }
+        public string Error { get; private set; }
+
+        public TcpLink(TcpClient c) { _c = c; _c.NoDelay = true; _s = c.GetStream(); }
+
+        public void Send(byte[] packet)
+        {
+            if (Closed) return;
+            try
+            {
+                var head = BitConverter.GetBytes(packet.Length);
+                var all = new byte[4 + packet.Length];
+                head.CopyTo(all, 0); packet.CopyTo(all, 4);
+                _s.Write(all, 0, all.Length);
+            }
+            catch (Exception e) { Close(e.Message); }
+        }
+
+        public bool TryReceive(out byte[] packet)
+        {
+            packet = null;
+            if (Closed) return false;
+            try
+            {
+                while (_s.DataAvailable)
+                {
+                    int n = _s.Read(_chunk, 0, _chunk.Length);
+                    if (n <= 0) { Close("the other phone left"); break; }
+                    for (int i = 0; i < n; i++) _buf.Add(_chunk[i]);
+                }
+                if (!Closed && _c.Client.Poll(0, SelectMode.SelectRead) && _c.Available == 0 && _buf.Count < 4) Close("the other phone left");
+            }
+            catch (Exception e) { Close(e.Message); }
+            if (_buf.Count < 4) return false;
+            int len = BitConverter.ToInt32(new[] { _buf[0], _buf[1], _buf[2], _buf[3] }, 0);
+            if (len < 0 || len > 1 << 20) { Close("bad packet"); return false; }
+            if (_buf.Count < 4 + len) return false;
+            packet = _buf.GetRange(4, len).ToArray();
+            _buf.RemoveRange(0, 4 + len);
+            return true;
+        }
+
+        void Close(string why) { if (Closed) return; Closed = true; Error = why; try { _c.Close(); } catch { } }
+        public void Dispose() => Close("closed");
+    }
+
+    /// <summary>
+    /// Invite codes for a game on the same Wi-Fi: the host's local IPv4 address as 7 letters and digits that are
+    /// easy to read out (no 0/O or 1/I), shown as "ABCD-EFG".
+    /// </summary>
+    public static class InviteCode
+    {
+        const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32 symbols, 5 bits each
+
+        public static string FromAddress(IPAddress a)
+        {
+            var b = a.GetAddressBytes();
+            if (b.Length != 4) throw new ArgumentException("IPv4 only");
+            ulong v = ((ulong)b[0] << 24) | ((ulong)b[1] << 16) | ((ulong)b[2] << 8) | b[3];
+            var c = new char[7];
+            for (int i = 6; i >= 0; i--) { c[i] = Alphabet[(int)(v & 31)]; v >>= 5; }
+            return new string(c, 0, 4) + "-" + new string(c, 4, 3);
+        }
+
+        public static bool TryParse(string code, out IPAddress a)
+        {
+            a = null;
+            if (code == null) return false;
+            ulong v = 0; int n = 0;
+            foreach (char ch in code.ToUpperInvariant())
+            {
+                if (ch == '-' || ch == ' ') continue;
+                int k = Alphabet.IndexOf(ch);
+                if (k < 0) return false;
+                v = (v << 5) | (uint)k; n++;
+            }
+            if (n != 7 || v > uint.MaxValue) return false;
+            a = new IPAddress(new[] { (byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v });
+            return true;
+        }
+
+        /// <summary>This phone's address on the local network (the first private IPv4 address), or null.</summary>
+        public static IPAddress LocalAddress()
+        {
+            try
+            {
+                foreach (var a in Dns.GetHostAddresses(Dns.GetHostName()))
+                    if (a.AddressFamily == AddressFamily.InterNetwork && IsPrivate(a)) return a;
+                using (var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, 0))
+                {
+                    s.Connect("10.255.255.255", 1);   // no packet is sent; this only picks the outgoing interface
+                    if (s.LocalEndPoint is IPEndPoint ep && IsPrivate(ep.Address)) return ep.Address;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        static bool IsPrivate(IPAddress a)
+        {
+            var b = a.GetAddressBytes();
+            return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] < 32) || (b[0] == 192 && b[1] == 168);
+        }
+    }
+
+    /// <summary>
+    /// Setting up a head-to-head game between two phones: the host listens and shows an invite code; the guest
+    /// types it and connects. They check they run the same version, the host measures the round trip with a few
+    /// pings and picks the input delay from it, sends the match setup, and both start a <see cref="LockstepPeer"/>.
+    /// Call <see cref="Poll"/> every frame; nothing here blocks.
+    /// </summary>
+    public sealed class LanMatch : IDisposable
+    {
+        public const int Port = 47777;
+        public const int ProtocolVersion = 1;
+        const byte PHello = (byte)'V', PPing = (byte)'P', PPong = (byte)'Q', PStart = (byte)'S';
+        const int Pings = 6;
+
+        public enum State { Hosting, Connecting, Handshake, Ready, Failed }
+        public State Now { get; private set; }
+        public string Status { get; private set; } = "";
+        public string Code { get; private set; }
+        public LockstepPeer Peer { get; private set; }
+        public int RttMs { get; private set; }
+        public readonly bool IsHost;
+
+        TcpListener _listener;
+        TcpClient _client;
+        TcpLink _link;
+        MatchSetup _setup;
+        readonly Stopwatch _clock = Stopwatch.StartNew();
+        readonly List<long> _rtts = new List<long>();
+        long _pingSent = -1;
+        IAsyncResult _connecting;
+
+        LanMatch(bool host) { IsHost = host; }
+
+        /// <summary>Host a game on this network. The setup (teams, seed, difficulty) is the host's; the host plays home.</summary>
+        public static LanMatch Host(MatchSetup setup, int port = Port, IPAddress bindTo = null)
+        {
+            var m = new LanMatch(true) { _setup = setup };
+            try
+            {
+                m._listener = new TcpListener(bindTo ?? IPAddress.Any, port);
+                m._listener.Start();
+                var me = bindTo != null && !bindTo.Equals(IPAddress.Any) ? bindTo : InviteCode.LocalAddress();
+                if (me == null) { m.Fail("Not on a Wi-Fi network"); return m; }
+                m.Code = InviteCode.FromAddress(me);
+                m.Now = State.Hosting; m.Status = "WAITING FOR YOUR OPPONENT";
+            }
+            catch (Exception e) { m.Fail("Could not host: " + e.Message); }
+            return m;
+        }
+
+        /// <summary>Join a game from its invite code.</summary>
+        public static LanMatch Join(string code, int port = Port)
+        {
+            var m = new LanMatch(false);
+            if (!InviteCode.TryParse(code, out var addr)) { m.Fail("That code doesn't look right"); return m; }
+            try
+            {
+                m._client = new TcpClient(AddressFamily.InterNetwork);
+                m._connecting = m._client.BeginConnect(addr, port, null, null);
+                m.Now = State.Connecting; m.Status = "CONNECTING";
+            }
+            catch (Exception e) { m.Fail("Could not connect: " + e.Message); }
+            return m;
+        }
+
+        public void Poll()
+        {
+            try { Step(); }
+            catch (Exception e) { Fail(e.Message); }
+        }
+
+        void Step()
+        {
+            switch (Now)
+            {
+                case State.Hosting:
+                    if (_listener.Pending())
+                    {
+                        _link = new TcpLink(_listener.AcceptTcpClient());
+                        _listener.Stop(); _listener = null;
+                        Send(Hello());
+                        Now = State.Handshake; Status = "CONNECTED · CHECKING THE LINE";
+                        SendPing();
+                    }
+                    break;
+                case State.Connecting:
+                    if (_connecting.IsCompleted)
+                    {
+                        _client.EndConnect(_connecting);
+                        _link = new TcpLink(_client);
+                        Send(Hello());
+                        Now = State.Handshake; Status = "CONNECTED · CHECKING THE LINE";
+                    }
+                    else if (_clock.ElapsedMilliseconds > 8000) Fail("No game found at that code");
+                    break;
+                case State.Handshake:
+                    while (Now == State.Handshake && _link.TryReceive(out var p)) Handle(p);
+                    if (_link.Closed) Fail("Connection lost: " + _link.Error);
+                    break;
+            }
+        }
+
+        byte[] Hello() => new[] { PHello, (byte)ProtocolVersion };
+
+        void SendPing() { _pingSent = _clock.ElapsedTicks; Send(new[] { PPing }); }
+
+        void Handle(byte[] p)
+        {
+            switch (p[0])
+            {
+                case PHello:
+                    if (p.Length < 2 || p[1] != ProtocolVersion) Fail("The other phone runs a different version");
+                    break;
+                case PPing: Send(new[] { PPong }); break;
+                case PPong:
+                    if (!IsHost || _pingSent < 0) break;
+                    _rtts.Add((_clock.ElapsedTicks - _pingSent) * 1000 / Stopwatch.Frequency);
+                    if (_rtts.Count < Pings) { SendPing(); break; }
+                    _rtts.Sort();
+                    RttMs = (int)_rtts[_rtts.Count / 2];
+                    int delay = DelayFor(RttMs);
+                    Send(StartPacket(_setup, delay));
+                    Begin(_setup, 0, delay);
+                    break;
+                case PStart:
+                    if (IsHost) break;
+                    var (setup, d, rtt) = ReadStart(p);
+                    RttMs = rtt;
+                    Begin(setup, 1, d);
+                    break;
+            }
+        }
+
+        /// <summary>Input delay in ticks for a round trip: one way plus a margin, never under 3 or over 12 (200 ms).</summary>
+        public static int DelayFor(int rttMs) => Math.Max(3, Math.Min(12, (int)Math.Ceiling(rttMs / 2.0 / (1000.0 / 60)) + 2));
+
+        void Begin(MatchSetup setup, int side, int delay)
+        {
+            Peer = new LockstepPeer(setup, side, _link, delay);
+            Now = State.Ready; Status = $"READY · {RttMs} MS";
+        }
+
+        byte[] StartPacket(MatchSetup s, int delay)
+        {
+            using (var ms = new MemoryStream())
+            using (var w = new BinaryWriter(ms))
+            {
+                w.Write(PStart); w.Write(s.Seed); w.Write(s.Home); w.Write(s.Away); w.Write(s.HomeSeed); w.Write(s.AwaySeed);
+                w.Write((int)s.Difficulty); w.Write(delay); w.Write(RttMs);
+                return ms.ToArray();
+            }
+        }
+
+        static (MatchSetup, int, int) ReadStart(byte[] p)
+        {
+            using (var r = new BinaryReader(new MemoryStream(p)))
+            {
+                r.ReadByte();
+                var s = new MatchSetup { Seed = r.ReadUInt32(), Home = r.ReadInt32(), Away = r.ReadInt32(), HomeSeed = r.ReadUInt32(), AwaySeed = r.ReadUInt32(), Difficulty = (Difficulty)r.ReadInt32() };
+                int delay = r.ReadInt32(), rtt = r.ReadInt32();
+                return (s, delay, rtt);
+            }
+        }
+
+        void Send(byte[] p) => _link?.Send(p);
+
+        void Fail(string why)
+        {
+            if (Now == State.Failed) return;
+            Now = State.Failed; Status = why.ToUpperInvariant();
+            try { _listener?.Stop(); } catch { }
+            _link?.Dispose();
+        }
+
+        /// <summary>The link, for a live game (closed means the other phone left).</summary>
+        public TcpLink Link => _link;
+
+        public void Dispose()
+        {
+            try { _listener?.Stop(); } catch { }
+            _link?.Dispose();
+            try { _client?.Close(); } catch { }
+        }
+    }
+}

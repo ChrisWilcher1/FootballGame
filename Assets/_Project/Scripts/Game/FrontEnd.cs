@@ -75,18 +75,25 @@ namespace FootballGame.Game
             }
             // play
             _play = Img(_root, "Play", _slant, Gold);
-            UiKit.Place(_play, new Vector2(0.5f, 0f), new Vector2(-230, 105), new Vector2(440, 110));
+            UiKit.Place(_play, new Vector2(0.5f, 0f), new Vector2(-470, 105), new Vector2(440, 110));
             _play.GetComponent<Image>().raycastTarget = true;
             _play.gameObject.AddComponent<Button>().onClick.AddListener(Play);
             var pt = Txt(_play, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(400, 96), 72, FontStyle.BoldAndItalic); pt.text = "PLAY"; pt.color = Ink;
             pt.GetComponent<Shadow>().enabled = false;
             // career mode: create a player and climb from the local league to the pros
             var career = Img(_root, "Career", _slant, new Color(0.16f, 0.32f, 0.78f, 0.97f));
-            UiKit.Place(career, new Vector2(0.5f, 0f), new Vector2(230, 105), new Vector2(440, 110));
+            UiKit.Place(career, new Vector2(0.5f, 0f), new Vector2(0, 105), new Vector2(440, 110));
             career.GetComponent<Image>().raycastTarget = true;
             career.gameObject.AddComponent<Button>().onClick.AddListener(OpenCareer);
             var ct = Txt(career, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(400, 96), 64, FontStyle.BoldAndItalic);
             ct.text = CareerSession.HasSave ? "CAREER" : "NEW CAREER";
+            // head-to-head against a friend's phone on the same Wi-Fi
+            var online = Img(_root, "Online", _slant, new Color(0.62f, 0.16f, 0.2f, 0.97f));
+            UiKit.Place(online, new Vector2(0.5f, 0f), new Vector2(470, 105), new Vector2(440, 110));
+            online.GetComponent<Image>().raycastTarget = true;
+            online.gameObject.AddComponent<Button>().onClick.AddListener(OpenOnline);
+            var ot = Txt(online, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(400, 96), 64, FontStyle.BoldAndItalic);
+            ot.text = "HEAD-TO-HEAD";
             var tip = Txt(_root, new Vector2(0.5f, 0f), new Vector2(0, 32), new Vector2(1500, 40), 24, FontStyle.Bold);
             tip.text = "LEFT THUMB: MOVE (PUSH ALL THE WAY OUT FOR TURBO)   ·   RIGHT THUMB: THROW, JUKE, SPIN, TACKLE";
             var stampAsset = Resources.Load<TextAsset>("build_stamp");
@@ -103,6 +110,14 @@ namespace FootballGame.Game
             _root.gameObject.SetActive(false);
             var cs = gameObject.AddComponent<CareerScreen>();
             cs.OnClose = () => { if (_root != null) _root.gameObject.SetActive(true); };
+        }
+
+        void OpenOnline()
+        {
+            _root.gameObject.SetActive(false);
+            var os = gameObject.AddComponent<OnlineScreen>();
+            os.Home = _cards[0].Index; os.Away = _cards[1].Index;
+            os.OnClose = () => { if (_root != null) _root.gameObject.SetActive(true); };
         }
 
         TeamCard MakeCard(Vector2 pos, string role, int index)

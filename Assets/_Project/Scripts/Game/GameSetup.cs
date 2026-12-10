@@ -12,5 +12,7 @@ namespace FootballGame.Game
         public static bool Career;
         /// <summary>With <see cref="Career"/>: this week's practice drill instead of the game.</summary>
         public static bool Drill;
+        /// <summary>A head-to-head game against another phone (<see cref="OnlineSession"/>).</summary>
+        public static bool Online;
     }
 }

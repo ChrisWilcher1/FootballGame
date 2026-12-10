@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Net;
 using FootballGame.Sim.Core;
 using FootballGame.Sim.Matches;
 using FootballGame.Sim.Net;
@@ -83,6 +85,82 @@ namespace FootballGame.Tests
             var (a, b, _) = Play(77, 78, 2, 3, 60 * 30);
             TestContext.WriteLine($"desync at {a.DesyncTick}/{b.DesyncTick}");
             Assert.AreEqual(MatchLog.CheckEvery, a.DesyncTick >= 0 ? a.DesyncTick : b.DesyncTick);
+        }
+
+        [Test]
+        public void EachPhoneMayFollowItsOwnSide()
+        {
+            // the game builds each phone's match with Human = that phone's side; the sim must still play identically
+            foreach (bool same in new[] { true, false })
+            {
+                LockstepPeer.SameHumanOnBothPhones = same;
+                try
+                {
+                    var (a, b, _) = Play(91, 91, 2, 3, 60 * 60 * 4);
+                    TestContext.WriteLine($"Human same on both phones = {same}: {a.Match.TickNo} ticks, checks {a.Checked}, desync {a.DesyncTick}/{b.DesyncTick}, snaps {_snaps[0]}/{_snaps[1]}");
+                    Assert.AreEqual(-1, a.DesyncTick, $"same={same}"); Assert.AreEqual(-1, b.DesyncTick, $"same={same}");
+                    Assert.Greater(a.Checked, 100);
+                    Assert.AreEqual(same ? 0 : 1, b.Match.Human);
+                }
+                finally { LockstepPeer.SameHumanOnBothPhones = false; }
+            }
+        }
+
+        [Test]
+        public void InviteCodesRoundTrip()
+        {
+            foreach (var ip in new[] { "192.168.1.23", "10.0.0.5", "172.20.10.2", "127.0.0.1", "192.168.254.254" })
+            {
+                var code = InviteCode.FromAddress(IPAddress.Parse(ip));
+                Assert.AreEqual(8, code.Length, code); Assert.AreEqual('-', code[4]);
+                Assert.IsTrue(InviteCode.TryParse(code, out var back), code);
+                Assert.AreEqual(ip, back.ToString());
+                Assert.IsTrue(InviteCode.TryParse(code.ToLowerInvariant().Replace("-", " "), out back), "typed loosely");
+                Assert.AreEqual(ip, back.ToString());
+            }
+            Assert.IsFalse(InviteCode.TryParse("ABC", out _));
+            Assert.IsFalse(InviteCode.TryParse("ABCD-EF0", out _), "0 is not in the code alphabet");
+            Assert.AreEqual(3, LanMatch.DelayFor(10));
+            Assert.AreEqual(5, LanMatch.DelayFor(80));
+            Assert.AreEqual(12, LanMatch.DelayFor(900));
+        }
+
+        [Test]
+        public void TwoGamesPlayOverARealSocket()
+        {
+            const int port = 47911;
+            var setup = Setup(55);
+            using (var host = LanMatch.Host(setup, port, IPAddress.Loopback))
+            {
+                Assert.AreEqual(LanMatch.State.Hosting, host.Now, host.Status);
+                using (var guest = LanMatch.Join(host.Code, port))
+                {
+                    var sw = Stopwatch.StartNew();
+                    while ((host.Now != LanMatch.State.Ready || guest.Now != LanMatch.State.Ready) && sw.ElapsedMilliseconds < 8000
+                           && host.Now != LanMatch.State.Failed && guest.Now != LanMatch.State.Failed)
+                    { host.Poll(); guest.Poll(); System.Threading.Thread.Sleep(1); }
+                    TestContext.WriteLine($"host {host.Now} '{host.Status}' code {host.Code}; guest {guest.Now} '{guest.Status}'; rtt {host.RttMs} ms; delay {host.Peer?.Delay}");
+                    Assert.AreEqual(LanMatch.State.Ready, host.Now); Assert.AreEqual(LanMatch.State.Ready, guest.Now);
+                    var a = host.Peer; var b = guest.Peer;
+                    Assert.AreEqual(0, a.Side); Assert.AreEqual(1, b.Side);
+                    Assert.AreEqual(a.Delay, b.Delay);
+                    var r = new[] { new SimRandom(5), new SimRandom(6) };
+                    var sticks = new MatchInput[2];
+                    sw.Restart();
+                    while (a.Match.TickNo < 60 * 60 * 2 && sw.ElapsedMilliseconds < 60000)
+                    {
+                        Bot(a, r[0], ref sticks[0]); Bot(b, r[1], ref sticks[1]);
+                        a.Pump(); b.Pump();
+                        a.Match.Events.Clear(); b.Match.Events.Clear();
+                        if (a.DesyncTick >= 0 || b.DesyncTick >= 0 || host.Link.Closed || guest.Link.Closed) break;
+                    }
+                    TestContext.WriteLine($"over TCP: {a.Match.TickNo}/{b.Match.TickNo} ticks in {sw.ElapsedMilliseconds} ms, checks {a.Checked}/{b.Checked}, stalls {a.Stalls}/{b.Stalls}");
+                    Assert.IsFalse(host.Link.Closed, host.Link.Error); Assert.IsFalse(guest.Link.Closed, guest.Link.Error);
+                    Assert.AreEqual(-1, a.DesyncTick); Assert.AreEqual(-1, b.DesyncTick);
+                    Assert.Greater(a.Checked, 60);
+                    Assert.AreEqual(setup.Seed, b.Session.Log.Setup.Seed, "the guest plays the host's game");
+                }
+            }
         }
     }
 }

@@ -5,6 +5,7 @@ using FootballGame.Presentation.Players;
 using FootballGame.Sim.Career;
 using FootballGame.Sim.Core;
 using FootballGame.Sim.Matches;
+using FootballGame.Sim.Net;
 using FootballGame.Sim.Players;
 using FootballGame.Sim.Rules;
 using FootballGame.Sim.Teams;
@@ -90,7 +91,17 @@ namespace FootballGame.Game
             if (_attract) { hi = (int)(seed % (uint)n); ai = (hi + 1 + (int)((seed >> 8) % (uint)(n - 1))) % n; }
             TeamInfo home, away;
             int humanSide = 0;
-            if (!_attract && GameSetup.Started && GameSetup.Career && CareerSession.Load() != null && CareerRules.Next(CareerSession.Save) != null)
+            _peer = !_attract && GameSetup.Started && GameSetup.Online ? OnlineSession.Peer : null;
+            if (_peer == null && GameSetup.Online) OnlineSession.End();
+            if (_peer != null)
+            {
+                // head-to-head: the match was built by the connection (the same game on both phones)
+                home = _peer.Match.Teams[0]; away = _peer.Match.Teams[1];
+                humanSide = _peer.Side;
+                _venue = Venues.ForTeam(_peer.Session.Log.Setup.Home);
+                GameSetup.Career = false; GameSetup.Drill = false;
+            }
+            else if (!_attract && GameSetup.Started && GameSetup.Career && CareerSession.Load() != null && CareerRules.Next(CareerSession.Save) != null)
             {
                 // career: your club against this week's opponent, at the home club's ground
                 _career = CareerSession.Save;
@@ -117,11 +128,11 @@ namespace FootballGame.Game
             }
             var difficulty = GameSetup.Started ? GameSetup.Difficulty : Difficulty;
             int human = CpuOnly || _attract || Autoplay ? -1 : humanSide;
-            _m = _drill != null ? new Match(home, away, seed, _drill, difficulty, human) : new Match(home, away, seed, difficulty, human);
+            _m = _peer != null ? _peer.Match : _drill != null ? new Match(home, away, seed, _drill, difficulty, human) : new Match(home, away, seed, difficulty, human);
             if (_career != null && CareerRules.IsDefense(_career.Player.Pos)) _m.DefStartRole = CareerRules.Slot(_career.Player.Pos);
             // in a career game you play your own unit; the other one is played for you, fast-forwarded
             if (_career != null && _drill == null) _m.HumanUnit = CareerRules.IsDefense(_career.Player.Pos) ? 1 : 0;
-            Controls.ControlSettings.ApplyTo(_m);
+            if (_peer == null) Controls.ControlSettings.ApplyTo(_m);   // online both phones keep the match's own assist values
             _clock = new SimClock();
 
             Color hc = ToColor(home.Primary), ac = ToColor(away.Primary);
@@ -270,7 +281,13 @@ namespace FootballGame.Game
             for (int i = 0; i < n; i++)
             {
                 var input = BuildInput(i == 0 ? presses : default);
-                _m.Tick(input, SimClock.Dt);
+                if (_peer != null)
+                {
+                    // head-to-head: send this tick's input; the match moves only when the other phone's has arrived too
+                    _peer.Local(input);
+                    if (_peer.Pump(1) == 0) { _clock.Advance(); continue; }
+                }
+                else _m.Tick(input, SimClock.Dt);
                 _clock.Advance();
                 HandleEvents();
                 if (_career != null && _drill == null) TrackStar();
@@ -288,6 +305,7 @@ namespace FootballGame.Game
             BallInHands();
             UpdateHud();
             StarTag();
+            if (_peer != null) WatchOnline();
             UpdateControlsMode();
         }
 
@@ -564,7 +582,7 @@ namespace FootballGame.Game
 
         void UpdateMenus()
         {
-            if (_attract) return;
+            if (_attract || _onlineOver) return;
             if (_m.Phase == Phase.Final)
             {
                 if (!_menuShown)
@@ -601,6 +619,11 @@ namespace FootballGame.Game
                         };
                         _hud.ShowCards(head, CareerTeams.Tag(_career.Player) + (o.Challenge != null ? "  ·  CHALLENGE " + (o.Met ? "MET" : "MISSED") : ""), items, Leave);
                     }
+                    else if (_peer != null)
+                    {
+                        var items = new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") };
+                        _hud.ShowCards(head, $"HEAD-TO-HEAD  ·  {hs.City} {hs.Name} vs {aws.City} {aws.Name}", items, Leave);
+                    }
                     else
                     {
                         var items = new List<CardItem>
@@ -613,17 +636,18 @@ namespace FootballGame.Game
                 }
                 return;
             }
-            if (_m.NeedConvChoice)
+            if (_peer != null && _m.Phase != Phase.PlayCall) _onlineCalled = false;
+            if (_m.NeedConvChoice && Mine(true))
             {
                 if (!_menuShown)
                 {
                     _menuShown = true;
                     _hud.ShowMenu("TOUCHDOWN! GO FOR...", new List<(string, string, string)> { ("1 POINT", "One play from the 3", "1"), ("2 POINTS", "One play from the 10", "2") },
-                        id => { _m.ChooseConversion(id == "2"); _menuShown = false; _hud.HideMenu(); });
+                        id => { if (_peer != null) { _peer.Call(CmdKind.Conv, id); _onlineCalled = true; } else _m.ChooseConversion(id == "2"); _menuShown = false; _hud.HideMenu(); });
                 }
                 return;
             }
-            if (_m.NeedOffenseCall)
+            if (_m.NeedOffenseCall && Mine(true))
             {
                 if (!_menuShown)
                 {
@@ -642,11 +666,11 @@ namespace FootballGame.Game
                         string form = Playbook.Formations.TryGetValue(p.Form, out var fm) ? fm.Name : "SHOTGUN";
                         items.Add(new CardItem(p.Name, p.Desc, p.Id, Art.PlayArt.Offense(p), p.Type == PlayType.Run ? "RUN" : form));
                     }
-                    _hud.ShowCards("OFFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), items, id => { _m.ChooseOffense(id); _menuShown = false; _hud.HideMenu(); });
+                    _hud.ShowCards("OFFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), items, id => { if (_peer != null) { _peer.Call(CmdKind.Offense, id); _onlineCalled = true; } else _m.ChooseOffense(id); _menuShown = false; _hud.HideMenu(); });
                 }
                 return;
             }
-            if (_m.NeedDefenseCall)
+            if (_m.NeedDefenseCall && Mine(false))
             {
                 if (!_menuShown)
                 {
@@ -655,7 +679,7 @@ namespace FootballGame.Game
                     var takenD = new HashSet<string>();
                     AddFeatured(items, false, takenD);
                     foreach (var c in DefenseCalls.Calls) if (!takenD.Contains(c.Id)) items.Add(new CardItem(c.Name, c.Desc, c.Id, Art.PlayArt.Defense(c), string.IsNullOrEmpty(c.Cat) ? null : c.Cat.ToUpperInvariant()));
-                    _hud.ShowCards("DEFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), items, id => { _m.ChooseDefense(id); _menuShown = false; _hud.HideMenu(); });
+                    _hud.ShowCards("DEFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), items, id => { if (_peer != null) { _peer.Call(CmdKind.Defense, id); _onlineCalled = true; } else _m.ChooseDefense(id); _menuShown = false; _hud.HideMenu(); });
                 }
                 return;
             }
@@ -672,6 +696,16 @@ namespace FootballGame.Game
         void Pause()
         {
             if (_attract || _paused || _hud.MenuOpen || _m.Phase == Phase.Final) return;
+            if (_peer != null)
+            {
+                // online the game can't stop for one player: a small menu over the running game
+                _hud.ShowCards("HEAD-TO-HEAD", "The game keeps running", new List<CardItem>
+                {
+                    new CardItem("RESUME", "Back to the game", "resume"),
+                    new CardItem("LEAVE GAME", "Ends the game for both players", "menu"),
+                }, id => { if (id == "menu") Leave("menu"); else _hud.HideMenu(); });
+                return;
+            }
             _paused = true;
             Time.timeScale = 0f;
             ShowPauseMenu();
@@ -747,6 +781,36 @@ namespace FootballGame.Game
         }
         GameOutcome _careerOutcome;
         bool _fastForward;
+
+        // ---------------------------------------------------------------- head-to-head
+
+        LockstepPeer _peer;
+        bool _onlineCalled, _onlineOver;
+
+        /// <summary>Is this call this phone's to make? Offline: always. Online: only for the side this phone plays, once a play.</summary>
+        bool Mine(bool offense)
+        {
+            if (_peer == null) return true;
+            if (_onlineCalled) return false;
+            return offense ? _m.Poss == _peer.Side : _m.Poss != _peer.Side;
+        }
+
+        /// <summary>The other phone: waiting for it, or it's gone, or the two games disagree.</summary>
+        void WatchOnline()
+        {
+            if (_onlineOver || _m.Phase == Phase.Final) return;
+            var link = OnlineSession.Lan?.Link;
+            string why = link == null || link.Closed ? "YOUR OPPONENT LEFT" : _peer.DesyncTick >= 0 ? "THE TWO GAMES FELL OUT OF SYNC" : _peer.Waiting > 600 ? "CONNECTION LOST" : null;
+            if (why != null)
+            {
+                _onlineOver = true;
+                _hud.ShowCards(why, "The game can't go on", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+                return;
+            }
+            if (_peer.Waiting > 30) _hud.Hint("WAITING FOR YOUR OPPONENT");
+            else if (_onlineCalled && _m.Phase == Phase.PlayCall) _hud.Hint("WAITING FOR YOUR OPPONENT'S CALL");
+            else if (_m.Phase == Phase.PlayCall && !_hud.MenuOpen) _hud.Hint("YOUR OPPONENT IS CALLING A PLAY");
+        }
 
         // ---------------------------------------------------------------- the simmed side: highlights and the clutch stand
 
@@ -917,6 +981,7 @@ namespace FootballGame.Game
         void Leave(string id)
         {
             Time.timeScale = 1f;
+            if (GameSetup.Online) OnlineSession.End();
             if (id == "menu") { GameSetup.Started = false; GameSetup.Career = false; }
             if (id == "career") { GameSetup.Started = false; GameSetup.Drill = false; CareerSession.OpenHub = true; }
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);

@@ -1,0 +1,182 @@
+using System;
+using FootballGame.Sim.Net;
+using FootballGame.Sim.Teams;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace FootballGame.Game
+{
+    /// <summary>
+    /// Head-to-head setup on the same Wi-Fi: HOST shows an invite code and waits; JOIN takes the code. When the two
+    /// phones have shaken hands (<see cref="LanMatch"/>), the game reloads into the online match. The host plays the
+    /// home team picked on the title screen and the guest the away team.
+    /// </summary>
+    public sealed class OnlineScreen : MonoBehaviour
+    {
+        static readonly Color Gold = new Color(1f, 0.8f, 0.18f);
+        static readonly Color Ink = new Color(0.035f, 0.045f, 0.075f, 0.94f);
+        static readonly Color Panel = new Color(0.06f, 0.075f, 0.12f, 0.97f);
+        static readonly Color Btn = new Color(0.12f, 0.15f, 0.22f, 0.95f);
+        static readonly Color Soft = new Color(0.78f, 0.84f, 0.95f);
+
+        public Action OnClose;
+        public int Home, Away;
+
+        Canvas _canvas;
+        RectTransform _root, _page;
+        Sprite _round, _slant, _fade;
+        LanMatch _lan;
+        Text _status;
+        InputField _field;
+        bool _starting;
+
+        void Start()
+        {
+            var go = new GameObject("OnlineCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            go.transform.SetParent(transform, false);
+            _canvas = go.GetComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 95;
+            var scaler = go.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 1f;
+            _round = UiKit.RoundRect(64, 16); _slant = UiKit.Slant(512, 96, 0.35f); _fade = UiKit.Fade(64, false);
+            _root = go.GetComponent<RectTransform>();
+            UiKit.Fill(Img(_root, "Dim", _fade, new Color(0.01f, 0.02f, 0.04f, 0.95f)));
+            UiKit.Fill(Img(_root, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.6f)));
+            ShowChoice();
+        }
+
+        RectTransform NewPage()
+        {
+            if (_page != null) Destroy(_page.gameObject);
+            _page = new GameObject("Page", typeof(RectTransform)).GetComponent<RectTransform>();
+            _page.SetParent(_root, false);
+            UiKit.Fill(_page);
+            _status = null; _field = null;
+            return _page;
+        }
+
+        void ShowChoice(string error = null)
+        {
+            var p = NewPage();
+            Title(p, "HEAD-TO-HEAD", "TWO PHONES ON THE SAME WI-FI");
+            var h = League.Teams[Home]; var a = League.Teams[Away];
+
+            var host = Img(p, "HostBox", _round, Panel); UiKit.Place(host, new Vector2(0.5f, 0.5f), new Vector2(-420, -20), new Vector2(720, 520));
+            Label(host, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(660, 50), 44, "HOST A GAME", Gold, FontStyle.BoldAndItalic);
+            Label(host, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(640, 80), 28, $"YOU PLAY THE {h.City} {h.Name}\nYOUR FRIEND PLAYS THE {a.City} {a.Name}".ToUpperInvariant(), Color.white);
+            Label(host, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(640, 40), 22, "PICK THE TEAMS ON THE TITLE SCREEN FIRST", Soft);
+            Button(host, new Vector2(0.5f, 0f), new Vector2(0, 90), new Vector2(480, 110), "HOST", 60, Gold, Host, Ink);
+
+            var join = Img(p, "JoinBox", _round, Panel); UiKit.Place(join, new Vector2(0.5f, 0.5f), new Vector2(420, -20), new Vector2(720, 520));
+            Label(join, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(660, 50), 44, "JOIN A GAME", Gold, FontStyle.BoldAndItalic);
+            Label(join, new Vector2(0.5f, 1f), new Vector2(0, -130), new Vector2(640, 40), 26, "TYPE THE CODE ON YOUR FRIEND'S SCREEN", Color.white);
+            var box = Img(join, "Code", _round, new Color(1, 1, 1, 0.1f)); UiKit.Place(box, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(520, 100));
+            box.GetComponent<Image>().raycastTarget = true;
+            var text = UiKit.Label(box, "", 60, Color.white); text.resizeTextForBestFit = false;
+            var hint = UiKit.Label(box, "ABCD-EFG", 60, new Color(1, 1, 1, 0.25f)); hint.resizeTextForBestFit = false;
+            _field = box.gameObject.AddComponent<InputField>();
+            _field.textComponent = text; _field.placeholder = hint; _field.targetGraphic = box.GetComponent<Image>();
+            _field.characterLimit = 9; _field.lineType = InputField.LineType.SingleLine;
+            _field.keyboardType = TouchScreenKeyboardType.ASCIICapable; _field.characterValidation = InputField.CharacterValidation.None;
+            _field.onValidateInput += (s, i, c) => char.ToUpperInvariant(c);
+            Button(join, new Vector2(0.5f, 0f), new Vector2(0, 90), new Vector2(480, 110), "JOIN", 60, new Color(0.25f, 0.5f, 1f, 0.98f), Join);
+
+            if (error != null) Label(p, new Vector2(0.5f, 0f), new Vector2(0, 190), new Vector2(1400, 40), 28, error, new Color(1f, 0.45f, 0.4f));
+            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(340, 84), "BACK", 40, Btn, Close);
+        }
+
+        void ShowWaiting(string code)
+        {
+            var p = NewPage();
+            Title(p, code != null ? "YOUR INVITE CODE" : "JOINING", code != null ? "YOUR FRIEND TYPES THIS ON THEIR PHONE  ·  SAME WI-FI" : "LOOKING FOR THE GAME ON THIS WI-FI");
+            if (code != null)
+            {
+                var box = Img(p, "CodeBox", _round, Panel); UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(900, 240));
+                var edge = Img(box, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0.5f, 1f), new Vector2(0, -3), new Vector2(900, 6));
+                Label(box, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860, 200), 150, code, Gold, FontStyle.BoldAndItalic);
+            }
+            _status = Label(p, new Vector2(0.5f, 0.5f), new Vector2(0, -150), new Vector2(1400, 50), 34, "", Color.white, FontStyle.Bold);
+            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(340, 84), "CANCEL", 40, Btn, Cancel);
+        }
+
+        void Host()
+        {
+            uint seed = (uint)Environment.TickCount | 1u;
+            var setup = new MatchSetup { Seed = seed, Home = Home, Away = Away, HomeSeed = seed ^ 0x51u, AwaySeed = seed ^ 0xA7u, Difficulty = GameSetup.Difficulty };
+            _lan = LanMatch.Host(setup);
+            if (_lan.Now == LanMatch.State.Failed) { var e = _lan.Status; _lan.Dispose(); _lan = null; ShowChoice(e); return; }
+            ShowWaiting(_lan.Code);
+        }
+
+        void Join()
+        {
+            string code = _field != null ? _field.text : "";
+            _lan = LanMatch.Join(code);
+            if (_lan.Now == LanMatch.State.Failed) { var e = _lan.Status; _lan.Dispose(); _lan = null; ShowChoice(e); return; }
+            ShowWaiting(null);
+        }
+
+        void Cancel() { _lan?.Dispose(); _lan = null; ShowChoice(); }
+
+        void Update()
+        {
+            if (_lan == null || _starting) return;
+            _lan.Poll();
+            if (_status != null) _status.text = _lan.Status;
+            if (_lan.Now == LanMatch.State.Failed) { var e = _lan.Status; _lan.Dispose(); _lan = null; ShowChoice(e); return; }
+            if (_lan.Now == LanMatch.State.Ready)
+            {
+                _starting = true;
+                OnlineSession.Lan = _lan;
+                GameSetup.Online = true; GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false;
+                UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+            }
+        }
+
+        void Close()
+        {
+            _lan?.Dispose(); _lan = null;
+            OnClose?.Invoke();
+            Destroy(_canvas.gameObject);
+            Destroy(this);
+        }
+
+        // ------------------------------------------------------------------ widgets
+
+        void Title(RectTransform p, string title, string sub)
+        {
+            Label(p, new Vector2(0.5f, 1f), new Vector2(0, -95), new Vector2(1400, 120), 96, title, Color.white, FontStyle.BoldAndItalic);
+            var bar = Img(p, "Bar", _slant, Gold); UiKit.Place(bar, new Vector2(0.5f, 1f), new Vector2(0, -160), new Vector2(520, 8));
+            Label(p, new Vector2(0.5f, 1f), new Vector2(0, -196), new Vector2(1400, 40), 28, sub, Soft, FontStyle.BoldAndItalic);
+        }
+
+        RectTransform Button(RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, string text, int fontSize, Color bg, Action click, Color? fg = null)
+        {
+            var b = Img(parent, "Btn", _slant, bg);
+            UiKit.Place(b, anchor, pos, size);
+            var img = b.GetComponent<Image>(); img.raycastTarget = true;
+            b.gameObject.AddComponent<UnityEngine.UI.Button>().onClick.AddListener(() => click());
+            Label(b, new Vector2(0.5f, 0.5f), new Vector2(0, 2), size - new Vector2(30, 10), fontSize, text, fg ?? Color.white, FontStyle.BoldAndItalic);
+            return b;
+        }
+
+        static RectTransform Img(Transform parent, string name, Sprite sprite, Color c)
+        {
+            var rt = UiKit.Img(parent, name, sprite, c);
+            var img = rt.GetComponent<Image>();
+            if (sprite != null && sprite.border != Vector4.zero) img.type = Image.Type.Sliced;
+            return rt;
+        }
+
+        static Text Label(RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, int fontSize, string text, Color color, FontStyle style = FontStyle.Bold)
+        {
+            var holder = new GameObject("Text", typeof(RectTransform)).GetComponent<RectTransform>();
+            holder.SetParent(parent, false);
+            UiKit.Place(holder, anchor, pos, size);
+            return UiKit.Label(holder, text, fontSize, color, TextAnchor.MiddleCenter, style);
+        }
+    }
+}
