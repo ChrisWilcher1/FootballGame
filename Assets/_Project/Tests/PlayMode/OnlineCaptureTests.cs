@@ -60,7 +60,7 @@ namespace FootballGame.Tests
                 var screen = Object.FindFirstObjectByType<OnlineScreen>();
                 Assert.IsNotNull(screen, "HEAD-TO-HEAD opens the online screen");
                 Shot("2_choose");
-                typeof(OnlineScreen).GetMethod("Host", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(screen, null);
+                typeof(OnlineScreen).GetMethod("HostLan", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(screen, null);
                 yield return Wait(0.4f);
                 var lan = (LanMatch)typeof(OnlineScreen).GetField("_lan", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(screen);
                 if (lan == null) { Shot("3_host_failed"); log.AppendLine("host failed: " + screen.LastError); }
