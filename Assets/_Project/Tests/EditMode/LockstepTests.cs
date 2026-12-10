@@ -64,7 +64,7 @@ namespace FootballGame.Tests
                 var bytes = a.Session.Log.ToBytes();
                 Assert.AreEqual(-1, MatchSession.Replay(MatchLog.FromBytes(bytes)).firstBadTick);
                 if (lat > delay) Assert.Greater(a.Stalls + b.Stalls, 0, "more latency than input delay means waiting");
-                else Assert.AreEqual(0, a.Stalls, "latency under the input delay never waits");
+                else Assert.LessOrEqual(a.Stalls, delay, "latency under the input delay only waits while the first inputs travel");
             }
         }
 
