@@ -48,6 +48,8 @@ namespace FootballGame.Tests
             GameplayLog.Clear();
             GameplayLog.OnEvent += OnEvent;
             MatchRunner.Autoplay = true;
+            float oldVolume = AudioListener.volume;
+            AudioListener.volume = 0f;   // silent test runs: calls still play and log, nothing reaches the speakers
             float wallStart = Time.realtimeSinceStartup;
             try
             {
@@ -73,6 +75,7 @@ namespace FootballGame.Tests
             {
                 GameplayLog.OnEvent -= OnEvent;
                 MatchRunner.Autoplay = false;
+                AudioListener.volume = oldVolume;
                 MatchRunner.SeedOverride = 0;
             }
             WriteSheet();
