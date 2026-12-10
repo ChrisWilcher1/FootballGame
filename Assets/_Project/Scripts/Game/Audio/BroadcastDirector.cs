@@ -132,8 +132,9 @@ namespace FootballGame.Game
                         case "GANG TACKLE": _booth.Call("GANG TACKLE", 2, 0f, 0.4f); break;
                         case "SCRAMBLE!": _booth.Call("SCRAMBLE!", 2, 0f, 0.6f); break;
                         case "THROWN AWAY": _spoke = true; _booth.Call("THROWN AWAY", 1, 0f, 0.4f); break;
-                        case "TOUCHBACK": _booth.Call("TOUCHBACK", 2, 0f, 0.8f); break;
-                        case "FAIR CATCH": _booth.Call("FAIR_CATCH", 2, 0f, 0.9f); break;
+                        // priority 3: the kick call already used this play's one routine line
+                        case "TOUCHBACK": _booth.Call("TOUCHBACK", 3, 0f, 0.8f); break;
+                        case "FAIR CATCH": _booth.Call("FAIR_CATCH", 3, 0f, 0.9f); break;
                     }
                     break;
                 case EvKind.Hit:
