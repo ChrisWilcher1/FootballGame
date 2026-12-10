@@ -67,7 +67,11 @@ namespace FootballGame.Online
                             _in.Enqueue(bytes.ToArray());
                             bytes.Dispose();
                             break;
-                        case NetworkEvent.Type.Disconnect: Close(Connected ? "the other phone left" : "no game found at that code"); break;
+                        case NetworkEvent.Type.Disconnect:
+                            string why = reader.Length > 0 ? ((Unity.Networking.Transport.Error.DisconnectReason)reader.ReadByte()).ToString() : "?";
+                            Debug.LogWarning("Head-to-head (internet): relay disconnect, reason " + why);
+                            Close(Connected ? "the other phone left" : "no game found at that code");
+                            break;
                     }
                 }
             }

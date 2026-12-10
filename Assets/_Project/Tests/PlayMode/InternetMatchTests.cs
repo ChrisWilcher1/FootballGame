@@ -7,6 +7,7 @@ using FootballGame.Sim.Net;
 using FootballGame.Sim.Players;
 using FootballGame.Sim.Teams;
 using NUnit.Framework;
+using Unity.Services.Authentication;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -37,6 +38,18 @@ namespace FootballGame.Tests
                 Assert.IsNotNull(host.Code, host.Status);
                 Assert.AreEqual(6, host.Code.Length, "a relay join code");
 
+                // the other phone is another player: same process here, so sign in as a second anonymous player
+                // (the host's relay connection doesn't depend on its sign-in once it has its allocation)
+                var auth = AuthenticationService.Instance;
+                string hostPlayer = auth.PlayerId;
+                auth.SignOut();
+                auth.SwitchProfile("guest" + UnityEngine.Random.Range(1000, 9999));
+                var signIn = auth.SignInAnonymouslyAsync();
+                while (!signIn.IsCompleted) yield return null;
+                Assert.IsNull(signIn.Exception, signIn.Exception?.ToString());
+                log.AppendLine($"guest player {auth.PlayerId} (host {hostPlayer})");
+                Assert.AreNotEqual(hostPlayer, auth.PlayerId, "two different players");
+
                 guest = OnlineSession.InternetJoin(host.Code);
                 t = 0;
                 while ((host.Now != LanMatch.State.Ready || guest.Now != LanMatch.State.Ready) && host.Now != LanMatch.State.Failed && guest.Now != LanMatch.State.Failed && t < 40f)
@@ -65,6 +78,7 @@ namespace FootballGame.Tests
             finally
             {
                 guest?.Dispose(); host?.Dispose();
+                try { var a = AuthenticationService.Instance; if (a.Profile != "default") { a.SignOut(); a.SwitchProfile("default"); } } catch { }
                 File.WriteAllText("Logs/online/internet_report.txt", log.ToString());
             }
         }

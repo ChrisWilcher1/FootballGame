@@ -91,7 +91,8 @@ namespace FootballGame.Tests
                 Assert.AreEqual(-1, MatchSession.Replay(MatchLog.FromBytes(bytes)).firstBadTick);
                 if (lat > delay && adaptive)
                 {
-                    Assert.Greater(m.TickNo, wall * 85 / 100, "the delay grew to cover the latency, so the game runs at (nearly) full speed");
+                    // a game may end before the wall time runs out, so speed is judged by how rarely a phone had to wait
+                    Assert.Less(a.Stalls, wall / 50, "the delay grew to cover the latency, so the game runs at (nearly) full speed");
                     Assert.GreaterOrEqual(a.Delay, System.Math.Min(LockstepPeer.MaxDelay, lat + 1));
                 }
                 else if (lat > delay) Assert.Greater(a.Stalls + b.Stalls, 0, "more latency than input delay means waiting");
