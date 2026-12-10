@@ -240,7 +240,13 @@ namespace FootballGame.Game
             if (sp.z < 0) { _star.gameObject.SetActive(false); return; }
             if (!_star.gameObject.activeSelf) _star.gameObject.SetActive(true);
             if (_starText.text != text) _starText.text = text;
-            _star.position = sp;
+            var crt = (RectTransform)_canvas.transform;
+            var uiCam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(crt, sp, uiCam, out var local))
+            {
+                _star.anchorMin = _star.anchorMax = new Vector2(0.5f, 0.5f);
+                _star.anchoredPosition = local;
+            }
         }
 
         /// <summary>A gold pop near the top of the screen when your player's big play earns development.</summary>
@@ -367,7 +373,23 @@ namespace FootballGame.Game
 
         public bool MenuOpen => _menu != null && _menu.gameObject.activeSelf;
 
-        public void HideMenu() { if (_menu != null) _menu.gameObject.SetActive(false); }
+        public void HideMenu() { if (_menu != null) _menu.gameObject.SetActive(false); HideUnderMenu(false); }
+
+        readonly List<GameObject> _hidden = new List<GameObject>();
+        void HideUnderMenu(bool hide)
+        {
+            if (hide)
+            {
+                foreach (var n in new[] { "Scorebug", "Result" })
+                {
+                    var t = _canvas.transform.Find(n);
+                    if (t != null && t.gameObject.activeSelf) { t.gameObject.SetActive(false); _hidden.Add(t.gameObject); }
+                }
+                return;
+            }
+            foreach (var g in _hidden) if (g != null) g.SetActive(true);
+            _hidden.Clear();
+        }
 
         /// <summary>Simple text cards (title, subtitle, id).</summary>
         public void ShowMenu(string header, IList<(string title, string sub, string id)> items, Action<string> pick)
@@ -402,6 +424,8 @@ namespace FootballGame.Game
             }
             _menu.SetAsLastSibling();
             _menu.gameObject.SetActive(true);
+            // the scorebug and the play result sit where the cards and the menu's second line go: hide them under the menu
+            HideUnderMenu(true);
             _menuHeader.text = header; _menuSub.text = sub ?? "";
             foreach (var c in _cards) Destroy(c);
             _cards.Clear();
@@ -436,8 +460,10 @@ namespace FootballGame.Game
                     UiKit.Place(raw.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(side * 1.25f, side));
                     if (!string.IsNullOrEmpty(it.Tag))
                     {
-                        var tag = Img(field, "Tag", _round, new Color(0, 0, 0, 0.55f)); UiKit.Place(tag, new Vector2(0, 1), new Vector2(8, -8), new Vector2(150, 30), new Vector2(0, 1));
+                        bool star = it.Tag == "FEATURED" || it.Tag == "CLUTCH";   // career: plays built around your player stand out in gold
+                        var tag = Img(field, "Tag", _round, star ? Gold : new Color(0, 0, 0, 0.55f)); UiKit.Place(tag, new Vector2(0, 1), new Vector2(8, -8), new Vector2(150, 30), new Vector2(0, 1));
                         var tt = TextAt(tag, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(140, 26), 18, TextAnchor.MiddleCenter); tt.text = it.Tag;
+                        if (star) tt.color = Ink;
                     }
                     var t = TextAt(card, new Vector2(0.5f, 0f), new Vector2(0, 50), new Vector2(cw - 20, 40), 32, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic); t.text = it.Title;
                     var s = TextAt(card, new Vector2(0.5f, 0f), new Vector2(0, 20), new Vector2(cw - 20, 28), 21, TextAnchor.MiddleCenter); s.text = it.Sub; s.color = new Color(0.75f, 0.82f, 0.95f);

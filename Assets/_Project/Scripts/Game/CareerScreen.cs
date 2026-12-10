@@ -144,7 +144,7 @@ namespace FootballGame.Game
             var logo = Img(head, "Logo", LogoPainter.Sprite(me, 128), Color.white); UiKit.Place(logo, new Vector2(0f, 0.5f), new Vector2(120, 4), new Vector2(84, 84));
             logo.GetComponent<Image>().preserveAspect = true;
             Label(head, new Vector2(0f, 0.5f), new Vector2(520, 16), new Vector2(700, 50), 42, (me.City + " " + me.Name).ToUpperInvariant(), Color.white, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
-            Label(head, new Vector2(0f, 0.5f), new Vector2(520, -22), new Vector2(760, 28), 21, CareerTeams.Tag(save.Player) + "  ·  " + save.Player.Pos + "  ·  " + CareerRise.Role(save.Trust) + "  ·  COACH TRUST " + save.Trust + "  ·  FANS " + save.Fans, Soft, TextAnchor.MiddleLeft);
+            Label(head, new Vector2(0f, 0.5f), new Vector2(565, -22), new Vector2(760, 28), 21, CareerTeams.Tag(save.Player) + "  ·  " + save.Player.Pos + "  ·  " + CareerRise.Role(save.Trust) + "  ·  COACH TRUST " + save.Trust + "  ·  FANS " + save.Fans, Soft, TextAnchor.MiddleLeft);
             Label(head, new Vector2(1f, 0.5f), new Vector2(-330, 14), new Vector2(560, 44), 34, T.Name.ToUpperInvariant() + "  ·  SEASON " + save.Season, Gold, TextAnchor.MiddleRight, FontStyle.BoldAndItalic);
             Label(head, new Vector2(1f, 0.5f), new Vector2(-330, -22), new Vector2(560, 28), 22, StatusLine(save), Soft, TextAnchor.MiddleRight);
 
@@ -205,7 +205,7 @@ namespace FootballGame.Game
             var b = save.Story;
             var shade = Img(p, "StoryShade", null, new Color(0, 0, 0, 0.72f)); UiKit.Fill(shade);
             shade.GetComponent<Image>().raycastTarget = true;
-            var box = Img(p, "Story", _round, Panel);
+            var box = Img(p, "Story", _round, new Color(0.05f, 0.065f, 0.105f, 1f));
             UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(1180, 520));
             var edge = Img(box, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0.5f, 1f), new Vector2(0, -3), new Vector2(1180, 6));
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(1100, 40), 28, "AFTER THE GAME", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
