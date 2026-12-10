@@ -127,9 +127,19 @@ namespace FootballGame.Sim.Matches
         void TickPreSnap(double dt)
         {
             if (ClockRunning && !Ot.Active && Clock > 0) Clock = Math.Max(0, Clock - dt);
-            if (Kick == KickKind.Kickoff) { if (PhaseT > 1.6) Snap(); return; }
+            if (Kick == KickKind.Kickoff)
+            {
+                if (!HumanKicks) { if (PhaseT > 1.6) Snap(); }
+                else if (_in.KickGo) { TakeHumanKick(); Snap(); }
+                else if (_in.Snap || PhaseT > 12) Snap();
+                return;
+            }
             if (HumanOnDefense && _in.Switch) SwitchDefender(true);
-            if (HumanOnOffense) { if (_in.Snap || PhaseT > 12) Snap(); }
+            if (HumanOnOffense)
+            {
+                if (HumanKicks && _in.KickGo) { TakeHumanKick(); Snap(); }
+                else if (_in.Snap || PhaseT > 12) Snap();
+            }
             else if (PhaseT > _aiSnapT) Snap();
         }
 

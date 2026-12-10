@@ -42,6 +42,15 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void Kicking_SweetSpotReachesTheLongestFieldGoal()
+        {
+            Assert.Less(Match.FieldGoalRange(0.5), 50);
+            Assert.GreaterOrEqual(Match.FieldGoalRange(Match.KickSweetMax), Match.MaxFieldGoal);
+            Assert.Less(Match.FieldGoalRange(MatchControls.KickSweetMin), Match.MaxFieldGoal);
+            Assert.AreEqual(Match.KickSweetMax, MatchControls.KickSweetMax, 1e-6);
+        }
+
+        [Test]
         public void AssistLevels_ReachTheSim()
         {
             var home = RosterFactory.Make("Home", "Home", "HOME", 0x1E4FA0, 0xF2F2F2, 80, 1);

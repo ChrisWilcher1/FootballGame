@@ -9,7 +9,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace FootballGame.Game
 {
-    public enum ControlMode { Hidden, PreSnapOffense, PreSnapDefense, Quarterback, Carrier, Defense, OffenseNoBall }
+    public enum ControlMode { Hidden, PreSnapOffense, PreSnapDefense, Quarterback, Carrier, Defense, OffenseNoBall, Kick }
 
     /// <summary>Presses since the runner last read them (a frame can hold zero or several sim ticks).</summary>
     public struct ControlPresses
@@ -19,6 +19,9 @@ namespace FootballGame.Game
         public bool PassLob;
         public float AimX, AimZ;
         public bool ThrowAway, StiffArm, HitStick;
+        /// <summary>The KICK button was pulled back and released: kick with this power (0..1) and aim (degrees, + = screen right).</summary>
+        public bool KickGo;
+        public float KickPower, KickAim;
         /// <summary>-1 / +1 when a swipe picked the juke side, 0 to take it from the stick.</summary>
         public float JukeDir;
     }
@@ -33,7 +36,7 @@ namespace FootballGame.Game
     /// that way, up = stiff arm (carrier) or hit stick (defense, also a flick up off TACKLE), down = throw it away (QB).
     /// Sizes are in points from the safe-area corners so they stay thumb-sized on every iPhone and iPad.
     /// Editor keys: WASD/arrows move, Shift turbo, 1/2/3 throw (hold Alt for a touch pass), Space action, E spin,
-    /// F stiff arm, R hit stick, X throw away, Q switch, Enter snap.
+    /// F stiff arm, R hit stick, X throw away, Q switch, Enter snap (auto kick on a kick), K kick at 85% straight.
     /// </summary>
     [DefaultExecutionOrder(-100)]
     public sealed class MatchControls : MonoBehaviour
@@ -136,6 +139,7 @@ namespace FootballGame.Game
             switch (m)
             {
                 case ControlMode.PreSnapOffense: show.Add("snap"); break;
+                case ControlMode.Kick: show.Add("kick"); break;
                 case ControlMode.PreSnapDefense: show.Add("switch"); break;
                 case ControlMode.Quarterback: show.Add("t1"); show.Add("t2"); show.Add("t3"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Carrier: show.Add("juke"); show.Add("spin"); show.Add("stiff"); if (classic) show.Add("turbo"); break;
@@ -155,6 +159,7 @@ namespace FootballGame.Game
             foreach (var f in _fingers.Values)
                 if (f.Kind == FingerKind.Button && f.Btn != null && !f.Btn.Visible) { f.Btn = null; f.Fired = true; }
             if (m != ControlMode.Quarterback) AimReceiver = -1;
+            if (m != ControlMode.Kick) { KickAiming = false; KickPower = 0; KickAimDeg = 0; }
             if (m == ControlMode.Hidden || m == ControlMode.PreSnapOffense) { _stickFinger = -1; _edgeT = -1; }
             if (m != old) Haptics.Prepare();
         }
@@ -209,7 +214,7 @@ namespace FootballGame.Game
             }
             if (!stickSeen) _stickFinger = -1;
             // drop fingers the system lost without an Ended phase
-            if (_fingers.Count > 0 && Touch.activeTouches.Count == 0) { _fingers.Clear(); AimReceiver = -1; }
+            if (_fingers.Count > 0 && Touch.activeTouches.Count == 0) { _fingers.Clear(); AimReceiver = -1; KickAiming = false; }
 
             Keys(ref raw, ref turboHeld);
 
@@ -224,7 +229,7 @@ namespace FootballGame.Game
             Draw(radiusPx, stickOn);
         }
 
-        bool StickShown => Mode != ControlMode.Hidden && Mode != ControlMode.PreSnapOffense;
+        bool StickShown => Mode != ControlMode.Hidden && Mode != ControlMode.PreSnapOffense && Mode != ControlMode.Kick;
 
         void Begin(int id, Vector2 p, bool stickOn)
         {
@@ -235,7 +240,7 @@ namespace FootballGame.Game
                 _fingers[id] = f;
                 hit.Held = true;
                 Haptics.Selection();
-                if (!IsReceiver(hit)) { Fire(hit); f.Fired = true; }   // everything but a throw fires on touch-down
+                if (!IsHoldButton(hit)) { Fire(hit); f.Fired = true; }   // everything but a throw or a kick fires on touch-down
                 return;
             }
             if (OnStickSide(p) && stickOn && _stickFinger < 0)
@@ -259,6 +264,7 @@ namespace FootballGame.Game
         }
 
         static bool IsReceiver(Btn b) => b.Key[0] == 't' && b.Key != "tackle" && b.Key != "turbo";
+        static bool IsHoldButton(Btn b) => IsReceiver(b) || b.Key == "kick";
 
         void TrackButton(Finger f, Vector2 p, TouchPhase ph)
         {
@@ -274,6 +280,7 @@ namespace FootballGame.Game
                 }
                 return;
             }
+            if (f.Btn.Key == "kick") { TrackKick(f, p); return; }
             if (!IsReceiver(f.Btn) || f.Fired || Mode != ControlMode.Quarterback) return;
             Vector2 dp = (p - f.Start) / _pt;
             if (!f.Aiming && (Time.unscaledTime - f.T0 >= HoldToAim || dp.magnitude > 14f))
@@ -293,8 +300,51 @@ namespace FootballGame.Game
             }
         }
 
+        // ---------------- kicking: pull back on KICK for power, slide left/right to aim, let go to kick; a plain tap kicks automatically
+
+        /// <summary>True while the KICK button is being pulled back.</summary>
+        public bool KickAiming { get; private set; }
+        /// <summary>Kick power 0..1 while aiming (pull distance).</summary>
+        public float KickPower { get; private set; }
+        /// <summary>Kick aim in degrees while aiming, + = toward screen right.</summary>
+        public float KickAimDeg { get; private set; }
+        public float KickPullPt = 130f, KickPtPerDeg = 7f, KickMaxAimDeg = 22f;
+        /// <summary>Power band that kicks long and true; past its top the kick sprays (matches Match.KickSweetMax).</summary>
+        public const float KickSweetMin = 0.75f, KickSweetMax = 0.92f;
+
+        void TrackKick(Finger f, Vector2 p)
+        {
+            if (f.Fired || Mode != ControlMode.Kick) return;
+            Vector2 dp = (p - f.Start) / _pt;
+            if (!f.Aiming && (dp.magnitude > 10f || Time.unscaledTime - f.T0 >= HoldToAim))
+            {
+                f.Aiming = true; KickAiming = true;
+                Haptics.Selection();
+            }
+            if (!f.Aiming) return;
+            if (dp.magnitude > 24f) f.Dragged = true;
+            float pow = Mathf.Clamp01(-dp.y / KickPullPt);
+            // feel the meter: a tick entering the sweet spot, a thump going past it
+            if (KickPower < KickSweetMin && pow >= KickSweetMin) Haptics.Selection();
+            if (KickPower <= KickSweetMax && pow > KickSweetMax) Haptics.Medium();
+            KickPower = pow;
+            KickAimDeg = Mathf.Clamp(dp.x / KickPtPerDeg, -KickMaxAimDeg, KickMaxAimDeg);
+            // dragged out and brought back up onto the button = cancel
+            f.Cancel = f.Dragged && pow < 0.08f;
+        }
+
+        void ReleaseKick(Finger f)
+        {
+            if (f.Fired || Mode != ControlMode.Kick) { KickAiming = false; return; }
+            f.Fired = true;
+            if (!f.Aiming) { _p.Snap = true; Haptics.Light(); }                      // tap: automatic kick
+            else if (!f.Cancel) { _p.KickGo = true; _p.KickPower = KickPower; _p.KickAim = KickAimDeg; Haptics.Heavy(); }
+            KickAiming = false; KickPower = 0; KickAimDeg = 0;
+        }
+
         void ReleaseButton(Finger f)
         {
+            if (f.Btn != null && f.Btn.Key == "kick") { ReleaseKick(f); return; }
             if (f.Btn == null || f.Fired || !IsReceiver(f.Btn)) { AimReceiver = -1; return; }
             if (Mode != ControlMode.Quarterback) { AimReceiver = -1; return; }
             int i = ReceiverIndex(f.Btn);
@@ -400,6 +450,7 @@ namespace FootballGame.Game
             if (kb.xKey.wasPressedThisFrame) _p.ThrowAway = true;
             if (kb.qKey.wasPressedThisFrame) _p.Switch = true;
             if (kb.enterKey.wasPressedThisFrame) _p.Snap = true;
+            if (kb.kKey.wasPressedThisFrame && Mode == ControlMode.Kick) { _p.KickGo = true; _p.KickPower = 0.85f; _p.KickAim = 0; }
         }
 
         // ================================================================ layout
@@ -472,6 +523,13 @@ namespace FootballGame.Game
             _turboTag = UiKit.Label(tagRt, "TURBO", 20, new Color(1, 1, 1, 0.5f));
 
             Add("snap", "SNAP", new Color(0.2f, 0.8f, 0.35f), Slot.A, ControlArt.Circle);
+            Add("kick", "KICK", new Color(0.2f, 0.8f, 0.35f), Slot.A, ControlArt.Circle);
+            // kick power meter: a ring around KICK that fills as you pull back (white, green in the sweet spot, red over-swung)
+            _kickMeter = UiKit.Img(_canvas.transform, "KickMeter", ControlArt.Ring, Color.white);
+            _kickMeterImg = _kickMeter.GetComponent<Image>();
+            _kickMeterImg.type = Image.Type.Filled; _kickMeterImg.fillMethod = Image.FillMethod.Radial360;
+            _kickMeterImg.fillOrigin = (int)Image.Origin360.Bottom; _kickMeterImg.fillClockwise = true;
+            _kickMeter.gameObject.SetActive(false);
             Add("t1", "1", TargetColors[0], Slot.A, ControlArt.Shape(0));
             Add("t2", "2", TargetColors[1], Slot.B, ControlArt.Shape(1));
             Add("t3", "RB", TargetColors[2], Slot.C, ControlArt.Shape(2));
@@ -500,8 +558,25 @@ namespace FootballGame.Game
         /// Shows the touch-pass landing spot while a receiver button is held (MatchRunner passes the screen point of
         /// receiver + AimYards, or show=false).
         /// </summary>
+        RectTransform _kickMeter; Image _kickMeterImg;
+
+        /// <summary>Kick preview: the spot the kick comes down (or crosses the posts). carries=false paints it red (short).</summary>
+        public void ShowKickAt(Vector3 screen, bool show, bool carries)
+        {
+            show &= KickAiming && screen.z > 0;
+            if (_aimMark.gameObject.activeSelf != show) _aimMark.gameObject.SetActive(show);
+            if (!show) return;
+            _aimMark.position = screen;
+            _aimMark.sizeDelta = Vector2.one * 52f * _pt;
+            _aimImg.color = KickColor(KickPower, carries);
+        }
+
+        static Color KickColor(float pow, bool carries) =>
+            !carries || pow > KickSweetMax ? new Color(1f, 0.3f, 0.25f, 0.95f) : pow >= KickSweetMin ? new Color(0.3f, 1f, 0.45f, 0.95f) : new Color(1, 1, 1, 0.9f);
+
         public void ShowAimAt(Vector3 screen, bool show)
         {
+            if (KickAiming) return;   // the kick preview owns the marker
             show &= AimReceiver >= 0 && screen.z > 0;
             if (_aimMark.gameObject.activeSelf != show) _aimMark.gameObject.SetActive(show);
             if (!show) return;
@@ -537,6 +612,19 @@ namespace FootballGame.Game
             bool arcade = ControlSettings.Scheme == ControlScheme.Arcade;
             _turboTag.text = Turbo ? "TURBO!" : low ? "TURBO LOW" : arcade ? "PUSH TO EDGE = TURBO" : "TURBO";
             _turboTag.color = Turbo ? new Color(1f, 0.7f, 0.2f, 1f) : new Color(1, 1, 1, (arcade && !active ? 0.6f : 0.4f) * a);
+
+            // kick meter
+            bool meter = KickAiming && Mode == ControlMode.Kick;
+            if (_kickMeter.gameObject.activeSelf != meter) _kickMeter.gameObject.SetActive(meter);
+            if (meter)
+            {
+                var kb = _btn["kick"].Rt;
+                _kickMeter.position = kb.position; _kickMeter.sizeDelta = kb.sizeDelta * 1.32f;
+                _kickMeterImg.fillAmount = KickPower;
+                _kickMeterImg.color = KickColor(KickPower, true);
+                _btn["kick"].Label.text = KickPower > KickSweetMax ? "TOO\nMUCH" : Mathf.RoundToInt(KickPower * 100) + "%";
+            }
+            else _btn["kick"].Label.text = "KICK";
 
             float now = Time.unscaledTime;
             foreach (var b in _btn.Values)

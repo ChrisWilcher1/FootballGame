@@ -22,6 +22,10 @@ namespace FootballGame.Sim.Matches
         public double JukeDir;              // -1 left, +1 right, 0 = take the side from MoveX
         public bool StiffArm;               // carrier: stiff arm (arm out at the nearest tackler)
         public bool HitStick;               // defender: TACKLE was held: bigger hit, bigger risk
+        // human kicks (kickoff, punt, field goal): pull back on KICK to set power, slide to aim, release to kick
+        public bool KickGo;                 // kick now with KickPower / KickAim (Snap alone = automatic kick)
+        public double KickPower;            // 0..1; past Match.KickSweetMax the kick gets wild
+        public double KickAim;              // degrees off the default line; + = toward +x in the sim frame
     }
 
     public enum EvKind { Toast, Big, Whistle, Score, Turnover, FirstDown, Hit, Catch, Throw, Snap, Info, Kick }

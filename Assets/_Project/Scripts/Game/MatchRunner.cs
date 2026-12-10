@@ -204,6 +204,14 @@ namespace FootballGame.Game
             UpdateControlsMode();
         }
 
+        /// <summary>+1 when the sim's +x shows on the right of the screen, so a slide right aims right whichever way the camera faces.</summary>
+        float KickAimSign()
+        {
+            if (_camera == null) return 1f;
+            float a = _camera.WorldToScreenPoint(World(5, _m.Los)).x, b = _camera.WorldToScreenPoint(World(-5, _m.Los)).x;
+            return a >= b ? 1f : -1f;
+        }
+
         MatchInput BuildInput(ControlPresses p)
         {
             var s = _ctl.Stick;
@@ -213,7 +221,8 @@ namespace FootballGame.Game
                 PassX = p.Pass1, PassZ = p.Pass2, PassRB = p.Pass3,
                 Action = p.Action, Spin = p.Spin, Switch = p.Switch, Snap = p.Snap,
                 PassLob = p.PassLob, AimX = p.AimX, AimZ = p.AimZ, ThrowAway = p.ThrowAway,
-                JukeDir = p.JukeDir, StiffArm = p.StiffArm, HitStick = p.HitStick
+                JukeDir = p.JukeDir, StiffArm = p.StiffArm, HitStick = p.HitStick,
+                KickGo = p.KickGo, KickPower = p.KickPower, KickAim = p.KickAim * KickAimSign()
             };
         }
 
@@ -434,12 +443,21 @@ namespace FootballGame.Game
                 _ctl.ShowAimAt(_camera.WorldToScreenPoint(spot), true);
             }
             else _ctl.ShowAimAt(Vector3.zero, false);
+            // kick preview while KICK is pulled back
+            if (_ctl.KickAiming && _m.HumanKicks && _camera != null)
+            {
+                var k = _m.PredictKick(_ctl.KickPower, _ctl.KickAimDeg * KickAimSign());
+                var spot = World(k.X, k.Z, _m.Kick == KickKind.FieldGoal ? 3.3 : 0.05);   // field goal: the crossbar
+                _ctl.ShowKickAt(_camera.WorldToScreenPoint(spot), true, k.Carries);
+            }
+            else _ctl.ShowKickAt(Vector3.zero, false, true);
             string hint = "";
             if (_m.Phase == Phase.PreSnap)
             {
-                if (_m.Kick == KickKind.Kickoff) hint = "KICKOFF";
-                else if (_m.Kick == KickKind.Punt) hint = _m.HumanOnOffense ? "TAP SNAP TO PUNT" : "PUNT · YOUR MAN RETURNS IT";
-                else if (_m.Kick == KickKind.FieldGoal) hint = _m.HumanOnOffense ? "TAP SNAP TO KICK" : "FIELD GOAL TRY";
+                const string pull = "PULL BACK ON KICK · SLIDE TO AIM · LET GO (TAP = AUTO)";
+                if (_m.Kick == KickKind.Kickoff) hint = _m.HumanKicks ? pull : "KICKOFF";
+                else if (_m.Kick == KickKind.Punt) hint = _m.HumanOnOffense ? pull : "PUNT · YOUR MAN RETURNS IT";
+                else if (_m.Kick == KickKind.FieldGoal) hint = _m.HumanOnOffense ? pull : "FIELD GOAL TRY";
                 else hint = _m.HumanOnOffense ? "TAP SNAP · THEN TAP A RECEIVER TO THROW" : "SWITCH TO PICK YOUR DEFENDER";
             }
             else if (_m.Phase == Phase.Live && _m.HumanOnDefense && _m.Ball.Holder != null && _m.Ball.Holder.Offense) hint = "GET CLOSE · TAP TACKLE";
@@ -646,7 +664,8 @@ namespace FootballGame.Game
             ControlMode mode = ControlMode.Hidden;
             if (_m.Human >= 0 && !_hud.MenuOpen)
             {
-                if (_m.Phase == Phase.PreSnap) mode = _m.Kick == KickKind.Kickoff ? ControlMode.Hidden : _m.HumanOnOffense ? ControlMode.PreSnapOffense : ControlMode.PreSnapDefense;
+                if (_m.Phase == Phase.PreSnap)
+                    mode = _m.HumanKicks ? ControlMode.Kick : _m.Kick == KickKind.Kickoff ? ControlMode.Hidden : _m.HumanOnOffense ? ControlMode.PreSnapOffense : ControlMode.PreSnapDefense;
                 else if (_m.Phase == Phase.Live && _m.Ctrl != null)
                 {
                     var c = _m.Ctrl;

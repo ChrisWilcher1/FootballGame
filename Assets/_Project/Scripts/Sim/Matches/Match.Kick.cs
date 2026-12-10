@@ -33,8 +33,61 @@ namespace FootballGame.Sim.Matches
 
         /// <summary>Longest field goal the play menu offers (yards).</summary>
         public const double MaxFieldGoal = 63;
+        /// <summary>Half the gap between the uprights: 18 ft 6 in apart.</summary>
+        public const double UprightHalf = 3.08;
 
         bool _ret, _kicked, _fgGood, _fgCalled, _fairCatch, _held, _fielded;
+        double _kPow = -1, _kAim;   // the human's kick: power 0..1 (-1 = automatic) and aim in degrees
+
+        /// <summary>The human's side is kicking this play (kickoff: the kicking team is the defense in the match frame).</summary>
+        public bool HumanKicks => Human >= 0 && Kick != KickKind.None && (Kick == KickKind.Kickoff ? HumanOnDefense : HumanOnOffense);
+        /// <summary>Most a kick can be aimed off its default line (degrees).</summary>
+        public double MaxKickAim => Kick == KickKind.FieldGoal ? 12 : 22;
+        /// <summary>Power past this is over-swung: longer, but sprays.</summary>
+        public const double KickSweetMax = 0.92;
+
+        void TakeHumanKick()
+        {
+            _kPow = SimMath.Clamp(_in.KickPower, 0, 1);
+            _kAim = SimMath.Clamp(_in.KickAim, -MaxKickAim, MaxKickAim);
+        }
+
+        static double OverSwing(double p) => Math.Max(0, (p - KickSweetMax) / (1 - KickSweetMax));
+        static double Tan(double deg) => Math.Tan(deg * Math.PI / 180);
+        double KickoffDist(double p) => SimMath.Lerp(14, 72, p);
+        double PuntDist(double p) => SimMath.Lerp(24, 54, p);
+        /// <summary>Longest field goal this power carries (yards).</summary>
+        public static double FieldGoalRange(double p) => 30 + 38 * p;
+
+        /// <summary>
+        /// Where a human kick with this power and aim would come down with no error (the aim preview).
+        /// Kickoff and punt: the landing spot. Field goal: where it crosses the goal line plane (z = 110), and whether it carries.
+        /// </summary>
+        public (double X, double Z, bool Carries) PredictKick(double power, double aimDeg)
+        {
+            double p = SimMath.Clamp(power, 0, 1), a = SimMath.Clamp(aimDeg, -MaxKickAim, MaxKickAim);
+            switch (Kick)
+            {
+                case KickKind.Kickoff:
+                {
+                    double d = KickoffDist(p);
+                    return (SimMath.Clamp(Ball.X + Tan(a) * d, -Field.HalfWidth + 1, Field.HalfWidth - 1), Los - d, true);
+                }
+                case KickKind.Punt:
+                {
+                    double d = PuntDist(p);
+                    return (SimMath.Clamp(Bx + Tan(a) * d, -Field.HalfWidth + 1, Field.HalfWidth - 1), Math.Min(Los - 13 + d, 108), true);
+                }
+                case KickKind.FieldGoal:
+                {
+                    double sz = Los - 7, toPosts = 110 - sz;
+                    // aim 0 points at the middle of the uprights from wherever the ball is spotted
+                    double ang = Math.Atan2(-Bx, toPosts) + a * Math.PI / 180;
+                    return (Bx + Math.Tan(ang) * toPosts, 110, FieldGoalRange(p) >= ArcadeRules.FieldGoalDistance(Los));
+                }
+            }
+            return (Ball.X, Ball.Z, false);
+        }
         double _kickAt = -1;
         string _fgText;
 
@@ -91,6 +144,7 @@ namespace FootballGame.Sim.Matches
             PlayT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
             _readInit = false;
             _ret = false; _kicked = false; _fgGood = false; _fgCalled = false; _fairCatch = false; _held = false; _fielded = false; _kickAt = -1; _fgText = null;
+            _kPow = -1; _kAim = 0;
             Kicker = null; Returner = null;
             Flip = 1;
             Bx = SimMath.Clamp(Bx, -Field.HashHalf, Field.HashHalf);
@@ -283,9 +337,22 @@ namespace FootballGame.Sim.Matches
         {
             _kicked = true;
             double K = Los;
-            KickLandX = Rng.Range(-9, 9);
-            KickLandZ = K - Rng.Range(57, 71);
-            double T = Rng.Range(3.7, 4.3);
+            double T;
+            if (_kPow >= 0)
+            {
+                var (px, pz, _) = PredictKick(_kPow, _kAim);
+                double ov = OverSwing(_kPow), e = 1.5 + ov * 7;
+                KickLandX = SimMath.Clamp(px + Rng.Range(-1, 1) * e, -Field.HalfWidth + 1, Field.HalfWidth - 1);
+                KickLandZ = pz + Rng.Range(-1, 1) * (1.5 + ov * 4);
+                T = SimMath.Lerp(1.5, 4.3, _kPow) + Rng.Range(-0.1, 0.1);
+                if (_kPow < 0.3) Emit(EvKind.Toast, "ONSIDE KICK!", Ball.X, Ball.Z);
+            }
+            else
+            {
+                KickLandX = Rng.Range(-9, 9);
+                KickLandZ = K - Rng.Range(57, 71);
+                T = Rng.Range(3.7, 4.3);
+            }
             Ball.Holder = null;
             Ball.Fl = new Flight
             {
@@ -345,9 +412,20 @@ namespace FootballGame.Sim.Matches
         {
             _kicked = true;
             double L = Los;
-            KickLandX = SimMath.Clamp(QB.B.X + Rng.Range(-8, 8), -Field.HalfWidth + 4, Field.HalfWidth - 4);
-            KickLandZ = Math.Min(L + Rng.Range(35, 49), 108);
-            double T = Rng.Range(3.8, 4.6);
+            double T;
+            if (_kPow >= 0)
+            {
+                double ov = OverSwing(_kPow), d = PuntDist(_kPow);
+                KickLandX = SimMath.Clamp(QB.B.X + Tan(_kAim) * d + Rng.Range(-1, 1) * (2 + ov * 8), -Field.HalfWidth + 1, Field.HalfWidth - 1);
+                KickLandZ = Math.Min(QB.B.Z + d + Rng.Range(-1, 1) * (2 + ov * 5), 108);
+                T = SimMath.Lerp(3.0, 4.7, _kPow) - ov * 0.6;   // an over-swung punt is a line drive: less hang time for the cover men
+            }
+            else
+            {
+                KickLandX = SimMath.Clamp(QB.B.X + Rng.Range(-8, 8), -Field.HalfWidth + 4, Field.HalfWidth - 4);
+                KickLandZ = Math.Min(L + Rng.Range(35, 49), 108);
+                T = Rng.Range(3.8, 4.6);
+            }
             double sx = QB.B.X, sz = QB.B.Z + 0.6;
             QB.B.Carrying = false;
             Ball.Holder = null;
@@ -404,10 +482,26 @@ namespace FootballGame.Sim.Matches
             double sx = Ball.X, sz = Ball.Z;
             double toPosts = 110 - sz;
             double dist = ArcadeRules.FieldGoalDistance(Los);
-            _fgGood = Rng.Next() < ArcadeRules.FieldGoalOdds(dist);
             double postX, ez = Math.Min(sz + toPosts * 1.18, 117), H = 6 + toPosts * 0.12;
             bool shortK = false;
-            if (_fgGood) { postX = Rng.Range(-2.1, 2.1); _fgText = "IT'S GOOD!"; }
+            if (_kPow >= 0)
+            {
+                // the human's kick: where he aimed, plus a miss that grows with distance and with an over-swing
+                var (px, _, carries) = PredictKick(_kPow, _kAim);
+                double ov = OverSwing(_kPow);
+                px += Rng.Range(-1, 1) * (0.35 + dist * 0.012 + ov * 3.0);
+                if (!carries)
+                {
+                    shortK = true; _fgGood = false; postX = SimMath.Clamp(px, -2, 2); ez = 107.5; H = 4.5 + toPosts * 0.05; _fgText = "SHORT!";
+                }
+                else
+                {
+                    _fgGood = Math.Abs(px) <= UprightHalf;
+                    postX = px;
+                    _fgText = _fgGood ? "IT'S GOOD!" : px < 0 ? "WIDE LEFT!" : "WIDE RIGHT!";
+                }
+            }
+            else if ((_fgGood = Rng.Next() < ArcadeRules.FieldGoalOdds(dist))) { postX = Rng.Range(-2.1, 2.1); _fgText = "IT'S GOOD!"; }
             else if (dist >= 47 && Rng.Next() < 0.4)
             {
                 // short: it dies before the crossbar
