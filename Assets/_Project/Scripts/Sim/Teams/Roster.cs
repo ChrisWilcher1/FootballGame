@@ -76,10 +76,10 @@ namespace FootballGame.Sim.Teams
         static readonly PositionGroup[] DefGroups = { PositionGroup.DL, PositionGroup.DL, PositionGroup.LB, PositionGroup.LB, PositionGroup.CB, PositionGroup.CB, PositionGroup.S };
         static readonly int[] DefNums = { 93, 97, 52, 54, 24, 21, 31 };
 
-        public static TeamInfo Make(string city, string name, string abbr, uint primary, uint secondary, int overall, uint seed)
+        public static TeamInfo Make(string city, string name, string abbr, uint primary, uint secondary, double overall, uint seed)
         {
             var rng = new SimRandom(seed);
-            var t = new TeamInfo { City = city, Name = name, Abbr = abbr, Primary = primary, Secondary = secondary, Overall = overall };
+            var t = new TeamInfo { City = city, Name = name, Abbr = abbr, Primary = primary, Secondary = secondary, Overall = (int)Math.Round(overall) };
             for (int i = 0; i < Roles.Count; i++)
             {
                 t.Offense[i] = Spot(OffGroups[i], OffNums[i], overall, rng);
@@ -88,7 +88,7 @@ namespace FootballGame.Sim.Teams
             return t;
         }
 
-        static RosterSpot Spot(PositionGroup g, int num, int overall, SimRandom rng)
+        static RosterSpot Spot(PositionGroup g, int num, double overall, SimRandom rng)
         {
             var a = new Athlete { Weight = WeightOf(g) };
             Template(a.Ratings, g, overall, rng);

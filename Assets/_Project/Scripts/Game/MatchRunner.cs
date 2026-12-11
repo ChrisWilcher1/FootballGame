@@ -539,7 +539,7 @@ namespace FootballGame.Game
             {
                 // practice: the bug shows the drill, the rep and the good reps instead of downs and the game clock
                 int rep = System.Math.Min(_drill.Rep + (_m.Phase == Phase.Dead || _m.Phase == Phase.Final ? 0 : 1), _drill.Reps);
-                _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, $"REP {rep}/{_drill.Reps}  ·  {_drill.Good} GOOD", "DRILL", _drill.Name, false);   // the drill's name in the big clock slot
+                _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, $"REP {rep}/{_drill.Reps}  ·  {_drill.Good} GOOD", "", _drill.Name, false);   // the drill's name in the big clock slot
             }
             else
                 _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, _m.DownText() + "  ·  " + _m.SpotText(), half, time, red);
