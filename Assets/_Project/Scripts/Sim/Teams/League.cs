@@ -31,9 +31,9 @@ namespace FootballGame.Sim.Teams
         /// <summary>
         /// The rating a league team's players are built from. The listed overalls (77-83) tell the teams apart, but
         /// played straight they made the top team win nearly 80% of its games; arcade play wants every team to have a
-        /// real chance (the plan's 42-56% round-robin band), so the spread on the field is squeezed to about 79-81.
+        /// real chance (the plan's 42-56% round-robin band), so the spread on the field is squeezed to three steps: 77-78 play as 79, 79-81 as 80, 82-83 as 81.
         /// </summary>
-        public static int PlayStrength(int overall) => 80 + (int)System.Math.Round((overall - 80) * 0.4);
+        public static int PlayStrength(int overall) => 80 + (int)System.Math.Round((overall - 80) * 0.25, System.MidpointRounding.AwayFromZero);
 
         public static TeamInfo Build(int index, uint seed)
         {

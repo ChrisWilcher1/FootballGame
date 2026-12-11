@@ -105,7 +105,7 @@ namespace FootballGame.Game
                 _account.text = "ACCOUNT";
             }
             // practice drills: top left
-            var prac = Img(_root, "Practice", _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
+            var prac = Img(_root, "Practice", _slant, new Color(0.1f, 0.5f, 0.36f, 0.97f));   // green, so it stands out from the account pill
             UiKit.Place(prac, new Vector2(0f, 1f), new Vector2(250, -70), new Vector2(400, 76));
             prac.GetComponent<Image>().raycastTarget = true;
             prac.gameObject.AddComponent<Button>().onClick.AddListener(OpenPractice);
