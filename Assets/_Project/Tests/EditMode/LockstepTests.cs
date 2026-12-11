@@ -236,7 +236,7 @@ namespace FootballGame.Tests
             _auto = true;
             try
             {
-                foreach (var (lat, delay) in new[] { (2, 3), (7, 3) })
+                foreach (var (lat, delay) in new[] { (2, 3), (7, 3), (9, 3) } // 9 ticks = 150 ms each way, the plan's Phase 6 gate)
                 {
                     var (a, b, _) = Play(31, 31, lat, delay, 60 * 60 * 20);
                     var m = a.Match; var n = b.Match;
@@ -247,6 +247,7 @@ namespace FootballGame.Tests
                     Assert.AreNotEqual(m.Score.H, m.Score.A, "someone wins");
                     Assert.Greater(m.Score.H + m.Score.A, 0, "points were scored");
                     Assert.AreEqual(-1, MatchSession.Replay(MatchLog.FromBytes(a.Session.Log.ToBytes())).firstBadTick, "the game replays from its log");
+                    Assert.AreEqual(-1, MatchSession.Replay(MatchLog.FromBytes(b.Session.Log.ToBytes())).firstBadTick, "and from the other phone's log");
 
                     // a rematch over the same link: one phone asks, later the other; the new game starts in step
                     var (la, lb) = (_lastLinks.a, _lastLinks.b);
