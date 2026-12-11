@@ -101,13 +101,14 @@ namespace FootballGame.Game
                 home = _peer.Match.Teams[0]; away = _peer.Match.Teams[1];
                 humanSide = _peer.Side;
                 _venue = Venues.ForTeam(_peer.Session.Log.Setup.Home);
-                GameSetup.Career = false; GameSetup.Drill = false;
+                GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Practice = -1;
             }
             else if (!_attract && GameSetup.Started && GameSetup.Career && CareerSession.Load() != null && CareerRules.Next(CareerSession.Save) != null)
             {
                 // career: your club against this week's opponent, at the home club's ground
                 _career = CareerSession.Save;
                 _careerGame = CareerRules.Next(_career);
+                GameSetup.Practice = -1;
                 if (GameSetup.Drill)
                 {
                     // the weekly drill: your club at its own ground against a scout team playing like this week's opponent
@@ -127,6 +128,10 @@ namespace FootballGame.Game
                 home = League.Build(hi, seed ^ 0x51u);
                 away = League.Build(ai, seed ^ 0xA7u);
                 _venue = Venues.ForTeam(hi);
+                // a practice drill picked on the title screen: ten reps, your team against the other as the scout team
+                if (!_attract && GameSetup.Started && GameSetup.Practice >= 0)
+                    _drill = new DrillMode { Kind = (DrillKind)GameSetup.Practice, Reps = PracticeScreen.Reps };
+                else GameSetup.Practice = -1;
             }
             var difficulty = GameSetup.Started ? GameSetup.Difficulty : Difficulty;
             int human = CpuOnly || _attract || Autoplay ? -1 : humanSide;
@@ -596,7 +601,17 @@ namespace FootballGame.Game
                     int me = _career != null ? (_careerGame.Home ? 0 : 1) : _m.Human >= 0 ? _m.Human : 0;
                     int us = me == 0 ? _m.Score.H : _m.Score.A, them = me == 0 ? _m.Score.A : _m.Score.H;
                     string head = (us > them ? "YOU WIN  " : us < them ? "YOU LOSE  " : "FINAL  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
-                    if (_drill != null)
+                    if (_drill != null && _career == null)
+                    {
+                        bool best = PracticeScreen.Record(_drill.Kind, _drill.Good);
+                        var items = new List<CardItem>
+                        {
+                            new CardItem("RUN IT AGAIN", $"Another {_drill.Reps} reps of the {_drill.Name.ToLowerInvariant()} drill", "again"),
+                            new CardItem("MAIN MENU", "Back to the title screen", "menu"),
+                        };
+                        _hud.ShowCards($"PRACTICE COMPLETE  ·  {_drill.Good} OF {_drill.Reps} GOOD REPS", best ? $"{_drill.Name} DRILL  ·  NEW BEST!" : $"{_drill.Name} DRILL  ·  BEST {PracticeScreen.Best(_drill.Kind)} OF {_drill.Reps}", items, Leave);
+                    }
+                    else if (_drill != null)
                     {
                         int pts = RecordDrill();
                         var drillName = CareerRules.DrillName(CareerRules.DrillFor(_career.Player.Pos)).ToUpperInvariant();
@@ -1038,7 +1053,7 @@ namespace FootballGame.Game
         {
             Time.timeScale = 1f;
             if (GameSetup.Online) OnlineSession.End();
-            if (id == "menu") { GameSetup.Started = false; GameSetup.Career = false; }
+            if (id == "menu") { GameSetup.Started = false; GameSetup.Career = false; GameSetup.Practice = -1; }
             if (id == "career") { GameSetup.Started = false; GameSetup.Drill = false; CareerSession.OpenHub = true; }
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }

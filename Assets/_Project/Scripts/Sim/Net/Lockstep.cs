@@ -250,7 +250,7 @@ namespace FootballGame.Sim.Net
                 int n = r.ReadByte();
                 for (int i = 0; i < n; i++) f.Calls.Add(((CmdKind)r.ReadByte(), r.ReadString()));
                 if (tick > Match.TickNo) _frames[side][tick] = f;
-                if (side != Side) Arrived(tick - Match.TickNo, Waiting >= 2);   // late: this phone had stopped for it two ticks or more
+                if (side != Side) Arrived(tick - Match.TickNo, Waiting >= 1);   // late: this phone had already stopped to wait for it
             }
         }
 

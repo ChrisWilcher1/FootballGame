@@ -14,5 +14,7 @@ namespace FootballGame.Game
         public static bool Drill;
         /// <summary>A head-to-head game against another phone (<see cref="OnlineSession"/>).</summary>
         public static bool Online;
+        /// <summary>A practice drill from the title screen (a <see cref="FootballGame.Sim.Matches.DrillKind"/>), or -1.</summary>
+        public static int Practice = -1;
     }
 }

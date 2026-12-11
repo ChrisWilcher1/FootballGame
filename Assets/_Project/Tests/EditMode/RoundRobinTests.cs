@@ -7,18 +7,22 @@ using NUnit.Framework;
 namespace FootballGame.Tests
 {
     /// <summary>
-    /// The plan's Phase 4 gate: a double round robin of the eight league teams (every pair twice, home and away,
-    /// 56 CPU games) and each team's win rate (ties count half). The gate band is 42-56%; the report
-    /// (Logs/round_robin.txt) is the real output, the assert only catches a team that runs away with it.
+    /// The plan's Phase 4 gate: a round robin of the eight league teams (every pair home and away, three times over:
+    /// 168 CPU games, 42 a team) and each team's win rate (ties count half). The gate band is 42-56%; with 42 games a
+    /// fair team still lands outside it by luck now and then, so the assert allows 36-64% and the report
+    /// (Logs/round_robin.txt) flags anything outside the band.
     /// </summary>
     public class RoundRobinTests
     {
+        const int Rounds = 3;
+
         [Test]
         public void EveryTeamWinsAFairShare()
         {
             int n = League.Teams.Length;
             var wins = new double[n]; var games = new int[n]; var pf = new int[n]; var pa = new int[n];
             int ties = 0, g = 0;
+            for (int round = 0; round < Rounds; round++)
             for (int h = 0; h < n; h++)
                 for (int a = 0; a < n; a++)
                 {
@@ -33,7 +37,7 @@ namespace FootballGame.Tests
                     else { wins[h] += 0.5; wins[a] += 0.5; ties++; }
                 }
             var sb = new StringBuilder();
-            sb.AppendLine($"double round robin: {g} games, {ties} ties; gate band 42-56%");
+            sb.AppendLine($"round robin x{Rounds}: {g} games, {ties} ties; gate band 42-56%");
             int outside = 0; double lo = 100, hi = 0;
             for (int t = 0; t < n; t++)
             {
@@ -42,14 +46,14 @@ namespace FootballGame.Tests
                 lo = System.Math.Min(lo, pct); hi = System.Math.Max(hi, pct);
                 bool ok = pct >= 42 && pct <= 56;
                 if (!ok) outside++;
-                sb.AppendLine($"{s.City} {s.Name,-14} OVR {s.Overall,3}  {wins[t],4:0.0}/{games[t]}  {pct,5:0.0}%  PF {pf[t] / (double)games[t],4:0.0} PA {pa[t] / (double)games[t],4:0.0}{(ok ? "" : "  OUTSIDE")}");
+                sb.AppendLine($"{s.City + " " + s.Name,-26} OVR {s.Overall,3}  {wins[t],4:0.0}/{games[t]}  {pct,5:0.0}%  PF {pf[t] / (double)games[t],4:0.0} PA {pa[t] / (double)games[t],4:0.0}{(ok ? "" : "  OUTSIDE")}");
             }
             sb.AppendLine($"range {lo:0.0}-{hi:0.0}%, {outside} team(s) outside the band");
             Directory.CreateDirectory("Logs");
             File.WriteAllText("Logs/round_robin.txt", sb.ToString());
             TestContext.WriteLine(sb.ToString());
-            Assert.Less(hi, 80, "no team wins almost everything");
-            Assert.Greater(lo, 20, "no team loses almost everything");
+            Assert.LessOrEqual(hi, 64, "no team runs away with the league");
+            Assert.GreaterOrEqual(lo, 36, "no team is hopeless");
         }
     }
 }

@@ -104,6 +104,12 @@ namespace FootballGame.Game
                 _account = Txt(acct, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(370, 60), 26, FontStyle.BoldAndItalic);
                 _account.text = "ACCOUNT";
             }
+            // practice drills: top left
+            var prac = Img(_root, "Practice", _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
+            UiKit.Place(prac, new Vector2(0f, 1f), new Vector2(250, -70), new Vector2(400, 76));
+            prac.GetComponent<Image>().raycastTarget = true;
+            prac.gameObject.AddComponent<Button>().onClick.AddListener(OpenPractice);
+            Txt(prac, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(370, 60), 30, FontStyle.BoldAndItalic).text = "PRACTICE";
             var tip = Txt(_root, new Vector2(0.5f, 0f), new Vector2(0, 32), new Vector2(1500, 40), 24, FontStyle.Bold);
             tip.text = "LEFT THUMB: MOVE (PUSH ALL THE WAY OUT FOR TURBO)   ·   RIGHT THUMB: THROW, JUKE, SPIN, TACKLE";
             var stampAsset = Resources.Load<TextAsset>("build_stamp");
@@ -128,6 +134,14 @@ namespace FootballGame.Game
         {
             _root.gameObject.SetActive(false);
             Accounts.Open(gameObject, () => { if (_root != null) _root.gameObject.SetActive(true); });
+        }
+
+        void OpenPractice()
+        {
+            _root.gameObject.SetActive(false);
+            var ps = gameObject.AddComponent<PracticeScreen>();
+            ps.Home = _cards[0].Index; ps.Away = _cards[1].Index;
+            ps.OnClose = () => { if (_root != null) _root.gameObject.SetActive(true); };
         }
 
         void OpenOnline()
@@ -208,6 +222,7 @@ namespace FootballGame.Game
             GameSetup.Away = _cards[1].Index;
             GameSetup.Started = true;
             GameSetup.Career = false;
+            GameSetup.Practice = -1;
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
 
