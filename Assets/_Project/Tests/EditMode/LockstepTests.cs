@@ -236,7 +236,7 @@ namespace FootballGame.Tests
             _auto = true;
             try
             {
-                foreach (var (lat, delay) in new[] { (2, 3), (7, 3), (9, 3) } // 9 ticks = 150 ms each way, the plan's Phase 6 gate)
+                foreach (var (lat, delay) in new[] { (2, 3), (7, 3), (9, 3) }) // 9 ticks = 150 ms each way: the plan's Phase 6 gate
                 {
                     var (a, b, _) = Play(31, 31, lat, delay, 60 * 60 * 20);
                     var m = a.Match; var n = b.Match;
