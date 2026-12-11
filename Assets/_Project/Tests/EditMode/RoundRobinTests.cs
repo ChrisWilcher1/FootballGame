@@ -7,14 +7,14 @@ using NUnit.Framework;
 namespace FootballGame.Tests
 {
     /// <summary>
-    /// The plan's Phase 4 gate: a round robin of the eight league teams (every pair home and away, three times over:
-    /// 168 CPU games, 42 a team) and each team's win rate (ties count half). The gate band is 42-56%; with 42 games a
-    /// fair team still lands outside it by luck now and then, so the assert allows 36-64% and the report
-    /// (Logs/round_robin.txt) flags anything outside the band.
+    /// The plan's Phase 4 gate: a round robin of the eight league teams (every pair home and away, eight times over:
+    /// 448 CPU games, 112 a team; rosters are rolled fresh each game, as in real play) and each team's win rate (ties
+    /// count half). The gate band is 42-56%. Luck alone moves a fair team about 4.7 points (one standard deviation)
+    /// at 112 games, so the assert allows 38-62% and the report (Logs/round_robin.txt) flags anything outside the band.
     /// </summary>
     public class RoundRobinTests
     {
-        const int Rounds = 3;
+        const int Rounds = 8;
 
         [Test]
         public void EveryTeamWinsAFairShare()
@@ -52,8 +52,8 @@ namespace FootballGame.Tests
             Directory.CreateDirectory("Logs");
             File.WriteAllText("Logs/round_robin.txt", sb.ToString());
             TestContext.WriteLine(sb.ToString());
-            Assert.LessOrEqual(hi, 64, "no team runs away with the league");
-            Assert.GreaterOrEqual(lo, 36, "no team is hopeless");
+            Assert.LessOrEqual(hi, 62, "no team runs away with the league");
+            Assert.GreaterOrEqual(lo, 38, "no team is hopeless");
         }
     }
 }
