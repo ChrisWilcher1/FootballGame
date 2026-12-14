@@ -14,6 +14,8 @@ namespace FootballGame.Sim.Matches
             if (b.Down) { b.Vx *= 0.85; b.Vz *= 0.85; return; }
             if (d.Lunge) return;
             b.Pedal = false;
+            // a missed wrap-up: he stumbles and gathers himself before he can chase again
+            if (d.IsAct(Act.Stumble)) { Move.MoveToward(b, b.X + b.Vx * 0.3, b.Z + b.Vz * 0.3, b.Caps.Top * 0.35, dt, 5); return; }
             if (Kick != KickKind.None) { ReturnAI(d, dt); return; }
             var car = Ball.Holder;
             double top = b.Caps.Top;
@@ -35,15 +37,22 @@ namespace FootballGame.Sim.Matches
             bool rushing = job.Type == JobType.Rush;
             double react = Attr.React(d.A, Ctx(d));
 
-            // the ball in the air: break on where he thinks it's coming down
+            // the ball in the air: break on where he thinks it's coming down, once he has seen it go. A man defender
+            // running with his back to the passer has to turn and find it first (Awareness); one who just lost a step
+            // is still recovering. Only a man close enough to make a play goes for the ball.
             var fl = Ball.Fl;
-            if (fl != null && !fl.Away && !rushing && PlayT - fl.T0 > react)
+            if (fl != null && !fl.Away && !rushing)
             {
-                var g = DefenseCalls.FlightGuess(fl.Ex, fl.Ez, fl.t, fl.T, Eff(d, Rating.AWR), d.NoiseX, d.NoiseZ);
-                if (Dist(d, g.X, g.Z) < Attr.ZoneRange(d.A, Ctx(d)) + 4)
+                double see = react + AirReactAdd + FindBallDelay(d) + Math.Max(0, d.BeatT);
+                if (PlayT - fl.T0 > see)
                 {
-                    Move.MoveToward(b, g.X, g.Z, top * (PlayT - fl.T0 > react + 0.25 ? 1.04 : 1), dt, 9);
-                    return;
+                    var g = DefenseCalls.FlightGuess(fl.Ex, fl.Ez, fl.t, fl.T, Eff(d, Rating.AWR), d.NoiseX, d.NoiseZ);
+                    double range = job.Type == JobType.Man ? (fl.Tgt != null && job.On == fl.Tgt.ORole ? 9 : 5) : Attr.ZoneRange(d.A, Ctx(d)) + 1;
+                    if (Dist(d, g.X, g.Z) < range)
+                    {
+                        Move.MoveToward(b, g.X, g.Z, top * AirSpeed * (PlayT - fl.T0 > see + 0.3 ? 1.02 : 0.98), dt, 9);
+                        return;
+                    }
                 }
             }
 
@@ -121,6 +130,49 @@ namespace FootballGame.Sim.Matches
             if (!IsHuman(d) && Dist(d, car) < WrapReach && d.TackleCd <= 0 && car.Imm <= 0) StartLunge(d, car, false);
         }
 
+        /// <summary>
+        /// Extra time before a defender sees a throw: none if he is facing the passer, up to half a second for a man
+        /// defender running with his back to the ball (better Awareness turns and finds it sooner).
+        /// </summary>
+        double FindBallDelay(Player d)
+        {
+            var b = d.B;
+            double qx = QB.B.X - b.X, qz = QB.B.Z - b.Z, qm = SimMath.Hypot(qx, qz);
+            if (qm < 0.1) return 0;
+            double facing = (Math.Sin(b.Face) * qx + Math.Cos(b.Face) * qz) / qm;   // 1 = looking right at the passer
+            if (facing > 0.2) return 0;
+            double aw = SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1);
+            return SimMath.Lerp(0.5, 0.18, aw) * SimMath.Clamp((0.2 - facing) / 1.0, 0.3, 1);
+        }
+
+        /// <summary>
+        /// The receiver just made a sharp break: how long this defender keeps running the old way before he plants and
+        /// turns. Route running, agility and burst against man coverage, agility and burst, and how sharp the cut was,
+        /// plus a little luck. A good corner on an average receiver usually loses nothing; a great route runner on a
+        /// weak corner gets two or three yards.
+        /// </summary>
+        double LostStep(Player d, Player w)
+        {
+            double route = Eff(w, Rating.RTE) * 0.55 + Eff(w, Rating.AGI) * 0.3 + Eff(w, Rating.ACL) * 0.15;
+            double cov = Eff(d, Rating.MCV) * 0.6 + Eff(d, Rating.AGI) * 0.25 + Eff(d, Rating.ACL) * 0.15;
+            double edge = SimMath.Clamp((route - cov) / 18, -1.5, 1.8);
+            double sharp = SimMath.Clamp(w.BreakDa / (Math.PI / 2), 0.4, 1.3);
+            double lost = (LostStepBase + LostStepPerEdge * edge + Rng.Range(-0.08, 0.12)) * sharp;
+            if (d.Job.Press && w.JamT <= 0) lost += 0.04;   // a press corner who missed the jam is already turned around
+            return SimMath.Clamp(lost, 0, 0.55);
+        }
+
+        /// <summary>Tuning for <see cref="LostStep"/> (seconds): the lost step for an even matchup and per rating edge.</summary>
+        public double LostStepBase = 0.06, LostStepPerEdge = 0.18;
+        /// <summary>
+        /// Coverage tuning (Dec 14, from 64-96 game CPU runs: receivers with 2+ yards at the catch went from 25% to 40%,
+        /// completion and interceptions about where they were). ManGap*: how much a better route runner trails his man
+        /// (rating points per yard, max yards). ZoneLeashK: share of Zone Range an underneath zone may chase. ZoneSwK: share
+        /// of zone reaction time it takes to pick up a new receiver. DeepLean: how far a deep zone leans to the receiver.
+        /// AirSpeed / AirReactAdd: speed and extra reaction (seconds) breaking on a thrown ball.
+        /// </summary>
+        public double ManGapScale = 18, ManGapMax = 2.5, ZoneLeashK = 0.3, ZoneSwK = 1.0, DeepLean = 0.55, AirSpeed = 0.94, AirReactAdd = 0.2;
+
         /// <summary>Man coverage (jobTarget "man"): inside leverage, a cushion, anticipation from Awareness, a reaction lag on the break.</summary>
         void CoverMan(Player d, double dt)
         {
@@ -128,12 +180,33 @@ namespace FootballGame.Sim.Matches
             var w = Off[(int)d.Job.On];
             if (w.Route.Count == 0 || w.BlockOn != null) { CoverZone(d, Job.ZoneAt(ZoneSpot.Hook, ZoneSide.M), dt); return; }
             double rct = Math.Max(0.08, Attr.React(d.A, Ctx(d)));
+            if (w.BreakN != d.SeenBreakN)
+            {
+                d.SeenBreakN = w.BreakN;
+                double lost = LostStep(d, w);
+                if (lost > 0.03)
+                {
+                    d.BeatT = lost + rct * 0.35;
+                    d.BeatAntT = d.BeatT + 0.35;
+                    d.BeatVx = b.Vx; d.BeatVz = b.Vz;
+                }
+            }
+            if (d.BeatT > 0)
+            {
+                // beaten on the break: still carrying his weight the old way, slowing to plant
+                d.BeatT -= dt;
+                b.Pedal = false;
+                Move.Drive(b, d.BeatVx * 0.75, d.BeatVz * 0.75, dt, 5);
+                return;
+            }
+            if (d.BeatAntT > 0) d.BeatAntT -= dt;
             d.SeenVx += (w.B.Vx - d.SeenVx) * Math.Min(1, dt / rct);
             d.SeenVz += (w.B.Vz - d.SeenVz) * Math.Min(1, dt / rct);
             double lev = d.Job.Press ? 0 : 0.55 * (Math.Sign(Bx - w.B.X) == 0 ? 1 : Math.Sign(Bx - w.B.X));
             double mcv = Eff(d, Rating.MCV);
-            double gap = SimMath.Clamp(((Eff(w, Rating.RTE) * 0.6 + Eff(w, Rating.AGI) * 0.4) - mcv) / 26, -0.4, 1.5);
-            double ant = rct * SimMath.Lerp(0.3, 0.8, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1));
+            double gap = SimMath.Clamp(((Eff(w, Rating.RTE) * 0.6 + Eff(w, Rating.AGI) * 0.4) - mcv) / ManGapScale, -0.4, ManGapMax);
+            // anticipation: a smart defender plays where his man is going, but not while he is recovering from a lost step
+            double ant = d.BeatAntT > 0 ? 0 : rct * SimMath.Lerp(0.3, 0.8, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1));
             double mx = w.B.X + lev + d.SeenVx * ant - d.SeenVx * 0.12 * (1 + gap);
             double mz = w.B.Z + d.SeenVz * ant + (d.Job.Press ? 0.7 : 1.0) - d.SeenVz * 0.1 - gap;
             double cx = mx - w.B.X, cz = mz - w.B.Z, cm = SimMath.Hypot(cx, cz);
@@ -146,33 +219,45 @@ namespace FootballGame.Sim.Matches
             Steer(d, mx, mz, sp, dt);
         }
 
-        /// <summary>Zone: drop to the landmark, then guard the receiver who comes into it (over the top if deep).</summary>
+        /// <summary>
+        /// Zone: drop to the landmark and guard the area. He works toward a receiver who comes into it but stays on a
+        /// leash (wider with better Zone Coverage), so the spaces between zones stay open; picking up a new receiver
+        /// costs him his zone reaction time, so a receiver crossing from one zone to the next is briefly free.
+        /// </summary>
         void CoverZone(Player d, Job job, double dt)
         {
             var b = d.B;
             var ctx = new AlignCtx { Bx = Bx, L = Los, S = Flip, Xx = O(OffRole.X).B.X, Zx = O(OffRole.Z).B.X };
             var lm = DefenseCalls.Landmark(job, ctx, Call);
-            double RR = job.Deep ? 13 : 9;
+            double zr = Attr.ZoneRange(d.A, Ctx(d));                     // 8 (poor) .. 16 (elite) yards
+            double RR = job.Deep ? 12 : 8;
             Player best = null; double bk = 1e9;
             foreach (var role in Roles.Eligible)
             {
                 var w = Off[(int)role];
                 if (w.Route.Count == 0 || w.BlockOn != null || w.B.Z < Los - (job.Deep ? 0.5 : 4)) continue;
                 double dd = SimMath.Hypot(w.B.X - lm.X, (w.B.Z - lm.Z) * (job.Deep ? 0.6 : 1));
-                if (dd > RR) continue;
-                double sc = job.Deep ? -w.B.Z : dd;
+                if (dd > RR + (w == d.ZoneTgt ? 1.5 : 0)) continue;
+                double sc = (job.Deep ? -w.B.Z : dd) - (w == d.ZoneTgt ? 1.5 : 0);   // stick with the man he has
                 if (sc < bk) { bk = sc; best = w; }
             }
             double react = Attr.ZoneReact(d.A, Ctx(d));
+            if (best != d.ZoneTgt) { d.ZoneTgt = best; d.ZoneSwT = PlayT; }
             double tx = lm.X, tz = lm.Z;
-            if (best != null && PlayT > react)
+            if (best != null && PlayT > react && PlayT - d.ZoneSwT > react * ZoneSwK)
             {
-                if (job.Deep) { tx = best.B.X; tz = Math.Max(lm.Z - 3, best.B.Z + 2.5); }
+                if (job.Deep)
+                {
+                    // over the top, but a deep third or half keeps leaning on his landmark
+                    tx = SimMath.Lerp(lm.X, best.B.X, DeepLean); tz = Math.Max(lm.Z - 3, best.B.Z + 2.5);
+                }
                 else
                 {
-                    tx = best.B.X * 0.75 + lm.X * 0.25; tz = best.B.Z + 1.0;
+                    // underneath: between the receiver and the passer, on a leash around his spot
+                    tx = SimMath.Lerp(lm.X, best.B.X, 0.6); tz = SimMath.Lerp(lm.Z, best.B.Z, 0.6);
+                    double leash = SimMath.Clamp(zr * ZoneLeashK, 3.5, 7);
                     double ox = tx - lm.X, oz = tz - lm.Z, om = SimMath.Hypot(ox, oz);
-                    if (om > RR) { tx = lm.X + ox / om * RR; tz = lm.Z + oz / om * RR; }
+                    if (om > leash) { tx = lm.X + ox / om * leash; tz = lm.Z + oz / om * leash; }
                 }
             }
             Steer(d, tx, tz, b.Caps.Top * 0.97, dt);

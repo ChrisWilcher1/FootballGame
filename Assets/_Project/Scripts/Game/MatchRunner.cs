@@ -208,6 +208,8 @@ namespace FootballGame.Game
             BroadcastLook.Apply(transform, _camera);
             VenueAtmosphere.Apply(transform, _venue, _camera, glowMat, StandsMaterial);
             _ctl = gameObject.AddComponent<MatchControls>();
+            _ctl.PickAt = DefenderAt;
+            _tackleRing = MakeTackleRing();
             _hud = gameObject.AddComponent<MatchHud>();
             _audio = gameObject.AddComponent<GameAudio>();
             _audio.SetVenue(_venue);
@@ -324,6 +326,10 @@ namespace FootballGame.Game
             return a >= b ? 1f : -1f;
         }
 
+        /// <summary>Camera distance on defense (1 = the offense's camera). Wider so you can read the formation and the routes.</summary>
+        public float DefenseZoom = 1.3f;
+        bool DefenseView => _m.Human >= 0 && _m.HumanOnDefense && _m.Kick == KickKind.None && !_fastForward;
+
         MatchInput BuildInput(ControlPresses p)
         {
             var s = _ctl.Stick;
@@ -334,6 +340,7 @@ namespace FootballGame.Game
                 Action = p.Action, Spin = p.Spin, Switch = p.Switch,
                 PassLob = p.PassLob, AimX = p.AimX, AimZ = p.AimZ, ThrowAway = p.ThrowAway,
                 JukeDir = p.JukeDir, StiffArm = p.StiffArm, HitStick = p.HitStick,
+                Catch = p.Catch, Pick = p.Pick, Select = p.Select,
                 KickGo = p.KickGo, KickPower = p.KickPower, KickAim = p.KickAim * KickAimSign(),
                 Auto = _peer != null && OnlineAutopilot,
                 Snap = p.Snap || (_peer != null && OnlineAutopilot && _m.Phase == Phase.PreSnap && _m.PhaseT > 1.2)
@@ -429,6 +436,7 @@ namespace FootballGame.Game
                 float zoom = 1f, up = 0f;
                 if ((_m.Phase == Phase.PreSnap || (_m.Phase == Phase.Live && !_m.Kicked)) && _m.Kick == KickKind.Kickoff) { f = World(0, _m.Los - 8); zoom = 1.25f; }
                 else if (_m.Phase == Phase.PreSnap && _m.Kick == KickKind.Punt) { f = World(_m.Bx, _m.Los - 6); zoom = 1.05f; }
+                else if ((_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) && DefenseView) { f = World(_m.Bx * 0.6, _m.Los + 3); zoom = DefenseZoom; }
                 else if (_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) { f = World(_m.Bx, _m.Los - 3); zoom = 0.82f; }
                 else if (_m.PitchU >= 0)
                 {
@@ -451,6 +459,13 @@ namespace FootballGame.Game
                     up = (float)bs.Y * Y * 0.6f;
                 }
                 else f = World(bs.X, bs.Z);
+                // on defense, keep the whole play in view: pull out and lean the frame toward your man
+                if (DefenseView && _m.Phase == Phase.Live && _m.Kick == KickKind.None && _m.Ctrl != null && !_m.Ctrl.B.Down)
+                {
+                    var cb = _m.Ctrl.B;
+                    f = Vector3.Lerp(f, World(cb.X, cb.Z), 0.3f);
+                    zoom = Mathf.Max(zoom * 1.15f, DefenseZoom * 0.94f);
+                }
                 _focus.position = f;
                 _cam.Zoom = zoom; _cam.LookUp = up;
                 _cam.Yaw = _m.Poss == 1 ? 180f : 0f;
@@ -1128,8 +1143,12 @@ namespace FootballGame.Game
                 {
                     var c = _m.Ctrl;
                     var car = _m.Ball.Holder;
+                    var fl = _m.Ball.Fl;
+                    bool pass = fl != null && !fl.Kick && !fl.Snap && !fl.Away;
                     if (c == car)
                         mode = c == _m.QB && !_m.Thrown && !_m.Scramble && _m.Play.Type == PlayType.Pass ? ControlMode.Quarterback : ControlMode.Carrier;
+                    else if (pass && c.Offense && c == fl.Tgt) mode = ControlMode.Receiver;            // pick how to catch it
+                    else if (pass && !c.Offense) mode = ControlMode.DefenseBallInAir;                   // swat it or go for the pick
                     else if (car != null && car.Offense != c.Offense) mode = ControlMode.Defense;   // tackle the man with the ball
                     else mode = c.Offense ? ControlMode.OffenseNoBall : ControlMode.Defense;
                 }
@@ -1151,6 +1170,71 @@ namespace FootballGame.Game
             }
             _ctl.TurboEnergy = _m.Ctrl != null ? (float)_m.Ctrl.B.TurboEnergy : 1f;
             _ctl.SetBallInAir(_m.Phase == Phase.Live && _m.Ball.Fl != null);
+            UpdateTackleRing();
+        }
+
+        // ------------------------------------------------------------ defense helpers
+
+        /// <summary>Tap-to-select: the defender whose body (feet to chest) is nearest the screen point, within radiusPx.</summary>
+        int DefenderAt(Vector2 screen, float radiusPx)
+        {
+            if (_camera == null || _m == null) return -1;
+            int best = -1; float bd = radiusPx;
+            for (int i = 0; i < _m.All.Count; i++)
+            {
+                var p = _m.All[i];
+                if (p.Offense || _views[i] == null || !_views[i].gameObject.activeSelf) continue;
+                var pos = _views[i].transform.position;
+                for (int k = 0; k < 3; k++)
+                {
+                    var sp = _camera.WorldToScreenPoint(pos + Vector3.up * (0.2f + 0.6f * k));
+                    if (sp.z <= 0) continue;
+                    float d = Vector2.Distance(screen, sp);
+                    if (d < bd) { bd = d; best = p.Slot; }
+                }
+            }
+            return best;
+        }
+
+        Transform _tackleRing;
+        Material _tackleRingMat;
+
+        Transform MakeTackleRing()
+        {
+            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(ring.GetComponent<Collider>());
+            ring.name = "TackleRing";
+            ring.transform.SetParent(transform, false);
+            _tackleRingMat = new Material(RingMaterial);
+            var r = ring.GetComponent<MeshRenderer>();
+            r.sharedMaterial = _tackleRingMat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ring.SetActive(false);
+            return ring.transform;
+        }
+
+        /// <summary>
+        /// On defense, a ring under the ball carrier tells you when TACKLE will land: green inside wrap-up range,
+        /// yellow inside dive range (he's running away from you), white when you're closing in.
+        /// </summary>
+        void UpdateTackleRing()
+        {
+            if (_tackleRing == null) return;
+            var c = _m.Ctrl; var car = _m.Ball.Holder;
+            bool show = _m.Phase == Phase.Live && _m.HumanOnDefense && c != null && car != null && car.Offense != c.Offense && !c.B.Down && !car.B.Down && !_fastForward;
+            double k = show ? System.Math.Sqrt((c.B.X - car.B.X) * (c.B.X - car.B.X) + (c.B.Z - car.B.Z) * (c.B.Z - car.B.Z)) : 99;
+            show &= k < 7;
+            if (_tackleRing.gameObject.activeSelf != show) _tackleRing.gameObject.SetActive(show);
+            if (!show) return;
+            int vi = _m.All.IndexOf(car);
+            if (vi >= 0 && _views[vi] != null) _tackleRing.position = new Vector3(_views[vi].transform.position.x, 0.015f, _views[vi].transform.position.z);
+            Color col = k < _m.HumanWrapReach ? new Color(0.3f, 1f, 0.4f, 0.9f) : k < 3.3 ? new Color(1f, 0.85f, 0.2f, 0.85f) : new Color(1f, 1f, 1f, 0.45f);
+            if (c.TackleCd > 0 || c.Lunge || c.IsAct(Sim.Matches.Act.Stumble)) col = new Color(1f, 0.35f, 0.3f, 0.6f);
+            _tackleRingMat.color = col;
+            if (_tackleRingMat.HasProperty("_BaseColor")) _tackleRingMat.SetColor("_BaseColor", col);
+            // the ring is drawn at wrap-up reach, so its edge is where the tackle starts
+            float d = (float)(_m.HumanWrapReach * 2) * Y * (1f + 0.04f * Mathf.Sin(Time.unscaledTime * 9f));
+            _tackleRing.localScale = new Vector3(d, 0.004f, d);
         }
 
         // ------------------------------------------------------------ props

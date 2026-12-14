@@ -45,7 +45,7 @@ namespace FootballGame.Sim.Net
     /// </summary>
     public sealed class MatchLog
     {
-        public const int Version = 2;   // 2: two-player flag
+        public const int Version = 3;   // 2: two-player flag; 3: 18-byte inputs (catch, pick, select)
         public const int CheckEvery = 60;
         public MatchSetup Setup;
         public readonly List<NetCommand> Commands = new List<NetCommand>();
@@ -94,7 +94,7 @@ namespace FootballGame.Sim.Net
                 for (int i = 0; i < n; i++)
                 {
                     var c = new NetCommand { Tick = r.ReadInt32(), Side = r.ReadByte(), Kind = (CmdKind)r.ReadByte() };
-                    if (c.Kind == CmdKind.Input) c.Input = InputCodec.Read(r.ReadBytes(InputCodec.Size), 0);
+                    if (c.Kind == CmdKind.Input) c.Input = InputCodec.Read(r.ReadBytes(v >= 3 ? InputCodec.Size : InputCodec.SizeV2), 0);
                     else c.Id = r.ReadString();
                     log.Commands.Add(c);
                 }

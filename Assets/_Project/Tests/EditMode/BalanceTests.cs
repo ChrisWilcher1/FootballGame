@@ -21,6 +21,7 @@ namespace FootballGame.Tests
             var tot = new Dictionary<string, int>();
             var tryEv = new Dictionary<string, int>();
             int points = 0, snaps = 0, finals = 0, tds = 0;
+            var sep = new Match.SepStats();
             int runs = 0, runs20 = 0, runs40 = 0, scr = 0, scrGain = 0; double runYds = 0;
             for (int g = 0; g < games; g++)
             {
@@ -62,6 +63,8 @@ namespace FootballGame.Tests
                 }
                 if (m.Phase == Phase.Final) finals++;
                 points += m.Score.H + m.Score.A;
+                sep.Throws += m.Sep.Throws; sep.Arrivals += m.Sep.Arrivals; sep.OpenAtThrow += m.Sep.OpenAtThrow; sep.OpenAtArrival += m.Sep.OpenAtArrival;
+                sep.WideOpen += m.Sep.WideOpen; sep.SumThrow += m.Sep.SumThrow; sep.SumArrival += m.Sep.SumArrival;
             }
             int Get(string k) => tot.TryGetValue(k, out int v) ? v : 0;
             snaps = Get("Snap:HIKE");
@@ -76,6 +79,8 @@ namespace FootballGame.Tests
             sb.AppendLine($"points/game {points / (float)games:0.0}  TD/game {tds / (float)games:0.00}  snaps/game {snaps / (float)games:0.0}");
             sb.AppendLine($"completion {(attempts > 0 ? caught / attempts * 100 : 0):0.0}%  attempts/game {attempts / games:0.0}");
             sb.AppendLine($"sack rate {(snaps > 0 ? sacks / (float)snaps * 100 : 0):0.0}% of snaps  INT/game {picks / (float)games:0.00}");
+            sb.AppendLine(sep.ToString());
+            sb.AppendLine($"tackles missed: broken {Get("Toast:BROKEN TACKLE")}  juked {Get("Toast:JUKED!")}  spun {Get("Toast:SPUN AWAY!")}  stiff arm {Get("Toast:STIFF ARM!")}  per game {(Get("Toast:BROKEN TACKLE") + Get("Toast:JUKED!") + Get("Toast:SPUN AWAY!") + Get("Toast:STIFF ARM!")) / (float)games:0.0}");
             sb.AppendLine($"runs {runs}  avg {(runs > 0 ? runYds / runs : 0):0.0} yd  20+ yd {runs20}  40+ yd {runs40}  scrambles {scr} avg {(scr > 0 ? scrGain / (float)scr : 0):0.0}");
             int good = Get("Big:GOOD!"), bad = Get("Big:NO GOOD");
             sb.AppendLine($"tries {good + bad}, good {(good + bad > 0 ? good * 100f / (good + bad) : 0):0.0}%");

@@ -26,6 +26,9 @@ namespace FootballGame.Sim.Matches
         // per side (see InSide): buffered carrier move (1 juke, 2 spin, 3 stiff arm), hit stick, when TACKLE / swat
         // was last pressed, and the last switch for re-tap cycling
         readonly double[] _bufTs = { -99, -99 }, _bufDirs = new double[2], _pressTs = { -99, -99 }, _swatTs = { -99, -99 }, _swLs = { -99, -99 };
+        // receiver catch choice (1 high-point, 2 possession, 3 run after catch) and the defender's PICK, per side, with when they were pressed
+        readonly double[] _catchTs = { -99, -99 }, _pickTs = { -99, -99 };
+        readonly int[] _catchModes = new int[2];
         readonly int[] _bufMoves = new int[2];
         readonly bool[] _hitSticks = new bool[2];
         readonly Player[][] _swLists = new Player[2][];
@@ -145,7 +148,11 @@ namespace FootballGame.Sim.Matches
                 return;
             }
             _bufMove = 0;
-            if (_in.Switch) SwitchPlayer();
+            // a receiver the ball is in the air to picks how he catches it
+            if (offenseSide && Ball.Fl != null && _in.Catch > 0) { _catchTs[CxSide] = PlayT; _catchModes[CxSide] = _in.Catch; }
+            if (_in.Select > 0 && !offenseSide) SelectDefender(_in.Select - 1);
+            else if (_in.Switch) SwitchPlayer();
+            if (_in.Pick && Ball.Fl != null && !offenseSide) _pickTs[CxSide] = PlayT;
             if (_in.Action)
             {
                 _pressT = PlayT;
@@ -192,11 +199,13 @@ namespace FootballGame.Sim.Matches
             }
             double ix = _in.MoveX, iz = _in.MoveZ, m = SimMath.Hypot(ix, iz);
             bool holding = Ball.Holder == e;
+            // let go of the stick on defense and he plays his assignment like the CPU would (he never tackles on his own)
+            if (m < 0.15 && !e.Offense && !holding && Kick == KickKind.None && e.Eng == null && !e.IsAct(Act.Stumble)) { DefenseAI(e, dt); return; }
             bool inPocket = e == QB && holding && !Scramble && Play.Type == PlayType.Pass && !Thrown;
             double top = b.Caps.Top;
             if (e.IsAct(Act.Spin)) top *= 0.82;
             if (e.IsAct(Act.StiffArm)) top *= 0.93;
-            if (e.IsAct(Act.Stumble)) top *= 0.8;
+            if (e.IsAct(Act.Stumble)) top *= e.Offense ? 0.8 : 0.5;
             if (e.Eng != null) top *= 0.3;
             if (m < 0.15)
             {
@@ -325,6 +334,15 @@ namespace FootballGame.Sim.Matches
             if (pick == null) foreach (var c in list) if (c.p != Ctrl) { pick = c.p; break; }
             _swL = PlayT;
             if (pick != null) { Ctrl = pick; _pressT = -99; }
+        }
+
+        /// <summary>Tap a defender to take him (role index). Not a man on the ground or the one already controlled.</summary>
+        void SelectDefender(int role)
+        {
+            if (role < 0 || role >= Def.Length) return;
+            var d = Def[role];
+            if (d == null || d == Ctrl || (Phase == Phase.Live && d.B.Down)) return;
+            Ctrl = d; _pressT = -99;
         }
 
         /// <summary>Pre-snap: step through the defenders left to right.</summary>

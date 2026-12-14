@@ -25,6 +25,8 @@ namespace FootballGame.Sim.Matches
         public int Ri;
         public RouteEnd End;
         public double BrkT, BrkK = 1, Wobble, JamT;
+        public int BreakN;                  // how many sharp breaks he has made on this route (coverage reads them)
+        public double BreakDa;              // how sharp the last break was (radians)
         public double SpeedMul = 1;
 
         // blocking (offense) / engagement (defense)
@@ -37,6 +39,11 @@ namespace FootballGame.Sim.Matches
         public double SeenVx, SeenVz;       // receiver velocity as this defender perceives it (reaction lag)
         public double NoiseX, NoiseZ;
         public double FlightId = -1;
+        public int SeenBreakN;              // the last break of his man he has reacted to
+        public double BeatT, BeatAntT;      // lost a step: still running the old way / not yet anticipating again
+        public double BeatVx, BeatVz;       // the way he was running when the receiver broke
+        public Player ZoneTgt;              // the receiver a zone defender is on
+        public double ZoneSwT = -99;        // when he picked that receiver up
         public double Stun;
         public double TackleCd;
         public bool Lunge;                  // in a wrap/dive lunge

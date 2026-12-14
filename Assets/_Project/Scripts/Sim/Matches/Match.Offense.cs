@@ -71,6 +71,7 @@ namespace FootballGame.Sim.Matches
                         if (da > Math.PI) da = 2 * Math.PI - da;
                         if (da > 0.6)
                         {
+                            e.BreakN++; e.BreakDa = da;
                             e.BrkT = 0.3;
                             e.BrkK = 1 - (1 - Attr.BreakKeep(e.A, Ctx(e))) * Math.Min(1, da / (Math.PI / 2));
                         }

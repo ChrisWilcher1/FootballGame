@@ -9,7 +9,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace FootballGame.Game
 {
-    public enum ControlMode { Hidden, PreSnapOffense, PreSnapDefense, Quarterback, Carrier, Defense, OffenseNoBall, Kick }
+    public enum ControlMode { Hidden, PreSnapOffense, PreSnapDefense, Quarterback, Carrier, Defense, OffenseNoBall, Kick, Receiver, DefenseBallInAir }
 
     /// <summary>Presses since the runner last read them (a frame can hold zero or several sim ticks).</summary>
     public struct ControlPresses
@@ -24,13 +24,20 @@ namespace FootballGame.Game
         public float KickPower, KickAim;
         /// <summary>-1 / +1 when a swipe picked the juke side, 0 to take it from the stick.</summary>
         public float JukeDir;
+        /// <summary>Receiver, ball in the air: 1 high-point, 2 possession, 3 catch in stride (0 = none).</summary>
+        public int Catch;
+        /// <summary>Defender, ball in the air: go for the interception.</summary>
+        public bool Pick;
+        /// <summary>A defender was tapped on the field: his role index + 1 (0 = none).</summary>
+        public int Select;
     }
 
     /// <summary>
     /// Touch controls v1 (spec: project files footballgame/controls/controls-spec.md).
     /// Left thumb: floating stick (push to the edge to sprint in the Arcade scheme). Right thumb: never more than
     /// three context buttons, always in the same three slots, so muscle memory carries from offense to defense:
-    ///   slot A (big): SNAP · receiver 1 · JUKE · TACKLE/PLAY BALL;  slot B: receiver 2 · SPIN · SWITCH;  slot C: RB · STIFF ARM.
+    ///   slot A (big): SNAP · receiver 1 · JUKE · TACKLE/SWAT · HIGH POINT;  slot B: receiver 2 · SPIN · SWITCH · SECURE;
+    ///   slot C: RB · STIFF ARM · PICK · IN STRIDE. On defense a quick tap on a defender takes control of him.
     /// Receiver buttons: tap = quick throw (fires on lift), hold 0.18 s and drag = place a lofted touch pass, release to throw,
     /// drag back onto the button to cancel. Other buttons fire on touch-down. Swipes on the right half: left/right = juke
     /// that way, up = stiff arm (carrier) or hit stick (defense, also a flick up off TACKLE), down = throw it away (QB).
@@ -100,6 +107,12 @@ namespace FootballGame.Game
         public float TurboEnergy = 1f;
         Image _baseImg, _knobImg, _rimImg, _aimImg;
         Text _tackleLabel;
+        /// <summary>
+        /// Tap-to-select on defense: the runner answers with the defender (role index) whose body is nearest a screen
+        /// point within the given radius in pixels, or -1.
+        /// </summary>
+        public System.Func<Vector2, float, int> PickAt;
+        public float SelectTapPt = 46f, SelectTapTime = 0.28f, SelectTapMovePt = 14f;
 
         void OnEnable() { EnhancedTouchSupport.Enable(); }
         void OnDisable() { EnhancedTouchSupport.Disable(); }
@@ -127,7 +140,7 @@ namespace FootballGame.Game
         {
             if (inAir == _ballInAir) return;
             _ballInAir = inAir;
-            if (_tackleLabel != null) _tackleLabel.text = inAir ? "PLAY\nBALL" : "TACKLE";
+            if (_tackleLabel != null) _tackleLabel.text = inAir ? "SWAT" : "TACKLE";
         }
 
         public void SetMode(ControlMode m, string[] targetLabels = null)
@@ -144,6 +157,8 @@ namespace FootballGame.Game
                 case ControlMode.Quarterback: show.Add("t1"); show.Add("t2"); show.Add("t3"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Carrier: show.Add("juke"); show.Add("spin"); show.Add("stiff"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Defense: show.Add("tackle"); show.Add("switch"); if (classic) show.Add("turbo"); break;
+                case ControlMode.DefenseBallInAir: show.Add("tackle"); show.Add("switch"); show.Add("pick"); if (classic) show.Add("turbo"); break;
+                case ControlMode.Receiver: show.Add("high"); show.Add("secure"); show.Add("stride"); if (classic) show.Add("turbo"); break;
                 case ControlMode.OffenseNoBall: if (classic) show.Add("turbo"); break;
             }
             foreach (var b in _btn.Values)
@@ -208,6 +223,7 @@ namespace FootballGame.Game
                 if (ph == TouchPhase.Ended || ph == TouchPhase.Canceled)
                 {
                     if (f.Kind == FingerKind.Button) ReleaseButton(f);
+                    else if (ph == TouchPhase.Ended) TrySelect(f, p);
                     _fingers.Remove(id);
                     if (id == _stickFinger) _stickFinger = -1;
                 }
@@ -381,6 +397,18 @@ namespace FootballGame.Game
             }
         }
 
+        /// <summary>A quick tap on the field (not a stick push or a swipe) on defense takes the defender under it.</summary>
+        void TrySelect(Finger f, Vector2 end)
+        {
+            if (PickAt == null) return;
+            if (Mode != ControlMode.PreSnapDefense && Mode != ControlMode.Defense && Mode != ControlMode.DefenseBallInAir) return;
+            if (Time.unscaledTime - f.T0 > SelectTapTime || (end - f.Start).magnitude / _pt > SelectTapMovePt) return;
+            int i = PickAt(f.Start, SelectTapPt * _pt * (IsTablet ? 1.15f : 1f));
+            if (i < 0) return;
+            _p.Select = i + 1;
+            Haptics.Selection();
+        }
+
         static int ReceiverIndex(Btn b) => b.Key == "t1" ? 0 : b.Key == "t2" ? 1 : 2;
 
         void Fire(Btn b)
@@ -392,6 +420,10 @@ namespace FootballGame.Game
                 case "stiff": _p.StiffArm = true; break;
                 case "switch": _p.Switch = true; break;
                 case "snap": _p.Snap = true; break;
+                case "pick": _p.Pick = true; break;
+                case "high": _p.Catch = 1; break;
+                case "secure": _p.Catch = 2; break;
+                case "stride": _p.Catch = 3; break;
             }
         }
 
@@ -449,6 +481,10 @@ namespace FootballGame.Game
             if (kb.rKey.wasPressedThisFrame) { _p.Action = true; _p.HitStick = true; }
             if (kb.xKey.wasPressedThisFrame) _p.ThrowAway = true;
             if (kb.qKey.wasPressedThisFrame) _p.Switch = true;
+            if (kb.cKey.wasPressedThisFrame) _p.Catch = 1;
+            if (kb.vKey.wasPressedThisFrame) _p.Catch = 2;
+            if (kb.bKey.wasPressedThisFrame) _p.Catch = 3;
+            if (kb.gKey.wasPressedThisFrame) _p.Pick = true;
             if (kb.enterKey.wasPressedThisFrame) _p.Snap = true;
             if (kb.kKey.wasPressedThisFrame && Mode == ControlMode.Kick) { _p.KickGo = true; _p.KickPower = 0.85f; _p.KickAim = 0; }
         }
@@ -539,6 +575,11 @@ namespace FootballGame.Game
             Add("tackle", "TACKLE", new Color(0.95f, 0.25f, 0.25f), Slot.A, ControlArt.Circle);
             Add("switch", "SWITCH", new Color(0.85f, 0.85f, 0.85f), Slot.B, ControlArt.Circle);
             Add("turbo", "TURBO", new Color(1f, 0.5f, 0.1f), Slot.T, ControlArt.Circle);
+            // ball in the air: the defender's PICK (SWAT is the TACKLE button), the receiver's three ways to catch it
+            Add("pick", "PICK", new Color(0.2f, 0.75f, 0.95f), Slot.C, ControlArt.Circle);
+            Add("high", "HIGH\nPOINT", new Color(0.25f, 0.75f, 1f), Slot.A, ControlArt.Circle);
+            Add("secure", "SECURE", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
+            Add("stride", "IN\nSTRIDE", new Color(1f, 0.6f, 0.2f), Slot.C, ControlArt.Circle);
             _tackleLabel = _btn["tackle"].Label;
             // the triangle reads smaller than a circle at the same box size
             _btn["t2"].SizeMul = 1.08f;

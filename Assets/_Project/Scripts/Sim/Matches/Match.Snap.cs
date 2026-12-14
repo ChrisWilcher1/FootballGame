@@ -20,6 +20,7 @@ namespace FootballGame.Sim.Matches
             p.BlockOn = null; p.Eng = null; p.EngT = 0; p.Shed = 0;
             p.Stun = 0; p.TackleCd = 0; p.Lunge = false; p.Diving = false; p.Imm = 0; p.MoveCd = 0;
             p.SeenVx = 0; p.SeenVz = 0; p.FlightId = -1;
+            p.BreakN = 0; p.BreakDa = 0; p.SeenBreakN = 0; p.BeatT = 0; p.BeatAntT = 0; p.BeatVx = 0; p.BeatVz = 0; p.ZoneTgt = null; p.ZoneSwT = -99;
             p.Act = Act.None; p.ActT = 0;
         }
 
@@ -138,6 +139,7 @@ namespace FootballGame.Sim.Matches
                 return;
             }
             if (DefHuman && _inp[ks].Switch) InSide(ks, () => SwitchDefender(true));
+            if (DefHuman && _inp[ks].Select > 0) InSide(ks, () => SelectDefender(_inp[ks].Select - 1));
             if (OffHuman)
             {
                 if (Kick != KickKind.None && _inp[os].KickGo) { InSide(os, TakeHumanKick); Snap(); }

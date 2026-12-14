@@ -4,14 +4,16 @@ using FootballGame.Sim.Matches;
 namespace FootballGame.Sim.Net
 {
     /// <summary>
-    /// The wire form of one tick's touch input: 16 bytes (sticks and aims as fixed-point shorts, buttons as bits).
+    /// The wire form of one tick's touch input: 18 bytes (sticks and aims as fixed-point shorts, buttons as bits).
     /// Online play sends this; every machine applies the decoded value, never the raw doubles, so the server, the
     /// phones and a replay all feed the simulation exactly the same numbers. <see cref="Quantize"/> gives the value
     /// a decoded packet would have, for local recordings.
     /// </summary>
     public static class InputCodec
     {
-        public const int Size = 16;
+        public const int Size = 18;
+        /// <summary>Size before the catch / pick / select word (match logs up to version 2).</summary>
+        public const int SizeV2 = 16;
         const double StickScale = 10000, AimScale = 100, PowerScale = 10000;
 
         [Flags]
@@ -35,13 +37,17 @@ namespace FootballGame.Sim.Net
             Put(buf, at + 6, Q(i.AimX, AimScale)); Put(buf, at + 8, Q(i.AimZ, AimScale));
             Put(buf, at + 10, Q(i.JukeDir, StickScale));
             Put(buf, at + 12, Q(i.KickPower, PowerScale)); Put(buf, at + 14, Q(i.KickAim, AimScale));
+            int x = (i.Catch & 3) | (i.Pick ? 4 : 0) | ((i.Select & 7) << 3);
+            Put(buf, at + 16, (short)x);
         }
 
         public static MatchInput Read(byte[] buf, int at)
         {
             var b = (Bits)(ushort)Get(buf, at);
+            int x = buf.Length - at >= Size ? (ushort)Get(buf, at + 16) : 0;
             return new MatchInput
             {
+                Catch = x & 3, Pick = (x & 4) != 0, Select = (x >> 3) & 7,
                 Turbo = (b & Bits.Turbo) != 0, PassX = (b & Bits.PassX) != 0, PassZ = (b & Bits.PassZ) != 0, PassRB = (b & Bits.PassRB) != 0,
                 Action = (b & Bits.Action) != 0, Spin = (b & Bits.Spin) != 0, Switch = (b & Bits.Switch) != 0, Snap = (b & Bits.Snap) != 0,
                 PassLob = (b & Bits.PassLob) != 0, ThrowAway = (b & Bits.ThrowAway) != 0, StiffArm = (b & Bits.StiffArm) != 0,

@@ -27,6 +27,10 @@ namespace FootballGame.Sim.Matches
         public double KickPower;            // 0..1; past Match.KickSweetMax the kick gets wild
         public double KickAim;              // degrees off the default line; + = toward +x in the sim frame
         public bool Auto;                   // the CPU moves this side's controlled player this tick (test bots; a player who stepped away)
+        // gameplay pass 2 (Dec 14)
+        public int Catch;                   // receiver with the ball in the air: 0 auto, 1 high-point, 2 possession, 3 run after catch
+        public bool Pick;                   // defender with the ball in the air: go for the interception (Action alone = swat it down)
+        public int Select;                  // defense: take control of this defender (DefRole + 1; 0 = none)
     }
 
     public enum EvKind { Toast, Big, Whistle, Score, Turnover, FirstDown, Hit, Catch, Throw, Snap, Info, Kick }
