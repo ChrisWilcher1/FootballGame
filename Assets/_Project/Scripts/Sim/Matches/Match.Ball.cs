@@ -56,7 +56,7 @@ namespace FootballGame.Sim.Matches
             double d = SimMath.Hypot(px - sx, pz - sz);
             double pres = 0;
             foreach (var q in Def) if (q.Job.Type == JobType.Rush && q.Eng == null && !q.B.Down && Dist(q, QB) < 2.3) { pres = 1; break; }
-            double run = QB.B.Speed / 6;
+            double run = QB.B.Speed / ArcadeRules.SpeedScale / 6;
             double px0 = px, pz0 = pz;
             double err = Attr.ThrowError(QB.A, d, pt.Type, pres, run * 6, Ctx(QB));
             px += Rng.Range(-1, 1) * err * 0.7;

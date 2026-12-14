@@ -171,7 +171,7 @@ namespace FootballGame.Sim.Matches
         /// of zone reaction time it takes to pick up a new receiver. DeepLean: how far a deep zone leans to the receiver.
         /// AirSpeed / AirReactAdd: speed and extra reaction (seconds) breaking on a thrown ball.
         /// </summary>
-        public double ManGapScale = 18, ManGapMax = 2.5, ZoneLeashK = 0.3, ZoneSwK = 1.0, DeepLean = 0.55, AirSpeed = 0.94, AirReactAdd = 0.2;
+        public double ManGapScale = 18, ManGapMax = 2.5, ZoneLeashK = 0.3, ZoneSwK = 1.0, DeepLean = 0.55, AirSpeed = 0.97, AirReactAdd = 0.1;
 
         /// <summary>Man coverage (jobTarget "man"): inside leverage, a cushion, anticipation from Awareness, a reaction lag on the break.</summary>
         void CoverMan(Player d, double dt)

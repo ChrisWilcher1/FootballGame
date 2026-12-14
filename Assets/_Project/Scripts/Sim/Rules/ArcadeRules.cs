@@ -1,4 +1,5 @@
 using System;
+using FootballGame.Sim.Core;
 
 namespace FootballGame.Sim.Rules
 {
@@ -62,6 +63,17 @@ namespace FootballGame.Sim.Rules
         public const int Mercy = 28, Periods = 2;
         public const double PeriodSec = 120, OobStopLast = 30;
         public const double TackleMult = 0.87;   // arcade: a few more broken tackles and yards after contact
+        /// <summary>
+        /// Real-world speed (Dec 14): the movement curve is sized so a sprinting (turbo) player's 40-yard dash matches
+        /// his rating: SPD 99 about 4.27 s, 90 about 4.55, 80 about 4.9, a lineman about 6. The reference engine ran
+        /// at about two-thirds of that (an elite receiver needed 5.9 s). Speeds the AI hard-codes are scaled by this.
+        /// </summary>
+        public const double SpeedScale = 1.32;
+        public static readonly LinRange TopSpeed = new LinRange(40, 5.75, 99, 9.6);
+        public static readonly LinRange AccelYds = new LinRange(40, 6.6, 99, 12.2);
+        public static readonly LinRange DecelYds = new LinRange(40, 9, 99, 17);
+        /// <summary>Throws get faster with the players so a lead pass still beats the receiver to the spot.</summary>
+        public const double ThrowScale = 1.12;
 
         public static double FirstDownLine(double los) => los < 50 ? 50 : 100;
         public static bool CatchInBounds(double x, double z, double halfWidth) => Math.Abs(x) <= halfWidth && z <= 110;

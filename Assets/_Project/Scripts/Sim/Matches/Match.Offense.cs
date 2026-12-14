@@ -113,8 +113,8 @@ namespace FootballGame.Sim.Matches
             foreach (var d in Def) { if (d.B.Down || d.Eng != null) continue; double k = Dist(d, e); if (k < prD) { prD = k; pr = d; } }
             double pres = pr != null ? SimMath.Clamp((5.0 - prD) / 2.8, 0, 1) : 0;
             if (Play.PlayAction && t < PaMeshEnd) PlayActionFake(e, dt);
-            else if (t < 1.05 || (Play.PlayAction && t < 1.45)) Move.MoveToward(b, dropX, dropZ, Play.PlayAction ? 5.4 : 4.8, dt);
-            else if (pr != null && prD < 3.8) Move.MoveToward(b, b.X + (b.X > pr.B.X ? 3 : -3), Math.Min(Los - 1.5, b.Z + 0.5), 4.2, dt);
+            else if (t < 1.05 || (Play.PlayAction && t < 1.45)) Move.MoveToward(b, dropX, dropZ, (Play.PlayAction ? 5.4 : 4.8) * Rules.ArcadeRules.SpeedScale, dt);
+            else if (pr != null && prD < 3.8) Move.MoveToward(b, b.X + (b.X > pr.B.X ? 3 : -3), Math.Min(Los - 1.5, b.Z + 0.5), 4.2 * Rules.ArcadeRules.SpeedScale, dt);
             else Move.MoveToward(b, b.X, b.Z, 0, dt);
 
             if (PThrow != null) return;
@@ -335,7 +335,7 @@ namespace FootballGame.Sim.Matches
             double vx = Math.Sin(bh) * top, vz = Math.Cos(bh) * top * dir;
             if (e.IsAct(Act.Juke))
             {
-                double u = 1 - e.ActT / e.ActDur, f = Math.Sin(Math.PI * u) * 4.6 * e.ActDir;
+                double u = 1 - e.ActT / e.ActDur, f = Math.Sin(Math.PI * u) * 4.6 * ArcadeRules.SpeedScale * e.ActDir;
                 vx += Math.Cos(b.Face) * f; vz -= Math.Sin(b.Face) * f;
             }
             Move.Drive(b, vx, vz, dt, 9);

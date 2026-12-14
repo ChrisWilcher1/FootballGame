@@ -11,6 +11,10 @@ namespace FootballGame.Sim.Teams
         public bool DarkPants;                  // home pants in the primary color instead of white
         public uint Mask = 0x9A9EA6;            // face mask color
         public int Overall;
+        /// <summary>What the team is built around, in a few words (shown with the roster).</summary>
+        public string Identity = "";
+        /// <summary>Rating points added to every rating of the player in each slot: its stars (+) and weak spots (-).</summary>
+        public int[] OffBoost = new int[Roles.Count], DefBoost = new int[Roles.Count];
     }
 
     /// <summary>The league: eight original teams (no real NFL or NCAA names, marks or color sets copied).</summary>
@@ -29,17 +33,39 @@ namespace FootballGame.Sim.Teams
         };
 
         /// <summary>
-        /// The rating a league team's players are built from. The listed overalls (77-83) tell the teams apart, but
-        /// played straight they made the top team win nearly 80% of its games; arcade play wants every team to have a
-        /// real chance (the plan's 42-56% round-robin band), so the spread on the field is squeezed to 79.55-80.45 (players' ratings still round from it, so the better teams
-        /// keep a small edge).
+        /// The rating a league team's players are built from: the listed overall, played straight (Dec 14, Chris: no
+        /// squeezing). The better teams are better on the field; the gap is decided by matchups, not hidden.
         /// </summary>
-        public static double PlayStrength(int overall) => 80 + (overall - 80) * 0.15;
+        public static double PlayStrength(int overall) => overall;
 
+        static League()
+        {
+            // each team's identity: its stars and its weak spots (rating points on every rating of that player)
+            void P(int i, string id, (OffRole r, int v)[] off, (DefRole r, int v)[] def)
+            {
+                Teams[i].Identity = id;
+                foreach (var (r, v) in off) Teams[i].OffBoost[(int)r] = v;
+                foreach (var (r, v) in def) Teams[i].DefBoost[(int)r] = v;
+            }
+            P(0, "Air raid: big-armed QB, a true No. 1 receiver", new[] { (OffRole.QB, 8), (OffRole.X, 12) }, new[] { (DefRole.CBZ, -8) });
+            P(1, "Ground and pound: a punishing back behind a road-grading line", new[] { (OffRole.RB, 13), (OffRole.C, 6), (OffRole.LG, 6), (OffRole.Z, -6) }, new[] { (DefRole.S, -6) });
+            P(2, "Iron defense: the league's best front", new[] { (OffRole.QB, -6) }, new[] { (DefRole.DL, 10), (DefRole.LB, 9) });
+            P(3, "Balanced: a lockdown corner and a sure-handed receiver", new[] { (OffRole.Z, 9), (OffRole.RB, -5) }, new[] { (DefRole.CBX, 9) });
+            P(4, "Track team: the fastest receiver in the league", new[] { (OffRole.X, 10), (OffRole.RB, 6), (OffRole.LG, -5) }, new[] { (DefRole.DT2, -8) });
+            P(5, "Ball hawks: an elite secondary, a shaky offense", new[] { (OffRole.QB, -8), (OffRole.X, -5) }, new[] { (DefRole.CBX, 11), (DefRole.S, 10) });
+            P(6, "Pass rush: two edge terrors, thin at corner", new[] { (OffRole.Z, 4) }, new[] { (DefRole.DL, 11), (DefRole.OLBL, 8), (DefRole.CBZ, -7) });
+            P(7, "Elite offense: an MVP quarterback and a deep threat", new[] { (OffRole.QB, 11), (OffRole.Z, 9), (OffRole.RB, 7) }, new[] { (DefRole.LB, -6), (DefRole.S, -4) });
+        }
+
+        /// <summary>
+        /// A league team. Its roster is the same every game (players keep their names, numbers and ratings), built
+        /// from the team overall plus its stars and weak spots; seed is kept for callers and no longer changes it.
+        /// </summary>
         public static TeamInfo Build(int index, uint seed)
         {
             var s = Teams[index];
-            var t = RosterFactory.Make(s.City, s.Name, s.Abbr, s.Primary, s.Secondary, PlayStrength(s.Overall), seed);
+            uint rosterSeed = 0x9E3779B9u * (uint)(index + 1) + 0x7F4A7C15u;
+            var t = RosterFactory.Make(s.City, s.Name, s.Abbr, s.Primary, s.Secondary, PlayStrength(s.Overall), rosterSeed, s.OffBoost, s.DefBoost, 7);
             t.Overall = s.Overall;
             t.Style = s;
             return t;

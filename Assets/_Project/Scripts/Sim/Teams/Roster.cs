@@ -10,6 +10,8 @@ namespace FootballGame.Sim.Teams
         public int Number;
         public PositionGroup Group;
         public Athlete Athlete;
+        /// <summary>Position overall: the average of the ratings that matter at his position.</summary>
+        public int Overall;
     }
 
     /// <summary>A team for one game: identity, colors and its offensive and defensive units of seven.</summary>
@@ -33,9 +35,9 @@ namespace FootballGame.Sim.Teams
         static readonly string[] Last = { "Johnson", "Carter", "Brooks", "Hayes", "Mitchell", "Coleman", "Reed", "Bennett", "Foster", "Graham", "Hill", "Price", "Sanders", "Wallace", "Ward", "Bryant", "Fields", "Holmes", "Turner", "Young" };
 
         // rating template per position group: SPD, ACL, AGI, STR, AWR, plus position skills
-        static void Template(PlayerRatings r, PositionGroup g, double o, SimRandom rng)
+        static void Template(PlayerRatings r, PositionGroup g, double o, SimRandom rng, double noise = 5)
         {
-            double V(double b) => SimMath.Clamp(Math.Round(b + (o - 75) + rng.Range(-5, 5)), 35, 99);
+            double V(double b) => SimMath.Clamp(Math.Round(b + (o - 75) + rng.Range(-noise, noise)), 35, 99);
             switch (g)
             {
                 case PositionGroup.QB:
@@ -76,24 +78,49 @@ namespace FootballGame.Sim.Teams
         static readonly PositionGroup[] DefGroups = { PositionGroup.DL, PositionGroup.DL, PositionGroup.LB, PositionGroup.LB, PositionGroup.CB, PositionGroup.CB, PositionGroup.S };
         static readonly int[] DefNums = { 93, 97, 52, 54, 24, 21, 31 };
 
-        public static TeamInfo Make(string city, string name, string abbr, uint primary, uint secondary, double overall, uint seed)
+        /// <summary>
+        /// A roster. offBoost / defBoost (optional, per slot) move every rating of that player: a team's stars and
+        /// weak spots. noise: how far each rating strays from the template (plus or minus).
+        /// </summary>
+        public static TeamInfo Make(string city, string name, string abbr, uint primary, uint secondary, double overall, uint seed,
+                                    int[] offBoost = null, int[] defBoost = null, double noise = 5)
         {
             var rng = new SimRandom(seed);
             var t = new TeamInfo { City = city, Name = name, Abbr = abbr, Primary = primary, Secondary = secondary, Overall = (int)Math.Round(overall) };
             for (int i = 0; i < Roles.Count; i++)
             {
-                t.Offense[i] = Spot(OffGroups[i], OffNums[i], overall, rng);
-                t.Defense[i] = Spot(DefGroups[i], DefNums[i], overall, rng);
+                t.Offense[i] = Spot(OffGroups[i], OffNums[i], overall + (offBoost != null ? offBoost[i] : 0), rng, noise);
+                t.Defense[i] = Spot(DefGroups[i], DefNums[i], overall + (defBoost != null ? defBoost[i] : 0), rng, noise);
             }
             return t;
         }
 
-        static RosterSpot Spot(PositionGroup g, int num, double overall, SimRandom rng)
+        static RosterSpot Spot(PositionGroup g, int num, double overall, SimRandom rng, double noise = 5)
         {
             var a = new Athlete { Weight = WeightOf(g) };
-            Template(a.Ratings, g, overall, rng);
+            Template(a.Ratings, g, overall, rng, noise);
             string nm = First[(int)(rng.Next() * First.Length)] + " " + Last[(int)(rng.Next() * Last.Length)];
-            return new RosterSpot { Name = nm, Number = num, Group = g, Athlete = a };
+            return new RosterSpot { Name = nm, Number = num, Group = g, Athlete = a, Overall = PositionOverall(a.Ratings, g) };
+        }
+
+        /// <summary>The ratings that matter most at each position (used for his overall and his rating card).</summary>
+        public static Rating[] KeyRatings(PositionGroup g) => g switch
+        {
+            PositionGroup.QB => new[] { Rating.ACC, Rating.PWR, Rating.AWR, Rating.CMP, Rating.SPD },
+            PositionGroup.RB => new[] { Rating.SPD, Rating.ACL, Rating.AGI, Rating.BTK, Rating.CAR },
+            PositionGroup.WR => new[] { Rating.SPD, Rating.CTH, Rating.RTE, Rating.AGI, Rating.JMP },
+            PositionGroup.OL => new[] { Rating.STR, Rating.PBK, Rating.RBK, Rating.AWR },
+            PositionGroup.DL => new[] { Rating.STR, Rating.PRS, Rating.BSH, Rating.TAK, Rating.ACL },
+            PositionGroup.LB => new[] { Rating.TAK, Rating.SPD, Rating.ZCV, Rating.AWR, Rating.BSH },
+            PositionGroup.CB => new[] { Rating.SPD, Rating.MCV, Rating.ZCV, Rating.AGI, Rating.CTH },
+            _ => new[] { Rating.SPD, Rating.ZCV, Rating.TAK, Rating.AWR, Rating.MCV },
+        };
+
+        public static int PositionOverall(PlayerRatings r, PositionGroup g)
+        {
+            var k = KeyRatings(g); double s = 0;
+            foreach (var x in k) s += r.Get(x) ?? 60;
+            return (int)Math.Round(s / k.Length);
         }
     }
 }

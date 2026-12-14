@@ -16,7 +16,7 @@ namespace FootballGame.Sim.Matches
             double lead = dive ? 0 : 0.2;
             double dx = car.B.X + car.B.Vx * lead - b.X, dz = car.B.Z + car.B.Vz * lead - b.Z, m = SimMath.Hypot(dx, dz);
             if (m < 1e-6) m = 1;
-            double lu = Math.Min(7, b.Speed + 3.2);
+            double lu = Math.Min(7 * ArcadeRules.SpeedScale, b.Speed + 3.2 * ArcadeRules.SpeedScale);
             b.Vx = dx / m * lu; b.Vz = dz / m * lu;
             b.Face = Math.Atan2(dx, dz);
             d.Lunge = true; d.Diving = dive;
@@ -84,9 +84,9 @@ namespace FootballGame.Sim.Matches
 
             var odds = ContactMath.TackleContest(new TackleInput
             {
-                Qt = qt, Passive = passive, Approach = Math.Cos(rel), Squared = front && db.Speed < 2.5 && !diving,
+                Qt = qt, Passive = passive, Approach = Math.Cos(rel), Squared = front && db.Speed < 2.5 * ArcadeRules.SpeedScale && !diving,
                 Type = diving ? TackleType.Dive : TackleType.Wrap, Tak = tak, Btk = btk,
-                TWt = d.A.Weight, CWt = car.A.Weight, TSpd = db.Speed, CSpd = cb.Speed, Helpers = helpers, Move = mv,
+                TWt = d.A.Weight, CWt = car.A.Weight, TSpd = db.Speed / ArcadeRules.SpeedScale, CSpd = cb.Speed / ArcadeRules.SpeedScale, Helpers = helpers, Move = mv,
                 MoveTired = false, CAgi = Eff(car, Rating.AGI), CStr = Eff(car, Rating.STR), TStr = Eff(d, Rating.STR),
                 TSmall = d.Group == PositionGroup.CB || d.Group == PositionGroup.S
             });
@@ -98,7 +98,7 @@ namespace FootballGame.Sim.Matches
             double p;
             if (hs)
             {
-                var bh = ContactMath.BigHitOdds(new BigHitInput { TSpd = db.Speed, TWt = d.A.Weight, Approach = Math.Cos(rel), Tak = tak, Btk = btk, Helpers = helpers, Move = mv });
+                var bh = ContactMath.BigHitOdds(new BigHitInput { TSpd = db.Speed / ArcadeRules.SpeedScale, TWt = d.A.Weight, Approach = Math.Cos(rel), Tak = tak, Btk = btk, Helpers = helpers, Move = mv });
                 hitPow = bh.Power;
                 p = (bh.P + 0.08) * ArcadeRules.TackleMult;
             }
@@ -115,14 +115,14 @@ namespace FootballGame.Sim.Matches
                 d.SetAct(Act.Tackle, 0.5);
                 if (helpers >= 2) Emit(EvKind.Toast, "GANG TACKLE");
                 else if (odds.Kind == TackleKind.Ankle) Emit(EvKind.Toast, "ANKLE TACKLE");
-                bool big = front && (hs ? hitPow > 0.5 : db.Speed > 5.6 && d.A.Weight >= 1);
+                bool big = front && (hs ? hitPow > 0.5 : db.Speed > 5.6 * ArcadeRules.SpeedScale && d.A.Weight >= 1);
                 Emit(EvKind.Hit, big ? "BIG HIT!" : "", cb.X, cb.Z, big ? 1 : 0.45);
                 double fum = (0.004 + (mv != CarrierMove.None ? 0.01 : 0) + (PThrow != null && car == QB ? 0.07 : 0) + (big ? 0.012 : 0))
                              * (1 - (Eff(car, Rating.STR) - 60) / 200) * Attr.FumbleMult(car.A, Ctx(car));
                 if (hs) fum += ContactMath.BigHitFumble(hitPow, false) * BigHitFumbleShare * Attr.FumbleMult(car.A, Ctx(car));
                 double fall = car.Offense
-                    ? Math.Max(-0.8, ContactMath.FallForward(car.A.Weight, cb.Speed, d.A.Weight, db.Speed, Math.Cos(rel))) * 0.5
-                    : -Math.Max(-0.8, ContactMath.FallForward(car.A.Weight, cb.Speed, d.A.Weight, db.Speed, Math.Cos(rel))) * 0.5;
+                    ? Math.Max(-0.8, ContactMath.FallForward(car.A.Weight, cb.Speed / ArcadeRules.SpeedScale, d.A.Weight, db.Speed / ArcadeRules.SpeedScale, Math.Cos(rel))) * 0.5
+                    : -Math.Max(-0.8, ContactMath.FallForward(car.A.Weight, cb.Speed / ArcadeRules.SpeedScale, d.A.Weight, db.Speed / ArcadeRules.SpeedScale, Math.Cos(rel))) * 0.5;
                 double tz = cb.Z + fall;
                 bool sack = car == QB && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los;
                 StatTackle(d, car, sack);

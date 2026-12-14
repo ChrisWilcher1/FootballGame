@@ -212,9 +212,9 @@ namespace FootballGame.Sim.Matches
                 if (inPocket)
                 {
                     if (Play.PlayAction && PlayT < PaMeshEnd) PlayActionFake(e, dt);
-                    else if (Play.PlayAction && PlayT < 1.6) Move.MoveToward(b, Bx - Flip * 6.5, Los - 6.2, 5.4, dt);
-                    else if (Play.Screen && PlayT < 1.1) Move.MoveToward(b, b.X, Los - 8.5, 4.5, dt);
-                    else if (PlayT < 1.0) Move.MoveToward(b, b.X, Los - 7.2, 4.5, dt);
+                    else if (Play.PlayAction && PlayT < 1.6) Move.MoveToward(b, Bx - Flip * 6.5, Los - 6.2, 5.4 * Rules.ArcadeRules.SpeedScale, dt);
+                    else if (Play.Screen && PlayT < 1.1) Move.MoveToward(b, b.X, Los - 8.5, 4.5 * Rules.ArcadeRules.SpeedScale, dt);
+                    else if (PlayT < 1.0) Move.MoveToward(b, b.X, Los - 7.2, 4.5 * Rules.ArcadeRules.SpeedScale, dt);
                     else Move.MoveToward(b, b.X, b.Z, 0, dt);
                     return;
                 }
@@ -246,7 +246,7 @@ namespace FootballGame.Sim.Matches
             }
             if (e.IsAct(Act.Juke))
             {
-                double u = 1 - e.ActT / e.ActDur, f = Math.Sin(Math.PI * u) * 4.6 * e.ActDir;
+                double u = 1 - e.ActT / e.ActDur, f = Math.Sin(Math.PI * u) * 4.6 * Rules.ArcadeRules.SpeedScale * e.ActDir;
                 vx += Math.Cos(b.Face) * f; vz -= Math.Sin(b.Face) * f;
             }
             Move.Drive(b, vx, vz, dt, 9);
