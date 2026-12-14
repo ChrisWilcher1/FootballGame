@@ -168,7 +168,7 @@ namespace FootballGame.Game
             c.City = Txt(c.Root, new Vector2(0.5f, 0f), new Vector2(0, 170), new Vector2(560, 44), 34, FontStyle.Bold); c.City.color = new Color(1, 1, 1, 0.85f);
             c.Name = Txt(c.Root, new Vector2(0.5f, 0f), new Vector2(0, 118), new Vector2(560, 74), 66, FontStyle.BoldAndItalic);
             var stripe = Img(c.Root, "Stripe", _slant, Color.white); UiKit.Place(stripe, new Vector2(0.5f, 0f), new Vector2(0, 74), new Vector2(330, 8)); c.Stripe = stripe.GetComponent<Image>();
-            c.Ovr = Txt(c.Root, new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(400, 44), 32, FontStyle.Bold);
+            c.Ovr = Txt(c.Root, new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(480, 44), 28, FontStyle.Bold);
             for (int d = -1; d <= 1; d += 2)
             {
                 int dir = d;
@@ -200,7 +200,8 @@ namespace FootballGame.Game
                 c.City.text = s.City.ToUpperInvariant();
                 c.Name.text = s.Name.ToUpperInvariant();
                 c.Stripe.color = LogoPainter.Contrast(p, LogoPainter.C(s.Secondary), LogoPainter.C(s.Accent));
-                c.Ovr.text = "OVERALL  " + s.Overall;
+                var g = League.Grades(c.Index);
+                c.Ovr.text = $"OVR {g.Ovr}   ·   OFF {g.Off}   DEF {g.Def}";
             }
             for (int i = 0; i < 3; i++)
                 _diff[i].color = (int)GameSetup.Difficulty == i ? new Color(0.25f, 0.5f, 1f, 0.98f) : new Color(0.12f, 0.15f, 0.22f, 0.95f);

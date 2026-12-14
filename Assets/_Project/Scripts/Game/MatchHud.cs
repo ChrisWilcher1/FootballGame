@@ -250,6 +250,48 @@ namespace FootballGame.Game
         }
 
         /// <summary>A gold pop near the top of the screen when your player's big play earns development.</summary>
+        // ------------------------------------------------------------ rating tags under every player before the snap
+
+        readonly List<RectTransform> _rtags = new List<RectTransform>();
+        readonly List<Text> _rtagTop = new List<Text>(), _rtagSub = new List<Text>();
+        readonly List<Image> _rtagEdge = new List<Image>();
+
+        /// <summary>
+        /// A small rating tag under player i's feet: position and position overall on top, his key rating below.
+        /// The edge is the team's color, gold when it is the player you control.
+        /// </summary>
+        public void RatingTag(int i, Camera cam, Vector3 world, string top, string sub, Color edge, bool show)
+        {
+            while (_rtags.Count <= i)
+            {
+                var t = Img(_canvas.transform, "RatingTag", _round, new Color(0.02f, 0.03f, 0.06f, 0.72f));
+                t.sizeDelta = new Vector2(104, 50);
+                t.pivot = new Vector2(0.5f, 1f);
+                t.anchorMin = t.anchorMax = new Vector2(0.5f, 0.5f);
+                var e = Img(t, "Edge", _round, Color.white); UiKit.Place(e, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(104, 4), new Vector2(0.5f, 1f));
+                var a = TextAt(t, new Vector2(0.5f, 1f), new Vector2(0, -16), new Vector2(100, 24), 20, TextAnchor.MiddleCenter);
+                var b = TextAt(t, new Vector2(0.5f, 0f), new Vector2(0, 12), new Vector2(100, 20), 15, TextAnchor.MiddleCenter, null, FontStyle.Normal);
+                b.color = new Color(0.8f, 0.86f, 0.96f);
+                t.SetAsFirstSibling();   // under the menus, banners and buttons
+                t.gameObject.SetActive(false);
+                _rtags.Add(t); _rtagTop.Add(a); _rtagSub.Add(b); _rtagEdge.Add(e.GetComponent<Image>());
+            }
+            var tag = _rtags[i];
+            if (!show || cam == null) { if (tag.gameObject.activeSelf) tag.gameObject.SetActive(false); return; }
+            Vector3 sp = cam.WorldToScreenPoint(world);
+            if (sp.z < 0) { tag.gameObject.SetActive(false); return; }
+            if (!tag.gameObject.activeSelf) tag.gameObject.SetActive(true);
+            if (_rtagTop[i].text != top) _rtagTop[i].text = top;
+            if (_rtagSub[i].text != sub) _rtagSub[i].text = sub;
+            _rtagEdge[i].color = edge;
+            var crt = (RectTransform)_canvas.transform;
+            var uiCam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(crt, sp, uiCam, out var local))
+                tag.anchoredPosition = local + new Vector2(0, -6);
+        }
+
+        public void HideRatingTags() { foreach (var t in _rtags) if (t.gameObject.activeSelf) t.gameObject.SetActive(false); }
+
         public void DevPop(string text, float secs = 2.4f)
         {
             if (_pop == null)
@@ -301,8 +343,9 @@ namespace FootballGame.Game
                 city.text = st.City.ToUpperInvariant(); city.color = new Color(1, 1, 1, 0.85f);
                 var name = TextAt(_intro, new Vector2(0.5f, 0.5f), new Vector2(sx * 300, -14), new Vector2(440, 80), 70, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
                 name.text = st.Name.ToUpperInvariant();
-                var ovr = TextAt(_intro, new Vector2(0.5f, 0.5f), new Vector2(sx * 300, -70), new Vector2(300, 34), 24, TextAnchor.MiddleCenter);
-                ovr.text = "OVERALL " + st.Overall; ovr.color = Gold;
+                var ovr = TextAt(_intro, new Vector2(0.5f, 0.5f), new Vector2(sx * 300, -70), new Vector2(420, 34), 24, TextAnchor.MiddleCenter);
+                int ti = League.IndexOf(st); var g = ti >= 0 ? League.Grades(ti) : (st.Overall, st.Overall, st.Overall);
+                ovr.text = $"OVR {g.Item1}  ·  OFF {g.Item2}  DEF {g.Item3}"; ovr.color = Gold;
             }
             var vsBg = Img(_intro, "VsBg", _circle, Ink); UiKit.Place(vsBg, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(150, 150));
             var vsRing = Img(vsBg, "Ring", _circle, Gold); UiKit.Fill(vsRing, -6, -6, -6, -6); vsRing.SetAsFirstSibling();
@@ -472,6 +515,8 @@ namespace FootballGame.Game
                 {
                     var t = TextAt(card, new Vector2(0.5f, 0.5f), new Vector2(0, 22), new Vector2(cw - 24, 60), 40, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic); t.text = it.Title;
                     var s = TextAt(card, new Vector2(0.5f, 0.5f), new Vector2(0, -32), new Vector2(cw - 24, 40), 24, TextAnchor.MiddleCenter); s.text = it.Sub; s.color = new Color(0.75f, 0.82f, 0.95f);
+                    s.resizeTextForBestFit = true; s.resizeTextMinSize = 15; s.resizeTextMaxSize = 24;
+                    t.resizeTextForBestFit = true; t.resizeTextMinSize = 24; t.resizeTextMaxSize = 40;
                     if (!string.IsNullOrEmpty(it.Tag))
                     {
                         // a text card with a tag (the opponent wants a rematch): gold edge and a gold tag on top

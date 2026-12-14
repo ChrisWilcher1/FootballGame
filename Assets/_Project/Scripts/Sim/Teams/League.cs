@@ -1,3 +1,4 @@
+using System;
 namespace FootballGame.Sim.Teams
 {
     public enum LogoShape { Shield, Circle, Diamond, Hexagon, Badge }
@@ -56,6 +57,32 @@ namespace FootballGame.Sim.Teams
             P(6, "Pass rush: two edge terrors, thin at corner", new[] { (OffRole.Z, 4) }, new[] { (DefRole.DL, 11), (DefRole.OLBL, 8), (DefRole.CBZ, -7) });
             P(7, "Elite offense: an MVP quarterback and a deep threat", new[] { (OffRole.QB, 11), (OffRole.Z, 9), (OffRole.RB, 7) }, new[] { (DefRole.LB, -6), (DefRole.S, -4) });
         }
+
+        static (int Ovr, int Off, int Def)[] _grades;
+
+        /// <summary>
+        /// What the team's players actually rate: the average position overall of the whole roster, the offense and
+        /// the defense. Shown on team select and the ratings page so the number on screen is the team on the field.
+        /// </summary>
+        public static (int Ovr, int Off, int Def) Grades(int index)
+        {
+            if (_grades == null)
+            {
+                var g = new (int, int, int)[Teams.Length];
+                for (int i = 0; i < Teams.Length; i++)
+                {
+                    var t = Build(i, 0);
+                    double o = 0, d = 0;
+                    foreach (var p in t.Offense) o += p.Overall;
+                    foreach (var p in t.Defense) d += p.Overall;
+                    g[i] = ((int)Math.Round((o + d) / 14), (int)Math.Round(o / 7), (int)Math.Round(d / 7));
+                }
+                _grades = g;
+            }
+            return _grades[index];
+        }
+
+        public static int IndexOf(TeamStyle s) => Array.IndexOf(Teams, s);
 
         /// <summary>
         /// A league team. Its roster is the same every game (players keep their names, numbers and ratings), built

@@ -570,6 +570,17 @@ namespace FootballGame.Game
                 int vi = _m.All.IndexOf(recv[i]);
                 _hud.Marker(i, _camera, _views[vi].transform.position + Vector3.up * 2.4f, qbMode);
             }
+            // rating tags under every player before the snap (pause menu > RATINGS turns them off)
+            bool tags = RatingTagsOn && !_attract && !_fastForward && _m.Phase == Phase.PreSnap && _m.Kick == KickKind.None && !_hud.MenuOpen;
+            for (int i = 0; i < _m.All.Count; i++)
+            {
+                var p = _m.All[i];
+                if (!tags || p.Spot == null) { _hud.RatingTag(i, _camera, Vector3.zero, "", "", Color.white, false); continue; }
+                bool mine = _m.Human >= 0 && p == _m.CtrlOf(_m.Human);
+                var st = _m.Teams[p.TeamIdx].Style;
+                Color edge = mine ? new Color(1f, 0.8f, 0.18f) : st != null ? Art.LogoPainter.Contrast(Art.LogoPainter.C(st.Primary), Art.LogoPainter.C(st.Secondary), Art.LogoPainter.C(st.Accent)) : Color.white;
+                _hud.RatingTag(i, _camera, _views[i].transform.position, PosLabel(p) + " " + p.Spot.Overall, KeyLine(p.Spot, 2), edge, true);
+            }
             // touch-pass landing spot while a receiver button is held and dragged
             int ai = _ctl.AimReceiver;
             if (ai >= 0 && qbMode && _camera != null)
@@ -745,12 +756,69 @@ namespace FootballGame.Game
             ShowPauseMenu();
         }
 
+        const string TagsKey = "fg.ratingtags";
+        static bool RatingTagsOn { get => PlayerPrefs.GetInt(TagsKey, 1) == 1; set { PlayerPrefs.SetInt(TagsKey, value ? 1 : 0); PlayerPrefs.Save(); } }
+
+        static string PosLabel(Player p) => p.Offense ? Roles.ShortName(p.ORole) : Roles.ShortName(p.DRole);
+
+        /// <summary>His key ratings as "SPD 95  CTH 88", the first n of the ones that make his position overall.</summary>
+        static string KeyLine(RosterSpot s, int n)
+        {
+            var k = RosterFactory.KeyRatings(s.Group);
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < k.Length && i < n; i++)
+            {
+                if (i > 0) sb.Append(n > 2 ? "  ·  " : "  ");
+                sb.Append(k[i]).Append(' ').Append((int)System.Math.Round(s.Athlete.Ratings.Get(k[i]) ?? 60));
+            }
+            return sb.ToString();
+        }
+
+        int _rosterPage;   // 0 home offense, 1 home defense, 2 away offense, 3 away defense
+
+        /// <summary>
+        /// The ratings page: one unit at a time, every player with his position overall and the ratings that make it,
+        /// plus the team's identity. NEXT flips through both teams' offense and defense.
+        /// </summary>
+        void ShowRatingsMenu()
+        {
+            int side = _rosterPage / 2; bool def = (_rosterPage & 1) == 1;
+            var team = _m.Teams[side];
+            var unit = def ? team.Defense : team.Offense;
+            var items = new List<CardItem>();
+            for (int r = 0; r < unit.Length; r++)
+            {
+                var sp = unit[r];
+                string pos = def ? Roles.ShortName((DefRole)r) : Roles.ShortName((OffRole)r);
+                string last = sp.Name.Contains(" ") ? sp.Name.Substring(sp.Name.LastIndexOf(' ') + 1) : sp.Name;
+                items.Add(new CardItem($"{pos} {sp.Overall}  #{sp.Number} {last.ToUpperInvariant()}", KeyLine(sp, 5), "noop"));
+            }
+            string[] pages = { "OFFENSE", "DEFENSE" };
+            int nextPage = (_rosterPage + 1) % 4;
+            var nt = _m.Teams[nextPage / 2];
+            items.Add(new CardItem("NEXT", $"{nt.Abbr} {pages[nextPage & 1].ToLowerInvariant()}", "next"));
+            items.Add(new CardItem("TAGS: " + (RatingTagsOn ? "ON" : "OFF"), "Ratings under players before the snap", "tags"));
+            items.Add(new CardItem("DONE", "Back to pause", "done"));
+            string ident = team.Style != null && !string.IsNullOrEmpty(team.Style.Identity) ? team.Style.Identity : "";
+            int ti = team.Style != null ? League.IndexOf(team.Style) : -1;
+            int uo = 0; foreach (var sp in unit) uo += sp.Overall; uo = (int)System.Math.Round(uo / (double)unit.Length);
+            string head = $"{team.City} {team.Name}".ToUpperInvariant() + $"  ·  {pages[def ? 1 : 0]} {uo}";
+            string sub = (ti >= 0 ? $"TEAM OVR {League.Grades(ti).Ovr}   " : "") + ident;
+            _hud.ShowCards(head, sub, items, id =>
+            {
+                if (id == "next") { _rosterPage = nextPage; ShowRatingsMenu(); return; }
+                if (id == "tags") { RatingTagsOn = !RatingTagsOn; ShowRatingsMenu(); return; }
+                if (id == "done") { ShowPauseMenu(); return; }
+            });
+        }
+
         void ShowPauseMenu()
         {
             var items = new List<CardItem>
             {
                 new CardItem("RESUME", "Back to the game", "resume"),
                 new CardItem("CONTROLS", "Layout, assists, haptics", "controls"),
+                new CardItem("RATINGS", "Every player on both teams", "ratings"),
                 new CardItem("RESTART", "Same teams, from kickoff", "again"),
                 _career != null ? new CardItem("CAREER", "Quit to the career hub (this game isn't counted)", "career")
                                 : new CardItem("MAIN MENU", "Quit to team select", "menu"),
@@ -759,6 +827,7 @@ namespace FootballGame.Game
             {
                 if (id == "resume") { _paused = false; Time.timeScale = 1f; _hud.HideMenu(); return; }
                 if (id == "controls") { ShowControlsMenu(); return; }
+                if (id == "ratings") { _rosterPage = (_m.Human >= 0 ? _m.Human : 0) * 2 + (_m.HumanOnDefense ? 1 : 0); ShowRatingsMenu(); return; }
                 Leave(id);
             });
         }
