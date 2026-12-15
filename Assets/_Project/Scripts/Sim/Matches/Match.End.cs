@@ -21,6 +21,7 @@ namespace FootballGame.Sim.Matches
             LastEnd = kind;
             SetPhase(Phase.Dead);
             _deadDur = kind == End.Touchdown || kind == End.DefTouchdown ? 2.8 : 1.9;
+            if (HurryUp && OffHuman && !Versus && _deadDur < 2) _deadDur = 1.0;   // hurry-up: back to the line
             foreach (var p in All) { p.Lunge = false; p.B.InContact = false; if (p.Eng != null) { p.Eng = null; } p.BlockOn = null; }
             Ball.Fl = null; Ball.Loose = false;
             PThrow = null;

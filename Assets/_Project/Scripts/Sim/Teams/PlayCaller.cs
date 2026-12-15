@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using FootballGame.Sim.Core;
+
+namespace FootballGame.Sim.Teams
+{
+    /// <summary>What the play caller looks at: down, distance, field position, the clock and the score.</summary>
+    public struct CallSituation
+    {
+        public int Down;
+        public double Los, ToGo;
+        public bool Try, TwoPoint;     // a conversion try (and whether it is the 2-point one, from the 10)
+        public bool Late;              // the last minute of a half
+        public int Margin;             // the offense's score minus the defense's
+        public int Seed;               // varies the picks play to play (never the match's own random numbers)
+
+        public bool RedZone => Try || Los >= 80;
+        public bool GoalLine => Los >= 95 || (Try && !TwoPoint);
+        public bool Long => ToGo >= 9 && !Try;
+        public bool Short => ToGo <= 3 && !Try;
+    }
+
+    /// <summary>
+    /// The coach's picks (P2) and the CPU's play calling, both from the same situational weights, shaded by the
+    /// team's scheme (P5). Coach's picks never touch the match's random numbers, so showing them can't change a game.
+    /// </summary>
+    public static class PlayCaller
+    {
+        public static double CatWeight(PlayCat c, CallSituation s)
+        {
+            double w = 1;
+            if (s.GoalLine) w = c == PlayCat.Quick ? 1.4 : c == PlayCat.Run ? 1.5 : c == PlayCat.Special ? 1.3 : c == PlayCat.Deep ? 0.15 : 0.8;
+            else if (s.RedZone) w = c == PlayCat.Quick ? 1.4 : c == PlayCat.Short ? 1.2 : c == PlayCat.Run ? 1.1 : c == PlayCat.Deep ? 0.35 : 1.0;
+            else if (s.Long) w = c == PlayCat.Deep ? 1.5 : c == PlayCat.Short ? 1.4 : c == PlayCat.Run ? 0.35 : c == PlayCat.Quick ? 0.6 : 0.9;
+            else if (s.Short) w = c == PlayCat.Run ? 1.6 : c == PlayCat.Quick ? 1.5 : c == PlayCat.Deep ? 0.5 : 0.9;
+            else if (s.Down == 1) w = c == PlayCat.Run ? 1.2 : c == PlayCat.Special ? 1.2 : 1.0;
+            if (s.Late && s.Margin < 0) w *= c == PlayCat.Run ? 0.3 : c == PlayCat.Deep ? 1.4 : c == PlayCat.Short ? 1.2 : 1.0;
+            if (s.Late && s.Margin > 0 && !s.Try) w *= c == PlayCat.Run ? 1.8 : 0.8;
+            return w;
+        }
+
+        public static double SchemeWeight(PlayCat c, OffScheme k)
+        {
+            switch (k)
+            {
+                case OffScheme.AirRaid: return c == PlayCat.Deep ? 1.4 : c == PlayCat.Short ? 1.2 : c == PlayCat.Run ? 0.55 : 1.0;
+                case OffScheme.Ground: return c == PlayCat.Run ? 2.0 : c == PlayCat.Special ? 1.2 : c == PlayCat.Deep ? 0.7 : 0.8;
+                case OffScheme.Spread: return c == PlayCat.Deep ? 1.5 : c == PlayCat.Quick ? 1.1 : c == PlayCat.Run ? 0.9 : 0.9;
+                case OffScheme.Control: return c == PlayCat.Quick ? 1.4 : c == PlayCat.Short ? 1.3 : c == PlayCat.Deep ? 0.6 : 1.1;
+                default: return 1;
+            }
+        }
+
+        /// <summary>Plays that make no sense here are left out: no deep shots into a short field, no long-shot runs on 3rd and 15.</summary>
+        public static bool Fits(OffPlay p, CallSituation s)
+        {
+            if ((s.GoalLine || s.Los >= 88) && (p.Id == "verts" || p.Id == "post" || p.Id == "papost" || p.Id == "dagger" || p.Id == "wheel")) return false;
+            if (s.Try && p.Id == "screen") return false;
+            return true;
+        }
+
+        public static double Weight(OffPlay p, CallSituation s, OffScheme k) =>
+            Fits(p, s) ? CatWeight(p.Cat, s) * SchemeWeight(p.Cat, k) : 0;
+
+        /// <summary>
+        /// The coach's picks: the career's featured plays that fit (up to 3), then the best-weighted plays from
+        /// different tabs, so the row shows a choice (a run, a short throw, a shot) rather than three of a kind.
+        /// </summary>
+        public static List<string> CoachPicks(CallSituation s, OffScheme k, IList<string> featured, int count = 3)
+        {
+            var picks = new List<string>();
+            var cats = new HashSet<PlayCat>();
+            if (featured != null)
+                foreach (var id in featured)
+                {
+                    if (picks.Count >= count) break;
+                    var p = Playbook.ById(id);
+                    if (p.Id != Playbook.BaseId(id) || !Fits(p, s)) continue;
+                    picks.Add(p.Id); cats.Add(p.Cat);
+                }
+            var r = new SimRandom((uint)(s.Seed * 2654435761u + 977u));
+            var scored = new List<(double sc, OffPlay p)>();
+            foreach (var p in Playbook.Plays)
+            {
+                double w = Weight(p, s, k);
+                if (w <= 0 || picks.Contains(p.Id)) continue;
+                scored.Add((w * (0.75 + 0.5 * r.Next()), p));
+            }
+            scored.Sort((a, b) => b.sc.CompareTo(a.sc));
+            foreach (var (sc, p) in scored)
+            {
+                if (picks.Count >= count) break;
+                if (cats.Contains(p.Cat)) continue;
+                picks.Add(p.Id); cats.Add(p.Cat);
+            }
+            foreach (var (sc, p) in scored) { if (picks.Count >= count) break; if (!picks.Contains(p.Id)) picks.Add(p.Id); }
+            return picks;
+        }
+
+        /// <summary>The CPU's call: a weighted draw over the playbook with the match's random number.</summary>
+        public static string CpuCall(CallSituation s, OffScheme k, double roll)
+        {
+            double total = 0;
+            foreach (var p in Playbook.Plays) total += Weight(p, s, k);
+            double x = roll * total;
+            foreach (var p in Playbook.Plays)
+            {
+                x -= Weight(p, s, k);
+                if (x < 0) return p.Id;
+            }
+            return "slant";
+        }
+
+        // ------------------------------------------------------------------ defense
+
+        public static double DefWeight(DefCall c, CallSituation s, DefScheme k)
+        {
+            double w = 1;
+            bool goal = s.Los >= 96 || (s.Short && s.Down >= 3);
+            if (c.Goal) w = goal ? 2.5 : 0;
+            else if (c.Id == "prevent") w = s.Late && s.Margin < 0 && s.ToGo >= 8 ? 2.5 : s.Long && s.Down >= 3 ? 0.6 : 0;
+            else if (goal) w = c.Cat == "MAN" || c.Cat == "BLITZ" ? 1.2 : 0.6;
+            else if (s.Long && s.Down >= 3) w = c.Cat == "ZONE" ? 1.5 : c.Cat == "BLITZ" ? 0.8 : 0.8;
+            else if (s.Short) w = c.Cat == "MAN" ? 1.4 : c.Cat == "BLITZ" ? 1.3 : 0.8;
+            else if (s.RedZone) w = c.Cat == "MAN" ? 1.3 : 1.0;
+            switch (k)
+            {
+                case DefScheme.Pressure: w *= c.Cat == "BLITZ" ? 1.8 : 0.9; break;
+                case DefScheme.Zone: w *= c.Cat == "ZONE" ? 1.6 : 0.85; break;
+                case DefScheme.Man: w *= c.Cat == "MAN" ? 1.7 : 0.85; break;
+            }
+            return w;
+        }
+
+        public static List<string> CoachDefPicks(CallSituation s, DefScheme k, IList<string> featured, int count = 3)
+        {
+            var picks = new List<string>();
+            var cats = new HashSet<string>();
+            if (featured != null)
+                foreach (var id in featured)
+                {
+                    if (picks.Count >= count) break;
+                    var c = DefenseCalls.ById(id);
+                    if (c.Id != id || DefWeight(c, s, k) <= 0) continue;
+                    picks.Add(c.Id); cats.Add(c.Cat);
+                }
+            var r = new SimRandom((uint)(s.Seed * 2246822519u + 131u));
+            var scored = new List<(double sc, DefCall c)>();
+            foreach (var c in DefenseCalls.Calls)
+            {
+                double w = DefWeight(c, s, k);
+                if (w <= 0 || picks.Contains(c.Id)) continue;
+                scored.Add((w * (0.75 + 0.5 * r.Next()), c));
+            }
+            scored.Sort((a, b) => b.sc.CompareTo(a.sc));
+            foreach (var (sc, c) in scored) { if (picks.Count >= count) break; if (cats.Contains(c.Cat)) continue; picks.Add(c.Id); cats.Add(c.Cat); }
+            foreach (var (sc, c) in scored) { if (picks.Count >= count) break; if (!picks.Contains(c.Id)) picks.Add(c.Id); }
+            return picks;
+        }
+    }
+}

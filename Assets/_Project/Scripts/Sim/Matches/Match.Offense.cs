@@ -100,8 +100,8 @@ namespace FootballGame.Sim.Matches
 
         // ================================================================ quarterback
 
-        static readonly HashSet<string> Quick = new HashSet<string> { "slant", "curl", "mesh", "screen", "smash7", "fades", "stick", "snag" };
-        static readonly HashSet<string> Deep = new HashSet<string> { "verts", "post", "flood7", "wheel", "dagger" };
+        static readonly HashSet<string> Quick = new HashSet<string> { "slant", "curl", "mesh", "screen", "smash7", "fades", "stick", "snag", "spacing" };
+        static readonly HashSet<string> Deep = new HashSet<string> { "verts", "post", "flood7", "wheel", "dagger", "seams" };
 
         void QbAI(Player e, double dt)
         {

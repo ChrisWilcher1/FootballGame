@@ -448,6 +448,75 @@ namespace FootballGame.Game
         /// </summary>
         public void ShowCards(string header, string sub, IList<CardItem> items, Action<string> pick)
         {
+            OpenMenu(header, sub, false);
+            LayoutCards(items, pick);
+        }
+
+        /// <summary>One tab of the playbook: its name and its cards.</summary>
+        public sealed class Tab { public string Name; public List<CardItem> Items = new List<CardItem>(); }
+
+        readonly List<GameObject> _tabBtns = new List<GameObject>();
+        RectTransform _tabBar, _toggleBtn;
+        List<Tab> _tabs;
+        int _tab;
+        Action<string> _tabPick;
+
+        /// <summary>
+        /// The playbook (P1): tabs across the top (COACH'S PICKS, QUICK, SHORT, DEEP, RUN, SPECIAL), at most a row
+        /// or two of cards per tab, and an optional toggle on the right (FLIP).
+        /// </summary>
+        public void ShowPlaybook(string header, string sub, List<Tab> tabs, int start, Action<string> pick, string toggle = null, bool toggleOn = false, Action<bool> onToggle = null)
+        {
+            OpenMenu(header, sub, true);
+            _tabs = tabs; _tabPick = pick;
+            foreach (var g in _tabBtns) Destroy(g);
+            _tabBtns.Clear();
+            float w = Mathf.Min(270, 1500f / Mathf.Max(1, tabs.Count));
+            for (int i = 0; i < tabs.Count; i++)
+            {
+                int k = i;
+                var b = Img(_tabBar, "Tab", _round, new Color(0.1f, 0.13f, 0.2f, 0.98f));
+                UiKit.Place(b, new Vector2(0.5f, 0.5f), new Vector2((i - (tabs.Count - 1) * 0.5f) * (w + 10) - (toggle != null ? 110 : 0), 0), new Vector2(w, 58));
+                b.GetComponent<Image>().raycastTarget = true;
+                b.gameObject.AddComponent<Button>().onClick.AddListener(() => SelectTab(k));
+                var t = TextAt(b, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(w - 12, 50), 26, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
+                t.text = tabs[i].Name;
+                t.resizeTextForBestFit = true; t.resizeTextMinSize = 16; t.resizeTextMaxSize = 26;
+                _tabBtns.Add(b.gameObject);
+            }
+            if (_toggleBtn != null) Destroy(_toggleBtn.gameObject);
+            _toggleBtn = null;
+            if (toggle != null)
+            {
+                _toggleBtn = Img(_tabBar, "Toggle", _round, toggleOn ? Gold : new Color(0, 0, 0, 0.55f));
+                UiKit.Place(_toggleBtn, new Vector2(1f, 0.5f), new Vector2(-10, 0), new Vector2(190, 58), new Vector2(1f, 0.5f));
+                _toggleBtn.GetComponent<Image>().raycastTarget = true;
+                var tt = TextAt(_toggleBtn, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(180, 50), 26, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
+                tt.text = toggle; tt.color = toggleOn ? Ink : Color.white;
+                bool on = toggleOn;
+                _toggleBtn.gameObject.AddComponent<Button>().onClick.AddListener(() => onToggle?.Invoke(!on));
+            }
+            SelectTab(Mathf.Clamp(start, 0, tabs.Count - 1));
+        }
+
+        /// <summary>The playbook tab showing now (so a FLIP redraw can stay on it).</summary>
+        public int CurrentTab => _tab;
+
+        public void SelectTab(int k)
+        {
+            if (_tabs == null || k < 0 || k >= _tabs.Count) return;
+            _tab = k;
+            for (int i = 0; i < _tabBtns.Count; i++)
+            {
+                bool on = i == k;
+                _tabBtns[i].GetComponent<Image>().color = on ? Gold : new Color(0.1f, 0.13f, 0.2f, 0.98f);
+                var t = _tabBtns[i].GetComponentInChildren<Text>(); if (t != null) t.color = on ? Ink : Color.white;
+            }
+            LayoutCards(_tabs[k].Items, _tabPick);
+        }
+
+        void OpenMenu(string header, string sub, bool tabs)
+        {
             if (_menu == null)
             {
                 _menu = new GameObject("Menu", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -463,21 +532,31 @@ namespace FootballGame.Game
                 _menuSub.color = new Color(0.78f, 0.84f, 0.95f);
                 _menuGrid = new GameObject("Grid", typeof(RectTransform)).GetComponent<RectTransform>();
                 _menuGrid.SetParent(_menu, false);
-                UiKit.Fill(_menuGrid, 40, 40, 40, 175);
+                _tabBar = new GameObject("Tabs", typeof(RectTransform)).GetComponent<RectTransform>();
+                _tabBar.SetParent(_menu, false);
+                UiKit.Place(_tabBar, new Vector2(0.5f, 1f), new Vector2(0, -212), new Vector2(1800, 64));
             }
+            UiKit.Fill(_menuGrid, 40, 40, 40, tabs ? 250 : 175);
+            _tabBar.gameObject.SetActive(tabs);
+            if (!tabs) _tabs = null;
             _menu.SetAsLastSibling();
             _menu.gameObject.SetActive(true);
             // the scorebug and the play result sit where the cards and the menu's second line go: hide them under the menu
             HideUnderMenu(true);
             _menuHeader.text = header; _menuSub.text = sub ?? "";
+        }
+
+        void LayoutCards(IList<CardItem> items, Action<string> pick)
+        {
             foreach (var c in _cards) Destroy(c);
             _cards.Clear();
 
             bool art = false; foreach (var it in items) if (it.Art != null) art = true;
             int n = items.Count;
-            int cols = art ? (n > 15 ? 6 : Math.Max(2, Math.Min(5, n))) : Math.Min(n, 4);
+            bool few = art && n <= 6;   // a playbook tab: bigger cards, at most two rows of three
+            int cols = art ? (n > 15 ? 6 : few ? (n <= 4 ? Math.Max(2, n) : 3) : Math.Max(2, Math.Min(5, n))) : Math.Min(n, 4);
             int rows = (n + cols - 1) / cols;
-            float cw = art ? (cols >= 6 ? 290 : 316) : 360, ch = art ? (rows >= 3 ? 268 : 300) : 170, gx = 18, gy = 18;
+            float cw = art ? (cols >= 6 ? 290 : few ? 380 : 316) : 360, ch = art ? (rows >= 3 ? 268 : few ? 330 : 300) : 170, gx = 18, gy = 18;
             float gridTop = rows * ch + (rows - 1) * gy;
             for (int i = 0; i < n; i++)
             {

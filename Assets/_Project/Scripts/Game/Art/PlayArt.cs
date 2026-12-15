@@ -95,13 +95,14 @@ namespace FootballGame.Game.Art
         static readonly Dictionary<string, Texture2D> Cache = new Dictionary<string, Texture2D>();
 
         /// <summary>Offensive play diagram: blue = receiver 1 (X), yellow = 2 (Z), green = back.</summary>
-        public static Texture2D Offense(OffPlay pl)
+        public static Texture2D Offense(OffPlay pl, bool flip = false)
         {
-            if (Cache.TryGetValue("o_" + pl.Id, out var cached) && cached != null) return cached;
+            string key = (flip ? "of_" : "o_") + pl.Id;
+            if (Cache.TryGetValue(key, out var cached) && cached != null) return cached;
             var cv = new Canvas();
             Field(cv);
             var fm = Playbook.Formations.TryGetValue(pl.Form, out var f) ? f : Playbook.Formations["gun"];
-            const double s = 1, bx = 0, L = 0;
+            double s = flip ? -1 : 1; const double bx = 0, L = 0;
             double pXx = bx + s * fm.Xx, pXz = L + fm.Xz, pZx = bx + s * fm.Zx, pZz = L + fm.Zz, pRx = bx + s * fm.RBx, pRz = L + fm.RBz;
             float dot = 7.5f;
 
@@ -118,7 +119,7 @@ namespace FootballGame.Game.Art
             {
                 if (pl.PlayAction)
                 {
-                    var fake = new List<Vector2> { Canvas.P(pRx, pRz), Canvas.P(bx + 0.3, L - 3.2) };
+                    var fake = new List<Vector2> { Canvas.P(pRx, pRz), Canvas.P(bx + s * 0.3, L - 3.2) };
                     cv.Path(fake, 1.4f, new Color(1, 1, 1, 0.5f), false, false);
                 }
                 cv.Path(Route(pl.X, pXx, pXz, false), 2.6f, Route1, true, pl.EndX == RouteEnd.Sit);
@@ -146,8 +147,8 @@ namespace FootballGame.Game.Art
             cv.Disc(Canvas.P(pXx, pXz), dot, Route1);
             cv.Disc(Canvas.P(pZx, pZz), dot, Route2);
             cv.Disc(Canvas.P(pRx, pRz), dot, pl.Type == PlayType.Run ? RunInk : Route3);
-            var tex = cv.Bake("Play_" + pl.Id);
-            Cache["o_" + pl.Id] = tex;
+            var tex = cv.Bake("Play_" + pl.Id + (flip ? "_flip" : ""));
+            Cache[key] = tex;
             return tex;
         }
 

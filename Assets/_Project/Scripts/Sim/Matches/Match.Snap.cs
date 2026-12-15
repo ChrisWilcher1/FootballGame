@@ -33,6 +33,8 @@ namespace FootballGame.Sim.Matches
             StatsReset();
             PlayT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
             Flip = Rng.Next() < 0.5 ? -1 : 1;
+            if (_humanFlip != 0) Flip = _humanFlip;   // a human's call lines up the way its card is drawn (FLIP mirrors it)
+            _humanFlip = 0;
             // ball on the hash nearest the last spot (field center on the first play of a drive)
             Bx = SimMath.Clamp(Bx, -Field.HashHalf, Field.HashHalf);
             if (Down == 1 && Conv == ConvType.None) Bx = 0;

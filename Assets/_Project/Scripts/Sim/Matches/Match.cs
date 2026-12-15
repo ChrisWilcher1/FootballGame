@@ -175,6 +175,7 @@ namespace FootballGame.Sim.Matches
         void BeginPlayCall()
         {
             _offPick = null; _defPick = null;
+            HurryUp = false;
             Kick = KickKind.None;
             SetPhase(Phase.PlayCall);
             LoadUnits();
@@ -213,31 +214,41 @@ namespace FootballGame.Sim.Matches
             if (Drill != null) return DrillCpuCall();
             var kick = CpuFourthDown();
             if (kick != null) return kick;
-            var opts = Playbook.Plays;
-            double togo = FirstDown - Los;
-            // short yardage and the goal line lean on quick throws and runs; long yardage on the deeper concepts
-            if (Los >= 85 || Conv != ConvType.None)
-            {
-                // red zone and tries: quick, high-percentage concepts and runs that fit a short field
-                string[] rz = { "slant", "fades", "smash7", "stick", "snag", "mesh", "curl", "dive", "counter", "toss", "flood7" };
-                return rz[(int)(Rng.Next() * rz.Length)];
-            }
-            for (int tries = 0; tries < 6; tries++)
-            {
-                var p = opts[(int)(Rng.Next() * opts.Length)];
-                if (togo > 12 && p.Type == PlayType.Run && Rng.Next() < 0.7) continue;
-                if (Los > 88 && (p.Id == "verts" || p.Id == "post") && Rng.Next() < 0.7) continue;
-                return p.Id;
-            }
-            return "slant";
+            var st = OffTeam.Style;
+            return PlayCaller.CpuCall(CallSit(), st != null ? st.OffScheme : OffScheme.Balanced, Rng.Next());
         }
 
         string CpuDefCall()
         {
-            bool late = Half == 2 && Clock < 40;
-            bool leading = Score[1 - Poss] > Score[Poss];
-            return DefenseCalls.Pick(Down, Los, FirstDown, late, leading, Rng.Next()).Id;
+            var sit = CallSit();
+            var st = DefTeam.Style;
+            var k = st != null ? st.DefScheme : DefScheme.Balanced;
+            double total = 0;
+            foreach (var c in DefenseCalls.Calls) total += PlayCaller.DefWeight(c, sit, k);
+            double x = Rng.Next() * total;
+            foreach (var c in DefenseCalls.Calls) { x -= PlayCaller.DefWeight(c, sit, k); if (x < 0) return c.Id; }
+            return DefenseCalls.Calls[0].Id;
         }
+
+        /// <summary>The play-calling situation for the team with the ball (coach's picks and the CPU's calls).</summary>
+        public CallSituation CallSit() => new CallSituation
+        {
+            Down = Down, Los = Los, ToGo = FirstDown - Los,
+            Try = Conv != ConvType.None || ConvPending, TwoPoint = Conv == ConvType.Two,
+            Late = !Ot.Active && Clock < 60, Margin = Score[Poss] - Score[1 - Poss],
+            Seed = TickNo,
+        };
+
+        /// <summary>The offense's last called play (a REPEAT / NO HUDDLE call reuses it).</summary>
+        public string LastOffCall { get; private set; }
+        /// <summary>
+        /// No huddle (P6): set with the play call; the human offense hurries back to the line after this play (a short
+        /// dead ball). Offline only. Cleared at the next play call.
+        /// </summary>
+        public bool HurryUp;
+        /// <summary>The last call was made by the team that has the ball now (a REPEAT card makes sense).</summary>
+        public bool CanRepeat => LastOffCall != null && _lastCallPoss == Poss && Playbook.Has(LastOffCall);
+        int _humanFlip, _lastCallPoss = -1;
 
         void TickPlayCall()
         {
@@ -245,7 +256,12 @@ namespace FootballGame.Sim.Matches
             if (_offPick == null || _defPick == null) return;
             if (_offPick == "punt") SetupKick(Kicks.Punt, KickKind.Punt);
             else if (_offPick == "fg") SetupKick(Kicks.FieldGoal, KickKind.FieldGoal);
-            else SetupPlay(Playbook.ById(_offPick), DefenseCalls.ById(_defPick));
+            else
+            {
+                _humanFlip = OffHuman ? (Playbook.IsFlipped(_offPick) ? -1 : 1) : 0;
+                LastOffCall = _offPick; _lastCallPoss = Poss;
+                SetupPlay(Playbook.ById(_offPick), DefenseCalls.ById(_defPick));
+            }
         }
 
         /// <summary>Puts each team's units on the field for this possession.</summary>

@@ -51,6 +51,7 @@ namespace FootballGame.Sim.Career
                 Primary = Palette[k, 0], Secondary = Palette[k, 1], Accent = Palette[k, 2],
                 Shape = (LogoShape)((h >> 8) % 5u), DarkPants = ((h >> 12) & 3u) == 0, Mask = Palette[k, 1],
                 Overall = c.Str,
+                OffScheme = (OffScheme)((h >> 16) % 5u), DefScheme = (DefScheme)((h >> 19) % 4u),
             };
         }
 

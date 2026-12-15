@@ -2,6 +2,10 @@ using System;
 namespace FootballGame.Sim.Teams
 {
     public enum LogoShape { Shield, Circle, Diamond, Hexagon, Badge }
+    /// <summary>How a team likes to move the ball (P5): it decides what its coach's picks and the CPU lean toward.</summary>
+    public enum OffScheme { Balanced, AirRaid, Ground, Spread, Control }
+    /// <summary>How a team likes to defend (P5).</summary>
+    public enum DefScheme { Balanced, Pressure, Zone, Man }
 
     /// <summary>Identity of an original team: names, three colors (0xRRGGBB) and how its logo and uniforms are drawn.</summary>
     public sealed class TeamStyle
@@ -16,6 +20,8 @@ namespace FootballGame.Sim.Teams
         public string Identity = "";
         /// <summary>Rating points added to every rating of the player in each slot: its stars (+) and weak spots (-).</summary>
         public int[] OffBoost = new int[Roles.Count], DefBoost = new int[Roles.Count];
+        public OffScheme OffScheme;
+        public DefScheme DefScheme;
     }
 
     /// <summary>The league: eight original teams (no real NFL or NCAA names, marks or color sets copied).</summary>
@@ -42,20 +48,20 @@ namespace FootballGame.Sim.Teams
         static League()
         {
             // each team's identity: its stars and its weak spots (rating points on every rating of that player)
-            void P(int i, string id, (OffRole r, int v)[] off, (DefRole r, int v)[] def)
+            void P(int i, string id, (OffRole r, int v)[] off, (DefRole r, int v)[] def, OffScheme os = OffScheme.Balanced, DefScheme ds = DefScheme.Balanced)
             {
-                Teams[i].Identity = id;
+                Teams[i].Identity = id; Teams[i].OffScheme = os; Teams[i].DefScheme = ds;
                 foreach (var (r, v) in off) Teams[i].OffBoost[(int)r] = v;
                 foreach (var (r, v) in def) Teams[i].DefBoost[(int)r] = v;
             }
-            P(0, "Air raid: big-armed QB, a true No. 1 receiver", new[] { (OffRole.QB, 8), (OffRole.X, 12) }, new[] { (DefRole.CBZ, -8) });
-            P(1, "Ground and pound: a punishing back behind a road-grading line", new[] { (OffRole.RB, 13), (OffRole.C, 6), (OffRole.LG, 6), (OffRole.Z, -6) }, new[] { (DefRole.S, -6) });
-            P(2, "Iron defense: the league's best front", new[] { (OffRole.QB, -6) }, new[] { (DefRole.DL, 10), (DefRole.LB, 9) });
-            P(3, "Balanced: a lockdown corner and a sure-handed receiver", new[] { (OffRole.Z, 9), (OffRole.RB, -5) }, new[] { (DefRole.CBX, 9) });
-            P(4, "Track team: the fastest receiver in the league", new[] { (OffRole.X, 10), (OffRole.RB, 6), (OffRole.LG, -5) }, new[] { (DefRole.DT2, -8) });
-            P(5, "Ball hawks: an elite secondary, a shaky offense", new[] { (OffRole.QB, -8), (OffRole.X, -5) }, new[] { (DefRole.CBX, 11), (DefRole.S, 10) });
-            P(6, "Pass rush: two edge terrors, thin at corner", new[] { (OffRole.Z, 4) }, new[] { (DefRole.DL, 11), (DefRole.OLBL, 8), (DefRole.CBZ, -7) });
-            P(7, "Elite offense: an MVP quarterback and a deep threat", new[] { (OffRole.QB, 11), (OffRole.Z, 9), (OffRole.RB, 7) }, new[] { (DefRole.LB, -6), (DefRole.S, -4) });
+            P(0, "Air raid: big-armed QB, a true No. 1 receiver", new[] { (OffRole.QB, 8), (OffRole.X, 12) }, new[] { (DefRole.CBZ, -8) }, OffScheme.AirRaid, DefScheme.Zone);
+            P(1, "Ground and pound: a punishing back behind a road-grading line", new[] { (OffRole.RB, 13), (OffRole.C, 6), (OffRole.LG, 6), (OffRole.Z, -6) }, new[] { (DefRole.S, -6) }, OffScheme.Ground, DefScheme.Balanced);
+            P(2, "Iron defense: the league's best front", new[] { (OffRole.QB, -6) }, new[] { (DefRole.DL, 10), (DefRole.LB, 9) }, OffScheme.Control, DefScheme.Pressure);
+            P(3, "Balanced: a lockdown corner and a sure-handed receiver", new[] { (OffRole.Z, 9), (OffRole.RB, -5) }, new[] { (DefRole.CBX, 9) }, OffScheme.Balanced, DefScheme.Man);
+            P(4, "Track team: the fastest receiver in the league", new[] { (OffRole.X, 10), (OffRole.RB, 6), (OffRole.LG, -5) }, new[] { (DefRole.DT2, -8) }, OffScheme.Spread, DefScheme.Balanced);
+            P(5, "Ball hawks: an elite secondary, a shaky offense", new[] { (OffRole.QB, -8), (OffRole.X, -5) }, new[] { (DefRole.CBX, 11), (DefRole.S, 10) }, OffScheme.Control, DefScheme.Man);
+            P(6, "Pass rush: two edge terrors, thin at corner", new[] { (OffRole.Z, 4) }, new[] { (DefRole.DL, 11), (DefRole.OLBL, 8), (DefRole.CBZ, -7) }, OffScheme.Balanced, DefScheme.Pressure);
+            P(7, "Elite offense: an MVP quarterback and a deep threat", new[] { (OffRole.QB, 11), (OffRole.Z, 9), (OffRole.RB, 7) }, new[] { (DefRole.LB, -6), (DefRole.S, -4) }, OffScheme.AirRaid, DefScheme.Zone);
         }
 
         static (int Ovr, int Off, int Def)[] _grades;

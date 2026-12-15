@@ -85,7 +85,7 @@ namespace FootballGame.Sim.Matches
                     }
                     else if (_pitchDur > 0 && PlayT >= _pitchT0 + _pitchDur) Handoff(rb);
                 }
-                else if (Dist(rb, QB) < 1.4 || PlayT > 0.85) Handoff(rb);
+                else if (Play.Id == "draw" ? PlayT > 0.75 : Dist(rb, QB) < 1.4 || PlayT > 0.85) Handoff(rb);
             }
             if (Ball.Holder == QB && Play.Type == PlayType.Pass && !Scramble && !Thrown && QB.B.Z > Los + 0.3)
             {
