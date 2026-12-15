@@ -15,7 +15,7 @@ namespace FootballGame.Game
     /// ratings with development points to spend, the next game and its challenge). PLAY GAME reloads into the
     /// real game as your club with you in the lineup; the result comes back here (<see cref="CareerSession"/>).
     /// </summary>
-    public sealed class CareerScreen : MonoBehaviour
+    public sealed partial class CareerScreen : MonoBehaviour
     {
         static readonly Color Gold = new Color(1f, 0.8f, 0.18f);
         static readonly Color Ink = new Color(0.035f, 0.045f, 0.075f, 0.94f);
@@ -154,7 +154,7 @@ namespace FootballGame.Game
                 var o = CareerSession.LastOutcome;
                 var bar = Img(p, "Last", _round, o.Win ? new Color(0.1f, 0.35f, 0.2f, 0.92f) : new Color(0.38f, 0.1f, 0.12f, 0.92f));
                 UiKit.Place(bar, new Vector2(0.5f, 1f), new Vector2(0, -158), new Vector2(1700, 52));
-                string ch = o.Challenge != null ? "  ·  CHALLENGE " + (o.Met ? "MET" : "MISSED") : "";
+                string ch = (o.Challenge != null ? "  ·  CHALLENGE " + (o.Met ? "MET" : "MISSED") : "") + (o.GoalMet ? "  ·  STORY GOAL MET" : "");
                 Label(bar, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1660, 44), 26,
                     $"LAST GAME: {CareerSession.LastScore?.ToUpperInvariant()}  ·  GRADE {o.Letter}{ch}  ·  +{o.DevPoints} DEVELOPMENT  ·  TRUST {(o.TrustDelta >= 0 ? "+" : "")}{o.TrustDelta}" + (o.RoleUp ? "  ·  NOW " + o.Role + "!" : ""), Color.white);
             }
@@ -188,6 +188,7 @@ namespace FootballGame.Game
                     _confirmDelete = false; CareerSession.Delete(); _draft = null; ShowCreate();
                 });
             if (save.HasStory) StoryMoment(p, save);
+            PostGameReveal(save);
         }
 
         /// <summary>Answer the waiting story moment (0 or 1, -1 skips) and redraw the hub; the buttons call this too.</summary>
@@ -208,8 +209,12 @@ namespace FootballGame.Game
             var box = Img(p, "Story", _round, new Color(0.05f, 0.065f, 0.105f, 1f));
             UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(1180, 520));
             var edge = Img(box, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0.5f, 1f), new Vector2(0, -3), new Vector2(1180, 6));
-            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(1100, 40), 28, "AFTER THE GAME", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
-            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -140), new Vector2(1080, 110), 40, b.Text, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            bool who = !string.IsNullOrEmpty(b.Who) && CareerStory.Get(save, b.Who) != null;
+            if (who) Speaker(box, save, b.Who);
+            string head = b.Id != null && b.Id.StartsWith("arc_") ? CareerStory.ArcName(save.TierNo) : "AFTER THE GAME";
+            Label(box, who ? new Vector2(1f, 1f) : new Vector2(0.5f, 1f), who ? new Vector2(-260, -60) : new Vector2(0, -60), new Vector2(480, 40), 28, head, Gold,
+                who ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            Label(box, new Vector2(0.5f, 1f), new Vector2(0, who ? -205 : -140), new Vector2(1080, 110), 38, b.Text, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             for (int i = 0; i < 2; i++)
             {
                 int choice = i;
@@ -294,10 +299,10 @@ namespace FootballGame.Game
             if (row == 0) Label(side, new Vector2(0f, 1f), new Vector2(250, -80), new Vector2(460, 40), 24, "PLAY A GAME TO SET YOUR FIRST MARKS", Soft, TextAnchor.MiddleLeft);
             Label(side, new Vector2(1f, 1f), new Vector2(-250, -34), new Vector2(460, 36), 26, "TROPHY ROOM", Gold);
             row = 0;
-            for (int i = save.Achievements.Count - 1; i >= 0 && row < 6; i--)
+            foreach (var line in TrophyLines(save))
             {
-                var a = save.Achievements[i];
-                Label(side, new Vector2(1f, 1f), new Vector2(-250, -80 - row++ * 44), new Vector2(460, 40), 24, a.Text.ToUpperInvariant() + "  ·  S" + a.Season, Color.white, TextAnchor.MiddleLeft);
+                if (row >= 6) break;
+                Label(side, new Vector2(1f, 1f), new Vector2(-250, -80 - row++ * 44), new Vector2(460, 40), 22, line, line.Contains("AWARD") || line.Contains("MVP") || line.Contains("ALL-") || line.Contains("PLAYER OF THE WEEK") ? Gold : Color.white, TextAnchor.MiddleLeft);
             }
             if (row == 0) Label(side, new Vector2(1f, 1f), new Vector2(-250, -80), new Vector2(460, 40), 24, "NONE YET", Soft, TextAnchor.MiddleLeft);
             Label(side, new Vector2(0.5f, 1f), new Vector2(0, -370), new Vector2(940, 36), 26, "SEASONS", Gold);
@@ -328,8 +333,12 @@ namespace FootballGame.Game
         {
             var box = Img(p, "You", _round, Panel);
             UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(-560, -40), new Vector2(560, 600));
-            Label(box, new Vector2(0f, 1f), new Vector2(170, -34), new Vector2(300, 40), 30, "YOUR RATINGS", Gold, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
-            Button(box, new Vector2(1f, 1f), new Vector2(-90, -34), new Vector2(150, 46), "STATS", 26, Btn, ShowStats);
+            Label(box, new Vector2(0f, 1f), new Vector2(130, -34), new Vector2(220, 40), 28, "YOUR RATINGS", Gold, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+            Button(box, new Vector2(1f, 1f), new Vector2(-235, -34), new Vector2(150, 46), "PEOPLE", 24, Btn, ShowPeople);
+            Button(box, new Vector2(1f, 1f), new Vector2(-80, -34), new Vector2(150, 46), "STATS", 24, Btn, ShowStats);
+            var sig = CareerStory.Active(save); var nxt = CareerStory.NextUnlock(save);
+            Button(box, new Vector2(0.5f, 0f), new Vector2(0, 26), new Vector2(500, 40), sig != null ? "SIGNATURE: " + sig.Name : nxt != null ? "SIGNATURE: " + RatingName(nxt.Needs) + " " + nxt.At + " UNLOCKS " + nxt.Name : "SIGNATURE ABILITIES", 20,
+                new Color(0.16f, 0.3f, 0.6f, 0.9f), ShowAbilities);
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(520, 28), 22,
                 $"DEVELOPMENT POINTS: {save.Dev.Bank}   ·   TIER CAP {CareerRules.Cap(save)}", save.Dev.Bank > 0 ? Color.white : Soft);
             var keys = CareerRules.KeyRatings(save.Player.Pos);
@@ -346,7 +355,7 @@ namespace FootballGame.Game
                 fill.anchorMin = new Vector2(0, 0); fill.anchorMax = new Vector2(f, 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
                 Label(box, new Vector2(0f, 1f), new Vector2(460, y), new Vector2(60, rowH - 6), 28, v.ToString(), Color.white);
                 if (CareerRules.CanRaise(save, k))
-                    Button(box, new Vector2(0f, 1f), new Vector2(522, y), new Vector2(54, 44), "+", 34, Sel, () => { CareerRules.Raise(save, k); CareerSession.Write(); ShowHub(); });
+                    Button(box, new Vector2(0f, 1f), new Vector2(522, y), new Vector2(54, 44), "+", 34, Sel, () => RaiseAndReveal(save, k));
             }
         }
 
@@ -398,7 +407,7 @@ namespace FootballGame.Game
                 string[] diffs = { "ROOKIE", "PRO", "ALL-PRO" };
                 Button(box, new Vector2(0.5f, 0f), new Vector2(0, 142), new Vector2(300, 48), "DIFFICULTY: " + diffs[(int)GameSetup.Difficulty], 22, Btn,
                     () => { GameSetup.Difficulty = (Difficulty)(((int)GameSetup.Difficulty + 1) % 3); ShowHub(); });
-                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 62), new Vector2(420, 96), ResumeDue() ? "RESUME GAME" : "PLAY GAME", ResumeDue() ? 48 : 54, Gold, PlayGame, Ink);
+                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 62), new Vector2(420, 96), ResumeDue() ? "RESUME GAME" : "PLAY GAME", ResumeDue() ? 48 : 54, Gold, () => { if (ResumeDue()) PlayGame(); else ShowWeek(); }, Ink);
                 return;
             }
             // season over
@@ -408,6 +417,29 @@ namespace FootballGame.Game
             {
                 var T = CareerRules.Tiers[save.TierNo];
                 string champ = L.Playoff.Champion >= 0 ? L.Teams[L.Playoff.Champion].Name.ToUpperInvariant() : "-";
+                if (last.Promoted && (save.CombineDue || save.Draft != null && save.Draft.Done && CareerRules.Tiers[Mathf.Min(save.TierNo + 1, CareerRules.Tiers.Length - 1)].Clubs == null))
+                {
+                    // the road to the pros: the combine, then draft night (C4)
+                    Label(box, new Vector2(0.5f, 1f), new Vector2(0, -95), new Vector2(480, 36), 26, $"{last.W}-{last.L}  ·  GRADE {CareerRules.Letter(last.Grade)}" + (last.Champion ? "  ·  CHAMPIONS!" : ""), Color.white);
+                    Label(box, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(480, 44), 34, "INVITED TO THE", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+                    Label(box, new Vector2(0.5f, 1f), new Vector2(0, -196), new Vector2(480, 44), 40, "PRO COMBINE", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+                    Label(box, new Vector2(0.5f, 1f), new Vector2(0, -250), new Vector2(480, 60), 22, "THREE EVENTS, THEN DRAFT NIGHT.\nYOUR COMBINE, YOUR SEASON AND YOUR FANS SET YOUR PICK.", Soft);
+                    if (save.Combine != null && save.Combine.Done)
+                        Label(box, new Vector2(0.5f, 1f), new Vector2(0, -320), new Vector2(480, 30), 24, $"40: {save.Combine.Forty:0.00}  ·  COMBINE GRADE {save.Combine.Grade}", Color.white);
+                    if (save.Draft != null && save.Draft.Done)
+                    {
+                        var dt = League.Teams[save.Draft.Team];
+                        Label(box, new Vector2(0.5f, 1f), new Vector2(0, -370), new Vector2(480, 30), 24, $"DRAFTED: ROUND {save.Draft.Round}, PICK {save.Draft.Pick}", Gold);
+                        Label(box, new Vector2(0.5f, 1f), new Vector2(0, -405), new Vector2(480, 30), 24, (dt.City + " " + dt.Name).ToUpperInvariant(), Color.white);
+                    }
+                    bool combined = save.Combine != null && save.Combine.Done, drafted = save.Draft != null && save.Draft.Done;
+                    Button(box, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(420, 100), drafted ? "START PRO CAREER" : combined ? "DRAFT NIGHT" : "GO TO THE COMBINE", drafted ? 36 : 40, Gold, () =>
+                    {
+                        if (drafted) { CareerRules.NextSeason(save); CareerSession.LastOutcome = null; CareerSession.LastDrill = null; CareerSession.Write(); ShowHub(); }
+                        else if (combined) ShowDraft(); else ShowCombine();
+                    }, Ink);
+                    return;
+                }
                 if (last.Promoted && save.Offers.Count > 0)
                 {
                     // promotion: clubs a tier up saw you play; pick where you sign

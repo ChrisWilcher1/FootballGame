@@ -156,6 +156,24 @@ namespace FootballGame.Tests
                 yield return Wait(0.3f);
                 log.AppendLine($"new club: {save.League.Teams[0].Name} ({FootballGame.Sim.Career.CareerRules.Tiers[save.TierNo].Name})");
                 Shot("8_new_club");
+
+                // 9-15. the story layer (Dec 15): week card, the people, abilities, the combine and draft night
+                hub.ShowWeek(); yield return Wait(0.3f); Shot("9_week_card");
+                hub.ShowPeople(); yield return Wait(0.3f); Shot("10_people");
+                hub.ShowAbilities(); yield return Wait(0.3f); Shot("11_abilities");
+                save.TierNo = 2; save.League = FootballGame.Sim.Career.CareerRules.NewLeague(2, save.Season, save.Seed, save.ProTeam);
+                FootballGame.Sim.Career.CareerStory.Cast(save);
+                while (FootballGame.Sim.Career.CareerRules.Next(save) != null) FootballGame.Sim.Career.CareerRules.RecordGame(save, 35, 7, great, 3);
+                save.HasStory = false; CareerSession.LastOutcome = null; CareerSession.Write();
+                Assert.IsTrue(save.CombineDue, "promotion out of the National Series goes to the combine");
+                hub.Refresh(); yield return Wait(0.3f); Shot("12_combine_invite");
+                hub.ShowCombine(); yield return Wait(0.7f); Shot("13_combine");
+                for (int e = 0; e < 3; e++) { hub.CombineTapNow(); yield return Wait(e == 0 ? 0.4f : 0.1f); if (e == 0) Shot("13b_forty"); yield return Wait(1.6f); }
+                Shot("14_combine_results");
+                Assert.IsTrue(save.Combine.Done);
+                hub.ShowDraft(); yield return Wait(7f); Shot("15_draft_night");
+                log.AppendLine($"combine: 40 {save.Combine.Forty:0.00}, grade {save.Combine.Grade}; draft round {save.Draft.Round} pick {save.Draft.Pick} -> {FootballGame.Sim.Teams.League.Teams[save.Draft.Team].Name}{(save.Draft.TradeUp ? " (trade up)" : "")}");
+                log.AppendLine($"awards: {save.Awards.Count}, cast: {string.Join(", ", save.Cast.ConvertAll(c => c.Role + " " + c.Name + " " + c.Mood))}");
             }
             finally
             {
