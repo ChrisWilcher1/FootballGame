@@ -64,19 +64,24 @@ namespace FootballGame.Tests
         }
 
         [Test]
-        public void ProOffersAreLeagueTeams()
+        public void TheProsComeThroughTheCombineAndTheDraft()
         {
             var s = New();
             s.TierNo = 2; s.League = CareerRules.NewLeague(2, 3, s.Seed);
             while (CareerRules.Next(s) != null) CareerRules.RecordGame(s, 35, 7, Great, 4);
             Assert.IsTrue(s.History.Last().Promoted);
-            Assert.Contains(s.ProTeam, s.Offers, "your chosen pro team is always interested");
-            int other = s.Offers.First(x => x != s.ProTeam);
-            CareerRise.ChooseOffer(s, other);
+            Assert.IsTrue(s.CombineDue, "no offer list before the pros: the combine and draft night instead");
+            Assert.AreEqual(0, s.Offers.Count);
+            var c = CareerStory.RunCombine(s, 0.9, 0.8, 0.7);
+            Assert.That(c.Forty, Is.InRange(4.22, 5.4));
+            var d = CareerStory.RunDraft(s);
+            Assert.That(d.Team, Is.InRange(0, League.Teams.Length - 1));
+            Assert.That(d.Round, Is.InRange(1, 2));
+            Assert.IsFalse(s.CombineDue);
             CareerRules.NextSeason(s);
             Assert.AreEqual(3, s.TierNo);
-            Assert.AreEqual(other, s.ProTeam);
-            Assert.AreEqual(other, s.League.Teams[0].LeagueTeam);
+            Assert.AreEqual(d.Team, s.ProTeam, "you play for the team that drafted you");
+            Assert.AreEqual(d.Team, s.League.Teams[0].LeagueTeam);
         }
 
         [Test]
@@ -138,7 +143,7 @@ namespace FootballGame.Tests
         public void OldSavesUpgrade()
         {
             var s = New();
-            var json = JsonUtility.ToJson(s).Replace("\"V\":2", "\"V\":1");
+            var json = JsonUtility.ToJson(s).Replace("\"V\":" + CareerRules.Version, "\"V\":1");
             var back = JsonUtility.FromJson<CareerSave>(json);
             Assert.IsTrue(CareerRules.Upgrade(back));
             Assert.AreEqual(CareerRules.Version, back.V);

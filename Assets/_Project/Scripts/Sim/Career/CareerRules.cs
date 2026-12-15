@@ -50,6 +50,8 @@ namespace FootballGame.Sim.Career
         public string Id, Text;
         public string ALabel, AEffect, BLabel, BEffect;
         public int ATrust, AFans, ADev, BTrust, BFans, BDev;
+        public string Who;          // the cast member speaking (C1): "coach", "poscoach", "rival", "reporter", "agent"
+        public int AMood, BMood;    // how each choice moves their mood
     }
 
     [Serializable]
@@ -93,6 +95,16 @@ namespace FootballGame.Sim.Career
         public List<int> Offers = new List<int>();   // after a promotion: clubs a tier up that want you (pro tier: League teams)
         public int DailyDone;                 // the last day (yyyymmdd) whose daily challenge was met
         public int Dailies;
+        // v3 (Dec 15 final touches): the story layer, see CareerStory
+        public List<CastMember> Cast = new List<CastMember>();
+        public List<string> Memory = new List<string>();
+        public string ArcKey = ""; public int ArcStage; public bool RivalryPlayed;
+        public List<Award> Awards = new List<Award>();
+        public bool CombineDue;
+        public CombineResult Combine = new CombineResult();
+        public DraftResult Draft = new DraftResult();
+        public string Ability = "";
+        public List<string> Unlocked = new List<string>();
     }
 
     /// <summary>Your next game.</summary>
@@ -112,13 +124,15 @@ namespace FootballGame.Sim.Career
         public int TrustDelta, Trust, FansDelta;
         public string Role; public bool RoleUp, RoleDown;
         public Challenge Daily; public bool DailyMet;
+        public Challenge Goal; public bool GoalMet; public string GoalReward;   // the week card's story goal (C3)
+        public List<string> Awards = new List<string>();                       // awards won with this game (C5)
     }
 
     public sealed class Challenge { public string Id, Text, Stat; public int Min; }
 
     public static class CareerRules
     {
-        public const int Version = 2;   // 2: coach trust, fans, club choice, story moments, daily challenge
+        public const int Version = 3;   // 2: coach trust, fans, club choice, story moments, daily challenge; 3: cast, arcs, awards, combine/draft, abilities
 
         public static readonly Tier[] Tiers =
         {
@@ -389,6 +403,7 @@ namespace FootballGame.Sim.Career
             foreach (var k in KeyRatings(save.Player.Pos))
                 save.Pts.Add(new RatingPoints { Rating = k, Pts = startPts != null && startPts.TryGetValue(k, out var v) ? v : 0 });
             save.League = NewLeague(0, 1, seed, proTeam);
+            CareerStory.Cast(save);
             return save;
         }
 
@@ -406,6 +421,7 @@ namespace FootballGame.Sim.Career
             if (ng == null) throw new InvalidOperationException("season is over");
             stats = stats ?? new StatLine();
             bool win = us > them;
+            var card = CareerStory.BeforeGame(save);
             var r = new SimRandom(unchecked(save.Seed * 97u + (uint)L.Season * 13u + (uint)L.WeekNo * 3u + (L.HasPlayoff ? (uint)L.Playoff.Round * 101u : 0u)));
             int g = Grade(save.Player.Pos, stats);
             var ch = ChallengeFor(save.Player.Pos, save.Games);
@@ -457,6 +473,7 @@ namespace FootballGame.Sim.Career
                 else if (P.Round == 1) { SimRound(L, r); P.Games.Add(new PlayoffGame { Round = 2, A = Winner(P.Games[0]), B = Winner(P.Games[1]) }); P.Round = 2; }
                 else { P.Champion = 0; FinishSeason(save, o); }
             }
+            CareerStory.AfterGame(save, o, stats, card);
             CareerRise.AfterGame(save, o, stats, today, r);
             return o;
         }
@@ -503,6 +520,7 @@ namespace FootballGame.Sim.Career
         {
             if (!save.League.Over) throw new InvalidOperationException("season still running");
             var last = save.History.Count > 0 ? save.History[save.History.Count - 1] : null;
+            if (save.CombineDue) CareerStory.RunDraft(save);   // the pros come through draft night (C4)
             if (last != null && last.Promoted)
             {
                 save.TierNo = Math.Min(Tiers.Length - 1, save.TierNo + 1);
@@ -512,6 +530,8 @@ namespace FootballGame.Sim.Career
             save.Offers.Clear();
             save.Season++; save.Grades.Clear(); save.SeasonStats = new StatLine();
             save.League = NewLeague(save.TierNo, save.Season, save.Seed, save.ProTeam, save.Club);
+            save.RivalryPlayed = false;
+            CareerStory.Cast(save);
         }
 
         /// <summary>A loaded save: a newer version is never touched (returns false); older ones get missing parts filled in.</summary>
@@ -527,6 +547,17 @@ namespace FootballGame.Sim.Career
             s.Story = s.Story ?? new StoryBeat(); s.Offers = s.Offers ?? new List<int>();
             if (s.V < 2) { s.Trust = 40; s.Fans = 0; s.Club = 0; s.HasStory = false; s.Offers.Clear(); s.DailyDone = 0; s.Dailies = 0; }
             if (s.League == null || s.League.Teams == null || s.League.Teams.Count != 8) s.League = NewLeague(s.TierNo, s.Season, s.Seed, s.ProTeam, s.Club);
+            s.Cast = s.Cast ?? new List<CastMember>(); s.Memory = s.Memory ?? new List<string>(); s.Awards = s.Awards ?? new List<Award>();
+            s.Combine = s.Combine ?? new CombineResult(); s.Draft = s.Draft ?? new DraftResult(); s.Unlocked = s.Unlocked ?? new List<string>();
+            s.ArcKey = s.ArcKey ?? ""; s.Ability = s.Ability ?? "";
+            if (s.V < 3)
+            {
+                // the story starts now; abilities you already qualify for are unlocked quietly (no reveal for old progress)
+                s.ArcKey = s.TierNo + ":" + s.Season; s.ArcStage = 1;
+                foreach (var a in CareerStory.Abilities(s.Player.Pos)) if (CareerStory.Unlocked(s, a)) s.Unlocked.Add(a.Id);
+                if (s.Unlocked.Count > 0) s.Ability = s.Unlocked[0];
+            }
+            CareerStory.Cast(s);
             s.V = Version;
             return true;
         }

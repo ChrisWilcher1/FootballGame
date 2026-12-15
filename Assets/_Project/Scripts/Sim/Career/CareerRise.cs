@@ -89,6 +89,9 @@ namespace FootballGame.Sim.Career
         public static StoryBeat PickStory(CareerSave save, GameOutcome o, SimRandom r)
         {
             if (o.SeasonOver) return null;
+            CareerStory.Cast(save);
+            var arc = CareerStory.ArcBeat(save, o);
+            if (arc != null) return arc;
             var pool = new List<StoryBeat>();
             var ng = CareerRules.Next(save);
             if (ng != null && ng.Kind != "regular")
@@ -121,6 +124,7 @@ namespace FootballGame.Sim.Career
                     "Speak up to the team", "+2 TRUST", 2, 0, 0, "Put in extra film work", "+1 DEVELOPMENT", 0, 0, 1));
             // the most specific moments come first; a little variety between the top two
             int pick = pool.Count > 1 && r.Next() < 0.35 ? 1 : 0;
+            CareerStory.Voice(save, pool[pick]);
             return pool[pick];
         }
 
@@ -131,6 +135,7 @@ namespace FootballGame.Sim.Career
             var b = save.Story;
             save.HasStory = false;
             if (choice < 0) return "SKIPPED";
+            CareerStory.Answered(save, b, choice);
             int t = choice == 0 ? b.ATrust : b.BTrust, f = choice == 0 ? b.AFans : b.BFans, d = choice == 0 ? b.ADev : b.BDev;
             save.Trust = Clamp(save.Trust + t, 0, 100);
             save.Fans = Clamp(save.Fans + f, 0, 100);
@@ -207,6 +212,7 @@ namespace FootballGame.Sim.Career
                 if (tier == CareerRules.Tiers.Length - 1) pts += 3;
             }
             pts += save.Achievements.Count;
+            pts += CareerStory.AwardLegacy(save);
             return Math.Min(HallOfFame, pts);
         }
     }

@@ -92,6 +92,14 @@ namespace FootballGame.Sim.Career
             var t = RosterFactory.Make(s.City, s.Name, s.Abbr, s.Primary, s.Secondary, ovr, seed);
             t.Style = s;
             if (L.Teams[clubId].Me) PutPlayer(save, t);
+            else
+            {
+                // the week card's star at your matchup is really on the field (C3)
+                var (star, _, _) = CareerStory.OppStar(save, clubId);
+                var (def, slot) = CareerStory.MatchupSlot(save.Player.Pos);
+                var spot = def ? t.Defense[slot] : t.Offense[slot];
+                spot.Name = star;
+            }
             return t;
         }
 
@@ -113,6 +121,7 @@ namespace FootballGame.Sim.Career
                 int? v = CareerRules.RatingOf(save, k);
                 if (v.HasValue) spot.Athlete.Ratings.Set(k, v.Value);
             }
+            CareerStory.ApplyAbility(save, spot.Athlete.Ratings);   // your signature ability (C6)
             // nobody else on the team wears your number
             foreach (var other in t.Offense) if (other != spot && other.Number == p.Number) other.Number = other.Number == 99 ? 98 : other.Number + 1;
             foreach (var other in t.Defense) if (other != spot && other.Number == p.Number) other.Number = other.Number == 99 ? 98 : other.Number + 1;
