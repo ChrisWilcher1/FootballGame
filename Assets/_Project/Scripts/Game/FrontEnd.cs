@@ -21,6 +21,7 @@ namespace FootballGame.Game
         readonly TeamCard[] _cards = new TeamCard[2];
         readonly Image[] _diff = new Image[3];
         RectTransform _root, _play;
+        Text _half;
         float _t;
 
         sealed class TeamCard
@@ -72,6 +73,33 @@ namespace FootballGame.Game
                 b.gameObject.AddComponent<Button>().onClick.AddListener(() => { GameSetup.Difficulty = (Difficulty)k; Refresh(); });
                 var t = Txt(b, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(220, 56), 30, FontStyle.BoldAndItalic); t.text = names[i];
                 _diff[i] = img;
+            }
+            // half length for quick games (O5)
+            var half = Img(_root, "Half", _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
+            UiKit.Place(half, new Vector2(0.5f, 0f), new Vector2(640, 215), new Vector2(300, 66));
+            half.GetComponent<Image>().raycastTarget = true;
+            _half = Txt(half, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280, 56), 26, FontStyle.BoldAndItalic);
+            half.gameObject.AddComponent<Button>().onClick.AddListener(() =>
+            {
+                GameSetup.HalfSec = GameSetup.HalfSec <= 120 ? 180 : GameSetup.HalfSec <= 180 ? 300 : 120;
+                PlayerPrefs.SetInt("fg.halfsec", GameSetup.HalfSec); Refresh();
+            });
+            GameSetup.HalfSec = PlayerPrefs.GetInt("fg.halfsec", GameSetup.HalfSec);
+            // a quick game the app closed in the middle of (O2): top right, under the account pill
+            var ri = ResumeStore.Has ? ResumeStore.Peek() : null;
+            if (ri != null && !ri.Career)
+            {
+                var res = Img(_root, "Resume", _slant, Gold);
+                UiKit.Place(res, new Vector2(1f, 1f), new Vector2(-250, Accounts.Open != null ? -165 : -70), new Vector2(400, 84));
+                res.GetComponent<Image>().raycastTarget = true;
+                res.gameObject.AddComponent<Button>().onClick.AddListener(() =>
+                {
+                    if (ResumeStore.Arm()) UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+                });
+                var rt = Txt(res, new Vector2(0.5f, 0.5f), new Vector2(0, 12), new Vector2(370, 40), 30, FontStyle.BoldAndItalic); rt.text = "RESUME GAME"; rt.color = Ink;
+                rt.GetComponent<Shadow>().enabled = false;
+                var rl = Txt(res, new Vector2(0.5f, 0.5f), new Vector2(0, -20), new Vector2(370, 28), 18, FontStyle.Bold); rl.text = (ri.Line ?? "").ToUpperInvariant(); rl.color = Ink;
+                rl.GetComponent<Shadow>().enabled = false;
             }
             // play
             _play = Img(_root, "Play", _slant, Gold);
@@ -205,6 +233,7 @@ namespace FootballGame.Game
             }
             for (int i = 0; i < 3; i++)
                 _diff[i].color = (int)GameSetup.Difficulty == i ? new Color(0.25f, 0.5f, 1f, 0.98f) : new Color(0.12f, 0.15f, 0.22f, 0.95f);
+            if (_half != null) _half.text = "HALF: " + (GameSetup.HalfSec / 60) + " MIN";
         }
 
         void Update()
@@ -224,6 +253,7 @@ namespace FootballGame.Game
             GameSetup.Started = true;
             GameSetup.Career = false;
             GameSetup.Practice = -1;
+            ResumeStore.Clear();   // a new game replaces the one left unfinished
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
 

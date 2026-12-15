@@ -45,6 +45,14 @@ namespace FootballGame.Sim.Matches
         public Score Score;
         public int Half { get; private set; } = 1;
         public double Clock { get; private set; } = ArcadeRules.PeriodSec;
+        /// <summary>Game clock seconds in each half (O5: quick games can play 2, 3 or 5 minute halves).</summary>
+        public double PeriodSec { get; private set; } = ArcadeRules.PeriodSec;
+        /// <summary>Sets the half length; only before the first tick.</summary>
+        public void SetHalfLength(double sec)
+        {
+            if (TickNo > 0 || sec < 30) return;
+            PeriodSec = sec; Clock = sec;
+        }
         public bool ClockRunning { get; private set; }
         public OTState Ot;
         public string ResultText { get; private set; } = "";
@@ -337,7 +345,7 @@ namespace FootballGame.Sim.Matches
         void StartSecondHalf()
         {
             Half = 2;
-            Clock = ArcadeRules.PeriodSec;
+            Clock = PeriodSec;
             ClockRunning = false;
             if (ArcadeRules.Kicking) StartKickoff(1 - _firstPoss, ArcadeRules.KickoffSpot);
             else StartDrive(1 - _firstPoss, ArcadeRules.DriveStart);

@@ -398,7 +398,7 @@ namespace FootballGame.Game
                 string[] diffs = { "ROOKIE", "PRO", "ALL-PRO" };
                 Button(box, new Vector2(0.5f, 0f), new Vector2(0, 142), new Vector2(300, 48), "DIFFICULTY: " + diffs[(int)GameSetup.Difficulty], 22, Btn,
                     () => { GameSetup.Difficulty = (Difficulty)(((int)GameSetup.Difficulty + 1) % 3); ShowHub(); });
-                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 62), new Vector2(420, 96), "PLAY GAME", 54, Gold, PlayGame, Ink);
+                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 62), new Vector2(420, 96), ResumeDue() ? "RESUME GAME" : "PLAY GAME", ResumeDue() ? 48 : 54, Gold, PlayGame, Ink);
                 return;
             }
             // season over
@@ -458,8 +458,17 @@ namespace FootballGame.Game
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
 
+        /// <summary>True when the app closed in the middle of this week's game (O2): PLAY GAME picks it back up.</summary>
+        static bool ResumeDue()
+        {
+            var i = ResumeStore.Has ? ResumeStore.Peek() : null;
+            var save = CareerSession.Save;
+            return i != null && i.Career && save != null && i.Games == save.Games && i.Season == save.Season && i.TierNo == save.TierNo;
+        }
+
         public void PlayGame()
         {
+            if (ResumeDue() && ResumeStore.Arm()) { UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name); return; }
             GameSetup.Drill = false;
             GameSetup.Career = true;
             GameSetup.Started = true;

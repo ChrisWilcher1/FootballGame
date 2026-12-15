@@ -22,7 +22,7 @@ namespace FootballGame.Game
     /// down-and-distance; slide-in moment banners in the team's colors; toasts; receiver markers over the field;
     /// play-call cards with diagrams of the actual plays; and a pause menu.
     /// </summary>
-    public sealed class MatchHud : MonoBehaviour
+    public sealed partial class MatchHud : MonoBehaviour
     {
         static readonly Color Ink = new Color(0.035f, 0.045f, 0.075f, 0.94f);
         static readonly Color Panel2 = new Color(0.09f, 0.11f, 0.17f, 0.97f);
@@ -204,9 +204,18 @@ namespace FootballGame.Game
         public void Hint(string text) { _hint.text = text; }
 
         /// <summary>Puts a receiver marker over a world position (or hides it).</summary>
-        public void Marker(int i, Camera cam, Vector3 world, bool show)
+        public void Marker(int i, Camera cam, Vector3 world, bool show, bool you = false)
         {
             var m = _markers[i];
+            var ring = m.Find("You");
+            if (you && ring == null)
+            {
+                var r = Img(m, "You", _circle, Gold); UiKit.Fill(r, -9, -9, -9, -9); r.SetAsFirstSibling();
+                var tag = Img(m, "YouTag", _round, Gold); UiKit.Place(tag, new Vector2(0.5f, 1f), new Vector2(0, 26), new Vector2(70, 28));
+                var tt = TextAt(tag, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(66, 26), 20, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic); tt.text = "YOU"; tt.color = Ink;
+                ring = r;
+            }
+            if (ring != null) { ring.gameObject.SetActive(you); var yt = m.Find("YouTag"); if (yt != null) yt.gameObject.SetActive(you); }
             if (!show || cam == null) { if (m.gameObject.activeSelf) m.gameObject.SetActive(false); return; }
             Vector3 sp = cam.WorldToScreenPoint(world);
             if (sp.z < 0) { m.gameObject.SetActive(false); return; }

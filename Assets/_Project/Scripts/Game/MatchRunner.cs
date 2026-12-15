@@ -20,7 +20,7 @@ namespace FootballGame.Game
     /// offense, and drives the HUD and play calling. The simulation works in the offense's frame (attacking +z);
     /// the home team attacks +Z in the world, so the away team's plays are drawn mirrored.
     /// </summary>
-    public sealed class MatchRunner : MonoBehaviour
+    public sealed partial class MatchRunner : MonoBehaviour
     {
         [Header("Materials (assigned by FootballGame > Setup Project)")]
         public Material FieldMaterial, LineMaterial, EndZoneMaterial;
@@ -92,6 +92,7 @@ namespace FootballGame.Game
             int hi = GameSetup.Home, ai = GameSetup.Away;
             if (_attract) { hi = (int)(seed % (uint)n); ai = (hi + 1 + (int)((seed >> 8) % (uint)(n - 1))) % n; }
             TeamInfo home, away;
+            System.Func<TeamInfo> mkHome = null, mkAway = null;   // the same teams again, for the replay match
             int humanSide = 0;
             _peer = !_attract && GameSetup.Started && GameSetup.Online ? OnlineSession.Peer : null;
             if (_peer == null && GameSetup.Online) OnlineSession.End();
@@ -116,8 +117,10 @@ namespace FootballGame.Game
                     _careerGame = new NextGame { Kind = "drill", Week = _careerGame.Week, Opp = _careerGame.Opp, Home = true };
                 }
                 int hClub = _careerGame.Home ? 0 : _careerGame.Opp, aClub = _careerGame.Home ? _careerGame.Opp : 0;
-                home = CareerTeams.Build(_career, hClub, seed ^ 0x51u);
-                away = CareerTeams.Build(_career, aClub, seed ^ 0xA7u);
+                var save = _career;
+                mkHome = () => CareerTeams.Build(save, hClub, seed ^ 0x51u);
+                mkAway = () => CareerTeams.Build(save, aClub, seed ^ 0xA7u);
+                home = mkHome(); away = mkAway();
                 humanSide = _careerGame.Home ? 0 : 1;
                 _mySpot = CareerTeams.MySpot(_career, _careerGame.Home ? home : away);
                 _venue = CareerTeams.VenueFor(_career.League, hClub);
@@ -125,8 +128,10 @@ namespace FootballGame.Game
             else
             {
                 GameSetup.Career = false; GameSetup.Drill = false;
-                home = League.Build(hi, seed ^ 0x51u);
-                away = League.Build(ai, seed ^ 0xA7u);
+                int hh = hi, aa = ai;
+                mkHome = () => League.Build(hh, seed ^ 0x51u);
+                mkAway = () => League.Build(aa, seed ^ 0xA7u);
+                home = mkHome(); away = mkAway();
                 _venue = Venues.ForTeam(hi);
                 // a practice drill picked on the title screen: ten reps, your team against the other as the scout team
                 if (!_attract && GameSetup.Started && GameSetup.Practice >= 0)
@@ -140,6 +145,27 @@ namespace FootballGame.Game
             // in a career game you play your own unit; the other one is played for you, fast-forwarded
             if (_career != null && _drill == null) _m.HumanUnit = CareerRules.IsDefense(_career.Player.Pos) ? 1 : 0;
             if (_peer == null) Controls.ControlSettings.ApplyTo(_m);   // online both phones keep the match's own assist values
+            // quick games can play longer halves (O5); career, drills and online keep the standard length
+            int halfSec = _career == null && _drill == null && _peer == null && !_attract && !CpuOnly && !Autoplay && GameSetup.Started ? GameSetup.HalfSec : 0;
+            if (halfSec > 0 && halfSec != (int)ArcadeRules.PeriodSec) _m.SetHalfLength(halfSec);
+            // every offline game goes on tape: a second match built the same way and fed the tape replays any play
+            if (_peer == null && _drill == null && !_attract && mkHome != null)
+            {
+                _tape = new MatchTape();
+                double aS = _m.AssistStrength, aR = _m.HumanWrapReach, aB = _m.InputBuffer; bool aW = _m.AutoSwitchOnThrow;
+                int defStart = _m.DefStartRole, unit0 = _m.HumanUnit, hum = human; var diff = difficulty; uint sd = seed; double per = _m.PeriodSec;
+                _rebuild = () =>
+                {
+                    var mm = new Match(mkHome(), mkAway(), sd, diff, hum);
+                    mm.DefStartRole = defStart; mm.HumanUnit = unit0;
+                    mm.AssistStrength = aS; mm.HumanWrapReach = aR; mm.InputBuffer = aB; mm.AutoSwitchOnThrow = aW;
+                    if (per != ArcadeRules.PeriodSec) mm.SetHalfLength(per);
+                    return mm;
+                };
+                _resumeSeed = seed;
+                if (GameSetup.Resume) ResumeFromSave();
+            }
+            GameSetup.Resume = false;
             _clock = new SimClock();
 
             Color hc = ToColor(home.Primary), ac = ToColor(away.Primary);
@@ -221,7 +247,7 @@ namespace FootballGame.Game
                 gameObject.AddComponent<FrontEnd>();
                 _hud.ShowGameUi(false);
             }
-            else if (!CpuOnly)
+            else if (!CpuOnly && !_resumed)
             {
                 string diff = difficulty == Difficulty.AllPro ? "ALL-PRO" : difficulty.ToString().ToUpperInvariant();
                 if (_drill != null)
@@ -231,6 +257,7 @@ namespace FootballGame.Game
                 _flyT = FlyDur; _flyCut = true;
             }
             PushAll(true);
+            PauseAfterResume();
         }
 
         /// <summary>
@@ -266,18 +293,14 @@ namespace FootballGame.Game
                 _attractEnd += Time.deltaTime;
                 if (_attractEnd > 4f) UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
             }
+            // replays, the drive tracker and instant replays have the screen first
+            if (UpdateBroadcast()) { DrawFrame(); return; }
             // menus first: play calling pauses nothing in the sim (the play clock is not running)
             UpdateMenus();
 
-            // career: while your unit is off the field the CPU plays it out fast; the big moments slow to real
-            // speed as highlights (a long gain, a turnover, a score), so that half of the game doesn't vanish
-            bool ff = _career != null && _drill == null && _m.Human >= 0 && !_m.HumanOnOffense && !_m.HumanOnDefense
-                      && _m.Phase != Phase.Final && _m.Phase != Phase.Halftime && _flyT <= 0f;
-            if (ff && _m.Phase == Phase.PlayCall && OfferClutch()) return;
-            if (ff) WatchHighlight();
-            if (!_paused && (ff || _fastForward)) Time.timeScale = ff ? (_highlight ? 1f : 6f) : 1f;
-            if (!ff) _highlight = false;
-            _fastForward = ff;
+            // career: while your unit is off the field the other one is the CPU's (the broadcast cut-away shows it,
+            // or, as a setting, it plays live at normal speed)
+            _fastForward = OtherUnitOn;
             EndClutch();
             float simDt = Time.deltaTime;
             // hit-stop: a big hit freezes the action for a few frames so the impact lands
@@ -296,26 +319,50 @@ namespace FootballGame.Game
                     _peer.Local(input);
                     if (_peer.Pump(1) == 0) { _clock.Advance(); continue; }
                 }
-                else _m.Tick(input, SimClock.Dt);
+                else TickLive(input);
                 _clock.Advance();
+                MarkPlays();
                 HandleEvents();
                 if (_career != null && _drill == null) TrackStar();
                 PushAll(false);
             }
+            // resume after the app closes: the game is saved at each play call
+            if (_tape != null) { if (_m.Phase == Phase.PlayCall) { if (!_savedThisCall) { _savedThisCall = true; SaveForResume(); } } else _savedThisCall = false; }
+            DrawFrame();
+        }
+
+        /// <summary>Draws the frame: players, ball, contact poses, the HUD and the controls.</summary>
+        void DrawFrame()
+        {
             if (_celeT > 0) _celeT -= Time.deltaTime;
-            _director?.Tick(_m, Time.deltaTime);
+            if (!Replaying && !_cutting) _director?.Tick(_m, Time.deltaTime);
             float a = (float)_clock.Alpha;
             foreach (var v in _views) v.Draw(a);
             Footsteps();
             _ball.Draw(a);
             _contacts.Tick(_m, _views, _ball.transform, Time.deltaTime);
-            _td.Tick(_m, _views, _cam, Time.deltaTime);
+            if (!Replaying) _td.Tick(_m, _views, _cam, Time.deltaTime);
             if (_td.Active) _celeT = Mathf.Max(_celeT, _td.Remaining);
             BallInHands();
             UpdateHud();
             StarTag();
             if (_peer != null) WatchOnline();
             UpdateControlsMode();
+        }
+
+        /// <summary>Coach tips (O3): the first couple of times each control situation comes up.</summary>
+        void CoachTip(ControlMode mode)
+        {
+            if (_attract || CpuOnly || Autoplay) return;
+            switch (mode)
+            {
+                case ControlMode.PreSnapOffense: Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button to throw. Hold the button and drag for a touch pass."); break;
+                case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense", "Tap any defender to take him. Let go of the stick and he plays his assignment."); break;
+                case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
+                case ControlMode.Defense: Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit."); break;
+                case ControlMode.Receiver: Tips.Show(_hud, "catch", "The ball is coming to you: HIGH POINT over a defender, SECURE to hold on, IN STRIDE to keep running."); break;
+                case ControlMode.DefenseBallInAir: Tips.Show(_hud, "pick", "Ball in the air: SWAT knocks it down, PICK goes for the interception (riskier)."); break;
+            }
         }
 
         /// <summary>+1 when the sim's +x shows on the right of the screen, so a slide right aims right whichever way the camera faces.</summary>
@@ -487,7 +534,6 @@ namespace FootballGame.Game
         {
             foreach (var e in _m.Events)
             {
-                if (_fastForward && (e.Kind == EvKind.Big || e.Kind == EvKind.Turnover || e.Kind == EvKind.Score || (e.Kind == EvKind.Catch && e.Text != "CAUGHT"))) StartHighlight();
                 _director?.OnEvent(e, _m);
                 switch (e.Kind)
                 {
@@ -568,7 +614,9 @@ namespace FootballGame.Game
             for (int i = 0; i < 3; i++)
             {
                 int vi = _m.All.IndexOf(recv[i]);
-                _hud.Marker(i, _camera, _views[vi].transform.position + Vector3.up * 2.4f, qbMode);
+                // career (C7): your player's button wears a gold ring, so the coach's "look for him" is right there
+                bool you = _career != null && _mySpot != null && recv[i].Spot == _mySpot;
+                _hud.Marker(i, _camera, _views[vi].transform.position + Vector3.up * 2.4f, qbMode, you);
             }
             // rating tags under every player before the snap (pause menu > RATINGS turns them off)
             bool tags = RatingTagsOn && !_attract && !_fastForward && _m.Phase == Phase.PreSnap && _m.Kick == KickKind.None && !_hud.MenuOpen;
@@ -611,7 +659,8 @@ namespace FootballGame.Game
                 else hint = _m.HumanOnOffense ? "TAP SNAP · THEN TAP A RECEIVER TO THROW" : "SWITCH TO PICK YOUR DEFENDER";
             }
             else if (_m.Phase == Phase.Live && _m.HumanOnDefense && _m.Ball.Holder != null && _m.Ball.Holder.Offense) hint = "GET CLOSE · TAP TACKLE";
-            if (_fastForward) hint = _m.HumanUnit == 0 ? "DEFENSE ON THE FIELD  ·  SIMULATING" : "YOUR OFFENSE HAS THE BALL  ·  SIMULATING";
+            if (_fastForward) hint = _m.HumanUnit == 0 ? "YOUR DEFENSE IS ON THE FIELD" : "YOUR OFFENSE HAS THE BALL";
+            if (Replaying) hint = "";
             _hud.Hint(hint);
         }
 
@@ -623,6 +672,7 @@ namespace FootballGame.Game
                 if (!_menuShown)
                 {
                     _menuShown = true;
+                    if (_tape != null) ResumeStore.Clear();
                     var hs = _m.Teams[0].Style; var aws = _m.Teams[1].Style;
                     int me = _career != null ? (_careerGame.Home ? 0 : 1) : _m.Human >= 0 ? _m.Human : 0;
                     int us = me == 0 ? _m.Score.H : _m.Score.A, them = me == 0 ? _m.Score.A : _m.Score.H;
@@ -688,44 +738,18 @@ namespace FootballGame.Game
                 {
                     _menuShown = true;
                     _hud.ShowMenu("TOUCHDOWN! GO FOR...", new List<(string, string, string)> { ("1 POINT", "One play from the 3", "1"), ("2 POINTS", "One play from the 10", "2") },
-                        id => { if (_peer != null) { _peer.Call(CmdKind.Conv, id); _onlineCalled = true; } else _m.ChooseConversion(id == "2"); _menuShown = false; _hud.HideMenu(); });
+                        id => { CallConv(id); _menuShown = false; _hud.HideMenu(); });
                 }
                 return;
             }
             if (_m.NeedOffenseCall && Mine(true))
             {
-                if (!_menuShown)
-                {
-                    _menuShown = true;
-                    var items = new List<CardItem>();
-                    // 4th down: the kicks come first
-                    if (_m.CanFieldGoal && _drill == null)
-                        items.Add(new CardItem("FIELD GOAL", $"{System.Math.Round(ArcadeRules.FieldGoalDistance(_m.Los))} yards · {System.Math.Round(ArcadeRules.FieldGoalOdds(ArcadeRules.FieldGoalDistance(_m.Los)) * 100)}% from here", "fg", null, "KICK"));
-                    if (_m.CanPunt && _drill == null) items.Add(new CardItem("PUNT", "Flip the field and make them go the long way", "punt", null, "KICK"));
-                    var taken = new HashSet<string>();
-                    AddFeatured(items, true, taken);
-                    foreach (var p in Playbook.Plays)
-                    {
-                        if (taken.Contains(p.Id)) continue;
-                        if (_drill != null && (p.Type == PlayType.Run) != (_drill.Kind == DrillKind.Run)) continue;   // a drill only offers its kind of play
-                        string form = Playbook.Formations.TryGetValue(p.Form, out var fm) ? fm.Name : "SHOTGUN";
-                        items.Add(new CardItem(p.Name, p.Desc, p.Id, Art.PlayArt.Offense(p), p.Type == PlayType.Run ? "RUN" : form));
-                    }
-                    _hud.ShowCards("OFFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), items, id => { if (_peer != null) { _peer.Call(CmdKind.Offense, id); _onlineCalled = true; } else _m.ChooseOffense(id); _menuShown = false; _hud.HideMenu(); });
-                }
+                if (!_menuShown) { _menuShown = true; ShowOffenseBook(0); }
                 return;
             }
             if (_m.NeedDefenseCall && Mine(false))
             {
-                if (!_menuShown)
-                {
-                    _menuShown = true;
-                    var items = new List<CardItem>();
-                    var takenD = new HashSet<string>();
-                    AddFeatured(items, false, takenD);
-                    foreach (var c in DefenseCalls.Calls) if (!takenD.Contains(c.Id)) items.Add(new CardItem(c.Name, c.Desc, c.Id, Art.PlayArt.Defense(c), string.IsNullOrEmpty(c.Cat) ? null : c.Cat.ToUpperInvariant()));
-                    _hud.ShowCards("DEFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), items, id => { if (_peer != null) { _peer.Call(CmdKind.Defense, id); _onlineCalled = true; } else _m.ChooseDefense(id); _menuShown = false; _hud.HideMenu(); });
-                }
+                if (!_menuShown) { _menuShown = true; ShowDefenseBook(0); }
                 return;
             }
             if (_menuShown) { _menuShown = false; _hud.HideMenu(); }
@@ -819,6 +843,8 @@ namespace FootballGame.Game
                 new CardItem("RESUME", "Back to the game", "resume"),
                 new CardItem("CONTROLS", "Layout, assists, haptics", "controls"),
                 new CardItem("RATINGS", "Every player on both teams", "ratings"),
+                new CardItem("GAME OPTIONS", "Replays, the other unit, coach tips", "options"),
+                new CardItem("REPORT A PROBLEM", "Saves a screenshot and this game for the developers", "report"),
                 new CardItem("RESTART", "Same teams, from kickoff", "again"),
                 _career != null ? new CardItem("CAREER", "Quit to the career hub (this game isn't counted)", "career")
                                 : new CardItem("MAIN MENU", "Quit to team select", "menu"),
@@ -827,8 +853,35 @@ namespace FootballGame.Game
             {
                 if (id == "resume") { _paused = false; Time.timeScale = 1f; _hud.HideMenu(); return; }
                 if (id == "controls") { ShowControlsMenu(); return; }
+                if (id == "options") { ShowOptionsMenu(); return; }
+                if (id == "report") { Report(); return; }
                 if (id == "ratings") { _rosterPage = (_m.Human >= 0 ? _m.Human : 0) * 2 + (_m.HumanOnDefense ? 1 : 0); ShowRatingsMenu(); return; }
                 Leave(id);
+            });
+        }
+
+        /// <summary>Game options: instant replays, how the career shows the unit you don't play, coach tips.</summary>
+        void ShowOptionsMenu()
+        {
+            var items = new List<CardItem>
+            {
+                new CardItem("INSTANT REPLAYS: " + (ReplaysOn ? "ON" : "OFF"), "Replays after touchdowns, turnovers and big hits", "replays"),
+                new CardItem("OTHER UNIT: " + (WatchLive ? "WATCH LIVE" : "DRIVE TRACKER"), "Career: how the unit you don't play is shown", "simview"),
+                new CardItem("COACH TIPS: " + (Tips.On ? "ON" : "OFF"), "Short tips the first times something comes up", "tips"),
+                new CardItem("RESET TIPS", "Show every tip again", "tipsreset"),
+                new CardItem("DONE", "Back to pause", "done"),
+            };
+            _hud.ShowCards("GAME OPTIONS", "Tap a card to change it", items, id =>
+            {
+                switch (id)
+                {
+                    case "replays": ReplaysOn = !ReplaysOn; break;
+                    case "simview": WatchLive = !WatchLive; break;
+                    case "tips": Tips.On = !Tips.On; break;
+                    case "tipsreset": Tips.Reset(); _hud.Toast("TIPS RESET", 1.2f); break;
+                    case "done": ShowPauseMenu(); return;
+                }
+                ShowOptionsMenu();
             });
         }
 
@@ -862,7 +915,7 @@ namespace FootballGame.Game
                     case "done": ShowPauseMenu(); return;
                 }
                 Controls.ControlSettings.Save();
-                Controls.ControlSettings.ApplyTo(_m);
+                ApplyAssists();
                 ShowControlsMenu();
             });
         }
@@ -969,27 +1022,8 @@ namespace FootballGame.Game
 
         // ---------------------------------------------------------------- the simmed side: highlights and the clutch stand
 
-        bool _highlight;
-        int _highlights, _clutchPoss = -1;
+        int _clutchPoss = -1;
         bool _clutchOffered;
-        public const int HighlightsPerSeries = 3;
-
-        void StartHighlight()
-        {
-            if (_highlight || _highlights >= HighlightsPerSeries || _m.Phase != Phase.Live) return;
-            _highlight = true; _highlights++;
-            _hud.Toast("HIGHLIGHT", 1.2f);
-        }
-
-        /// <summary>While the other unit plays: a long run after the catch or a broken play slows to real speed; the next snap speeds up again.</summary>
-        void WatchHighlight()
-        {
-            if (_m.Phase == Phase.PreSnap) { if (_highlight) _highlight = false; }
-            var h = _m.Ball.Holder;
-            if (_m.Phase == Phase.Live && h != null && h.Offense && h.B.Z - _m.Los > 12) StartHighlight();
-            if (_m.Poss != _ffPoss) { _ffPoss = _m.Poss; _highlights = 0; }
-        }
-        int _ffPoss = -1;
 
         /// <summary>
         /// The clutch stand: late in the second half of a close game, when the other unit is about to take the field,
@@ -998,7 +1032,7 @@ namespace FootballGame.Game
         bool OfferClutch()
         {
             if (_clutchOffered || _menuShown || _hud.MenuOpen || _m.Ot.Active || _m.Half != 2) return false;
-            if (_m.Clock > ArcadeRules.PeriodSec * 0.35) return false;
+            if (_m.Clock > _m.PeriodSec * 0.35) return false;
             int me = _careerGame.Home ? 0 : 1;
             int us = me == 0 ? _m.Score.H : _m.Score.A, them = me == 0 ? _m.Score.A : _m.Score.H;
             if (System.Math.Abs(us - them) > 8) return false;
@@ -1015,7 +1049,7 @@ namespace FootballGame.Game
             _hud.ShowCards("CLUTCH STAND  ·  " + unit, sub, items, id =>
             {
                 _paused = false; Time.timeScale = 1f; _hud.HideMenu();
-                if (id == "clutch") { _clutchPoss = _m.Poss; _m.HumanUnit = -1; _m.TakeOverUnits(); _menuShown = false; _hud.Banner("CLUTCH STAND", 1.6f, "YOU HAVE THE " + unit); }
+                if (id == "clutch") { _clutchPoss = _m.Poss; TakeOver(); _menuShown = false; _hud.Banner("CLUTCH STAND", 1.6f, "YOU HAVE THE " + unit); }
             });
             return true;
         }
@@ -1027,7 +1061,7 @@ namespace FootballGame.Game
             if (_m.Poss != _clutchPoss || _m.Phase == Phase.Final || _m.Ot.Active)
             {
                 _clutchPoss = -1;
-                _m.HumanUnit = CareerRules.IsDefense(_career.Player.Pos) ? 1 : 0;
+                SetUnit(CareerRules.IsDefense(_career.Player.Pos) ? 1 : 0);
             }
         }
 
@@ -1086,31 +1120,6 @@ namespace FootballGame.Game
             _hud.StarTag(_camera, _views[vi].transform.position + Vector3.up * 1.8f, CareerTeams.Tag(_career.Player), true);
         }
 
-        /// <summary>Puts the plays built around your player at the front of the play-call cards.</summary>
-        void AddFeatured(List<CardItem> items, bool offense, HashSet<string> taken)
-        {
-            if (_career == null || _drill != null || CareerRules.IsDefense(_career.Player.Pos) == offense) return;
-            var all = CareerStar.For(_career.Player.Pos);
-            int n = System.Math.Min(all.Length, CareerRise.FeaturedCount(_career));
-            for (int i = 0; i < n; i++)
-            {
-                var f = all[i];
-                if (offense)
-                {
-                    var p = Playbook.ById(f.Id);
-                    if (p.Id != f.Id) continue;
-                    items.Add(new CardItem(p.Name, f.Why, p.Id, Art.PlayArt.Offense(p), "FEATURED"));
-                }
-                else
-                {
-                    var c = DefenseCalls.ById(f.Id);
-                    if (c == null || c.Id != f.Id) continue;
-                    items.Add(new CardItem(c.Name, f.Why, c.Id, Art.PlayArt.Defense(c), "FEATURED"));
-                }
-                taken.Add(f.Id);
-            }
-        }
-
         /// <summary>The drill is done: its good reps become development points (once a week) and the save is written.</summary>
         int RecordDrill()
         {
@@ -1136,13 +1145,15 @@ namespace FootballGame.Game
         void Leave(string id)
         {
             Time.timeScale = 1f;
+            _leaving = true;
+            ResumeStore.Clear();   // quitting a game on purpose: nothing to resume
             if (GameSetup.Online) OnlineSession.End();
             if (id == "menu") { GameSetup.Started = false; GameSetup.Career = false; GameSetup.Practice = -1; }
             if (id == "career") { GameSetup.Started = false; GameSetup.Drill = false; CareerSession.OpenHub = true; }
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
 
-        bool _turboHinted;
+        bool _turboHinted, _savedThisCall;
         /// <summary>
         /// The held ball follows the carrier's real hands (tucked in the right arm, or both hands for a passer), so it
         /// goes down with him in a tackle or a dive instead of hanging at running height where the sim keeps it.
@@ -1204,7 +1215,7 @@ namespace FootballGame.Game
         void UpdateControlsMode()
         {
             ControlMode mode = ControlMode.Hidden;
-            if (_m.Human >= 0 && !_hud.MenuOpen)
+            if (_m.Human >= 0 && !_hud.MenuOpen && !Replaying && !_cutting)
             {
                 if (_m.Phase == Phase.PreSnap)
                     mode = _m.HumanKicks ? ControlMode.Kick : _m.Kick == KickKind.Kickoff ? ControlMode.Hidden : _m.HumanOnOffense ? ControlMode.PreSnapOffense : ControlMode.PreSnapDefense;
@@ -1225,6 +1236,7 @@ namespace FootballGame.Game
             if (mode != _ctl.Mode)
             {
                 _ctl.SetMode(mode);
+                CoachTip(mode);
                 // the first few times he has the ball or is chasing it, say how turbo works
                 if ((mode == ControlMode.Carrier || mode == ControlMode.Defense) && !_turboHinted)
                 {

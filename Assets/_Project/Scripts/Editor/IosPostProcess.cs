@@ -17,6 +17,9 @@ namespace FootballGame.EditorTools
             var plist = new PlistDocument();
             plist.ReadFromFile(plistPath);
             plist.root.SetBoolean("CADisableMinimumFrameDurationOnPhone", true);
+            // tester reports (pause > REPORT A PROBLEM) land in the app's Documents folder: show it in the Files app
+            plist.root.SetBoolean("UIFileSharingEnabled", true);
+            plist.root.SetBoolean("LSSupportsOpeningDocumentsInPlace", true);
             // head-to-head on the same Wi-Fi: iOS asks once before the game may talk to the other phone
             plist.root.SetString("NSLocalNetworkUsageDescription", "Play head-to-head against a friend's phone on the same Wi-Fi.");
             plist.WriteToFile(plistPath);
