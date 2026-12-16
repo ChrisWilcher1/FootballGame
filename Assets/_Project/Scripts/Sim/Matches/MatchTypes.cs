@@ -31,6 +31,8 @@ namespace FootballGame.Sim.Matches
         public int Catch;                   // receiver with the ball in the air: 0 auto, 1 high-point, 2 possession, 3 run after catch
         public bool Pick;                   // defender with the ball in the air: go for the interception (Action alone = swat it down)
         public int Select;                  // defense: take control of this defender (DefRole + 1; 0 = none)
+        // contact pass 3 (Dec 16). Pick with the ball carried = STRIP (rip at the ball on the next tackle).
+        public bool Slide;                  // QB carrier: slide feet first and give himself up
     }
 
     public enum EvKind { Toast, Big, Whistle, Score, Turnover, FirstDown, Hit, Catch, Throw, Snap, Info, Kick }

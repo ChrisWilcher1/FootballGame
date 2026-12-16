@@ -18,7 +18,9 @@ namespace FootballGame.Sim.Matches
             Move.ResetForSnap(b);
             p.Route.Clear(); p.Ri = 0; p.End = RouteEnd.Continue; p.BrkT = 0; p.BrkK = 1; p.Wobble = 0; p.JamT = 0; p.SpeedMul = 1;
             p.BlockOn = null; p.Eng = null; p.EngT = 0; p.Shed = 0;
-            p.Stun = 0; p.TackleCd = 0; p.Lunge = false; p.Diving = false; p.Imm = 0; p.MoveCd = 0;
+            p.Stun = 0; p.TackleCd = 0; p.Lunge = false; p.Diving = false; p.Imm = 0; p.MoveCd = 0; p.MovesWon = 0;
+            p.WrapBy = null; p.Wrapping = null; p.WrapT = 0; p.WrapDur = 0; p.WrapBreaks = false; p.WrapBehind = false; p.WrapMashed = false; p.WrapStrip = false;
+            p.SlideT = -1; p.SlideLate = false; p.JamBy = null; p.JamKind = 0; p.JamSide = 0; p.JamDur = 0;
             p.SeenVx = 0; p.SeenVz = 0; p.FlightId = -1;
             p.BreakN = 0; p.BreakDa = 0; p.SeenBreakN = 0; p.BeatT = 0; p.BeatAntT = 0; p.BeatVx = 0; p.BeatVz = 0; p.ZoneTgt = null; p.ZoneSwT = -99;
             p.Act = Act.None; p.ActT = 0;
@@ -96,8 +98,7 @@ namespace FootballGame.Sim.Matches
                 var d = Def[i];
                 if (d.Job.Type == JobType.Man && d.Job.Press && pl.Type == PlayType.Pass)
                 {
-                    var w = Off[(int)d.Job.On];
-                    w.JamT = Attr.PressDelay(w.A, d.A, Ctx(w));
+                    SetupJam(Off[(int)d.Job.On], d);
                 }
             }
 
@@ -156,6 +157,8 @@ namespace FootballGame.Sim.Matches
             PlayT = 0;
             foreach (var p in All) if (p.Act == Act.Stance) p.SetAct(Act.None, 0);
             if (Kick != KickKind.None) { KickSnap(); return; }
+            // press coverage: hands on at the snap (the receiver's release and the corner's punch run their course)
+            foreach (var w in Off) if (w.JamBy != null) { w.SetAct(Act.Jam, w.JamDur, w.JamKind); w.JamBy.SetAct(Act.Jam, w.JamDur + (w.JamKind == 1 ? 0.2 : 0), w.JamKind); }
             Ball.Holder = QB;
             QB.B.Carrying = true;
             if (!Ot.Active) ClockRunning = true;

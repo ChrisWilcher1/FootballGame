@@ -107,6 +107,10 @@ namespace FootballGame.Sim.Matches
             foreach (var p in Off) { if (IsHuman(p)) InSide(p.TeamIdx, () => HumanMove(p, dt)); else OffenseAI(p, dt); }
             foreach (var d in Def) { if (IsHuman(d)) InSide(d.TeamIdx, () => HumanMove(d, dt)); else DefenseAI(d, dt); }
             Engagements(dt);
+            SlideTick(dt);
+            if (Phase != Phase.Live) return;
+            WrapTick(dt);
+            if (Phase != Phase.Live) return;
             foreach (var p in All) Move.UpdateTurbo(p.B, IsHuman(p) ? _inp[p.TeamIdx & 1].Turbo : CpuTurbo(p), IsHuman(p), dt);
             if (car != null) car.B.Breakaway = IsBreakaway(car);
 
@@ -135,6 +139,9 @@ namespace FootballGame.Sim.Matches
             }
             if (Ctrl == Ball.Holder)
             {
+                // the QB gives himself up; a man wrapped up fights to tear loose with any move button
+                if (_in.Slide && CanSlide(Ctrl)) { StartSlide(Ctrl); _bufMove = 0; return; }
+                if (Ctrl.WrapBy != null) { if (_in.Action || _in.Spin || _in.StiffArm) WrapMash(Ctrl); _bufMove = 0; return; }
                 double side = _in.JukeDir != 0 ? _in.JukeDir : _in.MoveX;
                 if (_in.Action) { _bufMove = 1; _bufDir = side; _bufT = PlayT; }
                 else if (_in.StiffArm) { _bufMove = 3; _bufDir = 0; _bufT = PlayT; }
@@ -153,6 +160,8 @@ namespace FootballGame.Sim.Matches
             if (_in.Select > 0 && !offenseSide) SelectDefender(_in.Select - 1);
             else if (_in.Switch) SwitchPlayer();
             if (_in.Pick && Ball.Fl != null && !offenseSide) _pickTs[CxSide] = PlayT;
+            // the same button with the ball carried: rip at the ball on the next tackle (or as the second man in)
+            if (_in.Pick && Ball.Fl == null && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense) _stripTs[CxSide] = PlayT;
             if (_in.Action)
             {
                 _pressT = PlayT;
@@ -160,7 +169,8 @@ namespace FootballGame.Sim.Matches
                 if (Ball.Fl != null) _swatT = PlayT;
             }
             // a pressed tackle stays queued for a second: wrap up close, dive from farther out
-            if (_pressT > -1 && PlayT - _pressT <= 1.0 && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense && !Ctrl.B.Down && Ctrl.Eng == null && !Ctrl.Lunge)
+            if (_pressT > -1 && PlayT - _pressT <= 1.0 && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense && !Ctrl.B.Down && Ctrl.Eng == null && !Ctrl.Lunge
+                && Ctrl.Wrapping == null && !(Ball.Holder.SlideT >= 0 && !Ball.Holder.SlideLate))
             {
                 double k = Dist(Ctrl, Ball.Holder);
                 // wrap up when close; dive only from just outside that, and only at a man running away from him;
@@ -180,6 +190,7 @@ namespace FootballGame.Sim.Matches
         {
             var b = e.B;
             if (b.Down) { b.Vx *= 0.85; b.Vz *= 0.85; return; }
+            if (e.WrapBy != null || e.Wrapping != null || e.SlideT >= 0) return;   // the wrap / the slide moves him
             if (e.Lunge)
             {
                 // the player's lunge homes in on the ball carrier (tackle assist): keep the speed, bend the path
@@ -259,7 +270,7 @@ namespace FootballGame.Sim.Matches
         /// </summary>
         bool DoStiffArm(Player c)
         {
-            if (c.MoveCd > 0 || c.B.Down || (c == QB && !Scramble && !Handed && Play.Type == PlayType.Pass && !Thrown)) return false;
+            if (c.MoveCd > 0 || c.B.Down || c.WrapBy != null || c.SlideT >= 0 || (c == QB && !Scramble && !Handed && Play.Type == PlayType.Pass && !Thrown)) return false;
             Player near = null; double nd = 1e9;
             foreach (var d in c.Offense ? Def : Off)
             {
@@ -282,7 +293,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>Juke (or spin) for a ball carrier. dirHint: stick x (or swipe side), picks the juke side. False when not allowed yet.</summary>
         bool DoCarrierMove(Player c, bool juke, double dirHint)
         {
-            if (c.MoveCd > 0 || c.B.Down || (c == QB && !Scramble && !Handed && Play.Type == PlayType.Pass && !Thrown)) return false;
+            if (c.MoveCd > 0 || c.B.Down || c.WrapBy != null || c.SlideT >= 0 || (c == QB && !Scramble && !Handed && Play.Type == PlayType.Pass && !Thrown)) return false;
             if (juke)
             {
                 int dir = dirHint > 0.2 ? 1 : dirHint < -0.2 ? -1 : (Rng.Next() < 0.5 ? -1 : 1);

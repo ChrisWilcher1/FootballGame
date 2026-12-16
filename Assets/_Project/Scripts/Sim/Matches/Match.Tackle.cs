@@ -41,12 +41,15 @@ namespace FootballGame.Sim.Matches
         {
             var car = Ball.Holder;
             if (car == null || car.B.Down) return;
+            if (car.SlideT >= 0 && !car.SlideLate) return;   // a QB who gave himself up in time can't be hit
             var tacklers = car.Offense ? Def : Off;
             foreach (var d in tacklers)
             {
-                if (d.B.Down || d.Eng != null || d.TackleCd > 0) continue;
+                if (d.B.Down || d.Eng != null || d.TackleCd > 0 || d == car.WrapBy || d.Wrapping != null) continue;
                 double reach = (d.Lunge ? 1.15 : 0.95) + (IsHuman(d) && Human >= 0 ? 0.4 : 0);
                 if (Dist(d, car) >= reach) continue;
+                // he's already wrapped up: the second man finishes it
+                if (car.WrapBy != null) { GangFinish(car, d); return; }
                 d.TackleCd = 0.5;
                 if (car.Imm > 0) continue;
                 bool dv = d.Diving;
@@ -54,21 +57,34 @@ namespace FootballGame.Sim.Matches
             }
         }
 
+        /// <summary>Share of a carrier move's effect a quarterback gets (pocket passer / mobile QB); none after he's beaten a man with one.</summary>
+        public double QbMoveShare = 0.4, QbMobileMoveShare = 0.65;
+
+        double MoveShare(Player car)
+        {
+            if (car != QB) return 1;
+            if (car.MovesWon >= 1) return 0;
+            bool mobile = (Eff(car, Rating.SPD) + Eff(car, Rating.AGI)) / 2 >= 82;
+            return mobile ? QbMobileMoveShare : QbMoveShare;
+        }
+
         /// <summary>
         /// One tackle try (attemptTackle): skill first. A human tackler's timing comes from when he pressed TACKLE;
-        /// the CPU's from Awareness. The carrier's move (juke, spin) counts if it fits the angle.
+        /// the CPU's from Awareness. The carrier's move (juke, spin) counts if it fits the angle. A tackle that lands
+        /// at speed against a man still driving his legs becomes a wrap-and-drive (see <see cref="StartWrap"/>).
         /// </summary>
         bool AttemptTackle(Player d, Player car, bool diving)
         {
             var cb = car.B; var db = d.B;
             double rel = Math.Atan2(db.X - cb.X, db.Z - cb.Z) - cb.Face;
-            bool front = Math.Cos(rel) > 0.25;
+            bool front = Math.Cos(rel) > 0.25, behind = Math.Cos(rel) < -0.3;
             double tak = Eff(d, Rating.TAK), btk = Eff(car, Rating.BTK);
             var mv = car.IsAct(Act.Juke) ? CarrierMove.Juke : car.IsAct(Act.Spin) ? CarrierMove.Spin : car.IsAct(Act.StiffArm) ? CarrierMove.Stiff : CarrierMove.None;
             int helpers = 0;
             var team = d.Offense ? Off : Def;
             foreach (var o in team) if (o != d && !o.B.Down && o.Eng == null && Dist(o, car) < 1.7) helpers++;
             bool hum = IsHuman(d);
+            bool strip = Stripping(d);
             double qt; bool passive = false;
             if (hum)
             {
@@ -82,14 +98,23 @@ namespace FootballGame.Sim.Matches
             }
             else qt = SimMath.Clamp(0.6 + 0.35 * SimMath.Clamp((Eff(d, Rating.AWR) - 55) / 40, 0, 1) + (Rng.Next() - 0.5) * 0.1, 0.45, 0.97);
 
-            var odds = ContactMath.TackleContest(new TackleInput
+            var tin = new TackleInput
             {
                 Qt = qt, Passive = passive, Approach = Math.Cos(rel), Squared = front && db.Speed < 2.5 * ArcadeRules.SpeedScale && !diving,
                 Type = diving ? TackleType.Dive : TackleType.Wrap, Tak = tak, Btk = btk,
                 TWt = d.A.Weight, CWt = car.A.Weight, TSpd = db.Speed / ArcadeRules.SpeedScale, CSpd = cb.Speed / ArcadeRules.SpeedScale, Helpers = helpers, Move = mv,
                 MoveTired = false, CAgi = Eff(car, Rating.AGI), CStr = Eff(car, Rating.STR), TStr = Eff(d, Rating.STR),
                 TSmall = d.Group == PositionGroup.CB || d.Group == PositionGroup.S
-            });
+            };
+            var odds = ContactMath.TackleContest(tin);
+            // a quarterback's moves are a fraction of a back's (and one stiff arm a run is all he gets)
+            double share = mv != CarrierMove.None ? MoveShare(car) : 1;
+            if (share < 1)
+            {
+                var plain = tin; plain.Move = CarrierMove.None;
+                var o0 = ContactMath.TackleContest(plain);
+                odds.P = o0.P + (odds.P - o0.P) * share;
+            }
             double help = hum && Human >= 0 ? 0.2 : 0;
             // hit stick: timed right, it is a real big hit (power from speed, weight and angle): it lands harder and
             // jars the ball loose more, but misses more from the side or behind and against a strong runner
@@ -104,6 +129,8 @@ namespace FootballGame.Sim.Matches
             }
             else p = (odds.P + help) * ArcadeRules.TackleMult;
             if (car == QB && !Scramble && !Handed && !Thrown) p += 0.08;
+            if (car.SlideT >= 0) p += 0.15;   // a late slide: he's already going down
+            if (strip) p *= StripTackleK;
             bool ok = Rng.Next() < SimMath.Clamp(p, 0.05, 0.97);
             double ux = cb.X - db.X, uz = cb.Z - db.Z, um = SimMath.Hypot(ux, uz);
             if (um < 1e-6) um = 1;
@@ -111,39 +138,21 @@ namespace FootballGame.Sim.Matches
             d.Lunge = false; d.Diving = false;
             if (ok)
             {
-                cb.Down = true;
+                bool sack = car == QB && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los;
+                double ff = ContactMath.FallForward(car.A.Weight, cb.Speed / ArcadeRules.SpeedScale, d.A.Weight, db.Speed / ArcadeRules.SpeedScale, Math.Cos(rel));
+                // a wrap at speed against a man still driving his legs: he carries the tackler a beat before he goes down
+                bool instant = hs || diving || sack || helpers >= 2 || car.SlideT >= 0 || cb.Speed < 1.6 * ArcadeRules.SpeedScale || ff < -0.25 || !WrapAndDrive;
+                if (!instant)
+                {
+                    StartWrap(d, car, ff, behind, !front || odds.Kind == TackleKind.Arm, mv, strip);
+                    return true;
+                }
                 d.SetAct(Act.Tackle, 0.5);
                 if (helpers >= 2) Emit(EvKind.Toast, "GANG TACKLE");
                 else if (odds.Kind == TackleKind.Ankle) Emit(EvKind.Toast, "ANKLE TACKLE");
                 bool big = front && (hs ? hitPow > 0.5 : db.Speed > 5.6 * ArcadeRules.SpeedScale && d.A.Weight >= 1);
-                Emit(EvKind.Hit, big ? "BIG HIT!" : "", cb.X, cb.Z, big ? 1 : 0.45);
-                double fum = (0.004 + (mv != CarrierMove.None ? 0.01 : 0) + (PThrow != null && car == QB ? 0.07 : 0) + (big ? 0.012 : 0))
-                             * (1 - (Eff(car, Rating.STR) - 60) / 200) * Attr.FumbleMult(car.A, Ctx(car));
-                if (hs) fum += ContactMath.BigHitFumble(hitPow, false) * BigHitFumbleShare * Attr.FumbleMult(car.A, Ctx(car));
-                double fall = car.Offense
-                    ? Math.Max(-0.8, ContactMath.FallForward(car.A.Weight, cb.Speed / ArcadeRules.SpeedScale, d.A.Weight, db.Speed / ArcadeRules.SpeedScale, Math.Cos(rel))) * 0.5
-                    : -Math.Max(-0.8, ContactMath.FallForward(car.A.Weight, cb.Speed / ArcadeRules.SpeedScale, d.A.Weight, db.Speed / ArcadeRules.SpeedScale, Math.Cos(rel))) * 0.5;
-                double tz = cb.Z + fall;
-                bool sack = car == QB && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los;
-                StatTackle(d, car, sack);
-                if (Rng.Next() < fum && !Ot.Active)
-                {
-                    StatFumble(car, d);
-                    StartFumble(car, PThrow != null && car == QB ? "STRIP SACK!" : "FUMBLE!");
-                    PThrow = null;
-                    cb.Down = true; car.Stun = 1.0;
-                    return true;
-                }
-                if (car == QB && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los) Emit(EvKind.Big, "SACKED!", cb.X, cb.Z);
-                PThrow = null;
-                if (car.Offense)
-                {
-                    // the ball, not the body, has to break the plane: a carrier going forward near the goal line reaches it out
-                    double ballZ = tz + (cb.Vz > 0.5 && tz > 98 ? ArcadeRules.GoalReach : 0);
-                    if (ballZ >= 100 && Math.Abs(cb.X) <= Field.HalfWidth) { Emit(EvKind.Toast, "BREAKS THE PLANE!", cb.X, 100); EndPlay(End.Touchdown, cb.X, 100.2); }
-                    else EndPlay(tz <= 0 ? End.Safety : End.Tackled, cb.X, Math.Min(tz, 99.9));
-                }
-                else EndPlay(End.DefDowned, cb.X, tz);
+                double fall = Math.Max(-0.8, ff) * 0.5;
+                CompleteTackle(d, car, helpers, mv, behind, big, hs, hitPow, strip, fall);
                 return true;
             }
             // broken tackle: each move has its own reaction. A plain missed wrap-up only staggers the tackler, so he can
@@ -168,9 +177,53 @@ namespace FootballGame.Sim.Matches
                 car.SetAct(Act.Stumble, ContactMath.StumbleTime(Eff(car, Rating.AGI), Eff(car, Rating.STR)), lat > 0 ? 1 : -1);
                 cb.Vx *= 0.8; cb.Vz *= 0.8;
             }
+            if (mv != CarrierMove.None) car.MovesWon++;
             StatMissedTackle(d);
             Emit(EvKind.Toast, txt, cb.X, cb.Z);
             return false;
+        }
+
+        /// <summary>Wrap-and-drive on (false: every tackle that lands drops him on the spot, as before Dec 16).</summary>
+        public bool WrapAndDrive = true;
+
+        /// <summary>He's down: stats, the fumble roll, the sack call and where the ball is spotted. fall = yards the pile moves
+        /// toward the goal the carrier attacks (negative = driven back).</summary>
+        void CompleteTackle(Player d, Player car, int helpers, CarrierMove mv, bool behind, bool big, bool hs, double hitPow, bool strip, double fall)
+        {
+            var cb = car.B;
+            cb.Down = true;
+            Emit(EvKind.Hit, big ? "BIG HIT!" : "", cb.X, cb.Z, big ? 1 : 0.45);
+            bool sack = car == QB && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los;
+            double fum = FumbleOdds(car, helpers, mv, behind, big, hs, hitPow, strip, sack);
+            double tz = cb.Z + (car.Offense ? fall : -fall);
+            StatTackle(d, car, sack);
+            if (big || hs || car.SlideLate) MaybeInjure(car, InjuryOnBigHit * (car.SlideLate ? 2 : 1));
+            bool fumbled = Rng.Next() < fum && !Ot.Active;
+            if (fumbled && !sack && Rng.Next() < FumbleFallOn)
+            {
+                // it squirts out as he lands and he smothers it: a scare, the offense keeps it at the spot
+                if (StatsOn) S(car).Fum++;
+                Emit(EvKind.Toast, "FUMBLE... HE FELL ON IT", cb.X, cb.Z);
+                fumbled = false;
+            }
+            if (fumbled)
+            {
+                StatFumble(car, d);
+                StartFumble(car, PThrow != null && car == QB ? "STRIP SACK!" : strip ? "STRIPPED!" : "FUMBLE!");
+                PThrow = null;
+                cb.Down = true; car.Stun = 1.0;
+                return;
+            }
+            if (sack) Emit(EvKind.Big, "SACKED!", cb.X, cb.Z);
+            PThrow = null;
+            if (car.Offense)
+            {
+                // the ball, not the body, has to break the plane: a carrier going forward near the goal line reaches it out
+                double ballZ = tz + (cb.Vz > 0.5 && tz > 98 ? ArcadeRules.GoalReach : 0);
+                if (ballZ >= 100 && Math.Abs(cb.X) <= Field.HalfWidth) { Emit(EvKind.Toast, "BREAKS THE PLANE!", cb.X, 100); EndPlay(End.Touchdown, cb.X, 100.2); }
+                else EndPlay(tz <= 0 ? End.Safety : End.Tackled, cb.X, Math.Min(tz, 99.9));
+            }
+            else EndPlay(End.DefDowned, cb.X, tz);
         }
     }
 }

@@ -144,6 +144,16 @@ namespace FootballGame.Game
             if (_career != null && CareerRules.IsDefense(_career.Player.Pos)) _m.DefStartRole = CareerRules.Slot(_career.Player.Pos);
             // in a career game you play your own unit; the other one is played for you, fast-forwarded
             if (_career != null && _drill == null) _m.HumanUnit = CareerRules.IsDefense(_career.Player.Pos) ? 1 : 0;
+            // career games only: now and then a man is shaken up after a big hit (never the star, never quick games or online)
+            int injTeam = -1, injSlot = -1; bool injOff = false;
+            if (_career != null && _drill == null && _peer == null && _mySpot != null)
+            {
+                injTeam = humanSide;
+                var mine = _m.Teams[humanSide];
+                for (int r = 0; r < mine.Offense.Length; r++) if (mine.Offense[r] == _mySpot) { injOff = true; injSlot = r; }
+                for (int r = 0; r < mine.Defense.Length; r++) if (mine.Defense[r] == _mySpot) { injOff = false; injSlot = r; }
+                _m.EnableInjuries(injTeam, injOff, injSlot);
+            }
             if (_peer == null) Controls.ControlSettings.ApplyTo(_m);   // online both phones keep the match's own assist values
             // quick games can play longer halves (O5); career, drills and online keep the standard length
             int halfSec = _career == null && _drill == null && _peer == null && !_attract && !CpuOnly && !Autoplay && GameSetup.Started ? GameSetup.HalfSec : 0;
@@ -153,11 +163,13 @@ namespace FootballGame.Game
             {
                 _tape = new MatchTape();
                 double aS = _m.AssistStrength, aR = _m.HumanWrapReach, aB = _m.InputBuffer; bool aW = _m.AutoSwitchOnThrow;
+                bool injOn = _m.Injuries;
                 int defStart = _m.DefStartRole, unit0 = _m.HumanUnit, hum = human; var diff = difficulty; uint sd = seed; double per = _m.PeriodSec;
                 _rebuild = () =>
                 {
                     var mm = new Match(mkHome(), mkAway(), sd, diff, hum);
                     mm.DefStartRole = defStart; mm.HumanUnit = unit0;
+                    if (injOn) mm.EnableInjuries(injTeam, injOff, injSlot);
                     mm.AssistStrength = aS; mm.HumanWrapReach = aR; mm.InputBuffer = aB; mm.AutoSwitchOnThrow = aW;
                     if (per != ArcadeRules.PeriodSec) mm.SetHalfLength(per);
                     return mm;
@@ -359,7 +371,8 @@ namespace FootballGame.Game
                 case ControlMode.PreSnapOffense: Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button to throw. Hold the button and drag for a touch pass."); break;
                 case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense", "Tap any defender to take him. Let go of the stick and he plays his assignment."); break;
                 case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
-                case ControlMode.Defense: Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit."); break;
+                case ControlMode.Defense: Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit. STRIP rips at the ball, but he breaks more tackles."); break;
+                case ControlMode.QbRunner: Tips.Show(_hud, "slide", "Out of the pocket: SLIDE (or swipe down) to give yourself up safely. Slide late and you still take the hit."); break;
                 case ControlMode.Receiver: Tips.Show(_hud, "catch", "The ball is coming to you: HIGH POINT over a defender, SECURE to hold on, IN STRIDE to keep running."); break;
                 case ControlMode.DefenseBallInAir: Tips.Show(_hud, "pick", "Ball in the air: SWAT knocks it down, PICK goes for the interception (riskier)."); break;
             }
@@ -387,7 +400,7 @@ namespace FootballGame.Game
                 Action = p.Action, Spin = p.Spin, Switch = p.Switch,
                 PassLob = p.PassLob, AimX = p.AimX, AimZ = p.AimZ, ThrowAway = p.ThrowAway,
                 JukeDir = p.JukeDir, StiffArm = p.StiffArm, HitStick = p.HitStick,
-                Catch = p.Catch, Pick = p.Pick, Select = p.Select,
+                Catch = p.Catch, Pick = p.Pick || p.Strip, Select = p.Select, Slide = p.Slide,
                 KickGo = p.KickGo, KickPower = p.KickPower, KickAim = p.KickAim * KickAimSign(),
                 Auto = _peer != null && OnlineAutopilot,
                 Snap = p.Snap || (_peer != null && OnlineAutopilot && _m.Phase == Phase.PreSnap && _m.PhaseT > 1.2)
@@ -1226,7 +1239,8 @@ namespace FootballGame.Game
                     var fl = _m.Ball.Fl;
                     bool pass = fl != null && !fl.Kick && !fl.Snap && !fl.Away;
                     if (c == car)
-                        mode = c == _m.QB && !_m.Thrown && !_m.Scramble && _m.Play.Type == PlayType.Pass ? ControlMode.Quarterback : ControlMode.Carrier;
+                        mode = c == _m.QB && !_m.Thrown && !_m.Scramble && _m.Play.Type == PlayType.Pass ? ControlMode.Quarterback
+                             : c == _m.QB ? ControlMode.QbRunner : ControlMode.Carrier;   // a QB on the move: SLIDE instead of SPIN
                     else if (pass && c.Offense && c == fl.Tgt) mode = ControlMode.Receiver;            // pick how to catch it
                     else if (pass && !c.Offense) mode = ControlMode.DefenseBallInAir;                   // swat it or go for the pick
                     else if (car != null && car.Offense != c.Offense) mode = ControlMode.Defense;   // tackle the man with the ball
@@ -1382,6 +1396,8 @@ namespace FootballGame.Game
                 case Act.Pitch: if (on) return Pose.Pitch; break;
                 case Act.Kick: if (on) return Pose.Kick; break;
                 case Act.Hold: if (on) return Pose.Hold; break;
+                case Act.Slide: if (on) return Pose.Slide; break;
+                case Act.Wrap: if (on && p.Wrapping != null) return Pose.Lunge; break;   // the tackler hanging on; the runner keeps churning
             }
             if (p.Eng != null) return Pose.Block;
             // reach for the ball as it arrives: the target, and any defender close to where it comes down

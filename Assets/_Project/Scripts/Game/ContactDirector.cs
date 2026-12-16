@@ -85,10 +85,18 @@ namespace FootballGame.Game
 
             Catch(m, views, ball);
             StiffArms(m, views);
+            Wraps(m, views);
+            Jams(m, views);
             foreach (var c in m.All)
             {
                 if (c.IsAct(Act.StiffArm)) { if (_stiffNoted.Add(c)) GameplayLog.Note("stiff_arm", views[m.All.IndexOf(c)].transform); }
                 else _stiffNoted.Remove(c);
+                if (c.IsAct(Act.Slide)) { if (_slideNoted.Add(c)) GameplayLog.Note("qb_slide", views[m.All.IndexOf(c)].transform); }
+                else _slideNoted.Remove(c);
+                if (c.WrapBy != null) { if (_wrapNoted.Add(c)) GameplayLog.Note("tackle_wrap_drive", views[m.All.IndexOf(c)].transform); }
+                else _wrapNoted.Remove(c);
+                if (c.Offense && c.IsAct(Act.Jam)) { if (_jamNoted.Add(c)) GameplayLog.Note(c.JamKind == 1 ? "jam_whiff" : c.JamKind == 2 ? "jam_handfight" : "jam_reroute", views[m.All.IndexOf(c)].transform); }
+                else _jamNoted.Remove(c);
             }
             foreach (var v in views) if (v != null) v.ApplySkin();
 
@@ -425,7 +433,7 @@ namespace FootballGame.Game
         /// <summary>Hands meet the ball: the target's two hands on it as it arrives and while he secures it; a defender
         /// close by gets the near hand in, a beat behind the ball.</summary>
         object _handsNoted, _contestNoted;
-        readonly HashSet<Player> _stiffNoted = new HashSet<Player>();
+        readonly HashSet<Player> _stiffNoted = new HashSet<Player>(), _slideNoted = new HashSet<Player>(), _wrapNoted = new HashSet<Player>(), _jamNoted = new HashSet<Player>();
 
         void Catch(Match m, MatchPlayerView[] views, Transform ball)
         {
@@ -535,6 +543,144 @@ namespace FootballGame.Game
                 ContactIK.Arm(r, !right, tgt, r.Torso.rotation * new Vector3(right ? 1f : -1f, -0.4f, -0.6f), w);
             }
         }
+
+
+        // ------------------------------------------------------------ wrap and drive, press jam (Dec 16)
+
+        /// <summary>Wrap-and-drive: the tackler's arms locked around the runner's waist, his shoulder in the hip and his
+        /// body pitched into him; the runner low and leaning, legs still churning, the free hand shoving at the tackler's
+        /// shoulder pad. The pair is pulled to a believable spacing so nobody stands inside anybody.</summary>
+        static void Wraps(Match m, MatchPlayerView[] views)
+        {
+            for (int i = 0; i < m.All.Count; i++)
+            {
+                var car = m.All[i];
+                var tk = car.WrapBy;
+                if (tk == null || car.B.Down || views[i] == null || views[i].Rig == null) continue;
+                int j = m.All.IndexOf(tk);
+                if (j < 0 || views[j] == null || views[j].Rig == null) continue;
+                PoseWrap(views[j], views[i], (float)(car.WrapT / System.Math.Max(0.05, car.WrapDur)));
+            }
+        }
+
+        static void PoseWrap(MatchPlayerView tkv, MatchPlayerView carv, float u)
+        {
+            Rig(tkv, out var k); Rig(carv, out var c);
+            float w = Seg(u, 0f, 0.12f);
+            Vector3 toT = tkv.transform.position - carv.transform.position; toT.y = 0f;
+            float dist = toT.magnitude;
+            Vector3 dir = dist > 1e-3f ? toT / dist : -carv.transform.forward;   // runner -> tackler
+            // spacing: shoulder in his hip, about half a meter between their roots
+            if (dist > 0.05f) tkv.transform.position -= dir * ((dist - 0.5f) * w);
+            // the runner: low pad level, leaning into the drive, a little twist away from the tackler
+            float churn = Mathf.Sin(Time.time * 15f) * 4f;
+            c.Pelvis.localPosition += Vector3.down * (0.08f * w);
+            c.Torso.localRotation = c.Torso.localRotation * Quaternion.Euler((16f + churn) * w, 0f, 0f);
+            // the tackler: head across the bow, shoulder at the hip, body pitched in and getting lower as he's dragged
+            k.Root.localRotation = k.Root.localRotation * Quaternion.Euler((22f + 18f * u) * w, 0f, 0f);
+            k.Pelvis.localPosition += Vector3.down * ((0.1f + 0.12f * u) * w);
+            Vector3 waist = Vector3.Lerp(c.Pelvis.position, c.Torso.position, 0.4f);
+            Vector3 back = waist - dir * 0.16f + Vector3.up * 0.04f, side = Vector3.Cross(Vector3.up, dir).normalized;
+            Vector3 h1 = back + side * 0.14f, h2 = back - side * 0.14f;
+            bool lFirst = (k.ArmL.position - h1).sqrMagnitude < (k.ArmL.position - h2).sqrMagnitude;
+            ContactIK.Arm(k, true, lFirst ? h1 : h2, k.Torso.rotation * new Vector3(-1f, 0.2f, -0.4f), w);
+            ContactIK.Arm(k, false, lFirst ? h2 : h1, k.Torso.rotation * new Vector3(1f, 0.2f, -0.4f), w);
+            // the runner's free (left) hand shoves down on the tackler's shoulder pad
+            Vector3 pad = Vector3.Lerp(k.ArmL.position, k.ArmR.position, 0.5f) + Vector3.up * 0.08f;
+            ContactIK.Arm(c, true, pad, c.Torso.rotation * new Vector3(-1f, -0.4f, -0.5f), w * 0.85f);
+        }
+
+        /// <summary>Press jam at the line. The corner's two hands punch into the receiver's chest plate (or into air on a
+        /// whiff); the receiver answers with his release: a club-and-swim through a hand fight, a jolt back then a rip
+        /// around when he's jammed, a dip of the shoulder and gone when the corner whiffs. Bodies held apart a pad's width.</summary>
+        static void Jams(Match m, MatchPlayerView[] views)
+        {
+            for (int i = 0; i < m.All.Count; i++)
+            {
+                var w = m.All[i];
+                if (!w.Offense || !w.IsAct(Act.Jam) || w.B.Down || views[i] == null || views[i].Rig == null) continue;
+                var c = w.JamBy;
+                if (c == null) continue;
+                int j = m.All.IndexOf(c);
+                if (j < 0 || views[j] == null || views[j].Rig == null) continue;
+                float u = 1f - (float)(w.ActT / System.Math.Max(0.01, w.ActDur));
+                PoseJam(views[i], views[j], w.JamKind, w.JamSide, u);
+            }
+        }
+
+        public static void PoseJam(MatchPlayerView wv, MatchPlayerView cv, int kind, int sideX, float u)
+        {
+            Rig(wv, out var r); Rig(cv, out var d);
+            Vector3 ab = cv.transform.position - wv.transform.position; ab.y = 0f;
+            float dist = ab.magnitude;
+            Vector3 fw = dist > 1e-3f ? ab / dist : wv.transform.forward;          // receiver -> corner
+            float on = Seg(u, 0f, 0.1f) * (1f - Seg(u, 0.85f, 1f));
+            // never inside each other: at least 0.72 m between them while hands are on
+            if (dist < 0.72f && kind != 1) { cv.transform.position += fw * ((0.72f - dist) * 0.5f); wv.transform.position -= fw * ((0.72f - dist) * 0.5f); }
+            // release side in the receiver's own frame (+1 his right)
+            Vector3 right = Vector3.Cross(Vector3.up, fw).normalized;
+            float s = Mathf.Sign(Vector3.Dot(new Vector3(sideX, 0f, 0f), right) + 1e-4f);
+            Vector3 wChest = ContactIK.Chest(r, 0.55f, 0.16f), cChest = ContactIK.Chest(d, 0.55f, 0.16f);
+            // ---- the corner: punch with both hands, thumbs up, elbows in
+            float punch = kind == 1 ? Seg(u, 0.05f, 0.35f) : kind == 2 ? 0.55f + 0.45f * Mathf.Sin(u * 18f) : Seg(u, 0.05f, 0.22f);
+            float lock3 = kind == 3 ? 1f - Seg(u, 0.32f, 0.5f) : 1f;     // jammed: he locks out, then the receiver rips his arms off
+            Vector3 loadC = ContactIK.Chest(d, 0.62f, 0.3f);
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                // on a whiff the punch goes to where the receiver was, ending in air past his shoulder
+                Vector3 hit = kind == 1 ? wChest - right * (0.35f * s) + fw * 0.1f + d.Torso.right * (0.1f * sd) : wChest + r.Torso.right * (0.11f * sd);
+                ContactIK.Arm(d, sd < 0, Vector3.Lerp(loadC + d.Torso.right * (0.09f * sd), hit, punch), d.Torso.rotation * new Vector3(0.25f * sd, -1f, -0.35f), on * lock3);
+            }
+            d.Pelvis.localPosition += Vector3.down * (0.1f * on);
+            d.Torso.localRotation = d.Torso.localRotation * Quaternion.Euler(14f * on + (kind == 1 ? 18f * punch * on : 0f), kind == 1 ? -20f * s * punch * on : 0f, 0f);
+            // ---- the receiver
+            switch (kind)
+            {
+                case 1:
+                {
+                    // whiff: dip the near shoulder under the punch and rip the inside arm up past it
+                    float dip = Mathf.Sin(Mathf.PI * Mathf.Clamp01(u / 0.8f)) * on;
+                    r.Pelvis.localPosition += Vector3.down * (0.1f * dip);
+                    r.Torso.localRotation = r.Torso.localRotation * Quaternion.Euler(22f * dip, 0f, -18f * s * dip);
+                    Transform arm = s > 0 ? r.ArmL : r.ArmR;   // the arm on the corner's side as he goes by
+                    Vector3 lo = arm.position + Vector3.down * 0.5f, hi = arm.position + Vector3.up * 0.45f - r.Torso.forward * 0.2f;
+                    ContactIK.Arm(r, s > 0, Vector3.Lerp(lo, hi, Seg(u, 0.15f, 0.6f)), r.Torso.rotation * new Vector3(s > 0 ? -0.3f : 0.3f, -1f, 0.2f), on);
+                    break;
+                }
+                case 2:
+                {
+                    // hand fight: chopping his feet, hands swiping the corner's wrists down, one then the other
+                    float a = 0.5f + 0.5f * Mathf.Sin(u * 20f);
+                    for (int sd = -1; sd <= 1; sd += 2)
+                    {
+                        Transform fore = sd < 0 ? d.ForearmR : d.ForearmL;     // across: his left hand on the corner's right wrist
+                        float hand = sd < 0 ? a : 1f - a;
+                        Vector3 t = Vector3.Lerp(fore.position + Vector3.up * 0.05f, fore.position + Vector3.down * 0.25f, hand);
+                        ContactIK.Arm(r, sd < 0, t, r.Torso.rotation * new Vector3(0.3f * sd, -1f, -0.3f), on);
+                    }
+                    r.Torso.localRotation = r.Torso.localRotation * Quaternion.Euler(10f * on, 12f * s * Mathf.Sin(u * 9f) * on, 0f);
+                    break;
+                }
+                default:
+                {
+                    // jammed: the punch lands and snaps him back, then he clubs the near arm down and rips around
+                    float jolt = Mathf.Sin(Mathf.PI * Mathf.Clamp01(u / 0.34f)) * on;
+                    r.Torso.localRotation = r.Torso.localRotation * Quaternion.Euler(-16f * jolt, 0f, 0f);
+                    r.Head.localRotation = r.Head.localRotation * Quaternion.Euler(-14f * jolt, 0f, 0f);
+                    float club = Seg(u, 0.3f, 0.48f) * (1f - Seg(u, 0.55f, 0.7f));
+                    Transform cFore = s > 0 ? d.ForearmR : d.ForearmL;
+                    ContactIK.Arm(r, s < 0, cFore.position + Vector3.down * 0.25f, r.Torso.rotation * new Vector3(s < 0 ? -0.3f : 0.3f, -1f, -0.3f), club * on);
+                    Transform arm = s > 0 ? r.ArmR : r.ArmL;
+                    float rip = Seg(u, 0.45f, 0.8f);
+                    Vector3 lo = arm.position + Vector3.down * 0.5f, hi = arm.position + Vector3.up * 0.4f - r.Torso.forward * 0.25f;
+                    ContactIK.Arm(r, s > 0 ? false : true, Vector3.Lerp(lo, hi, rip), r.Torso.rotation * new Vector3(s > 0 ? 0.3f : -0.3f, -1f, 0.2f), Seg(u, 0.4f, 0.5f) * on);
+                    r.Torso.localRotation = r.Torso.localRotation * Quaternion.Euler(18f * rip * on, -16f * s * rip * on, 0f);
+                    break;
+                }
+            }
+        }
+
+        public static void PoseWrapPair(MatchPlayerView tk, MatchPlayerView car, float u) => PoseWrap(tk, car, u);
 
         // ---- entry points for the editor's contact sheet (Editor/ContactSnapshots), which poses two bodies without a match
         public static void PoseBlock(MatchPlayerView ol, MatchPlayerView dl, float t) => Block(ol, dl, t);

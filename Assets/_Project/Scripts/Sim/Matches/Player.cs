@@ -5,7 +5,7 @@ using FootballGame.Sim.Teams;
 
 namespace FootballGame.Sim.Matches
 {
-    public enum Act { None, Stance, Throw, Catch, Juke, Spin, Tackle, Dive, Block, Stumble, Celebrate, Fake, Pitch, StiffArm, Kick, Hold }
+    public enum Act { None, Stance, Throw, Catch, Juke, Spin, Tackle, Dive, Block, Stumble, Celebrate, Fake, Pitch, StiffArm, Kick, Hold, Slide, Jam, Wrap }
 
     /// <summary>One man on the field for the current play: a movement body plus his assignment and play state.</summary>
     public sealed class Player
@@ -52,6 +52,24 @@ namespace FootballGame.Sim.Matches
         // carrier
         public double Imm;                  // immune to tackles for a moment after breaking one
         public double MoveCd;
+        public int MovesWon;                // tackles he beat with a move this carry (a QB gets one stiff arm, not a highlight reel)
+
+        // wrap-and-drive (Dec 16): a tackle that lands but doesn't stop him dead. The carrier drags the tackler for
+        // WrapDur seconds, then goes down (or breaks free when WrapBreaks). A second man arriving finishes it at once.
+        public Player WrapBy;               // carrier: the man wrapped around him
+        public Player Wrapping;             // tackler: the carrier he is holding
+        public double WrapT, WrapDur, WrapVx, WrapVz, WrapOx, WrapOz;
+        public bool WrapBreaks, WrapBehind, WrapMashed, WrapStrip;
+        public int WrapMove;                // the move he had on when it landed (Contact.CarrierMove)
+
+        // QB slide: the play is dead where it starts (SlideX/Z); a late one (a hit already on him) protects nothing
+        public double SlideT = -1, SlideX, SlideZ;
+        public bool SlideLate;
+
+        // press coverage: the receiver's release against his jam (JamKind 1 clean / whiffed, 2 stalemate, 3 jammed)
+        public Player JamBy;
+        public int JamKind, JamSide;
+        public double JamDur;
 
         // action / animation state
         public Act Act;

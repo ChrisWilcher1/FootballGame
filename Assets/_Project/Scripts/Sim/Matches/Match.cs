@@ -275,6 +275,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>Puts each team's units on the field for this possession.</summary>
         void LoadUnits()
         {
+            if (_hurt.Count > 0) InjuryTick();
             var o = Teams[Poss]; var d = Teams[1 - Poss];
             for (int i = 0; i < Roles.Count; i++)
             {

@@ -82,6 +82,10 @@ namespace FootballGame.Tests
             sb.AppendLine(sep.ToString());
             sb.AppendLine($"tackles missed: broken {Get("Toast:BROKEN TACKLE")}  juked {Get("Toast:JUKED!")}  spun {Get("Toast:SPUN AWAY!")}  stiff arm {Get("Toast:STIFF ARM!")}  per game {(Get("Toast:BROKEN TACKLE") + Get("Toast:JUKED!") + Get("Toast:SPUN AWAY!") + Get("Toast:STIFF ARM!")) / (float)games:0.0}");
             sb.AppendLine($"runs {runs}  avg {(runs > 0 ? runYds / runs : 0):0.0} yd  20+ yd {runs20}  40+ yd {runs40}  scrambles {scr} avg {(scr > 0 ? scrGain / (float)scr : 0):0.0}");
+            int fumbles = Get("Turnover:FUMBLE!") + Get("Turnover:STRIP SACK!") + Get("Turnover:STRIPPED!") + Get("Toast:FUMBLE... HE FELL ON IT");
+            int lost = Get("Turnover:DEFENSE RECOVERS!");
+            sb.AppendLine($"fumbles {fumbles} ({fumbles / (float)games:0.00}/game)  lost {lost} ({lost / (float)games:0.00}/game)  strip sacks {Get("Turnover:STRIP SACK!")}");
+            sb.AppendLine($"wraps broken free {Get("Toast:BROKE FREE!")}  gang tackles {Get("Toast:GANG TACKLE")}  QB slides {Get("Toast:QB SLIDES") + Get("Toast:LATE SLIDE!")} (late {Get("Toast:LATE SLIDE!")})");
             int good = Get("Big:GOOD!"), bad = Get("Big:NO GOOD");
             sb.AppendLine($"tries {good + bad}, good {(good + bad > 0 ? good * 100f / (good + bad) : 0):0.0}%");
             sb.AppendLine("-- events during tries --");
@@ -97,6 +101,7 @@ namespace FootballGame.Tests
             Assert.AreEqual(games, finals, "every game should finish");
             Assert.Greater(points / (float)games, 6f, "games should not be shutouts");
             Assert.Less(sacks / (float)snaps, 0.25f, "sacks should not dominate");
+            Assert.That(fumbles / (float)games, Is.InRange(0.2f, 1.8f), "fumbles happen, but not every drive");
         }
     }
 }
