@@ -70,6 +70,8 @@ namespace FootballGame.Tests
                         TakeDueShots();
                         if (IsFinal(runner)) break;
                     }
+                    var gm = typeof(MatchRunner).GetField("_m", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(runner) as Match;
+                    if (gm != null) _timeline.AppendLine($"--- game {game + 1} ended: phase {gm.Phase}, half {gm.Half}, clock {gm.Clock:0}, score {gm.Score.H}-{gm.Score.A}, ticks {gm.TickNo}");
                 }
             }
             finally

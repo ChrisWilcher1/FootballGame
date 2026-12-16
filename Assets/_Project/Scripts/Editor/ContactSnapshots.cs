@@ -149,10 +149,10 @@ namespace FootballGame.EditorTools
                     break;
                 case 8:
                 {
-                    // the runner drags the tackler, who hangs on from his front-left
+                    // the runner drags the tackler, who hangs on from his left side
                     var c = new Vector3(0, 0, 1.6f * t);
                     a.Go.transform.SetPositionAndRotation(c, Quaternion.identity);
-                    b.Go.transform.SetPositionAndRotation(c + new Vector3(-0.4f, 0, 0.35f), Quaternion.Euler(0, 130f, 0));
+                    b.Go.transform.SetPositionAndRotation(c + new Vector3(-0.5f, 0, 0.15f), Quaternion.Euler(0, 110f, 0));
                     break;
                 }
                 case 9: case 10: case 11:
@@ -197,7 +197,7 @@ namespace FootballGame.EditorTools
                     break;
                 case 8:
                     a.Anim.Tick(dt, new Vector3(0, 0, 1.6f), Pose.Normal, 0, 0, carry);
-                    b.Anim.Tick(dt, new Vector3(0, 0, -1.6f), Pose.Lunge, 0.6f, 0, ctx);
+                    b.Anim.Tick(dt, Vector3.zero, Pose.Block, 0.6f, 0, ctx);   // as in game (MatchRunner.PoseOf: a wrapping tackler drives upright)
                     break;
                 case 9: case 10: case 11:
                     a.Anim.Tick(dt, new Vector3(0.5f, 0, 1.2f), Pose.Normal, 0, 0, ctx);

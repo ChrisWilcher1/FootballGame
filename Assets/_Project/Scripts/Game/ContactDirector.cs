@@ -588,8 +588,8 @@ namespace FootballGame.Game
             k.Torso.localRotation = k.Torso.localRotation * Quaternion.Euler((2f + 6f * u) * w, 0f, 0f);
             k.Pelvis.localPosition += Vector3.down * (0.05f * u * w);
             // both arms locked round the far side of the waist
-            Vector3 back = waist - dir * 0.15f + Vector3.up * 0.03f, side = Vector3.Cross(Vector3.up, dir).normalized;
-            Vector3 h1 = back + side * 0.14f, h2 = back - side * 0.14f;
+            Vector3 back = waist - dir * 0.06f + Vector3.down * 0.02f, side = Vector3.Cross(Vector3.up, dir).normalized;
+            Vector3 h1 = back + side * 0.2f, h2 = back - side * 0.2f;   // one hand round the belly, one round the small of his back
             bool lFirst = (k.ArmL.position - h1).sqrMagnitude < (k.ArmL.position - h2).sqrMagnitude;
             ContactIK.Arm(k, true, lFirst ? h1 : h2, k.Torso.rotation * new Vector3(-1f, -0.2f, -0.4f), w);
             ContactIK.Arm(k, false, lFirst ? h2 : h1, k.Torso.rotation * new Vector3(1f, -0.2f, -0.4f), w);
@@ -706,12 +706,12 @@ namespace FootballGame.Game
         {
             Transform arm = leftArm ? r.ArmL : r.ArmR;
             Vector3 lo = arm.position + Vector3.down * 0.45f + fw * 0.05f;
-            Vector3 pit = cShoulder.position + Vector3.down * 0.25f - fw * 0.05f;
-            Vector3 past = cShoulder.position + Vector3.down * 0.08f + fw * 0.3f;   // through, under his arm, not over the top
+            Vector3 pit = cShoulder.position + Vector3.down * 0.32f - fw * 0.05f;
+            Vector3 past = cShoulder.position + Vector3.down * 0.18f + fw * 0.3f;   // through, under his arm, not over the top
             float k = Seg(u, t0, t1);
             Vector3 tgt = k < 0.65f ? Vector3.Lerp(lo, pit, k / 0.65f) : Vector3.Lerp(pit, past, (k - 0.65f) / 0.35f);
             // keep the fist below his own shoulder line: a rip, never a swim over the head
-            float cap = arm.position.y - 0.02f;
+            float cap = arm.position.y - 0.12f;
             if (tgt.y > cap) tgt.y = cap;
             ContactIK.Arm(r, leftArm, tgt, pole, Seg(u, t0 - 0.08f, t0 + 0.05f) * (1f - Seg(u, 0.9f, 1f)) * on);
         }
