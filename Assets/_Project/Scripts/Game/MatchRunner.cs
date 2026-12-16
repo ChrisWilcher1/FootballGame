@@ -142,6 +142,8 @@ namespace FootballGame.Game
             int human = CpuOnly || _attract || Autoplay ? -1 : humanSide;
             _m = _peer != null ? _peer.Match : _drill != null ? new Match(home, away, seed, _drill, difficulty, human) : new Match(home, away, seed, difficulty, human);
             if (_career != null && CareerRules.IsDefense(_career.Player.Pos)) _m.DefStartRole = CareerRules.Slot(_career.Player.Pos);
+            // a career RB, WR or TE plays as himself on offense: the CPU quarterback runs the play
+            else if (_career != null && _drill == null && _career.Player.Pos != CareerPos.QB) _m.OffStartRole = CareerRules.Slot(_career.Player.Pos);
             // in a career game you play your own unit; the other one is played for you, fast-forwarded
             if (_career != null && _drill == null) _m.HumanUnit = CareerRules.IsDefense(_career.Player.Pos) ? 1 : 0;
             if (_peer == null) Controls.ControlSettings.ApplyTo(_m);   // online both phones keep the match's own assist values
@@ -153,11 +155,11 @@ namespace FootballGame.Game
             {
                 _tape = new MatchTape();
                 double aS = _m.AssistStrength, aR = _m.HumanWrapReach, aB = _m.InputBuffer; bool aW = _m.AutoSwitchOnThrow;
-                int defStart = _m.DefStartRole, unit0 = _m.HumanUnit, hum = human; var diff = difficulty; uint sd = seed; double per = _m.PeriodSec;
+                int defStart = _m.DefStartRole, offStart = _m.OffStartRole, unit0 = _m.HumanUnit, hum = human; var diff = difficulty; uint sd = seed; double per = _m.PeriodSec;
                 _rebuild = () =>
                 {
                     var mm = new Match(mkHome(), mkAway(), sd, diff, hum);
-                    mm.DefStartRole = defStart; mm.HumanUnit = unit0;
+                    mm.DefStartRole = defStart; mm.OffStartRole = offStart; mm.HumanUnit = unit0;
                     mm.AssistStrength = aS; mm.HumanWrapReach = aR; mm.InputBuffer = aB; mm.AutoSwitchOnThrow = aW;
                     if (per != ArcadeRules.PeriodSec) mm.SetHalfLength(per);
                     return mm;
@@ -356,10 +358,14 @@ namespace FootballGame.Game
             if (_attract || CpuOnly || Autoplay) return;
             switch (mode)
             {
-                case ControlMode.PreSnapOffense: Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button to throw. Hold the button and drag for a touch pass."); break;
+                case ControlMode.PreSnapOffense:
+                    if (_m.OffStartRole >= 0) Tips.Show(_hud, "snap_skill", "You play as yourself, not the quarterback. Tap SNAP and run your route.");
+                    else Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button to throw. Hold the button and drag for a touch pass.");
+                    break;
                 case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense", "Tap any defender to take him. Let go of the stick and he plays his assignment."); break;
                 case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
                 case ControlMode.Defense: Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit."); break;
+                case ControlMode.Route: Tips.Show(_hud, "route", "You're on the field as yourself: your route runs on its own, steer to adjust it. Tap BALL! when you're open and the quarterback will throw it to you."); break;
                 case ControlMode.Receiver: Tips.Show(_hud, "catch", "The ball is coming to you: HIGH POINT over a defender, SECURE to hold on, IN STRIDE to keep running."); break;
                 case ControlMode.DefenseBallInAir: Tips.Show(_hud, "pick", "Ball in the air: SWAT knocks it down, PICK goes for the interception (riskier)."); break;
             }
@@ -702,17 +708,18 @@ namespace FootballGame.Game
                         int gradePts = o.Grade >= 90 ? 4 : o.Grade >= 80 ? 3 : o.Grade >= 70 ? 2 : o.Grade >= 60 ? 1 : 0;
                         if (gradePts > 0) why.Add($"GRADE +{gradePts}");
                         if (o.BigPlays > 0) why.Add($"BIG PLAYS +{o.BigPlays}");
-                        if (o.Met) why.Add("CHALLENGE +2");
+                        if (o.Met) why.Add("COACH'S ASK +2");
                         if (o.Win) why.Add("WIN +1");
-                        if (o.DailyMet) why.Add("DAILY +1");
+                        if (o.DailyMet) why.Add("DAILY REP +1");
                         var items = new List<CardItem>
                         {
                             new CardItem("GRADE " + o.Letter, CareerStatText(line), "career", null, _career.Player.Pos.ToString()),
-                            new CardItem($"+{o.DevPoints} DEVELOPMENT", why.Count > 0 ? string.Join("  ·  ", why) : "A quiet day", "career", null, "PROGRESS"),
+                            new CardItem($"+{o.DevPoints} DEVELOPMENT", why.Count > 0 ? string.Join("  ·  ", why) : "No bonus points this time", "career", null, "PROGRESS"),
                             new CardItem($"COACH TRUST {o.Trust}", (o.TrustDelta >= 0 ? "+" : "") + o.TrustDelta + (o.RoleUp ? "  ·  YOU'RE NOW " + o.Role + "!" : o.RoleDown ? "  ·  DOWN TO " + o.Role : "  ·  " + o.Role), "career", null, "COACH"),
                             new CardItem("CONTINUE", "Back to your career", "career"),
                         };
-                        _hud.ShowCards(head, CareerTeams.Tag(_career.Player) + (o.Challenge != null ? "  ·  CHALLENGE " + (o.Met ? "MET" : "MISSED") : ""), items, Leave);
+                        if (o.GoalMet && o.Goal != null) items.Insert(items.Count - 1, new CardItem("STATEMENT MADE", o.Goal.Text + "  ·  " + o.GoalReward, "career", null, "STORY"));
+                        _hud.ShowCards(head, CareerTeams.Tag(_career.Player) + (o.Challenge != null ? "  ·  COACH'S ASK " + (o.Met ? "DELIVERED" : "MISSED") : "") + (o.GoalMet ? "  ·  STATEMENT MADE" : ""), items, Leave);
                     }
                     else if (_peer != null)
                     {
@@ -1068,6 +1075,25 @@ namespace FootballGame.Game
         // ---------------------------------------------------------------- your career player is the star
 
         int _bigPlays;
+        Challenge _liveGoal, _liveAsk;
+        bool _liveGoalSaid, _liveAskSaid, _liveGoalsSet;
+
+        /// <summary>The first time this game's statement or the coach's ask is reached, say so on the field.</summary>
+        void LiveGoalToasts()
+        {
+            if (_career == null || _drill != null) return;
+            if (!_liveGoalsSet)
+            {
+                _liveGoalsSet = true;
+                _liveGoal = CareerStory.Week(_career)?.Goal;
+                _liveAsk = CareerRules.ChallengeFor(_career.Player.Pos, _career.Games);
+            }
+            var line = _m.Stats.For(_mySpot);
+            if (!_liveGoalSaid && _liveGoal != null && CareerRules.ChallengeMet(_liveGoal, line))
+            { _liveGoalSaid = true; _hud.Toast("STATEMENT MADE  ·  " + _liveGoal.Text.ToUpperInvariant(), 2.2f); }
+            else if (!_liveAskSaid && _liveAsk != null && CareerRules.ChallengeMet(_liveAsk, line))
+            { _liveAskSaid = true; _hud.Toast("COACH'S ASK DELIVERED  ·  +2 DEVELOPMENT", 2.2f); }
+        }
         StatLine _starBefore;
         Phase _starPhase = Phase.PreSnap;
 
@@ -1106,6 +1132,7 @@ namespace FootballGame.Game
                     _hud.DevPop($"+1 DEV  ·  {label}");
                 }
                 _starBefore = null;
+                LiveGoalToasts();
             }
             _starPhase = ph;
         }
@@ -1230,6 +1257,7 @@ namespace FootballGame.Game
                     else if (pass && c.Offense && c == fl.Tgt) mode = ControlMode.Receiver;            // pick how to catch it
                     else if (pass && !c.Offense) mode = ControlMode.DefenseBallInAir;                   // swat it or go for the pick
                     else if (car != null && car.Offense != c.Offense) mode = ControlMode.Defense;   // tackle the man with the ball
+                    else if (c.Offense && c != _m.QB && car == _m.QB && !_m.Thrown && _m.Play.Type == PlayType.Pass && _m.Kick == KickKind.None) mode = ControlMode.Route;   // call for the ball
                     else mode = c.Offense ? ControlMode.OffenseNoBall : ControlMode.Defense;
                 }
             }

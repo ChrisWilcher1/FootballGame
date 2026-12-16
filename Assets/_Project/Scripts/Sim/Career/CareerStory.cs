@@ -44,11 +44,11 @@ namespace FootballGame.Sim.Career
     /// <summary>This week's game card (C3): who you face, their best player at your matchup and the story goal.</summary>
     public sealed class WeekCard
     {
-        public string Kind, Opp, OppAbbr, Headline, Story;
+        public string Kind, Opp, OppAbbr, Headline, Story, Who = "poscoach";
         public string StarName, StarPos; public int StarOvr;
         public Challenge Goal;
         public int GoalTrust, GoalFans;
-        public string Reward => "+" + GoalTrust + " TRUST, +" + GoalFans + " FANS";
+        public string Reward => "+" + GoalTrust + " COACH TRUST  ·  +" + GoalFans + " FANS";
         public bool Rivalry;
     }
 
@@ -152,7 +152,7 @@ namespace FootballGame.Sim.Career
             return null;
         }
 
-        public static string Mood(CastMember m) => m == null ? "" : m.Mood >= 6 ? "IN YOUR CORNER" : m.Mood >= 2 ? "WARMING UP" : m.Mood > -2 ? "NEUTRAL" : m.Mood > -6 ? "COOL" : "FROSTY";
+        public static string Mood(CastMember m) => m == null ? "" : m.Mood >= 6 ? "RIDING WITH YOU" : m.Mood >= 2 ? "BUYING IN" : m.Mood > -2 ? "WAIT AND SEE" : m.Mood > -6 ? "NOT SOLD" : "ON THE OUTS";
 
         public static bool Remembers(CareerSave save, string memory) => save.Memory != null && save.Memory.Contains(memory);
 
@@ -357,32 +357,39 @@ namespace FootballGame.Sim.Career
             var L = save.League; var opp = L.Teams[ng.Opp];
             var (sn, sp, so) = OppStar(save, ng.Opp);
             var c = new WeekCard { Kind = ng.Kind, Opp = opp.Name, OppAbbr = opp.Abbr, StarName = sn, StarPos = sp, StarOvr = so, GoalTrust = 2, GoalFans = 3 };
-            c.Headline = ng.Kind == "final" ? "CHAMPIONSHIP GAME" : ng.Kind == "semi" ? "PLAYOFF SEMIFINAL" : "WEEK " + ng.Week + (ng.Home ? "  ·  HOME" : "  ·  AWAY");
+            c.Headline = ng.Kind == "final" ? "CHAMPIONSHIP GAME" : ng.Kind == "semi" ? "PLAYOFF SEMIFINAL" : "WEEK " + ng.Week;
             var all = CareerRules.Challenges(save.Player.Pos);
             var basic = CareerRules.ChallengeFor(save.Player.Pos, save.Games);
             Challenge pick = all[(Array.IndexOf(all, Find(all, basic.Id)) + 1) % all.Length];
             c.Rivalry = save.TierNo == 1 && RivalClub(save).id == ng.Opp;
             if (c.Rivalry)
             {
-                c.Story = $"Rivalry game. {sn} has been talking all week.";
+                c.Headline = "RIVALRY WEEK"; c.Who = "rival";
+                c.Story = "Everybody keeps asking me about you. This week, we settle it.";
                 c.GoalTrust = 3; c.GoalFans = 6;
             }
             else if (ng.Kind != "regular")
             {
-                c.Story = "Win or go home. The whole town is watching.";
+                c.Who = "coach";
+                c.Story = ng.Kind == "final" ? "One more. Everything we built this year comes down to tonight." : "Win or go home. The whole town will be there. Play your game.";
                 c.GoalTrust = 3; c.GoalFans = 5;
             }
             else if (save.TierNo == 0 && save.ArcStage <= 1)
-                c.Story = $"Every rep counts in the race with {Last(save, "rival")} for the starting job.";
+                c.Story = $"{Last(save, "rival")} still has the job. Every snap you take is an audition.";
             else if (save.TierNo == 2)
-                c.Story = "Scouts are in the press box with stopwatches.";
+            { c.Who = "reporter"; c.Story = "Pro scouts are in the press box this week. Stopwatches out."; }
             else if (save.TierNo == 3)
-                c.Story = Remembers(save, "captain") ? "The team looks to its captain." : $"{sn} is one of the best at his spot. Show you belong.";
+            {
+                bool cap = Remembers(save, "captain");
+                c.Who = cap ? "coach" : "poscoach";
+                c.Story = cap ? "They follow you now, Captain. Set the tone early." : $"{sn} is one of the best at his spot. Show them you belong.";
+            }
             else
             {
                 var st = CareerRules.Standings(L);
                 int rank = 0; for (int i = 0; i < st.Count; i++) if (st[i].Id == ng.Opp) rank = i + 1;
-                c.Story = rank <= 2 ? $"The {opp.Name} sit near the top of the table." : $"{sn} ({sp}, {so} OVR) is the one to watch.";
+                c.Who = rank <= 2 ? "reporter" : "poscoach";
+                c.Story = rank <= 2 ? $"The {opp.Name} are near the top of the standings. Big chance to make some noise." : $"Their {sp}, {sn}, is the one to watch. Win that matchup.";
             }
             c.Goal = new Challenge { Id = "week_" + pick.Id, Text = pick.Text, Stat = pick.Stat, Min = pick.Min };
             return c;

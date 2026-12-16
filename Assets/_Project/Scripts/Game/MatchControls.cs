@@ -9,7 +9,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace FootballGame.Game
 {
-    public enum ControlMode { Hidden, PreSnapOffense, PreSnapDefense, Quarterback, Carrier, Defense, OffenseNoBall, Kick, Receiver, DefenseBallInAir }
+    public enum ControlMode { Hidden, PreSnapOffense, PreSnapDefense, Quarterback, Carrier, Defense, OffenseNoBall, Kick, Receiver, DefenseBallInAir, Route }
 
     /// <summary>Presses since the runner last read them (a frame can hold zero or several sim ticks).</summary>
     public struct ControlPresses
@@ -160,6 +160,7 @@ namespace FootballGame.Game
                 case ControlMode.DefenseBallInAir: show.Add("tackle"); show.Add("switch"); show.Add("pick"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Receiver: show.Add("high"); show.Add("secure"); show.Add("stride"); if (classic) show.Add("turbo"); break;
                 case ControlMode.OffenseNoBall: if (classic) show.Add("turbo"); break;
+                case ControlMode.Route: show.Add("call"); if (classic) show.Add("turbo"); break;
             }
             foreach (var b in _btn.Values)
             {
@@ -415,7 +416,7 @@ namespace FootballGame.Game
         {
             switch (b.Key)
             {
-                case "juke": case "tackle": _p.Action = true; break;
+                case "juke": case "tackle": case "call": _p.Action = true; break;
                 case "spin": _p.Spin = true; break;
                 case "stiff": _p.StiffArm = true; break;
                 case "switch": _p.Switch = true; break;
@@ -574,6 +575,7 @@ namespace FootballGame.Game
             Add("stiff", "STIFF\nARM", new Color(1f, 0.6f, 0.2f), Slot.C, ControlArt.Circle);
             Add("tackle", "TACKLE", new Color(0.95f, 0.25f, 0.25f), Slot.A, ControlArt.Circle);
             Add("switch", "SWITCH", new Color(0.85f, 0.85f, 0.85f), Slot.B, ControlArt.Circle);
+            Add("call", "BALL!", new Color(1f, 0.8f, 0.18f), Slot.A, ControlArt.Circle);
             Add("turbo", "TURBO", new Color(1f, 0.5f, 0.1f), Slot.T, ControlArt.Circle);
             // ball in the air: the defender's PICK (SWAT is the TACKLE button), the receiver's three ways to catch it
             Add("pick", "PICK", new Color(0.2f, 0.75f, 0.95f), Slot.C, ControlArt.Circle);

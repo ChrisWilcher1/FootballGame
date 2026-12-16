@@ -3,5 +3,6 @@
   "googleIosClientId": "",
   "facebookAppId": "",
   "appleSignInCapability": false,
-  "gameCenterCapability": false
+  "gameCenterCapability": false,
+  "unityPlayerAccounts": false
 }

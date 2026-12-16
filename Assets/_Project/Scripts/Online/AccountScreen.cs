@@ -68,35 +68,88 @@ namespace FootballGame.Online
 
             Label(_page, new Vector2(0.5f, 1f), new Vector2(0, -95), new Vector2(1400, 120), 96, "ACCOUNT", Color.white, FontStyle.BoldAndItalic);
             var bar = Img(_page, "Bar", _slant, Gold); UiKit.Place(bar, new Vector2(0.5f, 1f), new Vector2(0, -160), new Vector2(520, 8));
-            string who = AccountService.Problem != null ? AccountService.Problem.ToUpperInvariant() + "  ·  EVERYTHING ELSE WORKS OFFLINE"
-                : !AccountService.Ready ? "SIGNING IN…"
-                : "PLAYER " + Short(AccountService.PlayerId) + (AccountService.LinkedCount == 0 ? "  ·  GUEST: SIGN IN TO KEEP YOUR PLAYER ON A NEW PHONE" : "");
+            string who = AccountService.Problem != null ? "OFFLINE RIGHT NOW  ·  EVERYTHING ELSE STILL WORKS"
+                : !AccountService.Ready ? "CONNECTING…"
+                : AccountService.LinkedCount == 0 ? "PLAYING AS A GUEST  ·  SIGN IN TO KEEP YOUR PLAYER ON ANY PHONE"
+                : "SIGNED IN  ·  YOUR PLAYER FOLLOWS YOU TO ANY PHONE";
             Label(_page, new Vector2(0.5f, 1f), new Vector2(0, -196), new Vector2(1600, 40), 28, who, Soft, FontStyle.BoldAndItalic);
 
-            var list = Img(_page, "List", _round, Panel); UiKit.Place(list, new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(1240, 600));
-            var providers = (Provider[])Enum.GetValues(typeof(Provider));
-            for (int i = 0; i < providers.Length; i++) Row(list, providers[i], i);
+            // one branded button per way to sign in, available ones first
+            var providers = new System.Collections.Generic.List<Provider>((Provider[])Enum.GetValues(typeof(Provider)));
+            providers.Sort((x, y) => Rank(x).CompareTo(Rank(y)));
+            for (int i = 0; i < providers.Count; i++) Row(_page, providers[i], i);
 
             if (!string.IsNullOrEmpty(AccountService.LastMessage))
                 Label(_page, new Vector2(0.5f, 0f), new Vector2(0, 190), new Vector2(1500, 40), 28, AccountService.LastMessage, AccountService.Busy ? Soft : Gold);
-            Button(_page, new Vector2(0.5f, 0f), new Vector2(-200, 80), new Vector2(340, 84), "BACK", 40, Btn, Close);
+            Button(_page, new Vector2(0.5f, 0f), new Vector2(-200, 80), new Vector2(340, 90), "BACK", 40, Btn, Close);
             if (AccountService.Ready && AccountService.LinkedCount > 0)
-                Button(_page, new Vector2(0.5f, 0f), new Vector2(200, 80), new Vector2(340, 84), "SIGN OUT", 36, new Color(0.45f, 0.14f, 0.16f, 0.95f), AccountService.SignOut);
+                Button(_page, new Vector2(0.5f, 0f), new Vector2(200, 80), new Vector2(340, 90), "SIGN OUT", 36, new Color(0.45f, 0.14f, 0.16f, 0.95f), AccountService.SignOut);
+            if (AccountService.Ready)
+                Label(_page, new Vector2(1f, 0f), new Vector2(-220, 40), new Vector2(380, 30), 18, "PLAYER ID " + Short(AccountService.PlayerId), new Color(1, 1, 1, 0.35f), FontStyle.Normal);
         }
 
-        void Row(RectTransform list, Provider p, int i)
+        static int Rank(Provider p) => (AccountService.Unavailable(p) == null || AccountService.IsLinked(p) ? 0 : 10) + (int)p;
+
+        // brand colors: Apple black, Google white, Facebook blue, Game Center white, Unity near-black
+        static Color Face(Provider p) => p == Provider.Apple ? Color.black : p == Provider.Facebook ? new Color(0.094f, 0.467f, 0.949f)
+            : p == Provider.Unity ? new Color(0.13f, 0.13f, 0.14f) : Color.white;
+        static Color Words(Provider p) => p == Provider.Google || p == Provider.GameCenter ? new Color(0.12f, 0.12f, 0.12f) : Color.white;
+        static string Verb(Provider p) => p == Provider.Facebook ? "Continue with Facebook" : p == Provider.GameCenter ? "Sign in with Game Center"
+            : p == Provider.Apple ? "Sign in with Apple" : p == Provider.Google ? "Sign in with Google" : "Sign in with Unity";
+        static string LogoName(Provider p) => p == Provider.GameCenter ? "gamecenter" : p.ToString().ToLowerInvariant();
+
+        static readonly System.Collections.Generic.Dictionary<string, Sprite> _logos = new System.Collections.Generic.Dictionary<string, Sprite>();
+        static Sprite Logo(Provider p)
         {
-            float y = -70 - i * 112;
-            var row = Img(list, "Row" + i, _round, new Color(1, 1, 1, i % 2 == 0 ? 0.05f : 0.02f));
-            UiKit.Place(row, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(1180, 100));
-            Label(row, new Vector2(0f, 0.5f), new Vector2(250, 0), new Vector2(440, 60), 40, AccountService.Name(p), Color.white, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft);
+            string n = LogoName(p);
+            if (_logos.TryGetValue(n, out var s)) return s;
+            var t = Resources.Load<Texture2D>("SignIn/" + n);
+            s = t != null ? Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100) : null;
+            _logos[n] = s;
+            return s;
+        }
+
+        void Row(RectTransform page, Provider p, int i)
+        {
             bool linked = AccountService.IsLinked(p);
             string why = AccountService.Unavailable(p);
-            string state = linked ? "LINKED" : why ?? "NOT LINKED";
-            Label(row, new Vector2(0.5f, 0.5f), new Vector2(90, 0), new Vector2(400, 50), why != null && !linked ? 22 : 28, state, linked ? Green : why != null ? new Color(1f, 0.6f, 0.45f) : Soft);
-            if (AccountService.Busy || !AccountService.Ready) return;
-            if (linked) Button(row, new Vector2(1f, 0.5f), new Vector2(-150, 0), new Vector2(260, 74), "REMOVE", 30, Btn, () => AccountService.Unlink(p));
-            else if (why == null) Button(row, new Vector2(1f, 0.5f), new Vector2(-150, 0), new Vector2(260, 74), "SIGN IN", 32, Gold, () => AccountService.Use(p), Ink);
+            bool can = why == null && !linked && AccountService.Ready && !AccountService.Busy;
+            bool soon = why != null && !linked;
+            float y = -270 - i * 112;
+            var btn = Img(page, "Sign" + p, _round, Face(p));
+            UiKit.Place(btn, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(820, 96));
+            if (soon) btn.GetComponent<Image>().color = Color.Lerp(Face(p), new Color(0.06f, 0.075f, 0.12f), 0.55f);
+            var lg = Logo(p);
+            if (lg != null)
+            {
+                var li = Img(btn, "Logo", lg, soon ? new Color(1, 1, 1, 0.45f) : Color.white);
+                UiKit.Place(li, new Vector2(0f, 0.5f), new Vector2(64, 0), new Vector2(56, 56));
+                li.GetComponent<Image>().preserveAspect = true;
+            }
+            var words = soon ? new Color(1, 1, 1, 0.5f) : Words(p);
+            var t = Label(btn, new Vector2(0.5f, 0.5f), new Vector2(-20, 0), new Vector2(560, 60), 34, Verb(p), words, FontStyle.Bold, TextAnchor.MiddleCenter);
+            t.GetComponent<Shadow>().enabled = false;
+            if (linked)
+            {
+                var tag = Img(btn, "Linked", _round, new Color(0.18f, 0.6f, 0.3f)); UiKit.Place(tag, new Vector2(1f, 0.5f), new Vector2(-90, 0), new Vector2(140, 44));
+                Label(tag, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(130, 40), 20, "SIGNED IN", Color.white, FontStyle.BoldAndItalic);
+                if (AccountService.Ready && !AccountService.Busy)
+                    Button(page, new Vector2(0.5f, 1f), new Vector2(560, y), new Vector2(220, 88), "REMOVE", 28, Btn, () => AccountService.Unlink(p));
+            }
+            else if (soon)
+            {
+                var tag = Img(btn, "Soon", _round, new Color(1, 1, 1, 0.12f)); UiKit.Place(tag, new Vector2(1f, 0.5f), new Vector2(-100, 0), new Vector2(170, 44));
+                Label(tag, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(160, 40), 20, why == "IPHONE ONLY" ? "ON IPHONE" : "COMING SOON", new Color(1, 1, 1, 0.7f), FontStyle.BoldAndItalic);
+            }
+            if (can || soon)
+            {
+                var img = btn.GetComponent<Image>(); img.raycastTarget = true;
+                btn.gameObject.AddComponent<UnityEngine.UI.Button>().onClick.AddListener(() =>
+                {
+                    if (can) AccountService.Use(p);
+                    else AccountService.Say(why == "IPHONE ONLY" ? AccountService.Name(p) + " SIGN-IN WORKS ON IPHONE AND IPAD" : AccountService.Name(p) + " SIGN-IN IS COMING IN A LATER UPDATE");
+                });
+            }
         }
 
         static string Short(string id) => string.IsNullOrEmpty(id) ? "—" : id.Length > 8 ? id.Substring(0, 8).ToUpperInvariant() : id.ToUpperInvariant();

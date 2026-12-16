@@ -27,7 +27,7 @@ namespace FootballGame.Online
         sealed class Config
         {
             public string googleIosClientId = "", facebookAppId = "";
-            public bool appleSignInCapability, gameCenterCapability;
+            public bool appleSignInCapability, gameCenterCapability, unityPlayerAccounts;
         }
 
         static Config _cfg;
@@ -154,11 +154,14 @@ namespace FootballGame.Online
                 case Provider.Apple: return !NativeSignIn.OnIPhone ? "IPHONE ONLY" : !Cfg.appleSignInCapability ? "NEEDS THE SIGN IN WITH APPLE CAPABILITY" : null;
                 case Provider.Google: return string.IsNullOrEmpty(Cfg.googleIosClientId) ? "NEEDS A GOOGLE CLIENT ID" : !NativeSignIn.OnIPhone ? "IPHONE ONLY" : null;
                 case Provider.Facebook: return string.IsNullOrEmpty(Cfg.facebookAppId) ? "NEEDS A FACEBOOK APP ID" : !NativeSignIn.OnIPhone ? "IPHONE ONLY" : null;
-                default: return null;
+                default: return !Cfg.unityPlayerAccounts ? "NEEDS UNITY PLAYER ACCOUNTS" : null;
             }
         }
 
         // ------------------------------------------------------------------ actions
+
+        /// <summary>Show a line under the sign-in buttons.</summary>
+        public static void Say(string line) { LastMessage = line; Changed?.Invoke(); }
 
         /// <summary>
         /// Add the account to this player; if that account already belongs to another player (signed in on another

@@ -29,6 +29,7 @@ namespace FootballGame.Sim.Matches
         {
             Play = pl; Call = call;
             Kick = KickKind.None; _ret = false; _kicked = false; _held = false; Kicker = null; Returner = null;
+            _callFor = null;
             _readInit = false;   // the passer's reads are per play (they were only ever set up on the first pass play)
             StatsReset();
             PlayT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
@@ -107,7 +108,7 @@ namespace FootballGame.Sim.Matches
 
             // who the human controls
             _ctrl[0] = _ctrl[1] = null;
-            if (OffHuman) _ctrl[Poss] = QB;
+            if (OffHuman) _ctrl[Poss] = OffStartRole >= 0 && Poss == Human && OffStartRole < Off.Length ? Off[OffStartRole] : QB;
             if (DefHuman) _ctrl[1 - Poss] = D(DefStartRole >= 0 && 1 - Poss == Human ? (DefRole)DefStartRole : DefRole.LB);
             _aiSnapT = Rng.Range(1.4, 2.4);
             SetPhase(Phase.PreSnap);

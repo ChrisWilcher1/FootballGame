@@ -36,7 +36,7 @@ namespace FootballGame.Game
         {
             var save = CareerSession.Save;
             var p = NewPage();
-            Title(p, "YOUR PEOPLE", CareerStory.ArcName(save.TierNo) + "  ·  THEY REMEMBER WHAT YOU CHOOSE");
+            Title(p, "YOUR PEOPLE", "CHAPTER " + (save.TierNo + 1) + ": " + CareerStory.ArcName(save.TierNo) + "  ·  EVERY ANSWER STAYS WITH THEM");
             var cast = CareerStory.Cast(save);
             int n = cast.Count;
             for (int i = 0; i < n; i++)
@@ -44,18 +44,21 @@ namespace FootballGame.Game
                 var m = cast[i];
                 float x = (i - (n - 1) / 2f) * 340;
                 var card = Img(p, "Person", _round, Panel);
-                UiKit.Place(card, new Vector2(0.5f, 0.5f), new Vector2(x, -40), new Vector2(320, 470));
-                var face = Img(card, "Face", PortraitPainter.Sprite(m, 192), Color.white);
-                UiKit.Place(face, new Vector2(0.5f, 1f), new Vector2(0, -130), new Vector2(200, 200));
-                Label(card, new Vector2(0.5f, 1f), new Vector2(0, -260), new Vector2(300, 36), 28, m.First.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
-                Label(card, new Vector2(0.5f, 1f), new Vector2(0, -296), new Vector2(300, 36), 30, m.Last.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
-                Label(card, new Vector2(0.5f, 1f), new Vector2(0, -340), new Vector2(300, 28), 20, CareerStory.RoleTitle(m.Role, save), Gold);
+                UiKit.Place(card, new Vector2(0.5f, 0.5f), new Vector2(x, -40), new Vector2(320, 520));
+                var band = Img(card, "Role", _slant, Gold); UiKit.Place(band, new Vector2(0.5f, 1f), new Vector2(0, -26), new Vector2(300, 46));
+                var bandT = Label(band, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(280, 40), 20, CareerStory.RoleTitle(m.Role, save), Ink, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+                bandT.GetComponent<Shadow>().enabled = false;
+                var ring = Img(card, "Ring", _circle, MoodColor(m.Mood)); UiKit.Place(ring, new Vector2(0.5f, 1f), new Vector2(0, -160), new Vector2(206, 206));
+                var face = Img(ring, "Face", PortraitPainter.Sprite(m, 192), Color.white);
+                UiKit.Place(face, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(190, 190));
+                Label(card, new Vector2(0.5f, 1f), new Vector2(0, -292), new Vector2(300, 30), 24, m.First.ToUpperInvariant(), Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+                Label(card, new Vector2(0.5f, 1f), new Vector2(0, -330), new Vector2(300, 40), 36, m.Last.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
                 // mood meter, -10..10
-                var track = Img(card, "Mood", _round, new Color(1, 1, 1, 0.1f)); UiKit.Place(track, new Vector2(0.5f, 1f), new Vector2(0, -385), new Vector2(240, 12));
+                var track = Img(card, "Mood", _round, new Color(1, 1, 1, 0.1f)); UiKit.Place(track, new Vector2(0.5f, 1f), new Vector2(0, -400), new Vector2(240, 12));
                 float f = Mathf.InverseLerp(-10, 10, m.Mood);
                 var fill = Img(track, "Fill", _round, Color.Lerp(new Color(0.85f, 0.3f, 0.25f), new Color(0.3f, 0.85f, 0.45f), f));
                 fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(Mathf.Max(0.05f, f), 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
-                Label(card, new Vector2(0.5f, 1f), new Vector2(0, -420), new Vector2(300, 28), 22, CareerStory.Mood(m), Color.white);
+                Label(card, new Vector2(0.5f, 1f), new Vector2(0, -445), new Vector2(300, 34), 28, CareerStory.Mood(m), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             }
             Button(p, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(380, 90), "BACK", 46, Gold, ShowHub, Ink);
         }
@@ -73,40 +76,99 @@ namespace FootballGame.Game
             var p = NewPage();
             Title(p, card.Headline, (ng.Home ? "VS  " : "AT  ") + card.Opp.ToUpperInvariant() + "  ·  " + CareerTeams.VenueFor(L, ng.Home ? 0 : ng.Opp).Name.ToUpperInvariant());
 
-            var left = Img(p, "Opp", _round, Panel);
-            UiKit.Place(left, new Vector2(0.5f, 0.5f), new Vector2(-470, -60), new Vector2(640, 560));
-            var lg = Img(left, "Logo", LogoPainter.Sprite(CareerTeams.StyleFor(L, ng.Opp), 256), Color.white);
-            UiKit.Place(lg, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(200, 200)); lg.GetComponent<Image>().preserveAspect = true;
-            Label(left, new Vector2(0.5f, 1f), new Vector2(0, -280), new Vector2(600, 50), 44, card.Opp.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
-            Label(left, new Vector2(0.5f, 1f), new Vector2(0, -322), new Vector2(600, 30), 24, "TEAM STRENGTH " + L.Teams[ng.Opp].Str, Soft);
-            var st = CareerRules.Standings(L); int rank = 0; Standing rec = null;
-            for (int i = 0; i < st.Count; i++) if (st[i].Id == ng.Opp) { rank = i + 1; rec = st[i]; }
-            if (rec != null) Label(left, new Vector2(0.5f, 1f), new Vector2(0, -356), new Vector2(600, 30), 24, $"{rec.W}-{rec.L}  ·  #{rank} IN THE TABLE", Soft);
-            // their star at your matchup
+            // tale of the tape: your club, VS, theirs
+            var st = CareerRules.Standings(L);
+            var tape = Img(p, "Tape", _round, Panel);
+            UiKit.Place(tape, new Vector2(0.5f, 1f), new Vector2(0, -330), new Vector2(1740, 170));
+            TapeSide(tape, L, st, 0, -1);
+            TapeSide(tape, L, st, ng.Opp, 1);
+            var vs = Img(tape, "VS", _circle, Gold); UiKit.Place(vs, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(110, 110));
+            var vsT = Label(vs, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(110, 80), 46, "VS", Ink, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            vsT.GetComponent<Shadow>().enabled = false;
+
+            // the matchup: you against their best at your spot
+            var mu = Img(p, "Matchup", _round, Panel);
+            UiKit.Place(mu, new Vector2(0.5f, 1f), new Vector2(-590, -640), new Vector2(560, 400));
+            Label(mu, new Vector2(0.5f, 1f), new Vector2(0, -36), new Vector2(520, 30), 24, "THE MATCHUP", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            int myOvr = MyOvr(save);
+            var me = new CastMember { Role = "you", Skin = Mathf.Clamp(save.Player.Skin * 4 / Mathf.Max(1, Uniform.ToneCount), 0, 3), Hair = (int)(Hash(save.Player.Last) % 5u), Shirt = 0 };
             var star = new CastMember { Role = "star", Skin = (int)(Hash(card.StarName) % 4u), Hair = (int)(Hash(card.StarName) >> 4) % 5, Shirt = (int)(Hash(card.StarName) >> 8) % 6 };
-            var face = Img(left, "Star", PortraitPainter.Sprite(star, 128), Color.white);
-            UiKit.Place(face, new Vector2(0f, 0f), new Vector2(110, 100), new Vector2(120, 120));
-            Label(left, new Vector2(0f, 0f), new Vector2(390, 130), new Vector2(420, 26), 20, "THEIR BEST AT YOUR MATCHUP", Gold, TextAnchor.MiddleLeft);
-            Label(left, new Vector2(0f, 0f), new Vector2(390, 96), new Vector2(420, 40), 32, card.StarName.ToUpperInvariant(), Color.white, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
-            Label(left, new Vector2(0f, 0f), new Vector2(390, 62), new Vector2(420, 28), 22, card.StarPos + "  ·  " + card.StarOvr + " OVR", Soft, TextAnchor.MiddleLeft);
+            MatchupSide(mu, me, (save.Player.First.Substring(0, 1) + ". " + save.Player.Last).ToUpperInvariant(), save.Player.Pos.ToString(), myOvr, myOvr >= card.StarOvr, -130);
+            MatchupSide(mu, star, card.StarName.ToUpperInvariant(), card.StarPos, card.StarOvr, card.StarOvr > myOvr, 130);
+            var div = Img(mu, "Div", _slant, Gold); UiKit.Place(div, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(6, 220));
 
-            var right = Img(p, "Story", _round, Panel);
-            UiKit.Place(right, new Vector2(0.5f, 0.5f), new Vector2(370, -60), new Vector2(980, 560));
-            Label(right, new Vector2(0.5f, 1f), new Vector2(0, -50), new Vector2(920, 36), 28, CareerStory.ArcName(save.TierNo), Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
-            Label(right, new Vector2(0.5f, 1f), new Vector2(0, -130), new Vector2(900, 100), 34, card.Story, Color.white);
-            var gb = Img(right, "Goal", _round, new Color(1, 0.8f, 0.18f, 0.14f)); UiKit.Place(gb, new Vector2(0.5f, 1f), new Vector2(0, -255), new Vector2(880, 96));
-            Label(gb, new Vector2(0.5f, 0.5f), new Vector2(0, 22), new Vector2(860, 28), 22, "STORY GOAL  ·  " + card.Reward, Gold);
-            Label(gb, new Vector2(0.5f, 0.5f), new Vector2(0, -16), new Vector2(860, 40), 32, card.Goal.Text.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            // the story: who's talking, what they said, and the two things to do this week
+            var sp = Img(p, "Story", _round, Panel);
+            UiKit.Place(sp, new Vector2(0.5f, 1f), new Vector2(290, -640), new Vector2(1160, 400));
+            var who = CareerStory.Get(save, card.Who) ?? CareerStory.Get(save, "poscoach");
+            if (who != null)
+            {
+                var ring = Img(sp, "Ring", _circle, MoodColor(who.Mood)); UiKit.Place(ring, new Vector2(0f, 1f), new Vector2(110, -110), new Vector2(150, 150));
+                var face = Img(ring, "Face", PortraitPainter.Sprite(who, 128), Color.white); UiKit.Place(face, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(132, 132));
+                Label(sp, new Vector2(0f, 1f), new Vector2(110, -208), new Vector2(200, 26), 20, who.Last.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            }
+            Label(sp, new Vector2(0f, 1f), new Vector2(230 + 430, -54), new Vector2(860, 26), 20,
+                (who != null ? CareerStory.RoleTitle(who.Role, save) + "  ·  " : "") + "CHAPTER " + (save.TierNo + 1) + "  ·  " + CareerStory.ArcName(save.TierNo), Gold, TextAnchor.MiddleLeft);
+            var bub = Img(sp, "Quote", _round, new Color(1, 1, 1, 0.07f)); UiKit.Place(bub, new Vector2(0f, 1f), new Vector2(230 + 430, -128), new Vector2(860, 104));
+            Label(bub, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820, 96), 30, "“" + card.Story + "”", Color.white, TextAnchor.MiddleLeft, FontStyle.Italic);
             var ch = CareerRules.ChallengeFor(save.Player.Pos, save.Games);
-            var cb = Img(right, "Challenge", _round, new Color(1, 1, 1, 0.06f)); UiKit.Place(cb, new Vector2(0.5f, 1f), new Vector2(0, -365), new Vector2(880, 84));
-            Label(cb, new Vector2(0.5f, 0.5f), new Vector2(0, 18), new Vector2(860, 26), 20, "GAME CHALLENGE  ·  +2 DEVELOPMENT", Soft);
-            Label(cb, new Vector2(0.5f, 0.5f), new Vector2(0, -14), new Vector2(860, 34), 28, ch.Text.ToUpperInvariant(), Color.white);
-            var ab = CareerStory.Active(save);
-            Label(right, new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(900, 30), 22,
-                (ab != null ? "SIGNATURE: " + ab.Name + "  ·  " : "") + CareerRise.Role(save.Trust) + "  ·  " + CareerRise.FeaturedCount(save) + " FEATURED PLAYS", Soft);
+            Objective(sp, -285, "MAKE A STATEMENT", card.Goal.Text, card.Reward, Gold, new Color(1, 0.8f, 0.18f, 0.14f), Gold);
+            Objective(sp, 285, "COACH'S ASK", ch.Text, "+2 DEVELOPMENT", Sel, new Color(0.25f, 0.5f, 1f, 0.18f), new Color(0.55f, 0.75f, 1f));
 
-            Button(p, new Vector2(0f, 0f), new Vector2(190, 70), new Vector2(300, 80), "BACK", 36, Btn, ShowHub);
-            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(460, 100), "KICK OFF", 54, Gold, PlayGame, Ink);
+            var ab = CareerStory.Active(save);
+            Label(p, new Vector2(0.5f, 0f), new Vector2(0, 175), new Vector2(1600, 30), 22,
+                (ab != null ? "SIGNATURE: " + ab.Name + "  ·  " : "") + CareerRise.Role(save.Trust) + "  ·  " + CareerRise.FeaturedCount(save) + " FEATURED PLAYS", Soft);
+            Button(p, new Vector2(0f, 0f), new Vector2(240, 80), new Vector2(300, 96), "BACK", 38, Btn, ShowHub);
+            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(520, 110), "KICK OFF", 56, Gold, PlayGame, Ink);
+        }
+
+        void TapeSide(RectTransform tape, LeagueSeason L, List<Standing> st, int club, int side)
+        {
+            var style = CareerTeams.StyleFor(L, club);
+            var lg = Img(tape, "Logo", LogoPainter.Sprite(style, 256), Color.white);
+            UiKit.Place(lg, new Vector2(0.5f, 0.5f), new Vector2(side * 760, 0), new Vector2(130, 130)); lg.GetComponent<Image>().preserveAspect = true;
+            var align = side < 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
+            float x = side * 430;
+            Label(tape, new Vector2(0.5f, 0.5f), new Vector2(x, 34), new Vector2(560, 50), 40, (style.City + " " + style.Name).ToUpperInvariant(), Color.white, align, FontStyle.BoldAndItalic);
+            int rank = 0; Standing rec = null;
+            for (int i = 0; i < st.Count; i++) if (st[i].Id == club) { rank = i + 1; rec = st[i]; }
+            Label(tape, new Vector2(0.5f, 0.5f), new Vector2(x, -6), new Vector2(560, 30), 22, rec != null ? $"{rec.W}-{rec.L}  ·  #{rank} IN THE STANDINGS" : "", Soft, align);
+            int ovr = L.Teams[club].Str;
+            var track = Img(tape, "Ovr", _round, new Color(1, 1, 1, 0.1f));
+            UiKit.Place(track, new Vector2(0.5f, 0.5f), new Vector2(x + side * -140, -46), new Vector2(280, 10));
+            float f = Mathf.InverseLerp(40, 99, ovr);
+            var fill = Img(track, "Fill", _round, side < 0 ? Gold : Soft);
+            fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(Mathf.Max(0.05f, f), 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
+            Label(tape, new Vector2(0.5f, 0.5f), new Vector2(x + side * 80, -46), new Vector2(150, 26), 20, "TEAM OVR " + ovr, Soft, align);
+        }
+
+        void MatchupSide(RectTransform mu, CastMember face, string name, string pos, int ovr, bool better, float x)
+        {
+            var f = Img(mu, "Face", PortraitPainter.Sprite(face, 128), Color.white);
+            UiKit.Place(f, new Vector2(0.5f, 1f), new Vector2(x, -150), new Vector2(150, 150));
+            Label(mu, new Vector2(0.5f, 1f), new Vector2(x, -248), new Vector2(250, 32), 24, name, Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            Label(mu, new Vector2(0.5f, 1f), new Vector2(x, -278), new Vector2(250, 26), 20, pos, Soft);
+            Label(mu, new Vector2(0.5f, 1f), new Vector2(x, -330), new Vector2(250, 70), 64, ovr.ToString(), better ? Gold : Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+        }
+
+        void Objective(RectTransform parent, float x, string head, string text, string reward, Color edge, Color bg, Color headColor)
+        {
+            var t = Img(parent, head, _round, bg);
+            UiKit.Place(t, new Vector2(0.5f, 1f), new Vector2(x, -300), new Vector2(540, 150));
+            var e = Img(t, "Edge", null, edge); e.anchorMin = new Vector2(0, 0.08f); e.anchorMax = new Vector2(0, 0.92f); e.sizeDelta = new Vector2(8, 0); e.anchoredPosition = new Vector2(10, 0);
+            Label(t, new Vector2(0.5f, 1f), new Vector2(10, -28), new Vector2(500, 28), 22, head, headColor, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            Label(t, new Vector2(0.5f, 0.5f), new Vector2(10, 2), new Vector2(500, 70), 32, text.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            Label(t, new Vector2(0.5f, 0f), new Vector2(10, 24), new Vector2(500, 28), 22, reward, Soft);
+        }
+
+        static Color MoodColor(int mood) => Color.Lerp(new Color(0.85f, 0.3f, 0.25f), new Color(0.3f, 0.85f, 0.45f), Mathf.InverseLerp(-10, 10, mood));
+
+        static int MyOvr(CareerSave save)
+        {
+            var keys = CareerRules.KeyRatings(save.Player.Pos);
+            int sum = 0, n = 0;
+            foreach (var k in keys) { var v = CareerRules.RatingOf(save, k); if (v.HasValue) { sum += v.Value; n++; } }
+            return n > 0 ? Mathf.RoundToInt(sum / (float)n) : 60;
         }
 
         static uint Hash(string s) { uint h = 2166136261u; foreach (char c in s ?? "") { h ^= c; h *= 16777619u; } return h; }
@@ -315,7 +377,7 @@ namespace FootballGame.Game
             CareerSession.Write();
             ShowHub();
             if (unlocks.Count > 0) Reveal("ABILITY UNLOCKED", unlocks[0].Name, unlocks[0].Text + "  ·  " + RatingName(k) + " " + (before + 1),
-                CareerStory.Active(save)?.Id == unlocks[0].Id ? "IT'S YOUR ACTIVE SIGNATURE" : "SET IT ACTIVE UNDER SIGNATURE", null);
+                CareerStory.Active(save)?.Id == unlocks[0].Id ? "EQUIPPED FOR GAME DAY" : "EQUIP IT IN SIGNATURE ABILITIES", null);
         }
 
         /// <summary>A full-screen reveal card with a pop: title, the big line, a detail line and a note.</summary>
@@ -347,22 +409,126 @@ namespace FootballGame.Game
             }, Ink);
         }
 
-        /// <summary>After a game, once: what it earned (development counting up), awards and the story goal.</summary>
+        /// <summary>After a game, once: the result, the grade, where the development came from, coach trust and fans, and the statement stamp.</summary>
         bool PostGameReveal(CareerSave save)
         {
             var o = CareerSession.LastOutcome;
             if (o == null || _revealed == o) return false;
             _revealed = o;
-            var extra = new List<string>();
-            if (o.Awards != null) foreach (var a in o.Awards) extra.Add("AWARD: " + a);
-            if (o.GoalMet) extra.Add("STORY GOAL MET  ·  " + o.GoalReward);
-            if (o.RoleUp) extra.Add("NOW " + o.Role + "!");
-            string detail = "GRADE " + o.Letter + "  ·  TRUST " + (o.TrustDelta >= 0 ? "+" : "") + o.TrustDelta + "  ·  FANS +" + o.FansDelta;
+            var shade = Img(_page, "RevealShade", null, new Color(0, 0, 0, 0.85f)); UiKit.Fill(shade);
+            shade.GetComponent<Image>().raycastTarget = true;
+            var box = Img(shade, "Result", _round, new Color(0.05f, 0.065f, 0.105f, 1f));
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0, 10), new Vector2(1740, 860));
+            var edge = Img(box, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0.5f, 1f), new Vector2(0, -3), new Vector2(1740, 6));
+
+            // result ribbon and score
+            var rib = Img(box, "Ribbon", _slant, o.Win ? new Color(0.1f, 0.45f, 0.25f) : new Color(0.5f, 0.12f, 0.14f));
+            UiKit.Place(rib, new Vector2(0f, 1f), new Vector2(250, -70), new Vector2(360, 76));
+            Label(rib, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(320, 64), 44, o.Win ? "WIN" : "LOSS", Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            Label(box, new Vector2(0f, 1f), new Vector2(460 + 400, -70), new Vector2(800, 60), 36, (CareerSession.LastScore ?? "").ToUpperInvariant(), Color.white, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+
+            // column 1: the grade
+            Label(box, new Vector2(0.5f, 1f), new Vector2(-580, -160), new Vector2(400, 30), 22, "GAME GRADE", Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            var gc = Img(box, "Grade", _circle, GradeColor(o.Grade)); UiKit.Place(gc, new Vector2(0.5f, 1f), new Vector2(-580, -300), new Vector2(230, 230));
+            var gl = Label(gc, new Vector2(0.5f, 0.5f), new Vector2(0, 4), new Vector2(230, 160), 110, o.Letter, Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            StartCoroutine(Pop(gc, 0.1f));
+
+            // column 2: development, counting up, with where it came from
+            var dev = Label(box, new Vector2(0.5f, 1f), new Vector2(0, -175), new Vector2(560, 100), 80, "+" + o.DevPoints, Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            StartCoroutine(CountUp(dev, "+", o.DevPoints, "", 0.2f));
+            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -240), new Vector2(560, 30), 24, "DEVELOPMENT POINTS", Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            int gradePts = o.Grade >= 90 ? 4 : o.Grade >= 80 ? 3 : o.Grade >= 70 ? 2 : o.Grade >= 60 ? 1 : 0;
+            var rows = new List<(string, int)> { ("GAME GRADE", gradePts) };
+            if (o.BigPlays > 0) rows.Add(("BIG PLAYS", o.BigPlays));
+            rows.Add(("COACH'S ASK", o.Met ? 2 : 0));
+            if (o.Win) rows.Add(("WIN", 1));
+            if (o.DailyMet) rows.Add(("DAILY REP", 1));
+            for (int i = 0; i < rows.Count && i < 5; i++)
+            {
+                var r = Img(box, "Row", _round, new Color(1, 1, 1, i % 2 == 0 ? 0.05f : 0.02f));
+                UiKit.Place(r, new Vector2(0.5f, 1f), new Vector2(0, -290 - i * 48), new Vector2(520, 44));
+                Label(r, new Vector2(0f, 0.5f), new Vector2(170, 0), new Vector2(300, 40), 26, rows[i].Item1, Color.white, TextAnchor.MiddleLeft);
+                Label(r, new Vector2(1f, 0.5f), new Vector2(-80, 0), new Vector2(120, 40), 26, rows[i].Item2 > 0 ? "+" + rows[i].Item2 : "—", rows[i].Item2 > 0 ? Gold : Soft, TextAnchor.MiddleRight, FontStyle.BoldAndItalic);
+                StartCoroutine(Pop(r, 0.4f + 0.15f * i));
+            }
+
+            // column 3: coach trust and fans
+            Meter(box, -200, "COACH TRUST", o.Trust, o.TrustDelta, 0, 100, o.Role);
+            Meter(box, -360, "FANS", save.Fans, o.FansDelta, 0, Mathf.Max(100, save.Fans), null);
+
+            // the statement stamp, and awards or a promotion
+            if (o.GoalMet && o.Goal != null)
+            {
+                var stamp = Img(box, "Stamp", _round, Gold); UiKit.Place(stamp, new Vector2(0.5f, 1f), new Vector2(-560, -620), new Vector2(440, 100));
+                stamp.localRotation = Quaternion.Euler(0, 0, 6);
+                var stT = Label(stamp, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(420, 80), 42, "STATEMENT MADE", Ink, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+                stT.GetComponent<Shadow>().enabled = false;
+                StartCoroutine(Slam(stamp, 0.9f));
+                Label(box, new Vector2(0.5f, 1f), new Vector2(-80, -620), new Vector2(500, 70), 22, o.Goal.Text.ToUpperInvariant() + "\n" + o.GoalReward, Soft, TextAnchor.MiddleLeft);
+            }
+            else
+            {
+                var miss = Img(box, "NoStamp", _round, new Color(1, 1, 1, 0.06f)); UiKit.Place(miss, new Vector2(0.5f, 1f), new Vector2(-420, -620), new Vector2(700, 80));
+                Label(miss, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680, 60), 26, "STATEMENT  ·  NOT THIS WEEK", Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            }
+            var banners = new List<(string, Color, Color)>();
+            if (o.Awards != null) foreach (var a in o.Awards) banners.Add((a.ToUpperInvariant(), Gold, Ink));
+            if (o.RoleUp) banners.Add(("PROMOTED  ·  " + o.Role, Sel, Color.white));
+            for (int i = 0; i < banners.Count && i < 2; i++)
+            {
+                var bn = Img(box, "Banner", _slant, banners[i].Item2); UiKit.Place(bn, new Vector2(0.5f, 1f), new Vector2(560, -590 - i * 80), new Vector2(520, 70));
+                var bt = Label(bn, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(480, 60), 28, banners[i].Item1, banners[i].Item3, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+                if (banners[i].Item3 == Ink) bt.GetComponent<Shadow>().enabled = false;
+                StartCoroutine(Pop(bn, 1.2f + 0.3f * i));
+            }
+
             var next = CareerStory.NextUnlock(save);
-            string note = save.Dev.Bank > 0 ? "SPEND THEM WITH + ON YOUR RATINGS" + (next != null ? "  ·  NEXT UNLOCK: " + next.Name + " AT " + RatingName(next.Needs) + " " + next.At : "") : null;
-            Reveal("LEVEL UP", "+" + o.DevPoints + " DEVELOPMENT", detail, note, null, extra, o.DevPoints);
+            if (save.Dev.Bank > 0)
+                Label(box, new Vector2(0.5f, 0f), new Vector2(0, 160), new Vector2(1600, 30), 22,
+                    save.Dev.Bank + " READY TO SPEND  ·  TAP + ON A RATING TO SPEND THEM" + (next != null ? "  ·  NEXT UP: " + next.Name + " AT " + RatingName(next.Needs) + " " + next.At : ""), Soft);
+            Button(box, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(460, 100), "CONTINUE", 44, Gold, () => { if (shade != null) Destroy(shade.gameObject); }, Ink);
             return true;
         }
+
+        void Meter(RectTransform box, float y, string label, int value, int delta, int lo, int hi, string role)
+        {
+            Label(box, new Vector2(0.5f, 1f), new Vector2(580, y), new Vector2(480, 28), 22, label, Soft, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+            Label(box, new Vector2(0.5f, 1f), new Vector2(580, y - 44), new Vector2(480, 50), 40, value + "  " + (delta >= 0 ? "<color=#5CE07A>+" : "<color=#E86A5A>") + delta + "</color>", Color.white, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+            var track = Img(box, label + "Track", _round, new Color(1, 1, 1, 0.1f));
+            UiKit.Place(track, new Vector2(0.5f, 1f), new Vector2(580, y - 90), new Vector2(460, 16));
+            float from = Mathf.InverseLerp(lo, hi, value - delta), to = Mathf.InverseLerp(lo, hi, value);
+            var fill = Img(track, "Fill", _round, label == "FANS" ? Soft : Gold);
+            fill.anchorMin = Vector2.zero; fill.offsetMin = fill.offsetMax = Vector2.zero;
+            StartCoroutine(Grow(fill, from, to, 0.6f));
+            if (role != null) Label(box, new Vector2(0.5f, 1f), new Vector2(580, y - 120), new Vector2(480, 26), 20, role, Gold, TextAnchor.MiddleLeft);
+        }
+
+        IEnumerator Grow(RectTransform fill, float from, float to, float delay)
+        {
+            fill.anchorMax = new Vector2(Mathf.Max(0.03f, from), 1);
+            yield return new WaitForSecondsRealtime(delay);
+            for (float t = 0; t < 0.6f && fill != null; t += Time.unscaledDeltaTime)
+            {
+                fill.anchorMax = new Vector2(Mathf.Max(0.03f, Mathf.Lerp(from, to, t / 0.6f)), 1);
+                yield return null;
+            }
+            if (fill != null) fill.anchorMax = new Vector2(Mathf.Max(0.03f, to), 1);
+        }
+
+        IEnumerator Slam(RectTransform rt, float delay)
+        {
+            rt.localScale = Vector3.zero;
+            yield return new WaitForSecondsRealtime(delay);
+            for (float t = 0; t < 0.2f && rt != null; t += Time.unscaledDeltaTime)
+            {
+                rt.localScale = Vector3.one * Mathf.Lerp(1.8f, 1f, t / 0.2f);
+                yield return null;
+            }
+            if (rt != null) rt.localScale = Vector3.one;
+            Haptics.Selection();
+        }
+
+        static Color GradeColor(int g) => g >= 90 ? new Color(0.15f, 0.6f, 0.35f) : g >= 80 ? new Color(0.2f, 0.45f, 0.85f) : g >= 70 ? new Color(0.75f, 0.55f, 0.1f) : new Color(0.6f, 0.2f, 0.2f);
 
         /// <summary>Awards (C5) first in the trophy room, newest first.</summary>
         static List<string> TrophyLines(CareerSave save)

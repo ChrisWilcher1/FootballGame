@@ -38,6 +38,9 @@ namespace FootballGame.Tests
                 yield return Wait(1.0f);
                 var screen = Object.FindFirstObjectByType<CareerScreen>();
                 Assert.IsNotNull(screen, "the career screen opens from the title");
+                Shot("0_position");
+                screen.PickPosition(FootballGame.Sim.Career.CareerPos.QB);
+                yield return Wait(0.3f);
                 Shot("1_create");
 
                 // 2. start the career → the season hub
