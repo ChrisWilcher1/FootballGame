@@ -573,8 +573,8 @@ namespace FootballGame.Game
             float sgn = Vector3.Dot(rel, cr) >= 0f ? 1f : -1f;          // the side of the runner he hit
             float ahead = Mathf.Clamp(Vector3.Dot(rel, cf), -0.3f, 0.3f);
             // his shoulder in the runner's hip, head across the side, body beside (not in front of) the runner so the
-            // runner's driving legs clear him: about 0.42 m out to the side, a little ahead or behind where he hit
-            Vector3 want = carv.transform.position + cr * (0.42f * sgn) + cf * ahead;
+            // runner's driving legs clear him: about 0.56 m out to the side, a little ahead or behind where he hit
+            Vector3 want = carv.transform.position + cr * (0.56f * sgn) + cf * ahead;
             tkv.transform.position = Vector3.Lerp(tkv.transform.position, want, w);
             Vector3 waist = Vector3.Lerp(c.Pelvis.position, c.Torso.position, 0.35f);
             Vector3 look = waist - tkv.transform.position; look.y = 0f;
@@ -585,7 +585,7 @@ namespace FootballGame.Game
             c.Pelvis.localPosition += Vector3.down * (0.06f * w);
             c.Torso.localRotation = c.Torso.localRotation * Quaternion.Euler((14f + churn) * w, 10f * sgn * w, 0f);
             // the tackler (driving block posture): chest up into him, sinking a little as he's dragged
-            k.Torso.localRotation = k.Torso.localRotation * Quaternion.Euler((8f + 10f * u) * w, 0f, 0f);
+            k.Torso.localRotation = k.Torso.localRotation * Quaternion.Euler((2f + 6f * u) * w, 0f, 0f);
             k.Pelvis.localPosition += Vector3.down * (0.05f * u * w);
             // both arms locked round the far side of the waist
             Vector3 back = waist - dir * 0.15f + Vector3.up * 0.03f, side = Vector3.Cross(Vector3.up, dir).normalized;
@@ -628,7 +628,7 @@ namespace FootballGame.Game
             float on = Seg(u, 0f, 0.1f) * (1f - Seg(u, 0.85f, 1f));
             // hands on: about 0.78 m between them (bent arms reach the chest plate, pads never overlap). On a whiff they
             // only have to stay out of each other as he goes by.
-            float want = kind == 1 ? Mathf.Max(dist, 0.62f) : 0.78f;
+            float want = kind == 1 ? Mathf.Max(dist, 0.85f) : 0.78f;
             if (dist > 1e-3f && Mathf.Abs(dist - want) > 0.01f)
             {
                 float corr = (dist - want) * (kind == 1 ? 1f : on);
@@ -707,11 +707,11 @@ namespace FootballGame.Game
             Transform arm = leftArm ? r.ArmL : r.ArmR;
             Vector3 lo = arm.position + Vector3.down * 0.45f + fw * 0.05f;
             Vector3 pit = cShoulder.position + Vector3.down * 0.25f - fw * 0.05f;
-            Vector3 past = cShoulder.position + Vector3.up * 0.12f + fw * 0.25f;
+            Vector3 past = cShoulder.position + Vector3.down * 0.08f + fw * 0.3f;   // through, under his arm, not over the top
             float k = Seg(u, t0, t1);
-            Vector3 tgt = k < 0.5f ? Vector3.Lerp(lo, pit, k * 2f) : Vector3.Lerp(pit, past, (k - 0.5f) * 2f);
-            // keep the fist below the top of his own helmet
-            float cap = r.Head.position.y + 0.05f;
+            Vector3 tgt = k < 0.65f ? Vector3.Lerp(lo, pit, k / 0.65f) : Vector3.Lerp(pit, past, (k - 0.65f) / 0.35f);
+            // keep the fist below his own shoulder line: a rip, never a swim over the head
+            float cap = arm.position.y - 0.02f;
             if (tgt.y > cap) tgt.y = cap;
             ContactIK.Arm(r, leftArm, tgt, pole, Seg(u, t0 - 0.08f, t0 + 0.05f) * (1f - Seg(u, 0.9f, 1f)) * on);
         }

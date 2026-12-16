@@ -560,10 +560,14 @@ namespace FootballGame.Game
                         _celeT = 3.2f;
                         if (e.Text == "TOUCHDOWN!") _td.Begin(_m, _views, _celeTeam, e.X, e.Z, _director != null ? _audio.Booth : null);
                         break;
-                    case EvKind.Turnover: _hud.Banner(e.Text); _audio.Roar(0.9f); Haptics.Heavy(); break;
+                    case EvKind.Turnover:
+                        _hud.Banner(e.Text); _audio.Roar(0.9f); Haptics.Heavy();
+                        if (e.Text == "FUMBLE!" || e.Text == "STRIP SACK!" || e.Text == "STRIPPED!") GameplayLog.Note("fumble", Vector3.zero);
+                        break;
                     case EvKind.FirstDown: _hud.Banner(e.Text, 1.2f); _audio.Roar(0.35f); break;
                     case EvKind.Toast:
                         _hud.Toast(e.Text);
+                        if (e.Text == "FUMBLE... HE FELL ON IT") GameplayLog.Note("fumble_fell_on", Vector3.zero);
                         if (e.Text == "JUKED!" || e.Text == "SPUN AWAY!" || e.Text == "STIFF ARM!" || e.Text == "TRUCKED!" || e.Text == "BROKEN TACKLE") { _audio.Roar(0.45f); Haptics.Light(); }
                         break;
                     case EvKind.Hit:

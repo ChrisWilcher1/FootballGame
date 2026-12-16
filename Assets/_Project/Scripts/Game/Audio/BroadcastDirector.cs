@@ -115,10 +115,10 @@ namespace FootballGame.Game
                     break;
                 case EvKind.Turnover:
                     _spoke = true;
-                    if (e.Text == "FUMBLE!" || e.Text == "STRIP SACK!")
+                    if (e.Text == "FUMBLE!" || e.Text == "STRIP SACK!" || e.Text == "STRIPPED!")
                     {
-                        // the ball is loose, not yet lost: the recovery call says who has it
-                        _booth.Call(e.Text, 5, e.Text == "STRIP SACK!" ? 0.6f : 0.4f);
+                        // the ball is loose, not yet lost: the recovery call says who has it (a strip uses the fumble call)
+                        _booth.Call(e.Text == "STRIPPED!" ? "FUMBLE!" : e.Text, 5, e.Text == "STRIP SACK!" ? 0.6f : 0.4f);
                         _audio.Crowd("ooh", 0.8f);
                         break;
                     }
