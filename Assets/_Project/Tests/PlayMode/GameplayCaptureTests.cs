@@ -29,6 +29,7 @@ namespace FootballGame.Tests
             "presnap_stance", "block_engaged", "shed_swim", "shed_rip", "shed_bull", "tackle_wrap", "tackle_broken",
             "catch_hands", "catch_contested", "breakup_swat", "stiff_arm", "td_floss", "td_cwalk", "td_rally",
             "kick_kickoff", "punt_drop", "kick_punt", "kick_fg", "kick_return", "punt_return",
+            "tackle_wrap_drive", "jam_handfight", "jam_reroute", "jam_whiff",
         };
         const int PerKind = 2, Cell = 384;
         static readonly float[] Close = { 0.12f, 0.4f, 0.8f };

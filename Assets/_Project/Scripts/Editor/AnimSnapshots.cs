@@ -63,6 +63,7 @@ namespace FootballGame.EditorTools
                 new Clip { Name = "tackle", Pose = Pose.Lunge, Vel = new Vector3(0, 0, 5f), Dur = 0.42f },
                 new Clip { Name = "juke", Pose = Pose.Juke, Vel = new Vector3(2f, 0, 5f), Dur = 0.35f, Carry = true, Dir = 1, Yaw = 90f },
                 new Clip { Name = "stance 3pt", Pose = Pose.Stance, Vel = Vector3.zero, Dur = 0.4f, Stance = 0 },
+                new Clip { Name = "QB slide", Pose = Pose.Slide, Vel = new Vector3(0, 0, 3f), Dur = 0.55f, Carry = true },
             };
 
             // warm-up render so the first cell isn't drawn before the materials are ready
