@@ -56,6 +56,7 @@ namespace FootballGame.Sim.Teams
         {
             if ((s.GoalLine || s.Los >= 88) && (p.Id == "verts" || p.Id == "post" || p.Id == "papost" || p.Id == "dagger" || p.Id == "wheel")) return false;
             if (s.Try && p.Id == "screen") return false;
+            if (p.Id == "fades" && !s.RedZone && !s.Try) return false;   // jump balls are a red zone call
             return true;
         }
 
