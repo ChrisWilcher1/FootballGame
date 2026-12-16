@@ -83,8 +83,8 @@ namespace FootballGame.Sim.Matches
             }
             else
             {
-                double give = w.JamKind == 2 ? 0.95 : 0.8;   // he wins the jam: right in his face
-                Move.MoveToward(b, w.B.X + w.JamSide * 0.12, w.B.Z + give, b.Caps.Top * 0.75, dt, 14);
+                double give = w.JamKind == 2 ? 0.9 : 0.82;   // hands on: an arm's length, right in his face
+                Move.MoveToward(b, w.B.X + w.JamSide * 0.12, w.B.Z + give, b.Caps.Top, dt, 16);
             }
             b.Face = Math.Atan2(w.B.X - b.X, w.B.Z - b.Z);
             return true;

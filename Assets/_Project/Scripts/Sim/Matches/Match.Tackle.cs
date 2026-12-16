@@ -141,7 +141,9 @@ namespace FootballGame.Sim.Matches
                 bool sack = car == QB && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los;
                 double ff = ContactMath.FallForward(car.A.Weight, cb.Speed / ArcadeRules.SpeedScale, d.A.Weight, db.Speed / ArcadeRules.SpeedScale, Math.Cos(rel));
                 // a wrap at speed against a man still driving his legs: he carries the tackler a beat before he goes down
-                bool instant = hs || diving || sack || helpers >= 2 || car.SlideT >= 0 || cb.Speed < 1.6 * ArcadeRules.SpeedScale || ff < -0.25 || !WrapAndDrive;
+                // a defender who flies in square at speed is a big hit: that stops him on the spot (no drive)
+                bool big = front && (hs ? hitPow > 0.5 : db.Speed > 5.6 * ArcadeRules.SpeedScale && d.A.Weight >= 1);
+                bool instant = big || hs || diving || sack || helpers >= 2 || car.SlideT >= 0 || cb.Speed < 1.6 * ArcadeRules.SpeedScale || ff < -0.25 || !WrapAndDrive;
                 if (!instant)
                 {
                     StartWrap(d, car, ff, behind, !front || odds.Kind == TackleKind.Arm, mv, strip);
@@ -150,7 +152,6 @@ namespace FootballGame.Sim.Matches
                 d.SetAct(Act.Tackle, 0.5);
                 if (helpers >= 2) Emit(EvKind.Toast, "GANG TACKLE");
                 else if (odds.Kind == TackleKind.Ankle) Emit(EvKind.Toast, "ANKLE TACKLE");
-                bool big = front && (hs ? hitPow > 0.5 : db.Speed > 5.6 * ArcadeRules.SpeedScale && d.A.Weight >= 1);
                 double fall = Math.Max(-0.8, ff) * 0.5;
                 CompleteTackle(d, car, helpers, mv, behind, big, hs, hitPow, strip, fall);
                 return true;

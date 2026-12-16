@@ -63,9 +63,9 @@ namespace FootballGame.Tests
                 {
                     moved += SimMath.Hypot(mm.Ctrl.B.X - x0, mm.Ctrl.B.Z - z0); plays++; tracking = false;
                 }
-                return plays >= 6;
+                return plays >= 4;
             });
-            Assert.GreaterOrEqual(plays, 6, "the human played defense");
+            Assert.GreaterOrEqual(plays, 4, "the human played defense");   // quicker big-hit tackles: some seeds see only 5 long plays
             Assert.Greater(moved / plays, 2.5, "a defender with no stick input drops into coverage or rushes instead of standing still");
         }
 

@@ -1397,7 +1397,7 @@ namespace FootballGame.Game
                 case Act.Kick: if (on) return Pose.Kick; break;
                 case Act.Hold: if (on) return Pose.Hold; break;
                 case Act.Slide: if (on) return Pose.Slide; break;
-                case Act.Wrap: if (on && p.Wrapping != null) return Pose.Lunge; break;   // the tackler hanging on; the runner keeps churning
+                case Act.Wrap: if (on && p.Wrapping != null) return Pose.Block; break;   // the tackler upright, driving; the runner keeps churning
             }
             if (p.Eng != null) return Pose.Block;
             // reach for the ball as it arrives: the target, and any defender close to where it comes down

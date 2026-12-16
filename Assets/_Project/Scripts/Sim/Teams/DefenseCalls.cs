@@ -114,9 +114,10 @@ namespace FootballGame.Sim.Teams
             {
                 int on = (int)job.On;
                 double rx = recX[on], rz = recZ[on];
-                double inside = Math.Sign(c.Bx - rx) * 0.6;
+                // press: nose to nose a yard off, shaded a touch inside, so the jam is real contact at the snap
+                double inside = Math.Sign(c.Bx - rx) * (job.Press ? 0.25 : 0.6);
                 bool cb = role == DefRole.CBX || role == DefRole.CBZ;
-                double depth = job.Press ? 1.4 : call != null && call.Goal ? 1.6 : cb ? 6 : job.On == OffRole.RB ? 4.5 : 3.5;
+                double depth = job.Press ? 1.0 : call != null && call.Goal ? 1.6 : cb ? 6 : job.On == OffRole.RB ? 4.5 : 3.5;
                 return (rx + inside, L + depth, false);
             }
             if (job.Type == JobType.Spy) return (c.Bx, L + 5.5, false);

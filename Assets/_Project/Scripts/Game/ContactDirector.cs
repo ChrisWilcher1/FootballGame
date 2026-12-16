@@ -567,27 +567,38 @@ namespace FootballGame.Game
         {
             Rig(tkv, out var k); Rig(carv, out var c);
             float w = Seg(u, 0f, 0.12f);
-            Vector3 toT = tkv.transform.position - carv.transform.position; toT.y = 0f;
-            float dist = toT.magnitude;
-            Vector3 dir = dist > 1e-3f ? toT / dist : -carv.transform.forward;   // runner -> tackler
-            // spacing: shoulder in his hip, about half a meter between their roots
-            if (dist > 0.05f) tkv.transform.position -= dir * ((dist - 0.5f) * w);
-            // the runner: low pad level, leaning into the drive, a little twist away from the tackler
+            Vector3 cf = carv.transform.forward; cf.y = 0f; cf = cf.sqrMagnitude > 1e-4f ? cf.normalized : Vector3.forward;
+            Vector3 cr = Vector3.Cross(Vector3.up, cf);
+            Vector3 rel = tkv.transform.position - carv.transform.position; rel.y = 0f;
+            float sgn = Vector3.Dot(rel, cr) >= 0f ? 1f : -1f;          // the side of the runner he hit
+            float ahead = Mathf.Clamp(Vector3.Dot(rel, cf), -0.3f, 0.3f);
+            // his shoulder in the runner's hip, head across the side, body beside (not in front of) the runner so the
+            // runner's driving legs clear him: about 0.42 m out to the side, a little ahead or behind where he hit
+            Vector3 want = carv.transform.position + cr * (0.42f * sgn) + cf * ahead;
+            tkv.transform.position = Vector3.Lerp(tkv.transform.position, want, w);
+            Vector3 waist = Vector3.Lerp(c.Pelvis.position, c.Torso.position, 0.35f);
+            Vector3 look = waist - tkv.transform.position; look.y = 0f;
+            if (look.sqrMagnitude > 1e-4f) tkv.transform.rotation = Quaternion.Slerp(tkv.transform.rotation, Quaternion.LookRotation(look.normalized), w);
+            Vector3 dir = look.sqrMagnitude > 1e-4f ? -look.normalized : cr * sgn;   // runner -> tackler
+            // the runner: low pad level, leaning into the drive, legs still churning
             float churn = Mathf.Sin(Time.time * 15f) * 4f;
-            c.Pelvis.localPosition += Vector3.down * (0.08f * w);
-            c.Torso.localRotation = c.Torso.localRotation * Quaternion.Euler((16f + churn) * w, 0f, 0f);
-            // the tackler: head across the bow, shoulder at the hip, body pitched in and getting lower as he's dragged
-            k.Root.localRotation = k.Root.localRotation * Quaternion.Euler((22f + 18f * u) * w, 0f, 0f);
-            k.Pelvis.localPosition += Vector3.down * ((0.1f + 0.12f * u) * w);
-            Vector3 waist = Vector3.Lerp(c.Pelvis.position, c.Torso.position, 0.4f);
-            Vector3 back = waist - dir * 0.16f + Vector3.up * 0.04f, side = Vector3.Cross(Vector3.up, dir).normalized;
+            c.Pelvis.localPosition += Vector3.down * (0.06f * w);
+            c.Torso.localRotation = c.Torso.localRotation * Quaternion.Euler((14f + churn) * w, 10f * sgn * w, 0f);
+            // the tackler (driving block posture): chest up into him, sinking a little as he's dragged
+            k.Torso.localRotation = k.Torso.localRotation * Quaternion.Euler((8f + 10f * u) * w, 0f, 0f);
+            k.Pelvis.localPosition += Vector3.down * (0.05f * u * w);
+            // both arms locked round the far side of the waist
+            Vector3 back = waist - dir * 0.15f + Vector3.up * 0.03f, side = Vector3.Cross(Vector3.up, dir).normalized;
             Vector3 h1 = back + side * 0.14f, h2 = back - side * 0.14f;
             bool lFirst = (k.ArmL.position - h1).sqrMagnitude < (k.ArmL.position - h2).sqrMagnitude;
-            ContactIK.Arm(k, true, lFirst ? h1 : h2, k.Torso.rotation * new Vector3(-1f, 0.2f, -0.4f), w);
-            ContactIK.Arm(k, false, lFirst ? h2 : h1, k.Torso.rotation * new Vector3(1f, 0.2f, -0.4f), w);
-            // the runner's free (left) hand shoves down on the tackler's shoulder pad
-            Vector3 pad = Vector3.Lerp(k.ArmL.position, k.ArmR.position, 0.5f) + Vector3.up * 0.08f;
-            ContactIK.Arm(c, true, pad, c.Torso.rotation * new Vector3(-1f, -0.4f, -0.5f), w * 0.85f);
+            ContactIK.Arm(k, true, lFirst ? h1 : h2, k.Torso.rotation * new Vector3(-1f, -0.2f, -0.4f), w);
+            ContactIK.Arm(k, false, lFirst ? h2 : h1, k.Torso.rotation * new Vector3(1f, -0.2f, -0.4f), w);
+            // the runner's free hand (the one on the tackler's side, if it isn't carrying the ball) shoves at his shoulder pad
+            if (sgn < 0f)
+            {
+                Vector3 pad = Vector3.Lerp(k.ArmL.position, k.ArmR.position, 0.5f) + Vector3.up * 0.06f;
+                ContactIK.Arm(c, true, pad, c.Torso.rotation * new Vector3(-1f, -0.4f, -0.5f), w * 0.85f);
+            }
         }
 
         /// <summary>Press jam at the line. The corner's two hands punch into the receiver's chest plate (or into air on a
@@ -615,8 +626,16 @@ namespace FootballGame.Game
             float dist = ab.magnitude;
             Vector3 fw = dist > 1e-3f ? ab / dist : wv.transform.forward;          // receiver -> corner
             float on = Seg(u, 0f, 0.1f) * (1f - Seg(u, 0.85f, 1f));
-            // never inside each other: at least 0.72 m between them while hands are on
-            if (dist < 0.72f && kind != 1) { cv.transform.position += fw * ((0.72f - dist) * 0.5f); wv.transform.position -= fw * ((0.72f - dist) * 0.5f); }
+            // hands on: about 0.78 m between them (bent arms reach the chest plate, pads never overlap). On a whiff they
+            // only have to stay out of each other as he goes by.
+            float want = kind == 1 ? Mathf.Max(dist, 0.62f) : 0.78f;
+            if (dist > 1e-3f && Mathf.Abs(dist - want) > 0.01f)
+            {
+                float corr = (dist - want) * (kind == 1 ? 1f : on);
+                cv.transform.position -= fw * (corr * 0.5f); wv.transform.position += fw * (corr * 0.5f);
+                ab = cv.transform.position - wv.transform.position; ab.y = 0f; dist = ab.magnitude;
+                if (dist > 1e-3f) fw = ab / dist;
+            }
             // release side in the receiver's own frame (+1 his right)
             Vector3 right = Vector3.Cross(Vector3.up, fw).normalized;
             float s = Mathf.Sign(Vector3.Dot(new Vector3(sideX, 0f, 0f), right) + 1e-4f);
@@ -633,18 +652,22 @@ namespace FootballGame.Game
             }
             d.Pelvis.localPosition += Vector3.down * (0.1f * on);
             d.Torso.localRotation = d.Torso.localRotation * Quaternion.Euler(14f * on + (kind == 1 ? 18f * punch * on : 0f), kind == 1 ? -20f * s * punch * on : 0f, 0f);
-            // ---- the receiver
+            // ---- the receiver. He releases to his right when s > 0, so the corner ends up on his left: his left arm is
+            // the inside (rip) arm and the corner's right shoulder (on the receiver's left, since they face each other)
+            // is the one he rips under and past; his right hand clubs the corner's left forearm (on his right) away.
+            bool relRight = s > 0;
+            Transform cShoulder = relRight ? d.ArmR : d.ArmL;
+            Transform cFore = relRight ? d.ForearmL : d.ForearmR;
+            Vector3 ripPole = r.Torso.rotation * new Vector3(relRight ? -0.4f : 0.4f, -1f, 0.1f);   // elbow down and in: an uppercut
             switch (kind)
             {
                 case 1:
                 {
-                    // whiff: dip the near shoulder under the punch and rip the inside arm up past it
+                    // whiff: a jab step, the shoulder dips under the punch and the inside arm rips up past the corner
                     float dip = Mathf.Sin(Mathf.PI * Mathf.Clamp01(u / 0.8f)) * on;
                     r.Pelvis.localPosition += Vector3.down * (0.1f * dip);
-                    r.Torso.localRotation = r.Torso.localRotation * Quaternion.Euler(22f * dip, 0f, -18f * s * dip);
-                    Transform arm = s > 0 ? r.ArmL : r.ArmR;   // the arm on the corner's side as he goes by
-                    Vector3 lo = arm.position + Vector3.down * 0.5f, hi = arm.position + Vector3.up * 0.45f - r.Torso.forward * 0.2f;
-                    ContactIK.Arm(r, s > 0, Vector3.Lerp(lo, hi, Seg(u, 0.15f, 0.6f)), r.Torso.rotation * new Vector3(s > 0 ? -0.3f : 0.3f, -1f, 0.2f), on);
+                    r.Torso.localRotation = r.Torso.localRotation * Quaternion.Euler(24f * dip, 0f, -16f * s * dip);
+                    Rip(r, relRight, cShoulder, fw, ripPole, u, 0.1f, 0.65f, on);
                     break;
                 }
                 case 2:
@@ -653,7 +676,7 @@ namespace FootballGame.Game
                     float a = 0.5f + 0.5f * Mathf.Sin(u * 20f);
                     for (int sd = -1; sd <= 1; sd += 2)
                     {
-                        Transform fore = sd < 0 ? d.ForearmR : d.ForearmL;     // across: his left hand on the corner's right wrist
+                        Transform fore = sd < 0 ? d.ForearmR : d.ForearmL;     // facing each other: his left hand meets the corner's right wrist
                         float hand = sd < 0 ? a : 1f - a;
                         Vector3 t = Vector3.Lerp(fore.position + Vector3.up * 0.05f, fore.position + Vector3.down * 0.25f, hand);
                         ContactIK.Arm(r, sd < 0, t, r.Torso.rotation * new Vector3(0.3f * sd, -1f, -0.3f), on);
@@ -663,21 +686,34 @@ namespace FootballGame.Game
                 }
                 default:
                 {
-                    // jammed: the punch lands and snaps him back, then he clubs the near arm down and rips around
+                    // jammed: the punch lands and snaps him back, then he clubs the near arm away and rips around
                     float jolt = Mathf.Sin(Mathf.PI * Mathf.Clamp01(u / 0.34f)) * on;
                     r.Torso.localRotation = r.Torso.localRotation * Quaternion.Euler(-16f * jolt, 0f, 0f);
                     r.Head.localRotation = r.Head.localRotation * Quaternion.Euler(-14f * jolt, 0f, 0f);
-                    float club = Seg(u, 0.3f, 0.48f) * (1f - Seg(u, 0.55f, 0.7f));
-                    Transform cFore = s > 0 ? d.ForearmR : d.ForearmL;
-                    ContactIK.Arm(r, s < 0, cFore.position + Vector3.down * 0.25f, r.Torso.rotation * new Vector3(s < 0 ? -0.3f : 0.3f, -1f, -0.3f), club * on);
-                    Transform arm = s > 0 ? r.ArmR : r.ArmL;
-                    float rip = Seg(u, 0.45f, 0.8f);
-                    Vector3 lo = arm.position + Vector3.down * 0.5f, hi = arm.position + Vector3.up * 0.4f - r.Torso.forward * 0.25f;
-                    ContactIK.Arm(r, s > 0 ? false : true, Vector3.Lerp(lo, hi, rip), r.Torso.rotation * new Vector3(s > 0 ? 0.3f : -0.3f, -1f, 0.2f), Seg(u, 0.4f, 0.5f) * on);
-                    r.Torso.localRotation = r.Torso.localRotation * Quaternion.Euler(18f * rip * on, -16f * s * rip * on, 0f);
+                    float club = Seg(u, 0.3f, 0.45f) * (1f - Seg(u, 0.55f, 0.7f));
+                    ContactIK.Arm(r, !relRight, cFore.position + Vector3.down * 0.22f + right * (0.15f * s), r.Torso.rotation * new Vector3(relRight ? 0.4f : -0.4f, -1f, -0.3f), club * on);
+                    Rip(r, relRight, cShoulder, fw, ripPole, u, 0.42f, 0.85f, on);
+                    float rip = Seg(u, 0.42f, 0.85f);
+                    r.Torso.localRotation = r.Torso.localRotation * Quaternion.Euler(18f * rip * on, -14f * s * rip * on, -10f * s * rip * on);
                     break;
                 }
             }
+        }
+
+        /// <summary>The rip: the inside arm cocked low at his hip, driven up under the corner's armpit and through past
+        /// the shoulder, fist finishing near his own face level beyond the corner (never straight up in the air).</summary>
+        static void Rip(PlayerRig r, bool leftArm, Transform cShoulder, Vector3 fw, Vector3 pole, float u, float t0, float t1, float on)
+        {
+            Transform arm = leftArm ? r.ArmL : r.ArmR;
+            Vector3 lo = arm.position + Vector3.down * 0.45f + fw * 0.05f;
+            Vector3 pit = cShoulder.position + Vector3.down * 0.25f - fw * 0.05f;
+            Vector3 past = cShoulder.position + Vector3.up * 0.12f + fw * 0.25f;
+            float k = Seg(u, t0, t1);
+            Vector3 tgt = k < 0.5f ? Vector3.Lerp(lo, pit, k * 2f) : Vector3.Lerp(pit, past, (k - 0.5f) * 2f);
+            // keep the fist below the top of his own helmet
+            float cap = r.Head.position.y + 0.05f;
+            if (tgt.y > cap) tgt.y = cap;
+            ContactIK.Arm(r, leftArm, tgt, pole, Seg(u, t0 - 0.08f, t0 + 0.05f) * (1f - Seg(u, 0.9f, 1f)) * on);
         }
 
         public static void PoseWrapPair(MatchPlayerView tk, MatchPlayerView car, float u) => PoseWrap(tk, car, u);
