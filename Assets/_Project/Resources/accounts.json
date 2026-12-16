@@ -1,0 +1,7 @@
+{
+  "note": "Sign-in settings. Fill these in once the outside accounts exist; empty means that button says it isn't set up yet.",
+  "googleIosClientId": "",
+  "facebookAppId": "",
+  "appleSignInCapability": false,
+  "gameCenterCapability": false
+}

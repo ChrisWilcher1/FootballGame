@@ -3,6 +3,7 @@
     "rootNamespace": "FootballGame.Tests",
     "references": [
         "FootballGame.Sim",
+        "FootballGame.Game",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

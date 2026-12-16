@@ -1,0 +1,1399 @@
+using System.Collections.Generic;
+using FootballGame.Presentation.BallViews;
+using FootballGame.Presentation.CameraRig;
+using FootballGame.Presentation.Players;
+using FootballGame.Sim.Career;
+using FootballGame.Sim.Core;
+using FootballGame.Sim.Matches;
+using FootballGame.Sim.Net;
+using FootballGame.Sim.Players;
+using FootballGame.Sim.Rules;
+using FootballGame.Sim.Teams;
+using UnityEngine;
+using Pose = FootballGame.Presentation.Players.Pose;
+
+namespace FootballGame.Game
+{
+    /// <summary>
+    /// Plays a 7-on-7 game against the CPU. The C# match simulation decides everything at 60 Hz; this script
+    /// feeds it the touch controls, draws the players and ball between ticks, points the camera behind the
+    /// offense, and drives the HUD and play calling. The simulation works in the offense's frame (attacking +z);
+    /// the home team attacks +Z in the world, so the away team's plays are drawn mirrored.
+    /// </summary>
+    public sealed partial class MatchRunner : MonoBehaviour
+    {
+        [Header("Materials (assigned by FootballGame > Setup Project)")]
+        public Material FieldMaterial, LineMaterial, EndZoneMaterial;
+        public Material HomeMaterial, AwayMaterial, BallMaterial, LosMaterial, FirstDownMaterial, RingMaterial;
+        public Material StandsMaterial, WallMaterial, GlowMaterial, PostMaterial;
+
+        [Header("Game")]
+        public uint Seed = 0;
+        public Difficulty Difficulty = Difficulty.Pro;
+        [Tooltip("Run CPU vs CPU (attract mode / soak test).")]
+        public bool CpuOnly;
+        /// <summary>Set by the in-game capture test: a full CPU-vs-CPU game with the broadcast (commentary, celebrations) on, no front end.</summary>
+        public static bool Autoplay;
+        /// <summary>Tests only: in a head-to-head game the CPU moves this phone's player (play calls and snaps still come from the test).</summary>
+        public static bool OnlineAutopilot;
+        public static uint SeedOverride;
+
+        const float Y = PlayerView.YardsToMeters;
+
+        Match _m;
+        SimClock _clock;
+        MatchControls _ctl;
+        MatchHud _hud;
+        GameAudio _audio;
+        BroadcastCamera _cam;
+        Camera _camera;
+        readonly MatchPlayerView[,,] _models = new MatchPlayerView[2, 2, Roles.Count]; // team, unit (0 offense, 1 defense), slot
+        readonly MatchPlayerView[] _views = new MatchPlayerView[Roles.Count * 2];      // current view per match player
+        BallView _ball;
+        Transform _focus, _los, _fd;
+        int _drawnPoss = -1;
+        Phase _lastPhase = Phase.Final;
+        bool _menuShown, _attract, _paused;
+        float _celeT, _hitStop;
+        BroadcastDirector _director;
+        readonly ContactDirector _contacts = new ContactDirector();
+        readonly TouchdownDirector _td = new TouchdownDirector();
+        StadiumDressing _dressing;
+        int _celeTeam, _seenH, _seenA;
+        // career game: the save, the fixture being played and your player's roster spot (null outside career mode)
+        CareerSave _career;
+        NextGame _careerGame;
+        RosterSpot _mySpot;
+        DrillMode _drill;
+        int _drillPts = -1;
+        float _attractEnd;
+        VenueStyle _venue;
+        StadiumInfo _stadium;
+        // establishing shot before the opening kickoff: the camera sweeps in over the venue while the matchup card shows
+        const float FlyDur = 4.2f;
+        float _flyT;
+        bool _flyCut;
+        /// <summary>The venue the match is played at (the home team's stadium).</summary>
+        public VenueStyle Venue => _venue;
+
+        void Awake()
+        {
+            // ProMotion phones run at up to 120 Hz: the sim stays at 60 and the views interpolate between ticks
+            Application.targetFrameRate = Mathf.Clamp(Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value), 60, 120);
+            QualitySettings.vSyncCount = 0;
+        }
+
+        void Start()
+        {
+            uint seed = SeedOverride != 0 ? SeedOverride : Seed != 0 ? Seed : (uint)System.Environment.TickCount;
+            // front end: until the player picks teams, a CPU-vs-CPU game plays behind the title screen
+            _attract = !GameSetup.Started && !CpuOnly && !Autoplay;
+            int n = League.Teams.Length;
+            int hi = GameSetup.Home, ai = GameSetup.Away;
+            if (_attract) { hi = (int)(seed % (uint)n); ai = (hi + 1 + (int)((seed >> 8) % (uint)(n - 1))) % n; }
+            TeamInfo home, away;
+            System.Func<TeamInfo> mkHome = null, mkAway = null;   // the same teams again, for the replay match
+            int humanSide = 0;
+            _peer = !_attract && GameSetup.Started && GameSetup.Online ? OnlineSession.Peer : null;
+            if (_peer == null && GameSetup.Online) OnlineSession.End();
+            if (_peer != null)
+            {
+                // head-to-head: the match was built by the connection (the same game on both phones)
+                home = _peer.Match.Teams[0]; away = _peer.Match.Teams[1];
+                humanSide = _peer.Side;
+                _venue = Venues.ForTeam(_peer.Session.Log.Setup.Home);
+                GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Practice = -1;
+            }
+            else if (!_attract && GameSetup.Started && GameSetup.Career && CareerSession.Load() != null && CareerRules.Next(CareerSession.Save) != null)
+            {
+                // career: your club against this week's opponent, at the home club's ground
+                _career = CareerSession.Save;
+                _careerGame = CareerRules.Next(_career);
+                GameSetup.Practice = -1;
+                if (GameSetup.Drill)
+                {
+                    // the weekly drill: your club at its own ground against a scout team playing like this week's opponent
+                    _drill = new DrillMode { Kind = CareerRules.FieldDrill(CareerRules.DrillFor(_career.Player.Pos)) };
+                    _careerGame = new NextGame { Kind = "drill", Week = _careerGame.Week, Opp = _careerGame.Opp, Home = true };
+                }
+                int hClub = _careerGame.Home ? 0 : _careerGame.Opp, aClub = _careerGame.Home ? _careerGame.Opp : 0;
+                var save = _career;
+                mkHome = () => CareerTeams.Build(save, hClub, seed ^ 0x51u);
+                mkAway = () => CareerTeams.Build(save, aClub, seed ^ 0xA7u);
+                home = mkHome(); away = mkAway();
+                humanSide = _careerGame.Home ? 0 : 1;
+                _mySpot = CareerTeams.MySpot(_career, _careerGame.Home ? home : away);
+                _venue = CareerTeams.VenueFor(_career.League, hClub);
+            }
+            else
+            {
+                GameSetup.Career = false; GameSetup.Drill = false;
+                int hh = hi, aa = ai;
+                mkHome = () => League.Build(hh, seed ^ 0x51u);
+                mkAway = () => League.Build(aa, seed ^ 0xA7u);
+                home = mkHome(); away = mkAway();
+                _venue = Venues.ForTeam(hi);
+                // a practice drill picked on the title screen: ten reps, your team against the other as the scout team
+                if (!_attract && GameSetup.Started && GameSetup.Practice >= 0)
+                    _drill = new DrillMode { Kind = (DrillKind)GameSetup.Practice, Reps = PracticeScreen.Reps };
+                else GameSetup.Practice = -1;
+            }
+            var difficulty = GameSetup.Started ? GameSetup.Difficulty : Difficulty;
+            int human = CpuOnly || _attract || Autoplay ? -1 : humanSide;
+            _m = _peer != null ? _peer.Match : _drill != null ? new Match(home, away, seed, _drill, difficulty, human) : new Match(home, away, seed, difficulty, human);
+            if (_career != null && CareerRules.IsDefense(_career.Player.Pos)) _m.DefStartRole = CareerRules.Slot(_career.Player.Pos);
+            // in a career game you play your own unit; the other one is played for you, fast-forwarded
+            if (_career != null && _drill == null) _m.HumanUnit = CareerRules.IsDefense(_career.Player.Pos) ? 1 : 0;
+            if (_peer == null) Controls.ControlSettings.ApplyTo(_m);   // online both phones keep the match's own assist values
+            // quick games can play longer halves (O5); career, drills and online keep the standard length
+            int halfSec = _career == null && _drill == null && _peer == null && !_attract && !CpuOnly && !Autoplay && GameSetup.Started ? GameSetup.HalfSec : 0;
+            if (halfSec > 0 && halfSec != (int)ArcadeRules.PeriodSec) _m.SetHalfLength(halfSec);
+            // every offline game goes on tape: a second match built the same way and fed the tape replays any play
+            if (_peer == null && _drill == null && !_attract && mkHome != null)
+            {
+                _tape = new MatchTape();
+                double aS = _m.AssistStrength, aR = _m.HumanWrapReach, aB = _m.InputBuffer; bool aW = _m.AutoSwitchOnThrow;
+                int defStart = _m.DefStartRole, unit0 = _m.HumanUnit, hum = human; var diff = difficulty; uint sd = seed; double per = _m.PeriodSec;
+                _rebuild = () =>
+                {
+                    var mm = new Match(mkHome(), mkAway(), sd, diff, hum);
+                    mm.DefStartRole = defStart; mm.HumanUnit = unit0;
+                    mm.AssistStrength = aS; mm.HumanWrapReach = aR; mm.InputBuffer = aB; mm.AutoSwitchOnThrow = aW;
+                    if (per != ArcadeRules.PeriodSec) mm.SetHalfLength(per);
+                    return mm;
+                };
+                _resumeSeed = seed;
+                if (GameSetup.Resume) ResumeFromSave();
+            }
+            GameSetup.Resume = false;
+            _clock = new SimClock();
+
+            Color hc = ToColor(home.Primary), ac = ToColor(away.Primary);
+            var glowMat = GlowMaterial != null ? GlowMaterial : LineMaterial;
+            Art.FieldPainter.Build(transform, FieldMaterial, PostMaterial != null ? PostMaterial : LineMaterial, home.Style, away.Style, _venue.Turf);
+            _stadium = StadiumBuilder.Build(transform, StandsMaterial, WallMaterial, glowMat, _venue, hc, ac);
+            var dressGo = new GameObject("StadiumDressing");
+            dressGo.transform.SetParent(transform, false);
+            _dressing = dressGo.AddComponent<StadiumDressing>();
+            _dressing.Build(HomeMaterial, GlowMaterial, home.Style, away.Style);
+            if (_venue.Halo) _dressing.Halo(_stadium.HaloY, _stadium.RoofTop, home.Style, away.Style);
+            _los = Line("LineOfScrimmage", LosMaterial);
+            _fd = Line("FirstDownLine", FirstDownMaterial);
+            // kickoff tee: a small orange stand the ball sits on until it's kicked (it stays on the spot afterwards)
+            var teeGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(teeGo.GetComponent<Collider>());
+            teeGo.name = "KickoffTee";
+            teeGo.transform.SetParent(transform, false);
+            teeGo.transform.localScale = new Vector3(0.13f, 0.045f, 0.13f);
+            var teeSrc = HomeMaterial != null ? HomeMaterial : WallMaterial;
+            if (teeSrc != null) { var tm = new Material(teeSrc); tm.color = new Color(1f, 0.42f, 0.05f); teeGo.GetComponent<MeshRenderer>().sharedMaterial = tm; }
+            teeGo.SetActive(false);
+            _tee = teeGo.transform;
+
+            // one model per roster spot: each team has an offensive and a defensive unit of seven
+            var uniforms = new[] { Uniform.ForTeam(HomeMaterial, home.Style, true), Uniform.ForTeam(HomeMaterial, away.Style, false) };
+            for (int t = 0; t < 2; t++)
+                for (int unit = 0; unit < 2; unit++)
+                    for (int slot = 0; slot < Roles.Count; slot++)
+                    {
+                        var team = t == 0 ? home : away;
+                        var spot = unit == 0 ? team.Offense[slot] : team.Defense[slot];
+                        float bulk = spot.Group == PositionGroup.OL || spot.Group == PositionGroup.DL ? 1.18f : spot.Group == PositionGroup.LB ? 1.06f : 1f;
+                        int tone = _career != null && spot == _mySpot ? _career.Player.Skin : -1;
+                        var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk, t * 97 + unit * 13 + slot, tone);
+                        go.transform.SetParent(transform, false);
+                        var v = go.AddComponent<MatchPlayerView>();
+                        if (unit == 0) v.StanceKind = slot <= (int)OffRole.RG ? 0 : slot == (int)OffRole.QB ? 2 : 1;
+                        else v.StanceKind = slot <= (int)DefRole.OLBL ? 0 : 1;
+                        v.Variation = ((uint)(t * 7919 + unit * 104729 + slot * 1299709) * 2654435761u >> 8) / 16777216f;
+                        var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        Destroy(ring.GetComponent<Collider>());
+                        ring.name = "YouRing";
+                        ring.transform.SetParent(go.transform, false);
+                        ring.transform.localPosition = new Vector3(0, 0.02f, 0);
+                        ring.transform.localScale = new Vector3(1.3f, 0.01f, 1.3f);
+                        ring.GetComponent<MeshRenderer>().sharedMaterial = RingMaterial;
+                        ring.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        v.Ring = ring;
+                        ring.SetActive(false);
+                        if (_career != null && spot == _mySpot) StarRing(go.transform);
+                        _models[t, unit, slot] = v;
+                        go.SetActive(false);
+                    }
+            _ball = MakeBall();
+            _focus = new GameObject("CameraFocus").transform;
+            _focus.SetParent(transform, false);
+
+            _camera = Camera.main;
+            if (_camera != null)
+            {
+                _cam = _camera.GetComponent<BroadcastCamera>();
+                if (_cam == null) _cam = _camera.gameObject.AddComponent<BroadcastCamera>();
+                _cam.Target = _focus;
+            }
+            BroadcastLook.Apply(transform, _camera);
+            VenueAtmosphere.Apply(transform, _venue, _camera, glowMat, StandsMaterial);
+            _ctl = gameObject.AddComponent<MatchControls>();
+            _ctl.PickAt = DefenderAt;
+            _tackleRing = MakeTackleRing();
+            _hud = gameObject.AddComponent<MatchHud>();
+            _audio = gameObject.AddComponent<GameAudio>();
+            _audio.SetVenue(_venue);
+            if (!_attract && !CpuOnly) _director = new BroadcastDirector(_audio);
+            _hud.SetTeams(home.Style, away.Style);
+            _hud.OnPause = Pause;
+            if (_attract)
+            {
+                gameObject.AddComponent<FrontEnd>();
+                _hud.ShowGameUi(false);
+            }
+            else if (!CpuOnly && !_resumed)
+            {
+                string diff = difficulty == Difficulty.AllPro ? "ALL-PRO" : difficulty.ToString().ToUpperInvariant();
+                if (_drill != null)
+                    _hud.ShowMatchup(home.Style, away.Style, $"PRACTICE  ·  {_drill.Name} DRILL  ·  {_drill.Reps} REPS  ·  {_drill.Goal.ToUpperInvariant()}");
+                else
+                    _hud.ShowMatchup(home.Style, away.Style, $"LIVE FROM {_venue.Name.ToUpperInvariant()}  ·  {home.Style.City.ToUpperInvariant()}  ·  {diff}");
+                _flyT = FlyDur; _flyCut = true;
+            }
+            PushAll(true);
+            PauseAfterResume();
+        }
+
+        /// <summary>
+        /// The opening shot: from high over the stadium (inside the roof for a dome) the camera sweeps around and
+        /// down onto the field, settling near the broadcast angle, then the broadcast camera eases back in.
+        /// </summary>
+        void Flyover()
+        {
+            if (_cam == null) return;
+            float k = 1f - Mathf.Clamp01(_flyT / FlyDur), e = Mathf.SmoothStep(0f, 1f, k);
+            bool inside = _venue.Roof == RoofKind.Dome || _venue.Roof == RoofKind.Translucent;
+            const float Y = PlayerView.YardsToMeters;
+            Vector3 center = new Vector3(0f, 0f, 50f * Y);
+            float ang = Mathf.Lerp(inside ? 235f : 215f, 160f, e) * Mathf.Deg2Rad;
+            float r = inside ? Mathf.Lerp(48f, 40f, e) : Mathf.Lerp(150f, 40f, e);
+            float h = inside ? Mathf.Lerp(Mathf.Min(36f, _stadium.Top * Y - 6f), 20f, e) : Mathf.Lerp(150f, 20f, e);
+            var pos = center + new Vector3(Mathf.Sin(ang) * r, h, Mathf.Cos(ang) * r);
+            var look = Vector3.Lerp(center, _focus != null ? _focus.localPosition : center, e);
+            _cam.Shot(transform.TransformPoint(pos), transform.TransformPoint(look), _flyCut);
+            _flyCut = false;
+        }
+
+        void Update()
+        {
+            if (_paused)
+            {
+                // frozen: keep drawing the last frame, no sim time passes
+                _ctl.Consume();
+                return;
+            }
+            if (_attract && _m.Phase == Phase.Final)
+            {
+                _attractEnd += Time.deltaTime;
+                if (_attractEnd > 4f) UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+            }
+            // replays, the drive tracker and instant replays have the screen first
+            if (UpdateBroadcast()) { DrawFrame(); return; }
+            // menus first: play calling pauses nothing in the sim (the play clock is not running)
+            UpdateMenus();
+
+            // career: while your unit is off the field the other one is the CPU's (the broadcast cut-away shows it,
+            // or, as a setting, it plays live at normal speed)
+            _fastForward = OtherUnitOn;
+            EndClutch();
+            float simDt = Time.deltaTime;
+            // hit-stop: a big hit freezes the action for a few frames so the impact lands
+            if (_hitStop > 0f) { _hitStop -= Time.unscaledDeltaTime; simDt *= 0.08f; }
+            if (_td.Holding(_m)) simDt = 0f;   // the dead-ball pause waits for the scorer's dance
+            if (_flyT > 0f) { _flyT -= Time.deltaTime; simDt = 0f; Flyover(); }
+            int n = _clock.Accumulate(simDt);
+            // presses wait for a frame that runs a tick (at 120 fps half the frames run none)
+            var presses = n > 0 ? _ctl.Consume() : default;
+            for (int i = 0; i < n; i++)
+            {
+                var input = BuildInput(i == 0 ? presses : default);
+                if (_peer != null)
+                {
+                    // head-to-head: send this tick's input; the match moves only when the other phone's has arrived too
+                    _peer.Local(input);
+                    if (_peer.Pump(1) == 0) { _clock.Advance(); continue; }
+                }
+                else TickLive(input);
+                _clock.Advance();
+                MarkPlays();
+                HandleEvents();
+                if (_career != null && _drill == null) TrackStar();
+                PushAll(false);
+            }
+            // resume after the app closes: the game is saved at each play call
+            if (_tape != null) { if (_m.Phase == Phase.PlayCall) { if (!_savedThisCall) { _savedThisCall = true; SaveForResume(); } } else _savedThisCall = false; }
+            DrawFrame();
+        }
+
+        /// <summary>Draws the frame: players, ball, contact poses, the HUD and the controls.</summary>
+        void DrawFrame()
+        {
+            if (_celeT > 0) _celeT -= Time.deltaTime;
+            if (!Replaying && !_cutting) _director?.Tick(_m, Time.deltaTime);
+            float a = (float)_clock.Alpha;
+            foreach (var v in _views) v.Draw(a);
+            Footsteps();
+            _ball.Draw(a);
+            _contacts.Tick(_m, _views, _ball.transform, Time.deltaTime);
+            if (!Replaying) _td.Tick(_m, _views, _cam, Time.deltaTime);
+            if (_td.Active) _celeT = Mathf.Max(_celeT, _td.Remaining);
+            BallInHands();
+            UpdateHud();
+            StarTag();
+            if (_peer != null) WatchOnline();
+            UpdateControlsMode();
+        }
+
+        /// <summary>Coach tips (O3): the first couple of times each control situation comes up.</summary>
+        void CoachTip(ControlMode mode)
+        {
+            if (_attract || CpuOnly || Autoplay) return;
+            switch (mode)
+            {
+                case ControlMode.PreSnapOffense: Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button to throw. Hold the button and drag for a touch pass."); break;
+                case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense", "Tap any defender to take him. Let go of the stick and he plays his assignment."); break;
+                case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
+                case ControlMode.Defense: Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit."); break;
+                case ControlMode.Receiver: Tips.Show(_hud, "catch", "The ball is coming to you: HIGH POINT over a defender, SECURE to hold on, IN STRIDE to keep running."); break;
+                case ControlMode.DefenseBallInAir: Tips.Show(_hud, "pick", "Ball in the air: SWAT knocks it down, PICK goes for the interception (riskier)."); break;
+            }
+        }
+
+        /// <summary>+1 when the sim's +x shows on the right of the screen, so a slide right aims right whichever way the camera faces.</summary>
+        float KickAimSign()
+        {
+            if (_camera == null) return 1f;
+            float a = _camera.WorldToScreenPoint(World(5, _m.Los)).x, b = _camera.WorldToScreenPoint(World(-5, _m.Los)).x;
+            return a >= b ? 1f : -1f;
+        }
+
+        /// <summary>Camera distance on defense (1 = the offense's camera). Wider so you can read the formation and the routes.</summary>
+        public float DefenseZoom = 1.3f;
+        bool DefenseView => _m.Human >= 0 && _m.HumanOnDefense && _m.Kick == KickKind.None && !_fastForward;
+
+        MatchInput BuildInput(ControlPresses p)
+        {
+            var s = _ctl.Stick;
+            return new MatchInput
+            {
+                MoveX = s.x, MoveZ = s.y, Turbo = _ctl.Turbo,
+                PassX = p.Pass1, PassZ = p.Pass2, PassRB = p.Pass3,
+                Action = p.Action, Spin = p.Spin, Switch = p.Switch,
+                PassLob = p.PassLob, AimX = p.AimX, AimZ = p.AimZ, ThrowAway = p.ThrowAway,
+                JukeDir = p.JukeDir, StiffArm = p.StiffArm, HitStick = p.HitStick,
+                Catch = p.Catch, Pick = p.Pick, Select = p.Select,
+                KickGo = p.KickGo, KickPower = p.KickPower, KickAim = p.KickAim * KickAimSign(),
+                Auto = _peer != null && OnlineAutopilot,
+                Snap = p.Snap || (_peer != null && OnlineAutopilot && _m.Phase == Phase.PreSnap && _m.PhaseT > 1.2)
+            };
+        }
+
+        // ------------------------------------------------------------ drawing
+
+        Vector3 World(double x, double z, double y = 0)
+        {
+            bool mirror = _m.Poss == 1;
+            return new Vector3((float)(mirror ? -x : x) * Y, (float)y * Y, (float)(mirror ? 100 - z : z) * Y);
+        }
+
+        float Yaw(double face) => (float)(face * Mathf.Rad2Deg) + (_m.Poss == 1 ? 180f : 0f);
+
+        void PushAll(bool snap)
+        {
+            bool possChanged = _drawnPoss != _m.Poss;
+            if (possChanged)
+            {
+                _drawnPoss = _m.Poss;
+                foreach (var mv in _models) mv.gameObject.SetActive(false);
+                for (int i = 0; i < _m.All.Count; i++)
+                {
+                    var p = _m.All[i];
+                    _views[i] = _models[p.TeamIdx, p.Offense ? 0 : 1, p.Slot];
+                    _views[i].gameObject.SetActive(true);
+                }
+            }
+            bool mirror = _m.Poss == 1;
+            var ballNow = _m.Ball;
+            Vector3 lookPt = ballNow.Holder != null ? World(ballNow.Holder.B.X, ballNow.Holder.B.Z, 1.2) : World(ballNow.X, ballNow.Z, ballNow.Y);
+            bool live = _m.Phase == Phase.Live;
+            for (int i = 0; i < _m.All.Count; i++)
+            {
+                var p = _m.All[i];
+                bool holder = ballNow.Holder == p;
+                bool passer = holder && p == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble && _m.Play != null && _m.Play.Type == PlayType.Pass;
+                bool lookAtBall = !holder && (live || _m.Phase == Phase.PreSnap) && !(p.Offense && _m.Phase == Phase.PreSnap);
+                _views[i].SetContext(holder, passer, lookAtBall ? lookPt : (Vector3?)null);
+                var b = p.B;
+                Vector3 vel = new Vector3((float)(mirror ? -b.Vx : b.Vx), 0f, (float)(mirror ? -b.Vz : b.Vz)) * Y;
+                Pose pose = PoseOf(p, out float poseT, out int dir);
+                _views[i].Push(World(b.X, b.Z), Yaw(b.Face), vel, pose, poseT, dir);
+                _views[i].SetControlled(p == _m.Ctrl && _m.Human >= 0 && _m.Phase != Phase.PlayCall);
+                if (snap || possChanged) _views[i].Snap();
+            }
+            var bs = _m.Ball;
+            Quaternion rot = Quaternion.Euler((float)(bs.RotX * Mathf.Rad2Deg), Yaw(bs.RotY), (float)(bs.RotZ * Mathf.Rad2Deg));
+            Vector3 bp;
+            if (bs.Holder != null)
+            {
+                var h = bs.Holder.B;
+                // play-action: the ball rides out to the back's belly and comes back
+                double ride = bs.Holder.IsAct(Act.Fake) ? System.Math.Sin(System.Math.PI * (1 - bs.Holder.ActT / System.Math.Max(0.01, bs.Holder.ActDur))) : 0;
+                double fwdO = 0.35 + ride * 0.25, sideO = 0.25 + ride * 0.3;
+                bp = World(h.X + System.Math.Sin(h.Face) * fwdO + System.Math.Cos(h.Face) * sideO, h.Z + System.Math.Cos(h.Face) * fwdO - System.Math.Sin(h.Face) * sideO, 1.15 - ride * 0.1);
+                rot = Quaternion.Euler(-20f, Yaw(h.Face), 0f);
+            }
+            else bp = World(bs.X, bs.Z, bs.Y);
+            // a pitch in the air: arc from the QB's hands to the back's
+            double pu = _m.PitchU;
+            if (pu >= 0)
+            {
+                var rbp = _m.O(OffRole.RB).B;
+                Vector3 to = World(rbp.X + System.Math.Sin(rbp.Face) * 0.4, rbp.Z + System.Math.Cos(rbp.Face) * 0.4, 1.2);
+                float u = (float)pu;
+                bp = Vector3.Lerp(bp, to, u) + Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.45f;
+                rot = Quaternion.Euler(-10f, Yaw(rbp.Face) + u * 180f, 0f);
+            }
+            // the ball changes hands (a handoff): it slides across instead of jumping
+            if (bs.Holder != _xferHolder)
+            {
+                if (bs.Holder != null && _xferHolder != null && bs.Holder.Offense == _xferHolder.Offense && pu < 0 && !snap && !possChanged) { _xferFrom = _lastBp; _xferT = 0f; }
+                _xferHolder = bs.Holder;
+            }
+            if (_xferT < 0.18f) { _xferT += 1f / 60f; bp = Vector3.Lerp(_xferFrom, bp, Mathf.SmoothStep(0, 1, _xferT / 0.18f)); }
+            _lastBp = bp;
+            _ball.Push(bp, rot);
+            if (snap || possChanged) _ball.Snap();
+
+            _los.position = World(0, _m.Los) + Vector3.up * 0.012f;
+            bool teeOn = _m.Kick == KickKind.Kickoff && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.Live || _m.Phase == Phase.Dead);
+            if (_tee.gameObject.activeSelf != teeOn) _tee.gameObject.SetActive(teeOn);
+            if (teeOn && !_m.Kicked) _tee.position = World(_m.Ball.X, _m.Ball.Z, 0.05);
+            _fd.position = World(0, _m.FirstDown) + Vector3.up * 0.011f;
+            _fd.gameObject.SetActive(_m.FirstDown < 100 && _m.Conv == ConvType.None);
+
+            if (_cam != null)
+            {
+                Vector3 f;
+                float zoom = 1f, up = 0f;
+                if ((_m.Phase == Phase.PreSnap || (_m.Phase == Phase.Live && !_m.Kicked)) && _m.Kick == KickKind.Kickoff) { f = World(0, _m.Los - 8); zoom = 1.25f; }
+                else if (_m.Phase == Phase.PreSnap && _m.Kick == KickKind.Punt) { f = World(_m.Bx, _m.Los - 6); zoom = 1.05f; }
+                else if ((_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) && DefenseView) { f = World(_m.Bx * 0.6, _m.Los + 3); zoom = DefenseZoom; }
+                else if (_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) { f = World(_m.Bx, _m.Los - 3); zoom = 0.82f; }
+                else if (_m.PitchU >= 0)
+                {
+                    var qb = _m.QB.B; var rbb = _m.O(OffRole.RB).B; float u = (float)_m.PitchU;
+                    f = Vector3.Lerp(World(qb.X, qb.Z), World(rbb.X, rbb.Z), u);   // follow the pitch
+                }
+                else if (bs.Holder != null)
+                {
+                    f = World(bs.Holder.B.X, bs.Holder.B.Z);
+                    zoom = bs.Holder.B.Breakaway ? 1.12f : bs.Holder == _m.QB && !_m.Thrown && !_m.Handed ? 0.95f : 1.02f;
+                }
+                else if (bs.Fl != null)
+                {
+                    // ride with the ball, widen for a deep throw and look up at it
+                    var fl = bs.Fl;
+                    double u = System.Math.Min(1, fl.t / fl.T);
+                    f = World(fl.Sx + (fl.Ex - fl.Sx) * (0.35 + 0.65 * u), fl.Sz + (fl.Ez - fl.Sz) * (0.35 + 0.65 * u));
+                    double dist = System.Math.Sqrt((fl.Ex - fl.Sx) * (fl.Ex - fl.Sx) + (fl.Ez - fl.Sz) * (fl.Ez - fl.Sz));
+                    zoom = 1f + Mathf.Clamp01((float)(dist - 10) / 30f) * 0.35f;
+                    up = (float)bs.Y * Y * 0.6f;
+                }
+                else f = World(bs.X, bs.Z);
+                // on defense, keep the whole play in view: pull out and lean the frame toward your man
+                if (DefenseView && _m.Phase == Phase.Live && _m.Kick == KickKind.None && _m.Ctrl != null && !_m.Ctrl.B.Down)
+                {
+                    var cb = _m.Ctrl.B;
+                    f = Vector3.Lerp(f, World(cb.X, cb.Z), 0.3f);
+                    zoom = Mathf.Max(zoom * 1.15f, DefenseZoom * 0.94f);
+                }
+                _focus.position = f;
+                _cam.Zoom = zoom; _cam.LookUp = up;
+                _cam.Yaw = _m.Poss == 1 ? 180f : 0f;
+                if (possChanged || (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)) _cam.Cut();
+            }
+            if (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)
+            {
+                int c = _m.All.IndexOf(_m.O(OffRole.LG));
+                int cc = _m.All.IndexOf(_m.O(OffRole.C));
+                if (c >= 0 && cc >= 0 && _views[c] != null) GameplayLog.Note("presnap_stance", _views[c].transform, _views[cc].transform);
+
+            }
+            _lastPhase = _m.Phase;
+        }
+
+        // ------------------------------------------------------------ HUD, events, menus
+
+        void HandleEvents()
+        {
+            foreach (var e in _m.Events)
+            {
+                _director?.OnEvent(e, _m);
+                switch (e.Kind)
+                {
+                    case EvKind.Big:
+                        _hud.Banner(e.Text);
+                        if (e.Text == "SACKED!") { _audio.Roar(0.5f); Haptics.Medium(); }
+                        break;
+                    case EvKind.Score:
+                        _hud.Banner(e.Text, 2.2f); _audio.Roar(1f); Haptics.Heavy();
+                        _celeTeam = _m.Score.H != _seenH ? 0 : _m.Score.A != _seenA ? 1 : _m.Poss;
+                        _celeT = 3.2f;
+                        if (e.Text == "TOUCHDOWN!") _td.Begin(_m, _views, _celeTeam, e.X, e.Z, _director != null ? _audio.Booth : null);
+                        break;
+                    case EvKind.Turnover: _hud.Banner(e.Text); _audio.Roar(0.9f); Haptics.Heavy(); break;
+                    case EvKind.FirstDown: _hud.Banner(e.Text, 1.2f); _audio.Roar(0.35f); break;
+                    case EvKind.Toast:
+                        _hud.Toast(e.Text);
+                        if (e.Text == "JUKED!" || e.Text == "SPUN AWAY!" || e.Text == "STIFF ARM!" || e.Text == "TRUCKED!" || e.Text == "BROKEN TACKLE") { _audio.Roar(0.45f); Haptics.Light(); }
+                        break;
+                    case EvKind.Hit:
+                        _hud.Toast(e.Text);
+                        _audio.PlayHit((float)e.Power);
+                        if (_cam != null) _cam.Shake(e.Power > 0.9 ? 0.9f : 0.3f);
+                        if (e.Power > 0.9) { Haptics.Heavy(); _audio.Roar(0.6f); _hitStop = 0.09f; } else Haptics.Medium();
+                        break;
+                    case EvKind.Catch:
+                        if (e.Text != "CAUGHT") _hud.Toast(e.Text);
+                        _audio.PlayCatch(e.Text != "CAUGHT"); Haptics.Light();
+                        break;
+                    case EvKind.Whistle: _audio.PlayWhistle(); break;
+                    case EvKind.Snap: if (e.Text == "HIKE") _audio.PlaySnap(); break;
+                    case EvKind.Kick:
+                    {
+                        _audio.PlayKick(); Haptics.Light();
+                        int ki = _m.Kicker != null ? _m.All.IndexOf(_m.Kicker) : -1;
+                        if (ki >= 0 && _views[ki] != null) GameplayLog.Note(e.Text == "KICKOFF" ? "kick_kickoff" : e.Text == "PUNT" ? "kick_punt" : "kick_fg", _views[ki].transform);
+                        break;
+                    }
+                    case EvKind.Info:
+                        if (e.Text == "PUNT DROP" && _m.Kicker != null)
+                        {
+                            int pi = _m.All.IndexOf(_m.Kicker);
+                            if (pi >= 0 && _views[pi] != null) GameplayLog.Note("punt_drop", _views[pi].transform);
+                        }
+                        if (e.Text == "RETURN" && _m.Returner != null)
+                        {
+                            int ri = _m.All.IndexOf(_m.Returner);
+                            if (ri >= 0 && _views[ri] != null) GameplayLog.Note(_m.Kick == KickKind.Punt ? "punt_return" : "kick_return", _views[ri].transform);
+                        }
+                        break;
+                }
+            }
+            _m.Events.Clear();
+            _seenH = _m.Score.H; _seenA = _m.Score.A;
+        }
+
+        void UpdateHud()
+        {
+            var h = _m.Teams[0]; var aw = _m.Teams[1];
+            string half = _m.Ot.Active ? "OT" : _m.Half == 1 ? "1ST" : "2ND";
+            string time = _m.Ot.Active ? "--" : $"{(int)(_m.Clock / 60)}:{(int)(_m.Clock % 60):00}";
+            bool red = _m.Los >= 80 && _m.Conv == ConvType.None && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.PlayCall);
+            if (_drill != null)
+            {
+                // practice: the bug shows the drill, the rep and the good reps instead of downs and the game clock
+                int rep = System.Math.Min(_drill.Rep + (_m.Phase == Phase.Dead || _m.Phase == Phase.Final ? 0 : 1), _drill.Reps);
+                _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, $"REP {rep}/{_drill.Reps}  ·  {_drill.Good} GOOD", "", _drill.Name, false);   // the drill's name in the big clock slot
+            }
+            else
+                _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, _m.DownText() + "  ·  " + _m.SpotText(), half, time, red);
+            _dressing.UpdateState(_los.position, _fd.position, _fd.gameObject.activeSelf, _m.Down, _m.Score.H, _m.Score.A, _m.Poss, half + "  " + time, _m.DownText().ToUpperInvariant());
+            bool showResult = _m.Phase == Phase.Dead || _m.Phase == Phase.PlayCall;
+            _hud.Result(showResult ? _m.ResultText : "");
+
+            // receiver markers while the human QB can throw
+            bool qbMode = _m.HumanOnOffense && (_m.Phase == Phase.PreSnap || (_m.Phase == Phase.Live && _m.Ball.Holder == _m.QB && !_m.Thrown && !_m.Scramble)) && _m.Play != null && _m.Play.Type == PlayType.Pass;
+            var recv = new[] { _m.O(OffRole.X), _m.O(OffRole.Z), _m.O(OffRole.RB) };
+            for (int i = 0; i < 3; i++)
+            {
+                int vi = _m.All.IndexOf(recv[i]);
+                // career (C7): your player's button wears a gold ring, so the coach's "look for him" is right there
+                bool you = _career != null && _mySpot != null && recv[i].Spot == _mySpot;
+                _hud.Marker(i, _camera, _views[vi].transform.position + Vector3.up * 2.4f, qbMode, you);
+            }
+            // rating tags under every player before the snap (pause menu > RATINGS turns them off)
+            bool tags = RatingTagsOn && !_attract && !_fastForward && _m.Phase == Phase.PreSnap && _m.Kick == KickKind.None && !_hud.MenuOpen;
+            for (int i = 0; i < _m.All.Count; i++)
+            {
+                var p = _m.All[i];
+                if (!tags || p.Spot == null) { _hud.RatingTag(i, _camera, Vector3.zero, "", "", Color.white, false); continue; }
+                bool mine = _m.Human >= 0 && p == _m.CtrlOf(_m.Human);
+                var st = _m.Teams[p.TeamIdx].Style;
+                Color edge = mine ? new Color(1f, 0.8f, 0.18f) : st != null ? Art.LogoPainter.Contrast(Art.LogoPainter.C(st.Primary), Art.LogoPainter.C(st.Secondary), Art.LogoPainter.C(st.Accent)) : Color.white;
+                _hud.RatingTag(i, _camera, _views[i].transform.position, PosLabel(p) + " " + p.Spot.Overall, KeyLine(p.Spot, 2), edge, true);
+            }
+            // touch-pass landing spot while a receiver button is held and dragged
+            int ai = _ctl.AimReceiver;
+            if (ai >= 0 && qbMode && _camera != null)
+            {
+                var r = recv[ai];
+                double lead = SimMath.Hypot(r.B.X - _m.QB.B.X, r.B.Z - _m.QB.B.Z) / 17.0 + 0.1;   // rough flight time
+                var spot = World(r.B.X + r.B.Vx * lead + _ctl.AimYards.x, r.B.Z + r.B.Vz * lead + _ctl.AimYards.y, 0.05);
+                _ctl.ShowAimAt(_camera.WorldToScreenPoint(spot), true);
+            }
+            else _ctl.ShowAimAt(Vector3.zero, false);
+            // kick preview while KICK is pulled back
+            if (_ctl.KickAiming && _m.HumanKicks && _camera != null)
+            {
+                var k = _m.PredictKick(_ctl.KickPower, _ctl.KickAimDeg * KickAimSign());
+                var spot = World(k.X, k.Z, _m.Kick == KickKind.FieldGoal ? 3.3 : 0.05);   // field goal: the crossbar
+                _ctl.ShowKickAt(_camera.WorldToScreenPoint(spot), true, k.Carries);
+            }
+            else _ctl.ShowKickAt(Vector3.zero, false, true);
+            string hint = "";
+            if (_m.Phase == Phase.PreSnap)
+            {
+                const string pull = "PULL BACK ON KICK · SLIDE TO AIM · LET GO (TAP = AUTO)";
+                if (_m.Kick == KickKind.Kickoff) hint = _m.HumanKicks ? pull : "KICKOFF";
+                else if (_m.Kick == KickKind.Punt) hint = _m.HumanOnOffense ? pull : "PUNT · YOUR MAN RETURNS IT";
+                else if (_m.Kick == KickKind.FieldGoal) hint = _m.HumanOnOffense ? pull : "FIELD GOAL TRY";
+                else if (_drill != null) hint = _drill.Goal.ToUpperInvariant() + (_m.HumanOnOffense ? " · TAP SNAP" : "");
+                else if (_m.Human < 0) hint = "";
+                else hint = _m.HumanOnOffense ? "TAP SNAP · THEN TAP A RECEIVER TO THROW" : "SWITCH TO PICK YOUR DEFENDER";
+            }
+            else if (_m.Phase == Phase.Live && _m.HumanOnDefense && _m.Ball.Holder != null && _m.Ball.Holder.Offense) hint = "GET CLOSE · TAP TACKLE";
+            if (_fastForward) hint = _m.HumanUnit == 0 ? "YOUR DEFENSE IS ON THE FIELD" : "YOUR OFFENSE HAS THE BALL";
+            if (Replaying) hint = "";
+            _hud.Hint(hint);
+        }
+
+        void UpdateMenus()
+        {
+            if (_attract || _onlineOver) return;
+            if (_m.Phase == Phase.Final)
+            {
+                if (!_menuShown)
+                {
+                    _menuShown = true;
+                    if (_tape != null) ResumeStore.Clear();
+                    var hs = _m.Teams[0].Style; var aws = _m.Teams[1].Style;
+                    int me = _career != null ? (_careerGame.Home ? 0 : 1) : _m.Human >= 0 ? _m.Human : 0;
+                    int us = me == 0 ? _m.Score.H : _m.Score.A, them = me == 0 ? _m.Score.A : _m.Score.H;
+                    string head = (us > them ? "YOU WIN  " : us < them ? "YOU LOSE  " : "FINAL  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
+                    if (_drill != null && _career == null)
+                    {
+                        bool best = PracticeScreen.Record(_drill.Kind, _drill.Good);
+                        var items = new List<CardItem>
+                        {
+                            new CardItem("RUN IT AGAIN", $"Another {_drill.Reps} reps of the {_drill.Name.ToLowerInvariant()} drill", "again"),
+                            new CardItem("MAIN MENU", "Back to the title screen", "menu"),
+                        };
+                        _hud.ShowCards($"PRACTICE COMPLETE  ·  {_drill.Good} OF {_drill.Reps} GOOD REPS", best ? $"{_drill.Name} DRILL  ·  NEW BEST!" : $"{_drill.Name} DRILL  ·  BEST {PracticeScreen.Best(_drill.Kind)} OF {_drill.Reps}", items, Leave);
+                    }
+                    else if (_drill != null)
+                    {
+                        int pts = RecordDrill();
+                        var drillName = CareerRules.DrillName(CareerRules.DrillFor(_career.Player.Pos)).ToUpperInvariant();
+                        _hud.ShowCards($"DRILL COMPLETE  ·  {_drill.Good} OF {_drill.Reps} GOOD REPS", $"{drillName}  ·  +{pts} DEVELOPMENT", new List<CardItem> { new CardItem("CONTINUE", "Back to your career", "career") }, Leave);
+                    }
+                    else if (_career != null)
+                    {
+                        var o = RecordCareerGame(us, them);
+                        var line = _m.Stats.For(_mySpot);
+                        // the post-game grade card: your grade, where the development came from, what the coach thinks
+                        var why = new List<string>();
+                        int gradePts = o.Grade >= 90 ? 4 : o.Grade >= 80 ? 3 : o.Grade >= 70 ? 2 : o.Grade >= 60 ? 1 : 0;
+                        if (gradePts > 0) why.Add($"GRADE +{gradePts}");
+                        if (o.BigPlays > 0) why.Add($"BIG PLAYS +{o.BigPlays}");
+                        if (o.Met) why.Add("CHALLENGE +2");
+                        if (o.Win) why.Add("WIN +1");
+                        if (o.DailyMet) why.Add("DAILY +1");
+                        var items = new List<CardItem>
+                        {
+                            new CardItem("GRADE " + o.Letter, CareerStatText(line), "career", null, _career.Player.Pos.ToString()),
+                            new CardItem($"+{o.DevPoints} DEVELOPMENT", why.Count > 0 ? string.Join("  ·  ", why) : "A quiet day", "career", null, "PROGRESS"),
+                            new CardItem($"COACH TRUST {o.Trust}", (o.TrustDelta >= 0 ? "+" : "") + o.TrustDelta + (o.RoleUp ? "  ·  YOU'RE NOW " + o.Role + "!" : o.RoleDown ? "  ·  DOWN TO " + o.Role : "  ·  " + o.Role), "career", null, "COACH"),
+                            new CardItem("CONTINUE", "Back to your career", "career"),
+                        };
+                        _hud.ShowCards(head, CareerTeams.Tag(_career.Player) + (o.Challenge != null ? "  ·  CHALLENGE " + (o.Met ? "MET" : "MISSED") : ""), items, Leave);
+                    }
+                    else if (_peer != null)
+                    {
+                        _finalHead = head;
+                        ShowOnlineFinal($"HEAD-TO-HEAD  ·  {hs.City} {hs.Name} vs {aws.City} {aws.Name}");
+                    }
+                    else
+                    {
+                        var items = new List<CardItem>
+                        {
+                            new CardItem("REMATCH", "Same teams, new game", "again"),
+                            new CardItem("MAIN MENU", "Pick new teams", "menu"),
+                        };
+                        _hud.ShowCards(head, $"{hs.City} {hs.Name} vs {aws.City} {aws.Name}", items, Leave);
+                    }
+                }
+                return;
+            }
+            if (_peer != null && _m.Phase != Phase.PlayCall) _onlineCalled = false;
+            if (_m.NeedConvChoice && Mine(true))
+            {
+                if (!_menuShown)
+                {
+                    _menuShown = true;
+                    _hud.ShowMenu("TOUCHDOWN! GO FOR...", new List<(string, string, string)> { ("1 POINT", "One play from the 3", "1"), ("2 POINTS", "One play from the 10", "2") },
+                        id => { CallConv(id); _menuShown = false; _hud.HideMenu(); });
+                }
+                return;
+            }
+            if (_m.NeedOffenseCall && Mine(true))
+            {
+                if (!_menuShown) { _menuShown = true; ShowOffenseBook(0); }
+                return;
+            }
+            if (_m.NeedDefenseCall && Mine(false))
+            {
+                if (!_menuShown) { _menuShown = true; ShowDefenseBook(0); }
+                return;
+            }
+            if (_menuShown) { _menuShown = false; _hud.HideMenu(); }
+        }
+
+        string Situation()
+        {
+            var h = _m.Teams[0]; var a = _m.Teams[1];
+            string clock = _m.Ot.Active ? "OVERTIME" : $"{(_m.Half == 1 ? "1ST" : "2ND")} HALF  {(int)(_m.Clock / 60)}:{(int)(_m.Clock % 60):00}";
+            return $"{h.Abbr} {_m.Score.H}  -  {a.Abbr} {_m.Score.A}   ·   {clock}";
+        }
+
+        void Pause()
+        {
+            if (_attract || _paused || _hud.MenuOpen || _m.Phase == Phase.Final) return;
+            if (_peer != null)
+            {
+                // online the game can't stop for one player: a small menu over the running game
+                _hud.ShowCards("HEAD-TO-HEAD", "The game keeps running", new List<CardItem>
+                {
+                    new CardItem("RESUME", "Back to the game", "resume"),
+                    new CardItem("LEAVE GAME", "Ends the game for both players", "menu"),
+                }, id => { if (id == "menu") Leave("menu"); else _hud.HideMenu(); });
+                return;
+            }
+            _paused = true;
+            Time.timeScale = 0f;
+            ShowPauseMenu();
+        }
+
+        const string TagsKey = "fg.ratingtags";
+        static bool RatingTagsOn { get => PlayerPrefs.GetInt(TagsKey, 1) == 1; set { PlayerPrefs.SetInt(TagsKey, value ? 1 : 0); PlayerPrefs.Save(); } }
+
+        static string PosLabel(Player p) => p.Offense ? Roles.ShortName(p.ORole) : Roles.ShortName(p.DRole);
+
+        /// <summary>His key ratings as "SPD 95  CTH 88", the first n of the ones that make his position overall.</summary>
+        static string KeyLine(RosterSpot s, int n)
+        {
+            var k = RosterFactory.KeyRatings(s.Group);
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < k.Length && i < n; i++)
+            {
+                if (i > 0) sb.Append(n > 2 ? "  ·  " : "  ");
+                sb.Append(k[i]).Append(' ').Append((int)System.Math.Round(s.Athlete.Ratings.Get(k[i]) ?? 60));
+            }
+            return sb.ToString();
+        }
+
+        int _rosterPage;   // 0 home offense, 1 home defense, 2 away offense, 3 away defense
+
+        /// <summary>
+        /// The ratings page: one unit at a time, every player with his position overall and the ratings that make it,
+        /// plus the team's identity. NEXT flips through both teams' offense and defense.
+        /// </summary>
+        void ShowRatingsMenu()
+        {
+            int side = _rosterPage / 2; bool def = (_rosterPage & 1) == 1;
+            var team = _m.Teams[side];
+            var unit = def ? team.Defense : team.Offense;
+            var items = new List<CardItem>();
+            for (int r = 0; r < unit.Length; r++)
+            {
+                var sp = unit[r];
+                string pos = def ? Roles.ShortName((DefRole)r) : Roles.ShortName((OffRole)r);
+                string last = sp.Name.Contains(" ") ? sp.Name.Substring(sp.Name.LastIndexOf(' ') + 1) : sp.Name;
+                items.Add(new CardItem($"{pos} {sp.Overall}  #{sp.Number} {last.ToUpperInvariant()}", KeyLine(sp, 5), "noop"));
+            }
+            string[] pages = { "OFFENSE", "DEFENSE" };
+            int nextPage = (_rosterPage + 1) % 4;
+            var nt = _m.Teams[nextPage / 2];
+            items.Add(new CardItem("NEXT", $"{nt.Abbr} {pages[nextPage & 1].ToLowerInvariant()}", "next"));
+            items.Add(new CardItem("TAGS: " + (RatingTagsOn ? "ON" : "OFF"), "Ratings under players before the snap", "tags"));
+            items.Add(new CardItem("DONE", "Back to pause", "done"));
+            string ident = team.Style != null && !string.IsNullOrEmpty(team.Style.Identity) ? team.Style.Identity : "";
+            int ti = team.Style != null ? League.IndexOf(team.Style) : -1;
+            int uo = 0; foreach (var sp in unit) uo += sp.Overall; uo = (int)System.Math.Round(uo / (double)unit.Length);
+            string head = $"{team.City} {team.Name}".ToUpperInvariant() + $"  ·  {pages[def ? 1 : 0]} {uo}";
+            string sub = (ti >= 0 ? $"TEAM OVR {League.Grades(ti).Ovr}   " : "") + ident;
+            _hud.ShowCards(head, sub, items, id =>
+            {
+                if (id == "next") { _rosterPage = nextPage; ShowRatingsMenu(); return; }
+                if (id == "tags") { RatingTagsOn = !RatingTagsOn; ShowRatingsMenu(); return; }
+                if (id == "done") { ShowPauseMenu(); return; }
+            });
+        }
+
+        void ShowPauseMenu()
+        {
+            var items = new List<CardItem>
+            {
+                new CardItem("RESUME", "Back to the game", "resume"),
+                new CardItem("CONTROLS", "Layout, assists, haptics", "controls"),
+                new CardItem("RATINGS", "Every player on both teams", "ratings"),
+                new CardItem("GAME OPTIONS", "Replays, the other unit, coach tips", "options"),
+                new CardItem("REPORT A PROBLEM", "Saves a screenshot and this game for the developers", "report"),
+                new CardItem("RESTART", "Same teams, from kickoff", "again"),
+                _career != null ? new CardItem("CAREER", "Quit to the career hub (this game isn't counted)", "career")
+                                : new CardItem("MAIN MENU", "Quit to team select", "menu"),
+            };
+            _hud.ShowCards("PAUSED", Situation(), items, id =>
+            {
+                if (id == "resume") { _paused = false; Time.timeScale = 1f; _hud.HideMenu(); return; }
+                if (id == "controls") { ShowControlsMenu(); return; }
+                if (id == "options") { ShowOptionsMenu(); return; }
+                if (id == "report") { Report(); return; }
+                if (id == "ratings") { _rosterPage = (_m.Human >= 0 ? _m.Human : 0) * 2 + (_m.HumanOnDefense ? 1 : 0); ShowRatingsMenu(); return; }
+                Leave(id);
+            });
+        }
+
+        /// <summary>Game options: instant replays, how the career shows the unit you don't play, coach tips.</summary>
+        void ShowOptionsMenu()
+        {
+            var items = new List<CardItem>
+            {
+                new CardItem("INSTANT REPLAYS: " + (ReplaysOn ? "ON" : "OFF"), "Replays after touchdowns, turnovers and big hits", "replays"),
+                new CardItem("OTHER UNIT: " + (WatchLive ? "WATCH LIVE" : "DRIVE TRACKER"), "Career: how the unit you don't play is shown", "simview"),
+                new CardItem("COACH TIPS: " + (Tips.On ? "ON" : "OFF"), "Short tips the first times something comes up", "tips"),
+                new CardItem("RESET TIPS", "Show every tip again", "tipsreset"),
+                new CardItem("DONE", "Back to pause", "done"),
+            };
+            _hud.ShowCards("GAME OPTIONS", "Tap a card to change it", items, id =>
+            {
+                switch (id)
+                {
+                    case "replays": ReplaysOn = !ReplaysOn; break;
+                    case "simview": WatchLive = !WatchLive; break;
+                    case "tips": Tips.On = !Tips.On; break;
+                    case "tipsreset": Tips.Reset(); _hud.Toast("TIPS RESET", 1.2f); break;
+                    case "done": ShowPauseMenu(); return;
+                }
+                ShowOptionsMenu();
+            });
+        }
+
+        /// <summary>Controls settings page: each card cycles one setting; saved and applied right away.</summary>
+        void ShowControlsMenu()
+        {
+            Controls.ControlSettings.EnsureLoaded();
+            string Pct(float v) => Mathf.RoundToInt(v * 100) + "%";
+            var items = new List<CardItem>
+            {
+                new CardItem("SCHEME: " + Controls.ControlSettings.Scheme.ToString().ToUpperInvariant(), "Arcade: tap icons · Classic: buttons", "scheme"),
+                new CardItem("ASSIST: " + (Controls.ControlSettings.Assist == Controls.AssistLevel.AllPro ? "ALL-PRO" : Controls.ControlSettings.Assist.ToString().ToUpperInvariant()), "Aim and pursuit help", "assist"),
+                new CardItem("BUTTONS: " + Pct(Controls.ControlSettings.ButtonScale), "Button size", "size"),
+                new CardItem("OPACITY: " + Pct(Controls.ControlSettings.Opacity), "How see-through buttons are", "opacity"),
+                new CardItem("HAND: " + (Controls.ControlSettings.LeftHanded ? "LEFT" : "RIGHT"), "Which thumb has the buttons", "hand"),
+                new CardItem("HAPTICS: " + (Controls.ControlSettings.HapticsOn ? "ON" : "OFF"), "Vibration on hits and catches", "haptics"),
+                new CardItem("GESTURES: " + (Controls.ControlSettings.Gestures ? "ON" : "OFF"), "Swipe to juke, spin and dive", "gestures"),
+                new CardItem("DONE", "Back to pause", "done"),
+            };
+            _hud.ShowCards("CONTROLS", "Tap a card to change it", items, id =>
+            {
+                switch (id)
+                {
+                    case "scheme": Controls.ControlSettings.Scheme = Controls.ControlSettings.Scheme == Controls.ControlScheme.Arcade ? Controls.ControlScheme.Classic : Controls.ControlScheme.Arcade; break;
+                    case "assist": Controls.ControlSettings.Assist = (Controls.AssistLevel)(((int)Controls.ControlSettings.Assist + 1) % 3); break;
+                    case "size": Controls.ControlSettings.ButtonScale = Controls.ControlSettings.ButtonScale >= 1.29f ? 0.85f : Controls.ControlSettings.ButtonScale + 0.15f; break;
+                    case "opacity": Controls.ControlSettings.Opacity = Controls.ControlSettings.Opacity >= 0.84f ? 0.4f : Controls.ControlSettings.Opacity + 0.15f; break;
+                    case "hand": Controls.ControlSettings.LeftHanded = !Controls.ControlSettings.LeftHanded; break;
+                    case "haptics": Controls.ControlSettings.HapticsOn = !Controls.ControlSettings.HapticsOn; break;
+                    case "gestures": Controls.ControlSettings.Gestures = !Controls.ControlSettings.Gestures; break;
+                    case "done": ShowPauseMenu(); return;
+                }
+                Controls.ControlSettings.Save();
+                ApplyAssists();
+                ShowControlsMenu();
+            });
+        }
+
+        /// <summary>
+        /// The career game is over: your stat line and the score go into the career (grade, development points,
+        /// standings, the rest of the week's games) and the save is written straight away, so quitting the app
+        /// from the final screen loses nothing. A tie goes down as a loss, as in the career rules.
+        /// </summary>
+        GameOutcome RecordCareerGame(int us, int them)
+        {
+            if (_careerOutcome != null) return _careerOutcome;
+            var o = _careerOutcome = CareerRules.RecordGame(_career, us, them, _m.Stats.For(_mySpot), _bigPlays, CareerSession.Today);
+            var opp = _m.Teams[_careerGame.Home ? 1 : 0].Style;
+            CareerSession.LastOutcome = o; CareerSession.LastDrill = null;
+            CareerSession.LastScore = $"{(o.Win ? "W" : "L")} {us}-{them} vs {opp.City} {opp.Name}";
+            try { CareerSession.Write(); } catch (System.Exception e) { Debug.LogWarning("Career save failed: " + e.Message); }
+            return o;
+        }
+        GameOutcome _careerOutcome;
+        bool _fastForward;
+
+        // ---------------------------------------------------------------- head-to-head
+
+        LockstepPeer _peer;
+        bool _onlineCalled, _onlineOver;
+
+        /// <summary>Is this call this phone's to make? Offline: always. Online: only for the side this phone plays, once a play.</summary>
+        bool Mine(bool offense)
+        {
+            if (_peer == null) return true;
+            if (_onlineCalled) return false;
+            return offense ? _m.Poss == _peer.Side : _m.Poss != _peer.Side;
+        }
+
+        string _finalHead;
+        int _rematchSeen;   // 0 nothing, 1 they asked, 2 they left
+
+        void ShowOnlineFinal(string sub)
+        {
+            var items = new List<CardItem>
+            {
+                new CardItem("REMATCH", _peer.TheyWantRematch ? "Your opponent is ready" : "Same teams, new game", "rematch", null, _peer.TheyWantRematch ? "THEY'RE IN" : null),
+                new CardItem("MAIN MENU", "Back to the title screen", "menu"),
+            };
+            _hud.ShowCards(_finalHead, sub, items, id =>
+            {
+                if (id != "rematch") { Leave(id); return; }
+                _peer.AskRematch();
+                _hud.HideMenu();
+                if (!_peer.RematchReady)
+                    _hud.ShowCards(_finalHead, "REMATCH  ·  WAITING FOR YOUR OPPONENT", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+            });
+        }
+
+        /// <summary>After the final whistle: a rematch both phones asked for starts; the other phone leaving or asking shows up.</summary>
+        void WatchFinal()
+        {
+            _peer.Pump(0);   // read only: the other phone's rematch request
+            if (_peer.RematchReady) { StartRematch(); return; }
+            var link = OnlineSession.Lan?.Link;
+            if ((link == null || link.Closed) && _rematchSeen < 2)
+            {
+                _rematchSeen = 2;
+                _hud.HideMenu();
+                _hud.ShowCards(_finalHead, "YOUR OPPONENT LEFT", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+            }
+            else if (_peer.TheyWantRematch && !_peer.WantRematch && _rematchSeen == 0)
+            {
+                _rematchSeen = 1;
+                _hud.HideMenu();
+                ShowOnlineFinal("YOUR OPPONENT WANTS A REMATCH");
+            }
+        }
+
+        bool _rematching;
+        void StartRematch()
+        {
+            if (_rematching) return;
+            _rematching = true;
+            OnlineSession.Lan.Rematch();
+            Time.timeScale = 1f;
+            GameSetup.Online = true; GameSetup.Started = true;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+        }
+
+        /// <summary>The other phone: waiting for it, or it's gone, or the two games disagree.</summary>
+        void WatchOnline()
+        {
+            if (_onlineOver) return;
+            if (_m.Phase == Phase.Final) { if (_menuShown && _finalHead != null) WatchFinal(); return; }
+            var link = OnlineSession.Lan?.Link;
+            string why = link == null || link.Closed ? "YOUR OPPONENT LEFT" : _peer.DesyncTick >= 0 ? "THE TWO GAMES FELL OUT OF SYNC" : _peer.Waiting > 600 ? "CONNECTION LOST" : null;
+            if (why != null)
+            {
+                _onlineOver = true;
+                _hud.ShowCards(why, "The game can't go on", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+                return;
+            }
+            if (_peer.Waiting > 30) _hud.Hint("WAITING FOR YOUR OPPONENT");
+            else if (_onlineCalled && _m.Phase == Phase.PlayCall) _hud.Hint("WAITING FOR YOUR OPPONENT'S CALL");
+            else if (_m.Phase == Phase.PlayCall && !_hud.MenuOpen) _hud.Hint("YOUR OPPONENT IS CALLING A PLAY");
+        }
+
+        // ---------------------------------------------------------------- the simmed side: highlights and the clutch stand
+
+        int _clutchPoss = -1;
+        bool _clutchOffered;
+
+        /// <summary>
+        /// The clutch stand: late in the second half of a close game, when the other unit is about to take the field,
+        /// you can choose to play that series yourself. Offered once a game; skipping it simulates as usual.
+        /// </summary>
+        bool OfferClutch()
+        {
+            if (_clutchOffered || _menuShown || _hud.MenuOpen || _m.Ot.Active || _m.Half != 2) return false;
+            if (_m.Clock > _m.PeriodSec * 0.35) return false;
+            int me = _careerGame.Home ? 0 : 1;
+            int us = me == 0 ? _m.Score.H : _m.Score.A, them = me == 0 ? _m.Score.A : _m.Score.H;
+            if (System.Math.Abs(us - them) > 8) return false;
+            _clutchOffered = true;
+            _paused = true; Time.timeScale = 0f;
+            bool theirBall = _m.Poss != me;
+            string unit = theirBall ? "DEFENSE" : "OFFENSE";
+            string sub = $"{(us > them ? "UP" : us < them ? "DOWN" : "TIED")} {(us == them ? "" : System.Math.Abs(us - them).ToString())}  ·  {(int)(_m.Clock / 60)}:{(int)(_m.Clock % 60):00} LEFT";
+            var items = new List<CardItem>
+            {
+                new CardItem("PLAY THIS SERIES", theirBall ? "Take the defense and make the stop" : "Take the offense and win it", "clutch", null, "CLUTCH"),
+                new CardItem("SIMULATE IT", "Watch the highlights", "sim"),
+            };
+            _hud.ShowCards("CLUTCH STAND  ·  " + unit, sub, items, id =>
+            {
+                _paused = false; Time.timeScale = 1f; _hud.HideMenu();
+                if (id == "clutch") { _clutchPoss = _m.Poss; TakeOver(); _menuShown = false; _hud.Banner("CLUTCH STAND", 1.6f, "YOU HAVE THE " + unit); }
+            });
+            return true;
+        }
+
+        /// <summary>The clutch series is over when the ball changes hands (or the game ends): back to your own unit.</summary>
+        void EndClutch()
+        {
+            if (_clutchPoss < 0) return;
+            if (_m.Poss != _clutchPoss || _m.Phase == Phase.Final || _m.Ot.Active)
+            {
+                _clutchPoss = -1;
+                SetUnit(CareerRules.IsDefense(_career.Player.Pos) ? 1 : 0);
+            }
+        }
+
+        // ---------------------------------------------------------------- your career player is the star
+
+        int _bigPlays;
+        StatLine _starBefore;
+        Phase _starPhase = Phase.PreSnap;
+
+        /// <summary>A thin gold ring that stays under your career player all game, so you can always find him.</summary>
+        void StarRing(Transform parent)
+        {
+            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(ring.GetComponent<Collider>());
+            ring.name = "StarRing";
+            ring.transform.SetParent(parent, false);
+            ring.transform.localPosition = new Vector3(0, 0.012f, 0);
+            ring.transform.localScale = new Vector3(1.75f, 0.006f, 1.75f);
+            var mat = new Material(RingMaterial);
+            var gold = new Color(1f, 0.78f, 0.15f, 0.85f);
+            mat.color = gold;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", gold);
+            var r = ring.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>
+        /// Watches your player's stat line across each live play: a touchdown, turnover, sack, tackle for loss or a
+        /// 20-yard gain is a big play, worth a development point on the spot (up to the game's cap).
+        /// </summary>
+        void TrackStar()
+        {
+            var ph = _m.Phase;
+            if (ph == Phase.Live && _starPhase != Phase.Live) _starBefore = _m.Stats.For(_mySpot).Clone();
+            else if (ph != Phase.Live && _starPhase == Phase.Live && _starBefore != null)
+            {
+                var (pts, label) = CareerStar.BigPlay(_career.Player.Pos, _starBefore, _m.Stats.For(_mySpot));
+                if (pts > 0 && _bigPlays < CareerStar.BigPlayCap)
+                {
+                    _bigPlays++;
+                    _hud.DevPop($"+1 DEV  ·  {label}");
+                }
+                _starBefore = null;
+            }
+            _starPhase = ph;
+        }
+
+        /// <summary>Your player's name tag rides over his head whenever the play is on screen.</summary>
+        void StarTag()
+        {
+            bool show = _career != null && _mySpot != null && !_fastForward && _m.Phase != Phase.PlayCall && _m.Phase != Phase.Final && _m.Phase != Phase.Halftime && !_menuShown;
+            int vi = -1;
+            if (show) for (int i = 0; i < _m.All.Count; i++) if (_m.All[i].Spot == _mySpot) { vi = i; break; }
+            if (vi < 0 || _views[vi] == null || !_views[vi].gameObject.activeSelf) { _hud.StarTag(_camera, Vector3.zero, null, false); return; }
+            _hud.StarTag(_camera, _views[vi].transform.position + Vector3.up * 1.8f, CareerTeams.Tag(_career.Player), true);
+        }
+
+        /// <summary>The drill is done: its good reps become development points (once a week) and the save is written.</summary>
+        int RecordDrill()
+        {
+            if (_drillPts >= 0) return _drillPts;
+            _drillPts = CareerRules.Train(_career, _drill.Good);
+            CareerSession.LastDrill = $"{CareerRules.DrillName(CareerRules.DrillFor(_career.Player.Pos))}: {_drill.Good} of {_drill.Reps} good reps, +{_drillPts}";
+            try { CareerSession.Write(); } catch (System.Exception e) { Debug.LogWarning("Career save failed: " + e.Message); }
+            return _drillPts;
+        }
+
+        /// <summary>A short stat line for your position, e.g. "8/12  96 YDS  1 TD".</summary>
+        string CareerStatText(StatLine s)
+        {
+            switch (_career.Player.Pos)
+            {
+                case CareerPos.QB: return $"{s.Comp}/{s.Att}  {s.PassYd} YDS  {s.PassTd} TD" + (s.Int > 0 ? $"  {s.Int} INT" : "");
+                case CareerPos.RB: return $"{s.Car} CAR  {s.RushYd} YDS  {s.RushTd + s.RecTd} TD";
+                case CareerPos.WR: case CareerPos.TE: return $"{s.Rec} REC  {s.RecYd} YDS  {s.RecTd} TD";
+                default: return $"{s.Tkl} TKL  {s.Sack} SACK  {s.DefInt} INT  {s.Pbu} PBU";
+            }
+        }
+
+        void Leave(string id)
+        {
+            Time.timeScale = 1f;
+            _leaving = true;
+            ResumeStore.Clear();   // quitting a game on purpose: nothing to resume
+            if (GameSetup.Online) OnlineSession.End();
+            if (id == "menu") { GameSetup.Started = false; GameSetup.Career = false; GameSetup.Practice = -1; }
+            if (id == "career") { GameSetup.Started = false; GameSetup.Drill = false; CareerSession.OpenHub = true; }
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+        }
+
+        bool _turboHinted, _savedThisCall;
+        /// <summary>
+        /// The held ball follows the carrier's real hands (tucked in the right arm, or both hands for a passer), so it
+        /// goes down with him in a tackle or a dive instead of hanging at running height where the sim keeps it.
+        /// </summary>
+        void BallInHands()
+        {
+            var h = _m.Ball.Holder;
+            if (h == null || _m.PitchU >= 0 || _xferT < 0.18f) return;
+            int i = _m.All.IndexOf(h);
+            if (i < 0 || _views[i] == null || _views[i].Rig == null) return;
+            var r = _views[i].Rig;
+            if (r.ForearmR == null || r.ForearmL == null) return;
+            Vector3 handR = r.ForearmR.position + r.ForearmR.rotation * new Vector3(0f, -0.27f, 0f);
+            Vector3 handL = r.ForearmL.position + r.ForearmL.rotation * new Vector3(0f, -0.27f, 0f);
+            bool passer = (h == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble) || h.IsAct(Act.Catch)   // a fresh catch: still in both hands
+                          || (_m.Kick == KickKind.Punt && h == _m.Kicker && !_m.Kicked);                      // the punter holds it out in front
+            Vector3 pos; Quaternion rot;
+            if (passer)
+            {
+                pos = (handL + handR) * 0.5f + r.Torso.forward * 0.04f;
+                rot = Quaternion.LookRotation(r.Torso.forward, r.Torso.up) * Quaternion.Euler(-20f, 0f, 0f);
+            }
+            else
+            {
+                // tucked: nose in the palm, the back point in the crook of the elbow, against the ribs
+                Vector3 elbow = r.ForearmR.position;
+                pos = Vector3.Lerp(elbow, handR, 0.62f) - r.Torso.right * 0.03f;
+                Vector3 along = handR - elbow;
+                rot = along.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(along.normalized, r.Torso.up) : r.Torso.rotation;
+            }
+            _ball.Attach(pos, rot, 1f);
+        }
+
+        Sim.Matches.Player _xferHolder; Vector3 _xferFrom, _lastBp; float _xferT = 9f;
+
+        /// <summary>Footsteps from the run animation: the ball carrier and the nearest man chasing him only.</summary>
+        void Footsteps()
+        {
+            var car = _m.Phase == Phase.Live ? _m.Ball.Holder : null;
+            Sim.Matches.Player chaser = null; double best = 1e9;
+            if (car != null)
+                foreach (var p in _m.All)
+                {
+                    if (p.Offense == car.Offense || p.B.Down) continue;
+                    double dx = p.B.X - car.B.X, dz = p.B.Z - car.B.Z, d = dx * dx + dz * dz;
+                    if (d < best) { best = d; chaser = p; }
+                }
+            if (best > 15 * 15) chaser = null;
+            for (int i = 0; i < _m.All.Count; i++)
+            {
+                int n = _views[i].TakeSteps();
+                if (n == 0) continue;
+                var p = _m.All[i];
+                if (p == car) _audio.PlayFootstep(true);
+                else if (p == chaser) _audio.PlayFootstep(false);
+            }
+        }
+
+        void UpdateControlsMode()
+        {
+            ControlMode mode = ControlMode.Hidden;
+            if (_m.Human >= 0 && !_hud.MenuOpen && !Replaying && !_cutting)
+            {
+                if (_m.Phase == Phase.PreSnap)
+                    mode = _m.HumanKicks ? ControlMode.Kick : _m.Kick == KickKind.Kickoff ? ControlMode.Hidden : _m.HumanOnOffense ? ControlMode.PreSnapOffense : ControlMode.PreSnapDefense;
+                else if (_m.Phase == Phase.Live && _m.Ctrl != null)
+                {
+                    var c = _m.Ctrl;
+                    var car = _m.Ball.Holder;
+                    var fl = _m.Ball.Fl;
+                    bool pass = fl != null && !fl.Kick && !fl.Snap && !fl.Away;
+                    if (c == car)
+                        mode = c == _m.QB && !_m.Thrown && !_m.Scramble && _m.Play.Type == PlayType.Pass ? ControlMode.Quarterback : ControlMode.Carrier;
+                    else if (pass && c.Offense && c == fl.Tgt) mode = ControlMode.Receiver;            // pick how to catch it
+                    else if (pass && !c.Offense) mode = ControlMode.DefenseBallInAir;                   // swat it or go for the pick
+                    else if (car != null && car.Offense != c.Offense) mode = ControlMode.Defense;   // tackle the man with the ball
+                    else mode = c.Offense ? ControlMode.OffenseNoBall : ControlMode.Defense;
+                }
+            }
+            if (mode != _ctl.Mode)
+            {
+                _ctl.SetMode(mode);
+                CoachTip(mode);
+                // the first few times he has the ball or is chasing it, say how turbo works
+                if ((mode == ControlMode.Carrier || mode == ControlMode.Defense) && !_turboHinted)
+                {
+                    int seen = PlayerPrefs.GetInt("hint.turbo", 0);
+                    if (seen < 3)
+                    {
+                        _turboHinted = true; PlayerPrefs.SetInt("hint.turbo", seen + 1);
+                        _hud.Toast(Controls.ControlSettings.Scheme == Controls.ControlScheme.Arcade
+                            ? "TURBO: PUSH THE STICK ALL THE WAY OUT" : "TURBO: HOLD THE TURBO BUTTON", 2.4f);
+                    }
+                }
+            }
+            _ctl.TurboEnergy = _m.Ctrl != null ? (float)_m.Ctrl.B.TurboEnergy : 1f;
+            _ctl.SetBallInAir(_m.Phase == Phase.Live && _m.Ball.Fl != null);
+            UpdateTackleRing();
+        }
+
+        // ------------------------------------------------------------ defense helpers
+
+        /// <summary>Tap-to-select: the defender whose body (feet to chest) is nearest the screen point, within radiusPx.</summary>
+        int DefenderAt(Vector2 screen, float radiusPx)
+        {
+            if (_camera == null || _m == null) return -1;
+            int best = -1; float bd = radiusPx;
+            for (int i = 0; i < _m.All.Count; i++)
+            {
+                var p = _m.All[i];
+                if (p.Offense || _views[i] == null || !_views[i].gameObject.activeSelf) continue;
+                var pos = _views[i].transform.position;
+                for (int k = 0; k < 3; k++)
+                {
+                    var sp = _camera.WorldToScreenPoint(pos + Vector3.up * (0.2f + 0.6f * k));
+                    if (sp.z <= 0) continue;
+                    float d = Vector2.Distance(screen, sp);
+                    if (d < bd) { bd = d; best = p.Slot; }
+                }
+            }
+            return best;
+        }
+
+        Transform _tackleRing;
+        Material _tackleRingMat;
+
+        Transform MakeTackleRing()
+        {
+            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(ring.GetComponent<Collider>());
+            ring.name = "TackleRing";
+            ring.transform.SetParent(transform, false);
+            _tackleRingMat = new Material(RingMaterial);
+            var r = ring.GetComponent<MeshRenderer>();
+            r.sharedMaterial = _tackleRingMat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ring.SetActive(false);
+            return ring.transform;
+        }
+
+        /// <summary>
+        /// On defense, a ring under the ball carrier tells you when TACKLE will land: green inside wrap-up range,
+        /// yellow inside dive range (he's running away from you), white when you're closing in.
+        /// </summary>
+        void UpdateTackleRing()
+        {
+            if (_tackleRing == null) return;
+            var c = _m.Ctrl; var car = _m.Ball.Holder;
+            bool show = _m.Phase == Phase.Live && _m.HumanOnDefense && c != null && car != null && car.Offense != c.Offense && !c.B.Down && !car.B.Down && !_fastForward;
+            double k = show ? System.Math.Sqrt((c.B.X - car.B.X) * (c.B.X - car.B.X) + (c.B.Z - car.B.Z) * (c.B.Z - car.B.Z)) : 99;
+            show &= k < 7;
+            if (_tackleRing.gameObject.activeSelf != show) _tackleRing.gameObject.SetActive(show);
+            if (!show) return;
+            int vi = _m.All.IndexOf(car);
+            if (vi >= 0 && _views[vi] != null) _tackleRing.position = new Vector3(_views[vi].transform.position.x, 0.015f, _views[vi].transform.position.z);
+            Color col = k < _m.HumanWrapReach ? new Color(0.3f, 1f, 0.4f, 0.9f) : k < 3.3 ? new Color(1f, 0.85f, 0.2f, 0.85f) : new Color(1f, 1f, 1f, 0.45f);
+            if (c.TackleCd > 0 || c.Lunge || c.IsAct(Sim.Matches.Act.Stumble)) col = new Color(1f, 0.35f, 0.3f, 0.6f);
+            _tackleRingMat.color = col;
+            if (_tackleRingMat.HasProperty("_BaseColor")) _tackleRingMat.SetColor("_BaseColor", col);
+            // the ring is drawn at wrap-up reach, so its edge is where the tackle starts
+            float d = (float)(_m.HumanWrapReach * 2) * Y * (1f + 0.04f * Mathf.Sin(Time.unscaledTime * 9f));
+            _tackleRing.localScale = new Vector3(d, 0.004f, d);
+        }
+
+        // ------------------------------------------------------------ props
+
+        Transform _tee;
+
+        Transform Line(string name, Material m)
+        {
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            q.name = name;
+            Destroy(q.GetComponent<Collider>());
+            q.transform.SetParent(transform, false);
+            q.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            q.transform.localScale = new Vector3((float)Field.HalfWidth * 2 * Y, 0.25f * Y, 1f);
+            var r = q.GetComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return q.transform;
+        }
+
+        BallView MakeBall()
+        {
+            var go = new GameObject("Football");
+            go.transform.SetParent(transform, false);
+            var mesh = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(mesh.GetComponent<Collider>());
+            mesh.transform.SetParent(go.transform, false);
+            mesh.transform.localScale = new Vector3(0.17f, 0.17f, 0.28f); // regulation ball: about 28 cm long
+            mesh.GetComponent<MeshRenderer>().sharedMaterial = BallMaterial;
+            var shadow = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(shadow.GetComponent<Collider>());
+            shadow.name = "BallShadow";
+            shadow.transform.SetParent(transform, false);
+            var sr = shadow.GetComponent<MeshRenderer>();
+            sr.sharedMaterial = WallMaterial;
+            sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var v = go.AddComponent<BallView>();
+            v.Shadow = shadow.transform;
+            return v;
+        }
+
+        Pose PoseOf(Sim.Matches.Player p, out float t, out int dir)
+        {
+            t = p.ActDur > 0 ? Mathf.Clamp01(1f - (float)(p.ActT / p.ActDur)) : 0f;
+            dir = p.ActDir;
+            if (_celeT > 0 && _m.Phase != Phase.Live && _m.Phase != Phase.PreSnap)
+            {
+                if (p.TeamIdx == _celeTeam) return Pose.Celebrate;
+                if (!p.B.Down && ((p.Slot * 37 + p.TeamIdx * 11) % 5) < 3) return Pose.Dejected;
+            }
+            if (p.B.Down) return Pose.Down;
+            if (_m.Phase == Phase.PreSnap) return p.Act == Act.Hold ? Pose.Hold : Pose.Stance;
+            bool on = p.ActT > 0;
+            switch (p.Act)
+            {
+                case Act.Stance: return Pose.Stance;
+                case Act.Throw: if (on) return Pose.Throw; break;
+                case Act.Catch: if (on) return Pose.Catch; break;
+                case Act.Tackle: if (on) return Pose.Lunge; break;
+                case Act.Dive: if (on) return Pose.Dive; break;
+                case Act.Juke: if (on) return Pose.Juke; break;
+                case Act.Spin: if (on) return Pose.Spin; break;
+                case Act.Fake: if (on) return Pose.Fake; break;
+                case Act.Pitch: if (on) return Pose.Pitch; break;
+                case Act.Kick: if (on) return Pose.Kick; break;
+                case Act.Hold: if (on) return Pose.Hold; break;
+            }
+            if (p.Eng != null) return Pose.Block;
+            // reach for the ball as it arrives: the target, and any defender close to where it comes down
+            var f = _m.Ball.Fl;
+            if (f != null && f.T - f.t < 0.4)
+            {
+                double dx = p.B.X - f.Ex, dz = p.B.Z - f.Ez;
+                if (p == f.Tgt || dx * dx + dz * dz < 4) return Pose.Catch;
+            }
+            return Pose.Normal;
+        }
+
+        static Color ToColor(uint rgb) => new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
+    }
+}

@@ -1,0 +1,140 @@
+using FootballGame.Presentation.CameraRig;
+using FootballGame.Presentation.Players;
+using FootballGame.Sim.Matches;
+using UnityEngine;
+
+namespace FootballGame.Game
+{
+    /// <summary>
+    /// The scorer's touchdown celebration, taking turns: the floss, the C-walk, or a team rally (his teammates run in
+    /// and surround him while he fires them up). Dances play on his body with a close-up camera; the rally pulls the
+    /// camera back to frame the group. His voice line follows the announcer's touchdown call and comes before any
+    /// analyst comment. His voice is chosen by skin tone (several voices, so it isn't one man every time). While he
+    /// celebrates the dead-ball pause is held so it can finish. Presentation only.
+    /// </summary>
+    public sealed class TouchdownDirector
+    {
+        public enum Kind { Floss, CWalk, Rally }
+
+        int _scorer = -1, _count;
+        Kind _kind;
+        float _t, _len;
+        Vector3 _anchor; Quaternion _facing;
+        readonly System.Collections.Generic.List<MatchPlayerView> _puppets = new System.Collections.Generic.List<MatchPlayerView>();
+
+        public bool Active => _scorer >= 0;
+
+        /// <summary>True while the sim's dead-ball time should wait for the celebration to finish.</summary>
+        public bool Holding(Match m) => Active && m.Phase == Phase.Dead && m.PhaseT > 2.0 && _t < _len - 0.3f;
+
+        /// <summary>Seconds of celebration left (the rest of the team keeps celebrating this long).</summary>
+        public float Remaining => Active ? Mathf.Max(0f, _len - _t) + 0.4f : 0f;
+
+        // darker skin tones get the three African American voices, lighter tones the fourth
+        static readonly string[] DarkVoices = { "player_jt", "player_tyrone", "player_chrisv" };
+
+        public static string VoiceFor(int tone, int seed)
+        {
+            if (tone == 4 || tone == 5) return "player_alex";
+            return DarkVoices[((seed % 3) + 3) % 3];
+        }
+
+        static float Length(Kind k) => k == Kind.Rally ? 5.4f : Dances.Length(k == Kind.Floss ? Dances.Kind.Floss : Dances.Kind.CWalk);
+
+        /// <summary>A touchdown was just scored by this team near (x, z) in the play's frame.</summary>
+        public void Begin(Match m, MatchPlayerView[] views, int team, double x, double z, Commentary booth)
+        {
+            Release();
+            int best = -1; double bd = 1e9;
+            var holder = m.Ball.Holder;
+            for (int i = 0; i < m.All.Count; i++)
+            {
+                var p = m.All[i];
+                if (p.TeamIdx != team) continue;
+                double d = (p.B.X - x) * (p.B.X - x) + (p.B.Z - z) * (p.B.Z - z);
+                if (p == holder) d -= 1e6;
+                if (d < bd) { bd = d; best = i; }
+            }
+            if (best < 0 || views[best] == null || views[best].Rig == null) return;
+            var sp = m.All[best];
+            _kind = (Kind)(_count++ % 3);
+            _scorer = best; _t = -0.7f; _len = Length(_kind);   // let him pull up out of his run first
+            _anchor = views[best].transform.position;
+            _facing = views[best].transform.rotation;
+            string ev = _kind == Kind.Floss ? "floss" : _kind == Kind.CWalk ? "cwalk" : "rally";
+            GameplayLog.Note("td_" + ev, views[best].transform);
+            if (booth != null) booth.PlayerLine(VoiceFor(views[best].Rig.Tone, sp.TeamIdx * 7 + sp.Slot), ev);
+        }
+
+        public void Stop() { _scorer = -1; }
+
+        /// <summary>Hand the teammates back to the sim (the next play's formation puts everyone in place anyway).</summary>
+        void Release()
+        {
+            foreach (var v in _puppets) if (v != null) v.Puppet = false;
+            _puppets.Clear();
+        }
+
+        void StartRally(Match m, MatchPlayerView[] views)
+        {
+            var sc = m.All[_scorer];
+            Vector3 c = views[_scorer].transform.position;
+            Vector3 fwd = _facing * Vector3.forward; fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+            var look = Quaternion.LookRotation(fwd);
+            int k = 0;
+            for (int i = 0; i < m.All.Count; i++)
+            {
+                if (i == _scorer || m.All[i].TeamIdx != sc.TeamIdx || views[i] == null) continue;
+                var v = views[i];
+                if ((v.transform.position - c).magnitude > 45f) continue;
+                // a loose ring in front of and around him, leaving the camera's side open
+                float ang = (-110f + 44f * k) * Mathf.Deg2Rad;
+                float rad = 1.15f + 0.2f * (k % 2);
+                v.PuppetTarget = c + look * new Vector3(Mathf.Sin(ang), 0f, Mathf.Cos(ang)) * rad;
+                v.PuppetFace = c;
+                v.PuppetDelay = 0.1f + 0.12f * k;
+                v.Puppet = true;
+                _puppets.Add(v);
+                k++;
+            }
+            GameplayLog.Note("td_rally_gather:" + k, c);
+        }
+
+        /// <summary>Runs after the views are drawn: dance on the scorer, close-up camera, the rally.</summary>
+        public void Tick(Match m, MatchPlayerView[] views, BroadcastCamera cam, float dt)
+        {
+            if (m.Phase != Phase.Dead && _puppets.Count > 0) Release();
+            if (!Active) return;
+            if (m.Phase == Phase.Live || m.Phase == Phase.PreSnap || _scorer >= views.Length || views[_scorer] == null) { Stop(); return; }
+            var v = views[_scorer];
+            // (a scorer tackled as he crossed is drawn up on his feet celebrating: PoseOf puts the team in Celebrate)
+            float prev = _t;
+            _t += dt;
+            if (_t >= _len) { Stop(); return; }   // rally teammates stay put until the next play takes them
+            if (_t < 0f) { _anchor = v.transform.position; _facing = v.transform.rotation; return; }
+            Vector3 pos = v.transform.position, at = Vector3.Lerp(_anchor, pos, 0.5f);
+            if (_kind == Kind.Rally)
+            {
+                if (prev < 0f) StartRally(m, views);
+                if (cam != null)
+                {
+                    // start tight on him, then pull up and back as the team piles in
+                    float e = Mathf.SmoothStep(0f, 1f, _t / 2.5f);
+                    Vector3 cp = new Vector3(-1.2f - 1.8f * e, 1.7f + 1.6f * e, 3.2f + 3.6f * e);
+                    cam.Shot(at + _facing * cp, at + Vector3.up * (1.3f - 0.3f * e), prev < 0f);
+                }
+                return;
+            }
+            var dk = _kind == Kind.Floss ? Dances.Kind.Floss : Dances.Kind.CWalk;
+            float w = Mathf.Clamp01(_t / 0.3f) * Mathf.Clamp01((_len - _t) / 0.4f);
+            Dances.Apply(v.Rig, dk, _t, w);
+            if (cam != null)
+            {
+                // frame the shot from where he planted, so his drift doesn't shake the camera
+                Dances.Shot(dk, _t, out var cp, out var cl);
+                cam.Shot(at + _facing * cp, at + _facing * cl, prev < 0f);
+            }
+        }
+    }
+}

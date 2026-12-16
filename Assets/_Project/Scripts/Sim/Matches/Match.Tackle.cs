@@ -1,0 +1,176 @@
+using System;
+using FootballGame.Sim.Contact;
+using FootballGame.Sim.Core;
+using FootballGame.Sim.Players;
+using FootballGame.Sim.Rules;
+using FootballGame.Sim.Teams;
+
+namespace FootballGame.Sim.Matches
+{
+    public sealed partial class Match
+    {
+        /// <summary>Wrap-up lunge (or a dive from farther out) at the carrier.</summary>
+        void StartLunge(Player d, Player car, bool dive)
+        {
+            var b = d.B;
+            double lead = dive ? 0 : 0.2;
+            double dx = car.B.X + car.B.Vx * lead - b.X, dz = car.B.Z + car.B.Vz * lead - b.Z, m = SimMath.Hypot(dx, dz);
+            if (m < 1e-6) m = 1;
+            double lu = Math.Min(7 * ArcadeRules.SpeedScale, b.Speed + 3.2 * ArcadeRules.SpeedScale);
+            b.Vx = dx / m * lu; b.Vz = dz / m * lu;
+            b.Face = Math.Atan2(dx, dz);
+            d.Lunge = true; d.Diving = dive;
+            d.SetAct(dive ? Act.Dive : Act.Tackle, dive ? 0.5 : 0.42);
+        }
+
+        /// <summary>A lunge that found nobody: a dive ends on the ground.</summary>
+        void EndLunge(Player d)
+        {
+            d.Lunge = false;
+            if (d.Diving) { d.B.Down = true; d.Stun = 0.7; }
+            d.Diving = false;
+            d.TackleCd = 0.3;
+        }
+
+        /// <summary>Share of the reference big-hit fumble odds the arcade game uses (its 20-50% is too swingy over a short game).</summary>
+        public const double BigHitFumbleShare = 0.35;
+        /// <summary>A CPU tackler who misses a plain wrap-up also only stumbles (true) or goes down like before (false).</summary>
+        public bool CpuStumblesOnMiss = true;
+
+        void TackleChecks()
+        {
+            var car = Ball.Holder;
+            if (car == null || car.B.Down) return;
+            var tacklers = car.Offense ? Def : Off;
+            foreach (var d in tacklers)
+            {
+                if (d.B.Down || d.Eng != null || d.TackleCd > 0) continue;
+                double reach = (d.Lunge ? 1.15 : 0.95) + (IsHuman(d) && Human >= 0 ? 0.4 : 0);
+                if (Dist(d, car) >= reach) continue;
+                d.TackleCd = 0.5;
+                if (car.Imm > 0) continue;
+                bool dv = d.Diving;
+                if (AttemptTackle(d, car, dv)) return;
+            }
+        }
+
+        /// <summary>
+        /// One tackle try (attemptTackle): skill first. A human tackler's timing comes from when he pressed TACKLE;
+        /// the CPU's from Awareness. The carrier's move (juke, spin) counts if it fits the angle.
+        /// </summary>
+        bool AttemptTackle(Player d, Player car, bool diving)
+        {
+            var cb = car.B; var db = d.B;
+            double rel = Math.Atan2(db.X - cb.X, db.Z - cb.Z) - cb.Face;
+            bool front = Math.Cos(rel) > 0.25;
+            double tak = Eff(d, Rating.TAK), btk = Eff(car, Rating.BTK);
+            var mv = car.IsAct(Act.Juke) ? CarrierMove.Juke : car.IsAct(Act.Spin) ? CarrierMove.Spin : car.IsAct(Act.StiffArm) ? CarrierMove.Stiff : CarrierMove.None;
+            int helpers = 0;
+            var team = d.Offense ? Off : Def;
+            foreach (var o in team) if (o != d && !o.B.Down && o.Eng == null && Dist(o, car) < 1.7) helpers++;
+            bool hum = IsHuman(d);
+            double qt; bool passive = false;
+            if (hum)
+            {
+                double pressT = _pressTs[d.TeamIdx & 1];
+                if (pressT > -1 && PlayT - pressT < 1.4)
+                {
+                    double dl = PlayT - pressT, W = ContactMath.TackleWindow(tak, btk) + 0.5;
+                    qt = dl <= W ? 1 : SimMath.Clamp(1 - (dl - W) / 0.6, 0.7, 1);
+                }
+                else qt = 0.8;   // running into him without pressing still wraps most of the time (arcade assist)
+            }
+            else qt = SimMath.Clamp(0.6 + 0.35 * SimMath.Clamp((Eff(d, Rating.AWR) - 55) / 40, 0, 1) + (Rng.Next() - 0.5) * 0.1, 0.45, 0.97);
+
+            var odds = ContactMath.TackleContest(new TackleInput
+            {
+                Qt = qt, Passive = passive, Approach = Math.Cos(rel), Squared = front && db.Speed < 2.5 * ArcadeRules.SpeedScale && !diving,
+                Type = diving ? TackleType.Dive : TackleType.Wrap, Tak = tak, Btk = btk,
+                TWt = d.A.Weight, CWt = car.A.Weight, TSpd = db.Speed / ArcadeRules.SpeedScale, CSpd = cb.Speed / ArcadeRules.SpeedScale, Helpers = helpers, Move = mv,
+                MoveTired = false, CAgi = Eff(car, Rating.AGI), CStr = Eff(car, Rating.STR), TStr = Eff(d, Rating.STR),
+                TSmall = d.Group == PositionGroup.CB || d.Group == PositionGroup.S
+            });
+            double help = hum && Human >= 0 ? 0.2 : 0;
+            // hit stick: timed right, it is a real big hit (power from speed, weight and angle): it lands harder and
+            // jars the ball loose more, but misses more from the side or behind and against a strong runner
+            bool hs = hum && _hitSticks[d.TeamIdx & 1] && qt >= 0.9 && !diving;
+            double hitPow = 0;
+            double p;
+            if (hs)
+            {
+                var bh = ContactMath.BigHitOdds(new BigHitInput { TSpd = db.Speed / ArcadeRules.SpeedScale, TWt = d.A.Weight, Approach = Math.Cos(rel), Tak = tak, Btk = btk, Helpers = helpers, Move = mv });
+                hitPow = bh.Power;
+                p = (bh.P + 0.08) * ArcadeRules.TackleMult;
+            }
+            else p = (odds.P + help) * ArcadeRules.TackleMult;
+            if (car == QB && !Scramble && !Handed && !Thrown) p += 0.08;
+            bool ok = Rng.Next() < SimMath.Clamp(p, 0.05, 0.97);
+            double ux = cb.X - db.X, uz = cb.Z - db.Z, um = SimMath.Hypot(ux, uz);
+            if (um < 1e-6) um = 1;
+            ux /= um; uz /= um;
+            d.Lunge = false; d.Diving = false;
+            if (ok)
+            {
+                cb.Down = true;
+                d.SetAct(Act.Tackle, 0.5);
+                if (helpers >= 2) Emit(EvKind.Toast, "GANG TACKLE");
+                else if (odds.Kind == TackleKind.Ankle) Emit(EvKind.Toast, "ANKLE TACKLE");
+                bool big = front && (hs ? hitPow > 0.5 : db.Speed > 5.6 * ArcadeRules.SpeedScale && d.A.Weight >= 1);
+                Emit(EvKind.Hit, big ? "BIG HIT!" : "", cb.X, cb.Z, big ? 1 : 0.45);
+                double fum = (0.004 + (mv != CarrierMove.None ? 0.01 : 0) + (PThrow != null && car == QB ? 0.07 : 0) + (big ? 0.012 : 0))
+                             * (1 - (Eff(car, Rating.STR) - 60) / 200) * Attr.FumbleMult(car.A, Ctx(car));
+                if (hs) fum += ContactMath.BigHitFumble(hitPow, false) * BigHitFumbleShare * Attr.FumbleMult(car.A, Ctx(car));
+                double fall = car.Offense
+                    ? Math.Max(-0.8, ContactMath.FallForward(car.A.Weight, cb.Speed / ArcadeRules.SpeedScale, d.A.Weight, db.Speed / ArcadeRules.SpeedScale, Math.Cos(rel))) * 0.5
+                    : -Math.Max(-0.8, ContactMath.FallForward(car.A.Weight, cb.Speed / ArcadeRules.SpeedScale, d.A.Weight, db.Speed / ArcadeRules.SpeedScale, Math.Cos(rel))) * 0.5;
+                double tz = cb.Z + fall;
+                bool sack = car == QB && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los;
+                StatTackle(d, car, sack);
+                if (Rng.Next() < fum && !Ot.Active)
+                {
+                    StatFumble(car, d);
+                    StartFumble(car, PThrow != null && car == QB ? "STRIP SACK!" : "FUMBLE!");
+                    PThrow = null;
+                    cb.Down = true; car.Stun = 1.0;
+                    return true;
+                }
+                if (car == QB && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los) Emit(EvKind.Big, "SACKED!", cb.X, cb.Z);
+                PThrow = null;
+                if (car.Offense)
+                {
+                    // the ball, not the body, has to break the plane: a carrier going forward near the goal line reaches it out
+                    double ballZ = tz + (cb.Vz > 0.5 && tz > 98 ? ArcadeRules.GoalReach : 0);
+                    if (ballZ >= 100 && Math.Abs(cb.X) <= Field.HalfWidth) { Emit(EvKind.Toast, "BREAKS THE PLANE!", cb.X, 100); EndPlay(End.Touchdown, cb.X, 100.2); }
+                    else EndPlay(tz <= 0 ? End.Safety : End.Tackled, cb.X, Math.Min(tz, 99.9));
+                }
+                else EndPlay(End.DefDowned, cb.X, tz);
+                return true;
+            }
+            // broken tackle: each move has its own reaction. A plain missed wrap-up only staggers the tackler, so he can
+            // still chase; a whiffed dive or hit stick, or one beaten by a move, puts him on the ground.
+            car.Imm = 0.45;
+            bool stays = mv == CarrierMove.None && !diving && !hs && (hum || CpuStumblesOnMiss);
+            if (stays)
+            {
+                d.SetAct(Act.Stumble, SimMath.Clamp(0.7 - (Eff(d, Rating.AGI) - 60) / 200, 0.4, 0.75));
+                d.TackleCd = 0.7;
+            }
+            else { db.Down = true; d.Stun = mv == CarrierMove.None ? 0.8 : 1.2; }
+            string txt;
+            if (mv == CarrierMove.Juke && front) { txt = "JUKED!"; db.Vx *= 0.9; db.Vz *= 0.9; }
+            else if (mv == CarrierMove.Spin && !front) { txt = "SPUN AWAY!"; db.Vx *= 0.9; db.Vz *= 0.9; }
+            else if (mv != CarrierMove.None) { txt = mv == CarrierMove.Juke ? "JUKED!" : mv == CarrierMove.Stiff ? "STIFF ARM!" : mv == CarrierMove.Truck ? "TRUCKED!" : "SPUN AWAY!"; db.Vx *= 0.5; db.Vz *= 0.5; }
+            else
+            {
+                txt = hum && hs ? "WHIFFED!" : hum ? (odds.Why == TackleWhy.Early ? "TOO EARLY" : odds.Why == TackleWhy.NoPress ? "PRESS TACKLE!" : odds.Why == TackleWhy.Angle ? "BAD ANGLE" : "BROKEN TACKLE") : "BROKEN TACKLE";
+                db.Vx *= 0.5; db.Vz *= 0.5;
+                double lat = Math.Cos(db.Face) * ux - Math.Sin(db.Face) * uz;
+                car.SetAct(Act.Stumble, ContactMath.StumbleTime(Eff(car, Rating.AGI), Eff(car, Rating.STR)), lat > 0 ? 1 : -1);
+                cb.Vx *= 0.8; cb.Vz *= 0.8;
+            }
+            StatMissedTackle(d);
+            Emit(EvKind.Toast, txt, cb.X, cb.Z);
+            return false;
+        }
+    }
+}

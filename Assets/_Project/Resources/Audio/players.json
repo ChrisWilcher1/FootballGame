@@ -1,0 +1,437 @@
+{
+ "lines": [
+  {
+   "voice": "player_alex",
+   "event": "chest_pound",
+   "clip": "Audio/players/alex_chest_pound_1",
+   "text": "Can't guard me!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "chest_pound",
+   "clip": "Audio/players/alex_chest_pound_2",
+   "text": "Nobody's stopping this!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "cwalk",
+   "clip": "Audio/players/alex_cwalk_1",
+   "text": "Watch the feet!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "cwalk",
+   "clip": "Audio/players/alex_cwalk_2",
+   "text": "Light work."
+  },
+  {
+   "voice": "player_alex",
+   "event": "fist_pump",
+   "clip": "Audio/players/alex_fist_pump_1",
+   "text": "Let's go!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "fist_pump",
+   "clip": "Audio/players/alex_fist_pump_2",
+   "text": "Too easy."
+  },
+  {
+   "voice": "player_alex",
+   "event": "floss",
+   "clip": "Audio/players/alex_floss_1",
+   "text": "Too smooth!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "floss",
+   "clip": "Audio/players/alex_floss_2",
+   "text": "Easy money!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "hands_up",
+   "clip": "Audio/players/alex_hands_up_1",
+   "text": "Get loud!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "hands_up",
+   "clip": "Audio/players/alex_hands_up_2",
+   "text": "Let me hear you!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "happy_jump",
+   "clip": "Audio/players/alex_happy_jump_1",
+   "text": "Six! Put it on the board!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "happy_jump",
+   "clip": "Audio/players/alex_happy_jump_2",
+   "text": "Count it!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "hiphop",
+   "clip": "Audio/players/alex_hiphop_1",
+   "text": "Told you. All day."
+  },
+  {
+   "voice": "player_alex",
+   "event": "hiphop",
+   "clip": "Audio/players/alex_hiphop_2",
+   "text": "Somebody stop me!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "rally",
+   "clip": "Audio/players/alex_rally_1",
+   "text": "Bring it in! Let's go!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "rally",
+   "clip": "Audio/players/alex_rally_2",
+   "text": "Y'all with me?!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "victory_cheer",
+   "clip": "Audio/players/alex_victory_cheer_1",
+   "text": "That's what we do!"
+  },
+  {
+   "voice": "player_alex",
+   "event": "victory_cheer",
+   "clip": "Audio/players/alex_victory_cheer_2",
+   "text": "That's how you finish!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "chest_pound",
+   "clip": "Audio/players/chrisv_chest_pound_1",
+   "text": "Can't guard me!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "chest_pound",
+   "clip": "Audio/players/chrisv_chest_pound_2",
+   "text": "Nobody's stopping this!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "cwalk",
+   "clip": "Audio/players/chrisv_cwalk_1",
+   "text": "Watch the feet!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "cwalk",
+   "clip": "Audio/players/chrisv_cwalk_2",
+   "text": "Light work."
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "fist_pump",
+   "clip": "Audio/players/chrisv_fist_pump_1",
+   "text": "Let's go!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "fist_pump",
+   "clip": "Audio/players/chrisv_fist_pump_2",
+   "text": "Too easy."
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "floss",
+   "clip": "Audio/players/chrisv_floss_1",
+   "text": "Too smooth!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "floss",
+   "clip": "Audio/players/chrisv_floss_2",
+   "text": "Easy money!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "hands_up",
+   "clip": "Audio/players/chrisv_hands_up_1",
+   "text": "Get loud!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "hands_up",
+   "clip": "Audio/players/chrisv_hands_up_2",
+   "text": "Let me hear you!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "happy_jump",
+   "clip": "Audio/players/chrisv_happy_jump_1",
+   "text": "Six! Put it on the board!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "happy_jump",
+   "clip": "Audio/players/chrisv_happy_jump_2",
+   "text": "Count it!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "hiphop",
+   "clip": "Audio/players/chrisv_hiphop_1",
+   "text": "Told you. All day."
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "hiphop",
+   "clip": "Audio/players/chrisv_hiphop_2",
+   "text": "Somebody stop me!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "rally",
+   "clip": "Audio/players/chrisv_rally_1",
+   "text": "Bring it in! Let's go!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "rally",
+   "clip": "Audio/players/chrisv_rally_2",
+   "text": "Y'all with me?!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "victory_cheer",
+   "clip": "Audio/players/chrisv_victory_cheer_1",
+   "text": "That's what we do!"
+  },
+  {
+   "voice": "player_chrisv",
+   "event": "victory_cheer",
+   "clip": "Audio/players/chrisv_victory_cheer_2",
+   "text": "That's how you finish!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "chest_pound",
+   "clip": "Audio/players/jt_chest_pound_1",
+   "text": "Can't guard me!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "chest_pound",
+   "clip": "Audio/players/jt_chest_pound_2",
+   "text": "Nobody's stopping this!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "cwalk",
+   "clip": "Audio/players/jt_cwalk_1",
+   "text": "Watch the feet!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "cwalk",
+   "clip": "Audio/players/jt_cwalk_2",
+   "text": "Light work."
+  },
+  {
+   "voice": "player_jt",
+   "event": "fist_pump",
+   "clip": "Audio/players/jt_fist_pump_1",
+   "text": "Let's go!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "fist_pump",
+   "clip": "Audio/players/jt_fist_pump_2",
+   "text": "Too easy."
+  },
+  {
+   "voice": "player_jt",
+   "event": "floss",
+   "clip": "Audio/players/jt_floss_1",
+   "text": "Too smooth!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "floss",
+   "clip": "Audio/players/jt_floss_2",
+   "text": "Easy money!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "hands_up",
+   "clip": "Audio/players/jt_hands_up_1",
+   "text": "Get loud!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "hands_up",
+   "clip": "Audio/players/jt_hands_up_2",
+   "text": "Let me hear you!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "happy_jump",
+   "clip": "Audio/players/jt_happy_jump_1",
+   "text": "Six! Put it on the board!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "happy_jump",
+   "clip": "Audio/players/jt_happy_jump_2",
+   "text": "Count it!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "hiphop",
+   "clip": "Audio/players/jt_hiphop_1",
+   "text": "Told you. All day."
+  },
+  {
+   "voice": "player_jt",
+   "event": "hiphop",
+   "clip": "Audio/players/jt_hiphop_2",
+   "text": "Somebody stop me!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "rally",
+   "clip": "Audio/players/jt_rally_1",
+   "text": "Bring it in! Let's go!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "rally",
+   "clip": "Audio/players/jt_rally_2",
+   "text": "Y'all with me?!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "victory_cheer",
+   "clip": "Audio/players/jt_victory_cheer_1",
+   "text": "That's what we do!"
+  },
+  {
+   "voice": "player_jt",
+   "event": "victory_cheer",
+   "clip": "Audio/players/jt_victory_cheer_2",
+   "text": "That's how you finish!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "chest_pound",
+   "clip": "Audio/players/tyrone_chest_pound_1",
+   "text": "Can't guard me!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "chest_pound",
+   "clip": "Audio/players/tyrone_chest_pound_2",
+   "text": "Nobody's stopping this!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "cwalk",
+   "clip": "Audio/players/tyrone_cwalk_1",
+   "text": "Watch the feet!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "cwalk",
+   "clip": "Audio/players/tyrone_cwalk_2",
+   "text": "Light work."
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "fist_pump",
+   "clip": "Audio/players/tyrone_fist_pump_1",
+   "text": "Let's go!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "fist_pump",
+   "clip": "Audio/players/tyrone_fist_pump_2",
+   "text": "Too easy."
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "floss",
+   "clip": "Audio/players/tyrone_floss_1",
+   "text": "Too smooth!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "floss",
+   "clip": "Audio/players/tyrone_floss_2",
+   "text": "Easy money!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "hands_up",
+   "clip": "Audio/players/tyrone_hands_up_1",
+   "text": "Get loud!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "hands_up",
+   "clip": "Audio/players/tyrone_hands_up_2",
+   "text": "Let me hear you!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "happy_jump",
+   "clip": "Audio/players/tyrone_happy_jump_1",
+   "text": "Six! Put it on the board!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "happy_jump",
+   "clip": "Audio/players/tyrone_happy_jump_2",
+   "text": "Count it!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "hiphop",
+   "clip": "Audio/players/tyrone_hiphop_1",
+   "text": "Told you. All day."
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "hiphop",
+   "clip": "Audio/players/tyrone_hiphop_2",
+   "text": "Somebody stop me!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "rally",
+   "clip": "Audio/players/tyrone_rally_1",
+   "text": "Bring it in! Let's go!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "rally",
+   "clip": "Audio/players/tyrone_rally_2",
+   "text": "Y'all with me?!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "victory_cheer",
+   "clip": "Audio/players/tyrone_victory_cheer_1",
+   "text": "That's what we do!"
+  },
+  {
+   "voice": "player_tyrone",
+   "event": "victory_cheer",
+   "clip": "Audio/players/tyrone_victory_cheer_2",
+   "text": "That's how you finish!"
+  }
+ ],
+ "sfx": []
+}

@@ -1,0 +1,143 @@
+{
+ "sfx": [],
+ "lines": [
+  {
+   "voice": "pbp",
+   "event": "KICKOFF",
+   "clip": "Audio/commentary/kicks/pbp_kickoff_01",
+   "text": "Here's the kickoff, high and deep toward the goal line."
+  },
+  {
+   "voice": "pbp",
+   "event": "KICKOFF",
+   "clip": "Audio/commentary/kicks/pbp_kickoff_02",
+   "text": "The kick is away, end over end, and it's got some hang time."
+  },
+  {
+   "voice": "pbp",
+   "event": "KICKOFF",
+   "clip": "Audio/commentary/kicks/pbp_kickoff_03",
+   "text": "Kickoff in the air. Let's see if they bring this one out."
+  },
+  {
+   "voice": "pbp",
+   "event": "TOUCHBACK",
+   "clip": "Audio/commentary/kicks/pbp_touchback_01",
+   "text": "He'll take a knee in the end zone. Touchback."
+  },
+  {
+   "voice": "pbp",
+   "event": "TOUCHBACK",
+   "clip": "Audio/commentary/kicks/pbp_touchback_02",
+   "text": "Nobody's bringing that one out. Touchback."
+  },
+  {
+   "voice": "pbp",
+   "event": "RETURN_BIG",
+   "clip": "Audio/commentary/kicks/pbp_return_big_01",
+   "text": "He's found a crease on the return, and he is still going!"
+  },
+  {
+   "voice": "pbp",
+   "event": "RETURN_BIG",
+   "clip": "Audio/commentary/kicks/pbp_return_big_02",
+   "text": "What a return! He breaks into the clear!"
+  },
+  {
+   "voice": "pbp",
+   "event": "PUNT",
+   "clip": "Audio/commentary/kicks/pbp_punt_01",
+   "text": "Fourth down, and here's the punt. A high, booming kick."
+  },
+  {
+   "voice": "pbp",
+   "event": "PUNT",
+   "clip": "Audio/commentary/kicks/pbp_punt_02",
+   "text": "The punt is away, and that'll flip the field."
+  },
+  {
+   "voice": "pbp",
+   "event": "FAIR_CATCH",
+   "clip": "Audio/commentary/kicks/pbp_fair_catch_01",
+   "text": "He waves for the fair catch, and he hangs onto it."
+  },
+  {
+   "voice": "pbp",
+   "event": "FAIR_CATCH",
+   "clip": "Audio/commentary/kicks/pbp_fair_catch_02",
+   "text": "Fair catch called. Smart decision with the coverage right there."
+  },
+  {
+   "voice": "pbp",
+   "event": "FG_GOOD",
+   "clip": "Audio/commentary/kicks/pbp_fg_good_01",
+   "text": "The kick is up... and it is good!"
+  },
+  {
+   "voice": "pbp",
+   "event": "FG_GOOD",
+   "clip": "Audio/commentary/kicks/pbp_fg_good_02",
+   "text": "Right down the middle! Three points."
+  },
+  {
+   "voice": "pbp",
+   "event": "FG_GOOD",
+   "clip": "Audio/commentary/kicks/pbp_fg_good_03",
+   "text": "It's good! The field goal is on the board."
+  },
+  {
+   "voice": "pbp",
+   "event": "FG_MISS",
+   "clip": "Audio/commentary/kicks/pbp_fg_miss_01",
+   "text": "The kick is up... and it is no good!"
+  },
+  {
+   "voice": "pbp",
+   "event": "FG_MISS",
+   "clip": "Audio/commentary/kicks/pbp_fg_miss_02",
+   "text": "Wide! He pushed it, and it's no good."
+  },
+  {
+   "voice": "pbp",
+   "event": "FG_SHORT",
+   "clip": "Audio/commentary/kicks/pbp_fg_short_01",
+   "text": "He doesn't have the leg! It falls short."
+  },
+  {
+   "voice": "color",
+   "event": "FG_GOOD",
+   "clip": "Audio/commentary/kicks/color_fg_good_01",
+   "text": "You take the points there. That's smart football."
+  },
+  {
+   "voice": "color",
+   "event": "FG_GOOD",
+   "clip": "Audio/commentary/kicks/color_fg_good_02",
+   "text": "Automatic. That kicker has been money all day."
+  },
+  {
+   "voice": "color",
+   "event": "FG_MISS",
+   "clip": "Audio/commentary/kicks/color_fg_miss_01",
+   "text": "Ooh. At this level, you have to make those."
+  },
+  {
+   "voice": "color",
+   "event": "FG_MISS",
+   "clip": "Audio/commentary/kicks/color_fg_miss_02",
+   "text": "That's points left on the field, and you could feel it."
+  },
+  {
+   "voice": "color",
+   "event": "RETURN_BIG",
+   "clip": "Audio/commentary/kicks/color_return_big_01",
+   "text": "Special teams just flipped this whole game on its head."
+  },
+  {
+   "voice": "color",
+   "event": "PUNT",
+   "clip": "Audio/commentary/kicks/color_punt_01",
+   "text": "Good hang time on that one. The coverage has a chance to get down there."
+  }
+ ]
+}

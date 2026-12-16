@@ -37,3 +37,5 @@ sysinfo.txt
 mono_crash.*
 # Node (reference tools)
 node_modules/
+*.slnx
+Assets/_Project/Resources/build_stamp.txt*

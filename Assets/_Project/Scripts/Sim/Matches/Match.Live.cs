@@ -1,0 +1,395 @@
+using System;
+using FootballGame.Sim.Core;
+using FootballGame.Sim.Players;
+using FootballGame.Sim.Teams;
+
+namespace FootballGame.Sim.Matches
+{
+    public sealed partial class Match
+    {
+        /// <summary>Tackle reach for a pressed TACKLE: a wrap inside 1.8 yards, a dive out to 4.</summary>
+        public const double TackleReach = 4.0, WrapReach = 1.8;
+        /// <summary>How hard the pursuit assist bends a human defender's run toward the carrier (0 off, 1 full).</summary>
+        public double AssistStrength = 0.4;
+        /// <summary>Wrap-up reach for the human's pressed TACKLE (Rookie 2.1, Pro 1.8, All-Pro 1.6).</summary>
+        double _pitchT0, _pitchDur;
+        /// <summary>A pitch is in the air (from the QB to the back): 0..1 progress, or -1.</summary>
+        public double PitchU => _pitchDur > 0 && !Handed ? SimMath.Clamp((PlayT - _pitchT0) / _pitchDur, 0, 1) : -1;
+        public double HumanWrapReach = 2.6;   // the player's wrap-up range (the lunge homes in from here)
+        /// <summary>How long an early juke/spin/stiff-arm press waits to fire once it becomes legal (seconds).</summary>
+        public double InputBuffer = 0.15;
+        /// <summary>On a throw, hand the human defender the man nearest the catch point.</summary>
+        public bool AutoSwitchOnThrow = true;
+        /// <summary>Farthest a placed touch pass can be moved off the auto spot (yards).</summary>
+        public const double MaxAim = 5.0;
+
+        // per side (see InSide): buffered carrier move (1 juke, 2 spin, 3 stiff arm), hit stick, when TACKLE / swat
+        // was last pressed, and the last switch for re-tap cycling
+        readonly double[] _bufTs = { -99, -99 }, _bufDirs = new double[2], _pressTs = { -99, -99 }, _swatTs = { -99, -99 }, _swLs = { -99, -99 };
+        // receiver catch choice (1 high-point, 2 possession, 3 run after catch) and the defender's PICK, per side, with when they were pressed
+        readonly double[] _catchTs = { -99, -99 }, _pickTs = { -99, -99 };
+        readonly int[] _catchModes = new int[2];
+        readonly int[] _bufMoves = new int[2];
+        readonly bool[] _hitSticks = new bool[2];
+        readonly Player[][] _swLists = new Player[2][];
+        double _bufT { get => _bufTs[CxSide]; set => _bufTs[CxSide] = value; }
+        double _bufDir { get => _bufDirs[CxSide]; set => _bufDirs[CxSide] = value; }
+        int _bufMove { get => _bufMoves[CxSide]; set => _bufMoves[CxSide] = value; }
+        bool _hitStick { get => _hitSticks[CxSide]; set => _hitSticks[CxSide] = value; }
+        double _pressT { get => _pressTs[CxSide]; set => _pressTs[CxSide] = value; }
+        double _swatT { get => _swatTs[CxSide]; set => _swatTs[CxSide] = value; }
+        double _swL { get => _swLs[CxSide]; set => _swLs[CxSide] = value; }
+        Player[] _swList { get => _swLists[CxSide]; set => _swLists[CxSide] = value; }
+
+        static double Dist(Player a, Player b) => SimMath.Hypot(a.B.X - b.B.X, a.B.Z - b.B.Z);
+        static double Dist(Player a, double x, double z) => SimMath.Hypot(a.B.X - x, a.B.Z - z);
+
+        void TickLive(double dt)
+        {
+            PlayT += dt;
+            if (ClockRunning && !Ot.Active && Clock > 0) Clock = Math.Max(0, Clock - dt);
+
+            foreach (var p in All)
+            {
+                if (p.ActT > 0) { p.ActT -= dt; if (p.ActT <= 0) { if (p.Lunge) EndLunge(p); p.Act = Act.None; } }
+                if (p.TackleCd > 0) p.TackleCd -= dt;
+                if (p.Imm > 0) p.Imm -= dt;
+                if (p.MoveCd > 0) p.MoveCd -= dt;
+                if (p.Shed > 0) p.Shed -= dt;
+                if (p.B.Down && p.Stun > 0) { p.Stun -= dt; if (p.Stun <= 0 && p != Ball.Holder) { p.B.Down = false; p.Lunge = false; p.Diving = false; } }
+            }
+
+            // safety valve: no play runs forever
+            if (PlayT > 25) { var hc = Ball.Holder; if (hc != null) EndPlay(hc.Offense ? End.Tackled : End.DefDowned, hc.B.X, hc.B.Z); else EndPlay(End.Incomplete, Ball.X, Ball.Z); return; }
+            // a kick play runs its own script until someone fields the ball
+            if (Kick != KickKind.None && !_ret) { KickPre(dt); return; }
+            for (int s = 0; s < 2 && Phase == Phase.Live; s++) if (SideHuman(s) && !_inp[s].Auto) InSide(s, HumanButtons);
+            if (Phase != Phase.Live) return;
+
+            if (PThrow != null && Ball.Holder == QB)
+            {
+                PThrow.Delay -= dt;
+                if (PThrow.Delay <= 0) ReleasePass();
+            }
+            if (Play.Type == PlayType.Run && !Handed && Ball.Holder == QB)
+            {
+                var rb = O(OffRole.RB);
+                if (Play.Id == "toss")
+                {
+                    // a real pitch: the QB tosses it underhand and the ball is in the air until the back catches it
+                    if (_pitchDur <= 0 && PlayT >= 0.28)
+                    {
+                        _pitchT0 = PlayT; _pitchDur = SimMath.Clamp(Dist(rb, QB) / 11.0, 0.25, 0.5);
+                        QB.SetAct(Act.Pitch, 0.4, rb.B.X > QB.B.X ? 1 : -1);
+                        rb.SetAct(Act.Catch, _pitchDur + 0.12);
+                    }
+                    else if (_pitchDur > 0 && PlayT >= _pitchT0 + _pitchDur) Handoff(rb);
+                }
+                else if (Play.Id == "draw" ? PlayT > 0.75 : Dist(rb, QB) < 1.4 || PlayT > 0.85) Handoff(rb);
+            }
+            if (Ball.Holder == QB && Play.Type == PlayType.Pass && !Scramble && !Thrown && QB.B.Z > Los + 0.3)
+            {
+                Scramble = true;
+                StatRush(QB);
+                Emit(EvKind.Toast, "SCRAMBLE!");
+            }
+
+            // how long the passer has been running with it (out of the pocket, moving), for defenders' pass-to-run read
+            if (Ball.Holder == QB && !Thrown && !Handed && !Scramble && PlayT > 1.0)
+            {
+                double qs = SimMath.Hypot(QB.B.Vx, QB.B.Vz);
+                bool running = qs > 3.2 && (QB.B.Vz > 1.2 || Math.Abs(QB.B.X - Bx) > 4.5);
+                _qbRunT = running ? _qbRunT + dt : Math.Max(0, _qbRunT - dt * 2);
+            }
+            else if (Ball.Holder != QB) _qbRunT = 0;
+
+            var car = Ball.Holder;
+            foreach (var p in Off) { if (IsHuman(p)) InSide(p.TeamIdx, () => HumanMove(p, dt)); else OffenseAI(p, dt); }
+            foreach (var d in Def) { if (IsHuman(d)) InSide(d.TeamIdx, () => HumanMove(d, dt)); else DefenseAI(d, dt); }
+            Engagements(dt);
+            foreach (var p in All) Move.UpdateTurbo(p.B, IsHuman(p) ? _inp[p.TeamIdx & 1].Turbo : CpuTurbo(p), IsHuman(p), dt);
+            if (car != null) car.B.Breakaway = IsBreakaway(car);
+
+            Move.Separate(_bodies);
+            Move.Integrate(_bodies, dt);
+
+            BallTick(dt);
+            if (Phase != Phase.Live) return;
+            TackleChecks();
+            if (Phase != Phase.Live) return;
+            BoundaryChecks();
+        }
+
+        // ================================================================ human input
+
+        void HumanButtons()
+        {
+            if (Ctrl == null) return;
+            bool offenseSide = Ctrl.Offense;
+            if (offenseSide && Ball.Holder == QB && Ctrl == QB)
+            {
+                if (_in.PassX) ThrowTo(O(OffRole.X));
+                else if (_in.PassZ) ThrowTo(O(OffRole.Z));
+                else if (_in.PassRB) ThrowTo(O(OffRole.RB));
+                else if (_in.ThrowAway) HumanThrowAway();
+            }
+            if (Ctrl == Ball.Holder)
+            {
+                double side = _in.JukeDir != 0 ? _in.JukeDir : _in.MoveX;
+                if (_in.Action) { _bufMove = 1; _bufDir = side; _bufT = PlayT; }
+                else if (_in.StiffArm) { _bufMove = 3; _bufDir = 0; _bufT = PlayT; }
+                else if (_in.Spin) { _bufMove = 2; _bufDir = 0; _bufT = PlayT; }
+                // a press that lands a beat early (mid-catch, still on cooldown) fires as soon as it is legal
+                if (_bufMove != 0 && PlayT >= _bufT && PlayT - _bufT <= InputBuffer + 1e-9)
+                {
+                    if (_bufMove == 3 ? DoStiffArm(Ctrl) : DoCarrierMove(Ctrl, _bufMove == 1, _bufDir)) _bufMove = 0;
+                }
+                else _bufMove = 0;
+                return;
+            }
+            _bufMove = 0;
+            // a receiver the ball is in the air to picks how he catches it
+            if (offenseSide && Ball.Fl != null && _in.Catch > 0) { _catchTs[CxSide] = PlayT; _catchModes[CxSide] = _in.Catch; }
+            if (_in.Select > 0 && !offenseSide) SelectDefender(_in.Select - 1);
+            else if (_in.Switch) SwitchPlayer();
+            if (_in.Pick && Ball.Fl != null && !offenseSide) _pickTs[CxSide] = PlayT;
+            if (_in.Action)
+            {
+                _pressT = PlayT;
+                _hitStick = _in.HitStick;
+                if (Ball.Fl != null) _swatT = PlayT;
+            }
+            // a pressed tackle stays queued for a second: wrap up close, dive from farther out
+            if (_pressT > -1 && PlayT - _pressT <= 1.0 && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense && !Ctrl.B.Down && Ctrl.Eng == null && !Ctrl.Lunge)
+            {
+                double k = Dist(Ctrl, Ball.Holder);
+                // wrap up when close; dive only from just outside that, and only at a man running away from him;
+                // otherwise the press stays queued until he's in range (no more diving short from 4 yards)
+                var tc = Ball.Holder;
+                double away = ((tc.B.X - Ctrl.B.X) * tc.B.Vx + (tc.B.Z - Ctrl.B.Z) * tc.B.Vz) / Math.Max(0.1, k);
+                if (k < HumanWrapReach) StartLunge(Ctrl, tc, false);
+                else if (k < 3.3 && away > 2.5) StartLunge(Ctrl, tc, true);
+            }
+        }
+
+        /// <summary>
+        /// The human's man. The stick is in the offense frame (the camera sits behind the offense). With the stick
+        /// at rest the QB drops back on his own, a ball carrier keeps running upfield, and a target runs to the ball.
+        /// </summary>
+        void HumanMove(Player e, double dt)
+        {
+            var b = e.B;
+            if (b.Down) { b.Vx *= 0.85; b.Vz *= 0.85; return; }
+            if (e.Lunge)
+            {
+                // the player's lunge homes in on the ball carrier (tackle assist): keep the speed, bend the path
+                var tc = Ball.Holder;
+                if (tc != null && tc.Offense != e.Offense)
+                {
+                    double hx = tc.B.X + tc.B.Vx * 0.12 - b.X, hz = tc.B.Z + tc.B.Vz * 0.12 - b.Z, hm = SimMath.Hypot(hx, hz);
+                    double sp = SimMath.Hypot(b.Vx, b.Vz);
+                    if (hm > 0.05 && sp > 0.1)
+                    {
+                        double k = Math.Min(1, dt * 9);
+                        b.Vx += (hx / hm * sp - b.Vx) * k; b.Vz += (hz / hm * sp - b.Vz) * k;
+                        b.Face = Math.Atan2(b.Vx, b.Vz);
+                    }
+                }
+                return;
+            }
+            double ix = _in.MoveX, iz = _in.MoveZ, m = SimMath.Hypot(ix, iz);
+            bool holding = Ball.Holder == e;
+            // let go of the stick on defense and he plays his assignment like the CPU would (he never tackles on his own)
+            if (m < 0.15 && !e.Offense && !holding && Kick == KickKind.None && e.Eng == null && !e.IsAct(Act.Stumble)) { DefenseAI(e, dt); return; }
+            bool inPocket = e == QB && holding && !Scramble && Play.Type == PlayType.Pass && !Thrown;
+            double top = b.Caps.Top;
+            if (e.IsAct(Act.Spin)) top *= 0.82;
+            if (e.IsAct(Act.StiffArm)) top *= 0.93;
+            if (e.IsAct(Act.Stumble)) top *= e.Offense ? 0.8 : 0.5;
+            if (e.Eng != null) top *= 0.3;
+            if (m < 0.15)
+            {
+                if (inPocket)
+                {
+                    if (Play.PlayAction && PlayT < PaMeshEnd) PlayActionFake(e, dt);
+                    else if (Play.PlayAction && PlayT < 1.6) Move.MoveToward(b, Bx - Flip * 6.5, Los - 6.2, 5.4 * Rules.ArcadeRules.SpeedScale, dt);
+                    else if (Play.Screen && PlayT < 1.1) Move.MoveToward(b, b.X, Los - 8.5, 4.5 * Rules.ArcadeRules.SpeedScale, dt);
+                    else if (PlayT < 1.0) Move.MoveToward(b, b.X, Los - 7.2, 4.5 * Rules.ArcadeRules.SpeedScale, dt);
+                    else Move.MoveToward(b, b.X, b.Z, 0, dt);
+                    return;
+                }
+                if (holding && e == QB && Play.Type == PlayType.Run && !Handed) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
+                if (holding) { ix = 0; iz = e.Offense ? 1 : -1; m = 1; }
+                else if (Ball.Fl != null && Target == e) { Move.MoveToward(b, SimMath.Clamp(Ball.Fl.Ex, -Field.HalfWidth + 0.35, Field.HalfWidth - 0.35), Ball.Fl.Ez, top, dt, 10); return; }
+                else if (Ball.Loose && !_looseIsPass) { Move.MoveToward(b, Ball.X, Ball.Z, top, dt, 10); return; }
+                else { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
+            }
+            double s = top * Math.Min(1, m) / m;
+            double vx = ix * s, vz = iz * s;
+            // pursuit assist: steering roughly at the ball carrier bends the run onto a good angle
+            var car = Ball.Holder;
+            if (car != null && car != e && car.Offense != e.Offense && m > 0.3)
+            {
+                double k = Dist(e, car);
+                if (k < 6)
+                {
+                    var ip = Contact.ContactMath.InterceptPoint(car.B.X, car.B.Z, car.B.Vx, car.B.Vz, b.X, b.Z, top, 1.2);
+                    double ax = ip.X - b.X, az = ip.Z - b.Z, am = SimMath.Hypot(ax, az);
+                    if (am > 0.1 && (ax * ix + az * iz) / (am * m) > 0.3)
+                    {
+                        double w = AssistStrength * SimMath.Clamp((6 - k) / 4, 0, 1);
+                        double sp = SimMath.Hypot(vx, vz);
+                        double nx = vx / sp * (1 - w) + ax / am * w, nz = vz / sp * (1 - w) + az / am * w, nm = SimMath.Hypot(nx, nz);
+                        vx = nx / nm * sp; vz = nz / nm * sp;
+                    }
+                }
+            }
+            if (e.IsAct(Act.Juke))
+            {
+                double u = 1 - e.ActT / e.ActDur, f = Math.Sin(Math.PI * u) * 4.6 * Rules.ArcadeRules.SpeedScale * e.ActDir;
+                vx += Math.Cos(b.Face) * f; vz -= Math.Sin(b.Face) * f;
+            }
+            Move.Drive(b, vx, vz, dt, 9);
+        }
+
+        /// <summary>
+        /// Stiff arm: the carrier shoots the arm on the side of the nearest tackler (ActDir +1 right, -1 left, in his
+        /// own frame) and keeps most of his speed. In a tackle try it counts as CarrierMove.Stiff (strong against an
+        /// arm tackle from the side, weak against a dive or a big man squared up).
+        /// </summary>
+        bool DoStiffArm(Player c)
+        {
+            if (c.MoveCd > 0 || c.B.Down || (c == QB && !Scramble && !Handed && Play.Type == PlayType.Pass && !Thrown)) return false;
+            Player near = null; double nd = 1e9;
+            foreach (var d in c.Offense ? Def : Off)
+            {
+                if (d.B.Down) continue;
+                double dd = Dist(d, c);
+                if (dd < nd) { nd = dd; near = d; }
+            }
+            int dir = 1;
+            if (near != null)
+            {
+                double rx = near.B.X - c.B.X, rz = near.B.Z - c.B.Z;
+                // his right in field terms: (cos face, -sin face), the same frame the juke uses
+                dir = rx * Math.Cos(c.B.Face) - rz * Math.Sin(c.B.Face) >= 0 ? 1 : -1;
+            }
+            c.SetAct(Act.StiffArm, 0.55, dir);
+            c.MoveCd = 0.9;
+            return true;
+        }
+
+        /// <summary>Juke (or spin) for a ball carrier. dirHint: stick x (or swipe side), picks the juke side. False when not allowed yet.</summary>
+        bool DoCarrierMove(Player c, bool juke, double dirHint)
+        {
+            if (c.MoveCd > 0 || c.B.Down || (c == QB && !Scramble && !Handed && Play.Type == PlayType.Pass && !Thrown)) return false;
+            if (juke)
+            {
+                int dir = dirHint > 0.2 ? 1 : dirHint < -0.2 ? -1 : (Rng.Next() < 0.5 ? -1 : 1);
+                c.SetAct(Act.Juke, 0.38, dir);
+                c.MoveCd = 0.8;
+            }
+            else
+            {
+                c.SetAct(Act.Spin, 0.45);
+                c.MoveCd = 1.0;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Switch to the man best placed to make the play: not tied up with a blocker and not already beaten.
+        /// Tapping again within a second steps to the next-best man (switchDef in the reference game).
+        /// </summary>
+        void SwitchPlayer()
+        {
+            var team = Ctrl.Offense ? Off : Def;
+            if (Phase == Phase.PreSnap) { SwitchDefender(true); return; }
+            var car = Ball.Holder;
+            double rx = car != null ? car.B.X : Ball.Fl != null ? Ball.Fl.Ex : Ball.X;
+            double rz = car != null ? car.B.Z : Ball.Fl != null ? Ball.Fl.Ez : Ball.Z;
+            var list = new System.Collections.Generic.List<(double k, Player p)>();
+            foreach (var d in team)
+            {
+                if (d.B.Down || d.Lunge || d == Ball.Holder) continue;
+                double k = SimMath.Hypot(d.B.X - rx, d.B.Z - rz);
+                if (d.Eng != null) k += 6;
+                if (car != null && car.Offense != d.Offense && (car.Offense ? d.B.Z < car.B.Z - 1 : d.B.Z > car.B.Z + 1)) k += 4;
+                list.Add((k, d));
+            }
+            list.Sort((a, b) => a.k.CompareTo(b.k));
+            if (list.Count == 0) return;
+            Player pick = null;
+            if (_swList != null && PlayT - _swL < 1 && _swList.Length > 1)
+            {
+                int i = Array.IndexOf(_swList, Ctrl);
+                pick = _swList[(i + 1) % _swList.Length];
+                if (pick == Ctrl || pick.B.Down) pick = null;
+            }
+            else
+            {
+                _swList = new Player[list.Count];
+                for (int i = 0; i < list.Count; i++) _swList[i] = list[i].p;
+            }
+            if (pick == null) foreach (var c in list) if (c.p != Ctrl) { pick = c.p; break; }
+            _swL = PlayT;
+            if (pick != null) { Ctrl = pick; _pressT = -99; }
+        }
+
+        /// <summary>Tap a defender to take him (role index). Not a man on the ground or the one already controlled.</summary>
+        void SelectDefender(int role)
+        {
+            if (role < 0 || role >= Def.Length) return;
+            var d = Def[role];
+            if (d == null || d == Ctrl || (Phase == Phase.Live && d.B.Down)) return;
+            Ctrl = d; _pressT = -99;
+        }
+
+        /// <summary>Pre-snap: step through the defenders left to right.</summary>
+        void SwitchDefender(bool pre)
+        {
+            var l = new System.Collections.Generic.List<Player>(Def);
+            l.Sort((a, b) => a.B.X.CompareTo(b.B.X));
+            int i = l.IndexOf(Ctrl);
+            Ctrl = l[(i + 1) % l.Count];
+        }
+
+        bool CpuTurbo(Player p)
+        {
+            var car = Ball.Holder;
+            if (car == null) return Ball.Fl != null && (p == Target || (!p.Offense && Dist(p, Ball.Fl.Ex, Ball.Fl.Ez) < 10));
+            if (p == car) return !(p == QB && !Scramble && !Handed);
+            // chasing a runner: always sprint once he's past the line (a 14-yard cutoff let breakaways go untouched)
+            if (car.Offense != p.Offense) return Kick != KickKind.None || (car != QB || Scramble || Handed) && (Dist(p, car) < 14 || (car.Offense ? car.B.Z > Los : car.B.Z < Los));
+            return false;
+        }
+
+        bool IsBreakaway(Player car)
+        {
+            var opp = car.Offense ? Def : Off;
+            foreach (var o in opp)
+            {
+                if (o.B.Down) continue;
+                if (car.Offense ? o.B.Z > car.B.Z - 0.5 : o.B.Z < car.B.Z + 0.5) return false;
+            }
+            return true;
+        }
+
+        void BoundaryChecks()
+        {
+            var car = Ball.Holder;
+            if (car == null) return;
+            var b = car.B;
+            if (car.Offense)
+            {
+                if (b.Z >= 100 && Math.Abs(b.X) <= Field.HalfWidth) { EndPlay(End.Touchdown, b.X, b.Z); return; }
+                if (Math.Abs(b.X) > Field.HalfWidth) { EndPlay(End.OutOfBounds, b.X, b.Z); return; }
+            }
+            else
+            {
+                if (b.Z <= 0 && Math.Abs(b.X) <= Field.HalfWidth) { EndPlay(End.DefTouchdown, b.X, b.Z); return; }
+                if (Math.Abs(b.X) > Field.HalfWidth) { EndPlay(End.DefDowned, b.X, b.Z); return; }
+            }
+        }
+    }
+}

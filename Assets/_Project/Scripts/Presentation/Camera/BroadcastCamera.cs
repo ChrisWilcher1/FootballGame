@@ -3,8 +3,9 @@ using UnityEngine;
 namespace FootballGame.Presentation.CameraRig
 {
     /// <summary>
-    /// A high camera behind the play, looking down the field, that follows a target smoothly and leads it
-    /// in the direction it runs. Placeholder until the Cinemachine rig in Phase 2.
+    /// Behind-the-offense game camera, high enough to read the coverage. Follows a focus point with smoothing
+    /// and leads it in the direction it moves; Zoom pulls it in before the snap and out for deep balls and
+    /// long runs; Shake adds a short, decaying jolt on big hits. Yaw turns it to face whichever way the offense attacks.
     /// </summary>
     public sealed class BroadcastCamera : MonoBehaviour
     {
@@ -15,18 +16,37 @@ namespace FootballGame.Presentation.CameraRig
         public float Smooth = 4f;
         [Range(20f, 70f)] public float FieldOfView = 45f;
 
-        private Vector3 _focus;
-        private Vector3 _lastTarget;
+        /// <summary>Which way the camera looks down the field: 0 = toward +Z, 180 = toward -Z (behind the offense).</summary>
+        public float Yaw;
+        /// <summary>Distance multiplier the camera eases toward (1 = normal, below 1 closer, above 1 wider).</summary>
+        public float Zoom = 1f;
+        /// <summary>Extra height to look at, e.g. a ball in the air (meters).</summary>
+        public float LookUp;
 
-        private void Start()
+        float _yaw, _zoom = 1f, _lookUp, _shake;
+        Vector3 _focus, _lastTarget;
+        Camera _cam;
+
+        void Start()
         {
-            if (Target != null) { _focus = Target.position; _lastTarget = Target.position; }
-            var cam = GetComponent<Camera>();
-            if (cam != null) cam.fieldOfView = FieldOfView;
-            Snap();
+            _cam = GetComponent<Camera>();
+            if (_cam != null) _cam.fieldOfView = FieldOfView;
+            Cut();
         }
 
-        private void LateUpdate()
+        public void Shake(float amount) { _shake = Mathf.Max(_shake, amount); }
+
+        // a close-up shot (a touchdown dance) that takes over from the broadcast view while it is set each frame
+        Vector3 _shotPos, _shotLook; float _shotW; bool _shotOn;
+
+        /// <summary>Hold this shot this frame (call every frame). cut = jump straight to it instead of easing in.</summary>
+        public void Shot(Vector3 pos, Vector3 look, bool cut)
+        {
+            _shotPos = pos; _shotLook = look; _shotOn = true;
+            if (cut) _shotW = 1f;
+        }
+
+        void LateUpdate()
         {
             if (Target == null) return;
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
@@ -34,15 +54,43 @@ namespace FootballGame.Presentation.CameraRig
             _lastTarget = Target.position;
             Vector3 lead = new Vector3(vel.x, 0f, vel.z) * 0.35f;
             if (lead.magnitude > LookAhead) lead = lead.normalized * LookAhead;
+            if (lead.magnitude > 30f) lead = Vector3.zero; // a teleport (new play), not motion
             Vector3 want = Target.position + lead;
             _focus = Vector3.Lerp(_focus, want, 1f - Mathf.Exp(-Smooth * dt));
-            Snap();
+            _yaw = Mathf.LerpAngle(_yaw, Yaw, 1f - Mathf.Exp(-5f * dt));
+            _zoom = Mathf.Lerp(_zoom, Zoom, 1f - Mathf.Exp(-2.2f * dt));
+            _lookUp = Mathf.Lerp(_lookUp, LookUp, 1f - Mathf.Exp(-4f * dt));
+            _shake = Mathf.MoveTowards(_shake, 0f, dt * 1.6f);
+            _shotW = Mathf.MoveTowards(_shotW, _shotOn ? 1f : 0f, dt * (_shotOn ? 2f : 1.2f));
+            _shotOn = false;
+            Place();
         }
 
-        private void Snap()
+        /// <summary>Jump to the target with no smoothing (new play).</summary>
+        public void Cut()
         {
-            transform.position = _focus + new Vector3(0f, Height, -Back);
-            transform.LookAt(_focus + Vector3.up * 1f);
+            if (Target == null) return;
+            _focus = Target.position; _lastTarget = Target.position; _yaw = Yaw; _zoom = Zoom; _lookUp = LookUp;
+            Place();
+        }
+
+        void Place()
+        {
+            var rot = Quaternion.Euler(0f, _yaw, 0f);
+            transform.position = _focus + rot * new Vector3(0f, Height * _zoom, -Back * _zoom);
+            transform.LookAt(_focus + Vector3.up * (1f + _lookUp * 0.5f) + rot * Vector3.forward * 2f);
+            if (_shotW > 0f)
+            {
+                float w = _shotW * _shotW * (3f - 2f * _shotW);
+                Vector3 look = Vector3.Lerp(_focus + Vector3.up * (1f + _lookUp * 0.5f) + rot * Vector3.forward * 2f, _shotLook, w);
+                transform.position = Vector3.Lerp(transform.position, _shotPos, w);
+                transform.LookAt(look);
+            }
+            if (_shake > 0f)
+            {
+                float t = Time.time * 40f;
+                transform.position += new Vector3(Mathf.PerlinNoise(t, 0.1f) - 0.5f, Mathf.PerlinNoise(0.3f, t) - 0.5f, 0f) * _shake * 0.6f;
+            }
         }
     }
 }
