@@ -63,13 +63,20 @@ namespace FootballGame.Game
                 bool on = i == tab;
                 var b = Button(p, new Vector2(0.5f, 1f), new Vector2(-705 + i * 282, -146), new Vector2(272, 58), TabNames[i], 24, on ? Gold : Btn, () => GoTab(k), on ? Ink : (Color?)null);
                 // a badge on MY PLAYER while development points wait to be spent
-                if (i == 1 && save.Dev.Bank > 0)
+                int unplanned = save.Dev.Bank - PendingTotal();
+                if (i == 1 && unplanned > 0)
                 {
                     var dot = Img(b, "Badge", _circle, new Color(0.95f, 0.3f, 0.3f)); UiKit.Place(dot, new Vector2(1f, 1f), new Vector2(-22, -6), new Vector2(34, 34));
-                    Label(dot, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(34, 30), 20, save.Dev.Bank.ToString(), Color.white);
+                    Label(dot, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(34, 30), 20, unplanned.ToString(), Color.white);
                 }
             }
-            if (!string.IsNullOrEmpty(sub)) Label(p, new Vector2(0.5f, 1f), new Vector2(0, -200), new Vector2(1600, 32), 24, sub, Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            if (!string.IsNullOrEmpty(sub))
+            {
+                // a dark plate so the line reads over the stadium backdrop
+                var plate = Img(p, "SubPlate", _round, new Color(0.03f, 0.04f, 0.08f, 0.82f));
+                var st = Label(p, new Vector2(0.5f, 1f), new Vector2(0, -200), new Vector2(1600, 32), 24, sub, Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+                UiKit.Place(plate, new Vector2(0.5f, 1f), new Vector2(0, -200), new Vector2(Mathf.Min(1640, st.preferredWidth + 60), 42));
+            }
             Button(p, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "MAIN MENU", 38, Btn, Close);
         }
 
