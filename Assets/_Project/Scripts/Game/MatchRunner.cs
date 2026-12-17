@@ -457,6 +457,17 @@ namespace FootballGame.Game
 
         float Yaw(double face) => (float)(face * Mathf.Rad2Deg) + (_m.Poss == 1 ? 180f : 0f);
 
+        MatchPlayerView ModelFor(Player p)
+        {
+            int unit = p.Offense ? 0 : 1, slot = p.Slot;
+            var team = _m.Teams[p.TeamIdx];
+            if (p.Spot != null && (p.Offense ? team.Offense[slot] : team.Defense[slot]) != p.Spot)
+                for (int u = 0; u < 2; u++)
+                    for (int k = 0; k < Roles.Count; k++)
+                        if ((u == 0 ? team.Offense : team.Defense)[k] == p.Spot) { unit = u; slot = k; }
+            return _models[p.TeamIdx, unit, slot];
+        }
+
         void PushAll(bool snap)
         {
             bool possChanged = _drawnPoss != _m.Poss;
@@ -464,12 +475,17 @@ namespace FootballGame.Game
             {
                 _drawnPoss = _m.Poss;
                 foreach (var mv in _models) mv.gameObject.SetActive(false);
-                for (int i = 0; i < _m.All.Count; i++)
-                {
-                    var p = _m.All[i];
-                    _views[i] = _models[p.TeamIdx, p.Offense ? 0 : 1, p.Slot];
-                    _views[i].gameObject.SetActive(true);
-                }
+            }
+            // each slot shows the model of the man in it (a corner stands in for the QB on kickoff returns)
+            bool swapped = false;
+            for (int i = 0; i < _m.All.Count; i++)
+            {
+                var want = ModelFor(_m.All[i]);
+                if (_views[i] == want && !possChanged) continue;
+                if (_views[i] != null && _views[i] != want && !possChanged) _views[i].gameObject.SetActive(false);
+                _views[i] = want;
+                want.gameObject.SetActive(true);
+                swapped = true;
             }
             bool mirror = _m.Poss == 1;
             var ballNow = _m.Ball;
@@ -487,7 +503,7 @@ namespace FootballGame.Game
                 Pose pose = PoseOf(p, out float poseT, out int dir);
                 _views[i].Push(World(b.X, b.Z), Yaw(b.Face), vel, pose, poseT, dir);
                 _views[i].SetControlled(p == _m.Ctrl && _m.Human >= 0 && (p.TeamIdx & 1) == (_m.Human & 1) && _m.Phase != Phase.PlayCall);
-                if (snap || possChanged) _views[i].Snap();
+                if (snap || possChanged || swapped) _views[i].Snap();
             }
             var bs = _m.Ball;
             Quaternion rot = Quaternion.Euler((float)(bs.RotX * Mathf.Rad2Deg), Yaw(bs.RotY), (float)(bs.RotZ * Mathf.Rad2Deg));

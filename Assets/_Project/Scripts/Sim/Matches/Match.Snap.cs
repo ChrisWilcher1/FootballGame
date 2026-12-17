@@ -27,9 +27,18 @@ namespace FootballGame.Sim.Matches
         }
 
         /// <summary>Lines both teams up for the called play (setForm7 in the reference game).</summary>
+        /// <summary>The quarterback back in his slot after a kick return (a corner stood in for him there).</summary>
+        void RestoreQb()
+        {
+            var q = Off[(int)OffRole.QB]; var spot = Teams[Poss].Offense[(int)OffRole.QB];
+            if (q.Spot != spot) { q.Spot = spot; q.B.Athlete = spot.Athlete; }
+        }
+
         void SetupPlay(OffPlay pl, DefCall call)
         {
             Play = pl; Call = call;
+            // after a kickoff return the corner leaves and the quarterback comes back in
+            RestoreQb();
             Kick = KickKind.None; _ret = false; _kicked = false; _held = false; Kicker = null; Returner = null;
             _callFor = null;
             _readInit = false;   // the passer's reads are per play (they were only ever set up on the first pass play)

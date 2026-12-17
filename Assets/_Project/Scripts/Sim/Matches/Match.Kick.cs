@@ -123,6 +123,9 @@ namespace FootballGame.Sim.Matches
             FirstDown = 100;
             _offPick = null; _defPick = null;
             LoadUnits();
+            // Dec 17: the quarterback doesn't play on the kick return team; a corner takes his spot (LoadUnits puts him back)
+            var cb = Teams[Poss].Defense[(int)DefRole.CBX];
+            if (cb != null) { var q = Off[(int)OffRole.QB]; q.Spot = cb; q.B.Athlete = cb.Athlete; }
             Bx = 0;
             SetupKick(Kicks.Kickoff, KickKind.Kickoff);
         }
@@ -151,6 +154,7 @@ namespace FootballGame.Sim.Matches
 
         void SetupKick(OffPlay pl, KickKind k)
         {
+            if (k != KickKind.Kickoff) RestoreQb();
             Play = pl;
             Call = _defPick != null ? DefenseCalls.ById(_defPick) : DefenseCalls.Calls[0];
             Kick = k;

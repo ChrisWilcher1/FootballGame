@@ -231,5 +231,24 @@ namespace FootballGame.Tests
             line.PassYd = 500;
             Assert.AreEqual(90, log[0].Mine.PassYd, "the log keeps its own copy of the line");
         }
+
+        /// <summary>Dec 17: no quarterback on the kick return team (a corner stands in), and he's back for the first snap.</summary>
+        [Test]
+        public void NoQuarterbackOnKickReturns()
+        {
+            var m = Human(11);
+            bool sawKick = false, sawSnap = false;
+            for (int t = 0; t < 60 * 60 * 8 && !(sawKick && sawSnap); t++)
+            {
+                Calls(m);
+                m.Tick(new MatchInput { Snap = true, Auto = true }, Dt);
+                m.Events.Clear();
+                if (m.Phase != Phase.PreSnap) continue;
+                var qbSpot = m.Teams[m.Poss].Offense[(int)OffRole.QB];
+                if (m.Kick == KickKind.Kickoff) { sawKick = true; Assert.AreNotSame(qbSpot, m.QB.Spot, "a corner returns kicks, not the QB"); }
+                else if (m.Kick == KickKind.None) { sawSnap = true; Assert.AreSame(qbSpot, m.QB.Spot, "the QB is back for the snap"); }
+            }
+            Assert.IsTrue(sawKick && sawSnap);
+        }
 }
 }
