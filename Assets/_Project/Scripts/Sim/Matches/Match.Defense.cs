@@ -126,6 +126,8 @@ namespace FootballGame.Sim.Matches
             return true;
         }
 
+        bool GoesDeep(Player w) { foreach (var pt in w.Route) if (pt.Z > Los + 14) return true; return false; }
+
         /// <summary>Is a deep defender already on top of this receiver (within 7 yards across, deeper than him)?</summary>
         bool DeepOver(Player w)
         {
@@ -362,7 +364,7 @@ namespace FootballGame.Sim.Matches
                     double leash = SimMath.Clamp(zr * ZoneLeashK, 3.5, 7);
                     // seam carry: a receiver running vertical through a hook/curl zone with nobody deep over him is
                     // carried up to 6 yards past the landmark before he's passed off
-                    if (IqPass && best.B.Vz > 4 && best.B.Z > b.Z && !DeepOver(best)) { tz = Math.Max(tz, Math.Min(best.B.Z + 1, lm.Z + 6)); leash += 4; }
+                    if (IqPass && best.B.Vz > 4 && best.B.Z > b.Z && GoesDeep(best) && !DeepOver(best)) { tz = Math.Max(tz, Math.Min(best.B.Z + 1, lm.Z + 6)); leash += 4; }
                     double ox = tx - lm.X, oz = tz - lm.Z, om = SimMath.Hypot(ox, oz);
                     if (om > leash) { tx = lm.X + ox / om * leash; tz = lm.Z + oz / om * leash; }
                 }

@@ -108,16 +108,16 @@ namespace FootballGame.Sim.Matches
             }
             if (e.End == RouteEnd.Sit)
             {
-                if (IqPass)
+                if (IqPass && PThrow == null && !Thrown)
                 {
                     // find the hole: drift up to a couple of yards away from a defender who sits on him (Awareness)
-                    Player nd = null; double nk = 4.5;
+                    Player nd = null; double nk = 3.2;
                     foreach (var d in Def) { if (d.B.Down || d.Job.Type == JobType.Rush) continue; double k = Dist(d, e); if (k < nk) { nk = k; nd = d; } }
                     if (nd != null)
                     {
                         double aw = SimMath.Clamp((Eff(e, Rating.AWR) - 50) / 49, 0, 1);
                         double hx = b.X + Math.Sign(b.X - nd.B.X) * SimMath.Lerp(0.6, 2.2, aw);
-                        Move.MoveToward(b, SimMath.Clamp(hx, -Field.HalfWidth + 1, Field.HalfWidth - 1), b.Z, sp * 0.45, dt, 6);
+                        Move.MoveToward(b, SimMath.Clamp(hx, -Field.HalfWidth + 1, Field.HalfWidth - 1), b.Z, sp * 0.3, dt, 6);
                         b.Face = SimMath.AngleLerp(b.Face, Math.Atan2(QB.B.X - b.X, QB.B.Z - b.Z), dt * 6);
                         return;
                     }
