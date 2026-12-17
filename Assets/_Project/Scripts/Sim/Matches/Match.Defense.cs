@@ -126,6 +126,15 @@ namespace FootballGame.Sim.Matches
             return true;
         }
 
+        bool GoesDeep(Player w) { foreach (var pt in w.Route) if (pt.Z > Los + 14) return true; return false; }
+
+        /// <summary>Is a deep defender already on top of this receiver (within 7 yards across, deeper than him)?</summary>
+        bool DeepOver(Player w)
+        {
+            foreach (var d in Def) if (d.Job.Deep && !d.B.Down && d.B.Z > w.B.Z && Math.Abs(d.B.X - w.B.X) < 7) return true;
+            return false;
+        }
+
         /// <summary>An underneath defender with a receiver going deep through his area carries him instead of reading run.</summary>
         bool DeepThreat(Player d)
         {
@@ -314,6 +323,9 @@ namespace FootballGame.Sim.Matches
             var b = d.B;
             var ctx = new AlignCtx { Bx = Bx, L = Los, S = Flip, Xx = O(OffRole.X).B.X, Zx = O(OffRole.Z).B.X };
             var lm = DefenseCalls.Landmark(job, ctx, Call);
+            // Dec 17 IQ pass: the middle safety rotates toward a passer who rolls out (that's where the ball goes)
+            if (IqPass && job.Zone == ZoneSpot.DeepM && Ball.Holder == QB && !Thrown && Math.Abs(QB.B.X - Bx) > 4)
+                lm = (SimMath.Clamp(SimMath.Lerp(lm.X, QB.B.X, 0.35), -Field.HalfWidth + 3, Field.HalfWidth - 3), lm.Z);
             double zr = Attr.ZoneRange(d.A, Ctx(d));                     // 8 (poor) .. 16 (elite) yards
             // Dec 17: the middle safety reads both sides (a vertical on either hash or the numbers), not just what's
             // in front of him; before, with the outside receivers out of his 12 yards he picked the back and came down
@@ -350,6 +362,9 @@ namespace FootballGame.Sim.Matches
                     // underneath: between the receiver and the passer, on a leash around his spot
                     tx = SimMath.Lerp(lm.X, best.B.X, 0.6); tz = SimMath.Lerp(lm.Z, best.B.Z, 0.6);
                     double leash = SimMath.Clamp(zr * ZoneLeashK, 3.5, 7);
+                    // seam carry: a receiver running vertical through a hook/curl zone with nobody deep over him is
+                    // carried up to 6 yards past the landmark before he's passed off
+                    if (IqPass && best.B.Vz > 4 && best.B.Z > b.Z && GoesDeep(best) && !DeepOver(best)) { tz = Math.Max(tz, Math.Min(best.B.Z + 1, lm.Z + 6)); leash += 4; }
                     double ox = tx - lm.X, oz = tz - lm.Z, om = SimMath.Hypot(ox, oz);
                     if (om > leash) { tx = lm.X + ox / om * leash; tz = lm.Z + oz / om * leash; }
                 }

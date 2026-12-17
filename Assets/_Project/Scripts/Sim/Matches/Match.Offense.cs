@@ -49,6 +49,12 @@ namespace FootballGame.Sim.Matches
             FollowRoute(e, dt, top);
         }
 
+        /// <summary>Dec 17 IQ pass switch (scramble drill, finding holes, safety rotation, seam carry).</summary>
+        public bool IqPass = true;
+
+        /// <summary>How long the passer has to be on the move before this receiver plays the scramble drill.</summary>
+        double ScrambleRead(Player e) => SimMath.Lerp(0.9, 0.35, SimMath.Clamp((Eff(e, Rating.AWR) - 50) / 49, 0, 1));
+
         /// <summary>Route running: stems, breaks (a sharp break costs speed unless he's a good route runner), then sit or keep going.</summary>
         void FollowRoute(Player e, double dt, double sp)
         {
@@ -80,8 +86,42 @@ namespace FootballGame.Sim.Matches
                 }
                 return;
             }
+            // Dec 17 IQ pass. Scramble drill: once the passer is on the move, a receiver whose route is done works
+            // with him (Awareness decides how soon): short men slide toward his side and back toward the line
+            // along it, deep men keep running deep. Sit routes settle in the hole: away from the nearest defender.
+            if (IqPass && e != QB && Ball.Holder == QB && !Thrown && Play.Type == PlayType.Pass && (Scramble || _qbRunT > ScrambleRead(e)))
+            {
+                double deep = b.Z - Los;
+                if (deep < 14)
+                {
+                    double side = Math.Sign(QB.B.X - b.X); if (side == 0) side = 1;
+                    double tx = SimMath.Clamp(SimMath.Lerp(b.X, QB.B.X, 0.6) + side * 2, -Field.HalfWidth + 1.5, Field.HalfWidth - 1.5);
+                    double tz = Math.Max(Los + 4, Math.Min(b.Z, Los + 10));
+                    Move.MoveToward(b, tx, tz, sp * 0.9, dt, 8);
+                    return;
+                }
+                if (e.End == RouteEnd.Sit || e.Ri >= e.Route.Count)
+                {
+                    Move.MoveToward(b, SimMath.Clamp(b.X + Math.Sign(QB.B.X - b.X) * 3, -Field.HalfWidth + 1.5, Field.HalfWidth - 1.5), Math.Min(b.Z + 8, 100 + Field.EndZoneDepth - 1.5), sp, dt, 8);
+                    return;
+                }
+            }
             if (e.End == RouteEnd.Sit)
             {
+                if (IqPass && PThrow == null && !Thrown)
+                {
+                    // find the hole: drift up to a couple of yards away from a defender who sits on him (Awareness)
+                    Player nd = null; double nk = 3.2;
+                    foreach (var d in Def) { if (d.B.Down || d.Job.Type == JobType.Rush) continue; double k = Dist(d, e); if (k < nk) { nk = k; nd = d; } }
+                    if (nd != null)
+                    {
+                        double aw = SimMath.Clamp((Eff(e, Rating.AWR) - 50) / 49, 0, 1);
+                        double hx = b.X + Math.Sign(b.X - nd.B.X) * SimMath.Lerp(0.6, 2.2, aw);
+                        Move.MoveToward(b, SimMath.Clamp(hx, -Field.HalfWidth + 1, Field.HalfWidth - 1), b.Z, sp * 0.3, dt, 6);
+                        b.Face = SimMath.AngleLerp(b.Face, Math.Atan2(QB.B.X - b.X, QB.B.Z - b.Z), dt * 6);
+                        return;
+                    }
+                }
                 Move.MoveToward(b, b.X, b.Z, 0, dt, 6);
                 b.Face = SimMath.AngleLerp(b.Face, Math.Atan2(QB.B.X - b.X, QB.B.Z - b.Z), dt * 6);
                 return;
