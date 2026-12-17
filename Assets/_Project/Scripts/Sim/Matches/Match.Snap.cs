@@ -20,7 +20,7 @@ namespace FootballGame.Sim.Matches
             p.BlockOn = null; p.Eng = null; p.EngT = 0; p.Shed = 0;
             p.Stun = 0; p.TackleCd = 0; p.Lunge = false; p.Diving = false; p.Imm = 0; p.MoveCd = 0; p.MovesWon = 0;
             p.WrapBy = null; p.Wrapping = null; p.WrapT = 0; p.WrapDur = 0; p.WrapBreaks = false; p.WrapBehind = false; p.WrapMashed = false; p.WrapStrip = false;
-            p.SlideT = -1; p.SlideLate = false; p.JamBy = null; p.JamKind = 0; p.JamSide = 0; p.JamDur = 0;
+            p.SlideT = -1; p.SlideLate = false; p.DiveT = -1; p.JamBy = null; p.JamKind = 0; p.JamSide = 0; p.JamDur = 0;
             p.SeenVx = 0; p.SeenVz = 0; p.FlightId = -1;
             p.BreakN = 0; p.BreakDa = 0; p.SeenBreakN = 0; p.BeatT = 0; p.BeatAntT = 0; p.BeatVx = 0; p.BeatVz = 0; p.ZoneTgt = null; p.ZoneSwT = -99;
             p.Act = Act.None; p.ActT = 0;
@@ -111,9 +111,46 @@ namespace FootballGame.Sim.Matches
             _ctrl[0] = _ctrl[1] = null;
             if (OffHuman) _ctrl[Poss] = OffStartRole >= 0 && Poss == Human && OffStartRole < Off.Length ? Off[OffStartRole] : QB;
             if (DefHuman) _ctrl[1 - Poss] = D(DefStartRole >= 0 && 1 - Poss == Human ? (DefRole)DefStartRole : DefRole.LB);
-            _aiSnapT = Rng.Range(1.4, 2.4);
+            // a human on defense gets a beat longer to read the formation and check out of the call (audibles)
+            _aiSnapT = DefHuman && !OffHuman ? Rng.Range(2.3, 3.0) : Rng.Range(1.4, 2.4);
             SetPhase(Phase.PreSnap);
             Emit(EvKind.Info, pl.Name + " vs " + call.Name);
+        }
+
+        /// <summary>The defense may still check out of its call: before the snap of a normal play, with a human on defense.</summary>
+        public bool CanAudible => Phase == Phase.PreSnap && Kick == KickKind.None && DefHuman && Play != null;
+
+        /// <summary>
+        /// Dec 17: the defense's audible. The new call replaces the old one before the snap: every defender re-aligns to
+        /// it (press corners re-set their jam), the human keeps the man he had.
+        /// </summary>
+        public void Audible(string callId)
+        {
+            if (!CanAudible) return;
+            var call = DefenseCalls.ById(callId);
+            if (call == null || call == Call) return;
+            Call = call; _defPick = call.Id;
+            foreach (var w in Off) { w.JamBy = null; w.JamKind = 0; w.JamSide = 0; w.JamDur = 0; w.JamT = 0; }
+            var recX = new double[Roles.Count]; var recZ = new double[Roles.Count];
+            foreach (var r in Roles.Eligible) { recX[(int)r] = O(r).B.X; recZ[(int)r] = O(r).B.Z; }
+            var ctx = new AlignCtx { Bx = Bx, L = Los, S = Flip, Xx = O(OffRole.X).B.X, Zx = O(OffRole.Z).B.X };
+            for (int i = 0; i < Roles.Count; i++)
+            {
+                var d = Def[i];
+                var job = call.Jobs[i];
+                var al = DefenseCalls.Align((DefRole)i, job, ctx, recX, recZ, call);
+                Place(d, al.X, al.Z, Math.PI);
+                d.Job = job;
+                if (al.Stance) d.SetAct(Act.Stance, 99);
+            }
+            O(OffRole.C).BlockOn = call[DefRole.LB].Type == JobType.Rush ? D(DefRole.LB) : call[DefRole.OLBL].Type == JobType.Rush ? D(DefRole.OLBL) : D(DefRole.DL);
+            if (Play.Type == PlayType.Pass)
+                for (int i = 0; i < Roles.Count; i++)
+                {
+                    var d = Def[i];
+                    if (d.Job.Type == JobType.Man && d.Job.Press) SetupJam(Off[(int)d.Job.On], d);
+                }
+            Emit(EvKind.Info, "AUDIBLE " + call.Name);
         }
 
         /// <summary>Route legs are (inward, forward) offsets from the receiver; RB backfield legs are (outward on the play side, forward).</summary>

@@ -224,7 +224,7 @@ namespace FootballGame.Game
             {
                 var drill = CareerRules.DrillFor(save.Player.Pos);
                 if (CareerRules.CanTrain(save))
-                    Button(p, new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(820, 76), "BONUS DRILL: " + CareerRules.DrillName(drill).ToUpperInvariant() + "  ·  UP TO +2", 30, Btn, PlayDrill);
+                    Button(p, new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(820, 76), "BONUS DRILL: " + CareerRules.DrillName(drill).ToUpperInvariant() + "  ·  UP TO +2 DEVELOPMENT", 28, Btn, PlayDrill);
                 else
                     Label(p, new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(640, 40), 24, "BONUS DRILL DONE  ·  NEXT ONE AFTER THE GAME", Soft);
                 int today = CareerSession.Today;
@@ -236,7 +236,7 @@ namespace FootballGame.Game
             StandingsPanel(p, save);
             NextPanel(p, save);
 
-            Button(p, new Vector2(0f, 0f), new Vector2(190, 60), new Vector2(300, 70), "TITLE", 34, Btn, Close);
+            Button(p, new Vector2(0f, 0f), new Vector2(190, 60), new Vector2(300, 70), "MAIN MENU", 32, Btn, Close);
             Button(p, new Vector2(1f, 0f), new Vector2(-230, 60), new Vector2(380, 70), _confirmDelete ? "TAP AGAIN TO DELETE" : "DELETE CAREER", 26,
                 _confirmDelete ? new Color(0.6f, 0.12f, 0.12f, 0.95f) : Btn, () =>
                 {
@@ -393,10 +393,11 @@ namespace FootballGame.Game
             Button(box, new Vector2(1f, 1f), new Vector2(-235, -34), new Vector2(150, 46), "PEOPLE", 24, Btn, ShowPeople);
             Button(box, new Vector2(1f, 1f), new Vector2(-80, -34), new Vector2(150, 46), "STATS", 24, Btn, ShowStats);
             var sig = CareerStory.Active(save); var nxt = CareerStory.NextUnlock(save);
-            Button(box, new Vector2(0.5f, 0f), new Vector2(0, 26), new Vector2(500, 40), sig != null ? "SIGNATURE: " + sig.Name : nxt != null ? "SIGNATURE: " + RatingName(nxt.Needs) + " " + nxt.At + " UNLOCKS " + nxt.Name : "SIGNATURE ABILITIES", 20,
+            // Dec 17: say what the ability does, not just its name ("ACCURACY 80 UNLOCKS DIMES" meant nothing)
+            Button(box, new Vector2(0.5f, 0f), new Vector2(0, 26), new Vector2(520, 40), sig != null ? "ABILITY ON: " + sig.Name + "  ·  " + Perk(sig) : nxt != null ? "AT " + nxt.At + " " + RatingName(nxt.Needs) + ": " + nxt.Name + " (" + Perk(nxt) + ")" : "SIGNATURE ABILITIES", 18,
                 new Color(0.16f, 0.3f, 0.6f, 0.9f), ShowAbilities);
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(520, 28), 22,
-                $"DEVELOPMENT POINTS: {save.Dev.Bank}   ·   TIER CAP {CareerRules.Cap(save)}", save.Dev.Bank > 0 ? Color.white : Soft);
+                $"DEVELOPMENT POINTS: {save.Dev.Bank}   ·   MAX RATING FOR NOW {CareerRules.Cap(save)}", save.Dev.Bank > 0 ? Color.white : Soft);
             var keys = CareerRules.KeyRatings(save.Player.Pos);
             float rowH = Mathf.Min(56, 470f / keys.Length);
             for (int i = 0; i < keys.Length; i++)
@@ -620,6 +621,13 @@ namespace FootballGame.Game
             holder.SetParent(parent, false);
             UiKit.Place(holder, anchor, pos, size);
             return UiKit.Label(holder, text, fontSize, color, align, style);
+        }
+
+        /// <summary>What an ability does in a game, in plain words: "+4 ACCURACY IN GAMES".</summary>
+        public static string Perk(Ability a)
+        {
+            string b = ""; foreach (var k in a.Boosts) b += (b == "" ? "" : ", ") + RatingName(k);
+            return "+" + a.By + " " + b + " IN GAMES";
         }
 
         public static string RatingName(Rating r)

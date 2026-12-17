@@ -50,6 +50,9 @@ namespace FootballGame.Game
             _plWaitCall = !(_booth != null && _booth.isPlaying && _curPrio >= 5);
         }
 
+        /// <summary>The bank has a line for this event in this voice (so a specific call can fall back to a general one).</summary>
+        public bool Has(string voice, string ev) => _bank != null && _bank.HasLine(voice, ev);
+
         /// <summary>A new snap: the per-play line budget resets.</summary>
         public void NewPlay() { _playLines = 0; _followEvent = null; }
 

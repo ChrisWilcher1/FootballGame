@@ -20,6 +20,8 @@ namespace FootballGame.Sim.Matches
         public double InputBuffer = 0.15;
         /// <summary>On a throw, hand the human defender the man nearest the catch point.</summary>
         public bool AutoSwitchOnThrow = true;
+        /// <summary>Dec 17: top speed of a passer who runs with it (scrambles), as a share of his own top speed.</summary>
+        public double QbRunScale = 0.9;
         /// <summary>Farthest a placed touch pass can be moved off the auto spot (yards).</summary>
         public const double MaxAim = 5.0;
 
@@ -109,6 +111,9 @@ namespace FootballGame.Sim.Matches
             Engagements(dt);
             SlideTick(dt);
             if (Phase != Phase.Live) return;
+            DiveTick(dt);
+            if (Phase != Phase.Live) return;
+            if (Kick != KickKind.None) { EndZoneKneelTick(dt); if (Phase != Phase.Live) return; }
             WrapTick(dt);
             if (Phase != Phase.Live) return;
             foreach (var p in All) Move.UpdateTurbo(p.B, IsHuman(p) ? _inp[p.TeamIdx & 1].Turbo : CpuTurbo(p), IsHuman(p), dt);
@@ -141,6 +146,7 @@ namespace FootballGame.Sim.Matches
             {
                 // the QB gives himself up; a man wrapped up fights to tear loose with any move button
                 if (_in.Slide && CanSlide(Ctrl)) { StartSlide(Ctrl); _bufMove = 0; return; }
+                if (_in.Dive && CanDive(Ctrl)) { StartDive(Ctrl); _bufMove = 0; return; }
                 if (Ctrl.WrapBy != null) { if (_in.Action || _in.Spin || _in.StiffArm) WrapMash(Ctrl); _bufMove = 0; return; }
                 double side = _in.JukeDir != 0 ? _in.JukeDir : _in.MoveX;
                 if (_in.Action) { _bufMove = 1; _bufDir = side; _bufT = PlayT; }
@@ -197,7 +203,7 @@ namespace FootballGame.Sim.Matches
         {
             var b = e.B;
             if (b.Down) { b.Vx *= 0.85; b.Vz *= 0.85; return; }
-            if (e.WrapBy != null || e.Wrapping != null || e.SlideT >= 0) return;   // the wrap / the slide moves him
+            if (e.WrapBy != null || e.Wrapping != null || e.SlideT >= 0 || e.DiveT >= 0) return;   // the wrap / the slide / the dive moves him
             if (e.Lunge)
             {
                 // the player's lunge homes in on the ball carrier (tackle assist): keep the speed, bend the path
@@ -226,6 +232,8 @@ namespace FootballGame.Sim.Matches
             if (e.IsAct(Act.Spin)) top *= 0.82;
             if (e.IsAct(Act.StiffArm)) top *= 0.93;
             if (e.IsAct(Act.Stumble)) top *= e.Offense ? 0.8 : 0.5;
+            // a passer running with it (dropback, before he throws) carries it like a quarterback, not a back
+            if (holding && e == QB && !Thrown && !Handed && Kick == KickKind.None && Play != null && Play.Type == PlayType.Pass) top *= QbRunScale;
             if (e.Eng != null) top *= 0.3;
             if (m < 0.15)
             {
@@ -239,6 +247,8 @@ namespace FootballGame.Sim.Matches
                     return;
                 }
                 if (holding && e == QB && Play.Type == PlayType.Run && !Handed) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
+                // a returner in his own end zone stays put with the stick let go (standing there, he takes a knee)
+                if (holding && ReturnerInEndZone) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
                 if (holding) { ix = 0; iz = e.Offense ? 1 : -1; m = 1; }
                 else if (Ball.Fl != null && Target == e) { Move.MoveToward(b, SimMath.Clamp(Ball.Fl.Ex, -Field.HalfWidth + 0.35, Field.HalfWidth - 0.35), Ball.Fl.Ez, top, dt, 10); return; }
                 else if (Ball.Loose && !_looseIsPass) { Move.MoveToward(b, Ball.X, Ball.Z, top, dt, 10); return; }
@@ -323,15 +333,18 @@ namespace FootballGame.Sim.Matches
         /// </summary>
         void SwitchPlayer()
         {
+            if (Ctrl == null) return;
             var team = Ctrl.Offense ? Off : Def;
             if (Phase == Phase.PreSnap) { SwitchDefender(true); return; }
             var car = Ball.Holder;
+            // his team has the ball (a pick, a recovery, a return): SWITCH takes the ball carrier
+            if (car != null && car != Ctrl && car.Offense == Ctrl.Offense && car.TeamIdx == Ctrl.TeamIdx && !car.B.Down) { Ctrl = car; _pressT = -99; return; }
             double rx = car != null ? car.B.X : Ball.Fl != null ? Ball.Fl.Ex : Ball.X;
             double rz = car != null ? car.B.Z : Ball.Fl != null ? Ball.Fl.Ez : Ball.Z;
             var list = new System.Collections.Generic.List<(double k, Player p)>();
             foreach (var d in team)
             {
-                if (d.B.Down || d.Lunge || d == Ball.Holder) continue;
+                if (d.B.Down || d.Lunge || d == Ball.Holder || (d.TeamIdx & 1) != CxSide) continue;
                 double k = SimMath.Hypot(d.B.X - rx, d.B.Z - rz);
                 if (d.Eng != null) k += 6;
                 if (car != null && car.Offense != d.Offense && (car.Offense ? d.B.Z < car.B.Z - 1 : d.B.Z > car.B.Z + 1)) k += 4;
@@ -361,13 +374,14 @@ namespace FootballGame.Sim.Matches
         {
             if (role < 0 || role >= Def.Length) return;
             var d = Def[role];
-            if (d == null || d == Ctrl || (Phase == Phase.Live && d.B.Down)) return;
+            if (d == null || (d.TeamIdx & 1) != CxSide || d == Ctrl || (Phase == Phase.Live && d.B.Down)) return;
             Ctrl = d; _pressT = -99;
         }
 
         /// <summary>Pre-snap: step through the defenders left to right.</summary>
         void SwitchDefender(bool pre)
         {
+            if (!DefHuman || Poss == CxSide) return;   // only the defense steps through its men before the snap
             var l = new System.Collections.Generic.List<Player>(Def);
             l.Sort((a, b) => a.B.X.CompareTo(b.B.X));
             int i = l.IndexOf(Ctrl);

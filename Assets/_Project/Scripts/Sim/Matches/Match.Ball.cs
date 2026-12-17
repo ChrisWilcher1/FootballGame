@@ -233,7 +233,8 @@ namespace FootballGame.Sim.Matches
             _turnover = PossEnd.Int;
             StatInterception(d);
             d.SetAct(Act.Catch, 0.25);
-            if (DefHuman) _ctrl[1 - Poss] = d;
+            // Dec 17: the human keeps the man he had (he can SWITCH to the ball); only a man with nobody gets the picker
+            if (DefHuman && _ctrl[1 - Poss] == null) _ctrl[1 - Poss] = d;
             if (OffHuman) _ctrl[Poss] = NearestTo(Off, d);
             Emit(EvKind.Turnover, "PICKED OFF!", d.B.X, d.B.Z);
         }
@@ -275,7 +276,7 @@ namespace FootballGame.Sim.Matches
             if (!best.Offense)
             {
                 _turnover = PossEnd.FumLost;
-                if (DefHuman) _ctrl[1 - Poss] = best;
+                if (DefHuman && _ctrl[1 - Poss] == null) _ctrl[1 - Poss] = best;   // he keeps his own man (SWITCH takes the ball)
                 if (OffHuman) _ctrl[Poss] = NearestTo(Off, best);
                 Emit(EvKind.Turnover, Kick == KickKind.Kickoff ? "KICKING TEAM RECOVERS!" : Kick == KickKind.Punt ? "RECOVERED!" : "DEFENSE RECOVERS!", best.B.X, best.B.Z);
             }

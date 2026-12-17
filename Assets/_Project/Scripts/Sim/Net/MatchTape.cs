@@ -6,7 +6,7 @@ using FootballGame.Sim.Matches;
 namespace FootballGame.Sim.Net
 {
     /// <summary>Something the human (or the game around the match) did between ticks.</summary>
-    public enum TapeKind : byte { Offense = 1, Defense = 2, Conv = 3, HurryUp = 4, Unit = 5, TakeOver = 6, Assist = 7 }
+    public enum TapeKind : byte { Offense = 1, Defense = 2, Conv = 3, HurryUp = 4, Unit = 5, TakeOver = 6, Assist = 7, Audible = 8 }
 
     public struct TapeCmd
     {
@@ -44,6 +44,7 @@ namespace FootballGame.Sim.Net
         public void Offense(Match m, string id) => Do(m, new TapeCmd { Kind = TapeKind.Offense, Id = id });
         public void Defense(Match m, string id) => Do(m, new TapeCmd { Kind = TapeKind.Defense, Id = id });
         public void Conv(Match m, bool two) => Do(m, new TapeCmd { Kind = TapeKind.Conv, Id = two ? "2" : "1" });
+        public void Audible(Match m, string id) => Do(m, new TapeCmd { Kind = TapeKind.Audible, Id = id });
         public void HurryUp(Match m, bool on) => Do(m, new TapeCmd { Kind = TapeKind.HurryUp, N = on ? 1 : 0 });
         public void Unit(Match m, int unit) => Do(m, new TapeCmd { Kind = TapeKind.Unit, N = unit });
         public void TakeOver(Match m) => Do(m, new TapeCmd { Kind = TapeKind.TakeOver });
@@ -65,6 +66,7 @@ namespace FootballGame.Sim.Net
                 case TapeKind.Offense: m.ChooseOffense(c.Id); break;
                 case TapeKind.Defense: m.ChooseDefense(c.Id); break;
                 case TapeKind.Conv: m.ChooseConversion(c.Id == "2"); break;
+                case TapeKind.Audible: m.Audible(c.Id); break;
                 case TapeKind.HurryUp: m.HurryUp = c.N != 0; break;
                 case TapeKind.Unit: m.HumanUnit = c.N; break;
                 case TapeKind.TakeOver: m.HumanUnit = -1; m.TakeOverUnits(); break;
@@ -159,14 +161,14 @@ namespace FootballGame.Sim.Net
             a.Action == b.Action && a.Spin == b.Spin && a.Switch == b.Switch && a.Snap == b.Snap && a.PassLob == b.PassLob &&
             a.AimX == b.AimX && a.AimZ == b.AimZ && a.ThrowAway == b.ThrowAway && a.JukeDir == b.JukeDir && a.StiffArm == b.StiffArm &&
             a.HitStick == b.HitStick && a.KickGo == b.KickGo && a.KickPower == b.KickPower && a.KickAim == b.KickAim && a.Auto == b.Auto &&
-            a.Catch == b.Catch && a.Pick == b.Pick && a.Select == b.Select && a.Slide == b.Slide;
+            a.Catch == b.Catch && a.Pick == b.Pick && a.Select == b.Select && a.Slide == b.Slide && a.Dive == b.Dive;
 
         static void Write(BinaryWriter w, in MatchInput x)
         {
             w.Write(x.MoveX); w.Write(x.MoveZ); w.Write(x.AimX); w.Write(x.AimZ); w.Write(x.JukeDir); w.Write(x.KickPower); w.Write(x.KickAim);
             int f = (x.Turbo ? 1 : 0) | (x.PassX ? 2 : 0) | (x.PassZ ? 4 : 0) | (x.PassRB ? 8 : 0) | (x.Action ? 16 : 0) | (x.Spin ? 32 : 0) |
                     (x.Switch ? 64 : 0) | (x.Snap ? 128 : 0) | (x.PassLob ? 256 : 0) | (x.ThrowAway ? 512 : 0) | (x.StiffArm ? 1024 : 0) |
-                    (x.HitStick ? 2048 : 0) | (x.KickGo ? 4096 : 0) | (x.Auto ? 8192 : 0) | (x.Pick ? 16384 : 0) | (x.Slide ? 32768 : 0);
+                    (x.HitStick ? 2048 : 0) | (x.KickGo ? 4096 : 0) | (x.Auto ? 8192 : 0) | (x.Pick ? 16384 : 0) | (x.Slide ? 32768 : 0) | (x.Dive ? 65536 : 0);
             w.Write(f); w.Write(x.Catch); w.Write(x.Select);
         }
 
@@ -176,7 +178,7 @@ namespace FootballGame.Sim.Net
             int f = r.ReadInt32();
             x.Turbo = (f & 1) != 0; x.PassX = (f & 2) != 0; x.PassZ = (f & 4) != 0; x.PassRB = (f & 8) != 0; x.Action = (f & 16) != 0; x.Spin = (f & 32) != 0;
             x.Switch = (f & 64) != 0; x.Snap = (f & 128) != 0; x.PassLob = (f & 256) != 0; x.ThrowAway = (f & 512) != 0; x.StiffArm = (f & 1024) != 0;
-            x.HitStick = (f & 2048) != 0; x.KickGo = (f & 4096) != 0; x.Auto = (f & 8192) != 0; x.Pick = (f & 16384) != 0; x.Slide = (f & 32768) != 0;
+            x.HitStick = (f & 2048) != 0; x.KickGo = (f & 4096) != 0; x.Auto = (f & 8192) != 0; x.Pick = (f & 16384) != 0; x.Slide = (f & 32768) != 0; x.Dive = (f & 65536) != 0;
             x.Catch = r.ReadInt32(); x.Select = r.ReadInt32();
             return x;
         }

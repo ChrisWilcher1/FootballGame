@@ -37,6 +37,19 @@ namespace FootballGame.Sim.Matches
         public const double UprightHalf = 3.08;
 
         bool _ret, _kicked, _fgGood, _fgCalled, _fairCatch, _held, _fielded;
+        // Dec 17: a human punt returner calls the fair catch himself (FAIR CATCH while it's in the air); a kick fielded
+        // in the end zone is live: run it out, or stand still and he takes a knee (EndZoneKneel)
+        bool _fairAsk, _ezCpuKneel;
+        double _ezStill;
+        /// <summary>The human returner has waved for a fair catch on this punt.</summary>
+        public bool FairCatchCalled => _fairAsk;
+        /// <summary>How long a returner standing in his end zone waits before he takes a knee (human / CPU), seconds.</summary>
+        public const double KneelAfter = 2.5, CpuKneelAfter = 0.6;
+        /// <summary>The ball carrier is a kick returner standing in his own end zone (he can still run it out).</summary>
+        public bool ReturnerInEndZone => Kick != KickKind.None && _fielded && Ball.Holder != null && Ball.Holder == Returner && InOwnEndZone(Ball.Holder);
+        /// <summary>0..1 toward the automatic knee while he stands still in the end zone.</summary>
+        public double KneelProgress => ReturnerInEndZone ? SimMath.Clamp(_ezStill / KneelAfter, 0, 1) : 0;
+        bool InOwnEndZone(Player c) => c.Offense ? c.B.Z < 0 : c.B.Z > 100;
         double _kPow = -1, _kAim;   // the human's kick: power 0..1 (-1 = automatic) and aim in degrees
 
         /// <summary>The human's side is kicking this play (kickoff: the kicking team is the defense in the match frame).</summary>
@@ -144,6 +157,7 @@ namespace FootballGame.Sim.Matches
             PlayT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
             _readInit = false;
             _ret = false; _kicked = false; _fgGood = false; _fgCalled = false; _fairCatch = false; _held = false; _fielded = false; _kickAt = -1; _fgText = null;
+            _fairAsk = false; _ezCpuKneel = false; _ezStill = 0;
             _kPow = -1; _kAim = 0;
             Kicker = null; Returner = null;
             Flip = 1;
@@ -277,6 +291,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>Before anyone fields the kick: the scripted part of a kick play.</summary>
         void KickPre(double dt)
         {
+            if (_kicked) for (int s = 0; s < 2 && Phase == Phase.Live; s++) if (SideHuman(s) && !_inp[s].Auto) InSide(s, HumanKickButtons);
             switch (Kick)
             {
                 case KickKind.Kickoff: KickoffPre(dt); break;
@@ -289,6 +304,27 @@ namespace FootballGame.Sim.Matches
             Move.Integrate(_bodies, dt);
             BallTick(dt);
         }
+
+        /// <summary>
+        /// Once the ball is in the air: the cover team's human can SWITCH (or tap a man) and steer his man; the punt
+        /// returner's human can wave for the fair catch.
+        /// </summary>
+        void HumanKickButtons()
+        {
+            if (Ctrl == null) return;
+            if (Kick == KickKind.Punt && Ctrl == Returner && !Ctrl.Offense)
+            {
+                if (_in.Catch == 2 && !_fairAsk) { _fairAsk = true; Emit(EvKind.Toast, "FAIR CATCH CALL", Ctrl.B.X, Ctrl.B.Z); }
+                return;
+            }
+            bool covering = Kick == KickKind.Kickoff ? !Ctrl.Offense : Kick == KickKind.Punt && Ctrl.Offense;
+            if (!covering) return;
+            if (_in.Select > 0 && !Ctrl.Offense) SelectDefender(_in.Select - 1);
+            else if (_in.Switch) SwitchPlayer();
+        }
+
+        /// <summary>The human is steering this cover man (stick pushed); let go and he runs his lane again.</summary>
+        bool Steering(Player p) => _kicked && IsHuman(p) && p != Returner && SimMath.Hypot(_inp[p.TeamIdx & 1].MoveX, _inp[p.TeamIdx & 1].MoveZ) >= 0.15;
 
         /// <summary>Move toward a spot while facing a fixed direction (a blocker giving ground, a returner settling under it).</summary>
         void MoveFacing(Player p, double x, double z, double sp, double face, double dt)
@@ -317,6 +353,7 @@ namespace FootballGame.Sim.Matches
             foreach (var d in Def)
             {
                 var b = d.B;
+                if (Steering(d)) { InSide(d.TeamIdx, () => HumanMove(d, dt)); continue; }
                 if (d == Kicker) { Move.MoveToward(b, lx * 0.3, Math.Max(lz + 22, K - 28), b.Caps.Top * 0.75, dt); continue; }
                 double prog = SimMath.Clamp((K - b.Z) / Math.Max(1, K - lz), 0, 1);
                 double cx = b.X + (lx - b.X) * (0.12 + 0.55 * prog);
@@ -391,6 +428,7 @@ namespace FootballGame.Sim.Matches
             foreach (var o in Off)
             {
                 var b = o.B;
+                if (Steering(o)) { InSide(o.TeamIdx, () => HumanMove(o, dt)); continue; }
                 if (o == QB) { Move.MoveToward(b, lx * 0.4, Math.Min(lz - 18, L + 8), b.Caps.Top * 0.6, dt); continue; }
                 double prog = SimMath.Clamp((b.Z - L) / Math.Max(1, lz - L), 0, 1);
                 double cx = b.X + (lx - b.X) * (0.1 + 0.5 * prog);
@@ -544,7 +582,11 @@ namespace FootballGame.Sim.Matches
                 return;
             }
             double lx = f.Ex, lz = f.Ez;
-            if (Kick == KickKind.Punt && lz >= 100)
+            // a human returner may field a punt anywhere he can get under it, end zone included; the CPU lets one
+            // coming down in the end zone go for the touchback
+            bool humanRet = Returner != null && IsHuman(Returner) && !Returner.B.Down;
+            bool humanUnder = humanRet && Dist(Returner, lx, lz) < 2.6 && lz < 109;
+            if (Kick == KickKind.Punt && lz >= 100 && !humanUnder)
             {
                 // into the end zone: touchback
                 Emit(EvKind.Toast, "TOUCHBACK", lx, lz);
@@ -555,8 +597,8 @@ namespace FootballGame.Sim.Matches
             Player r = null; double rd = 2.6;
             if (Returner != null && !Returner.B.Down && Dist(Returner, lx, lz) < rd) r = Returner;
             else foreach (var p in team) { if (p.B.Down) continue; double k = Dist(p, lx, lz); if (k < rd) { rd = k; r = p; } }
-            // a punt coming down inside his 7: he lets it go and hopes it bounces into the end zone
-            if (Kick == KickKind.Punt && lz >= 93) r = null;
+            // a punt coming down inside his 7: the CPU lets it go and hopes it bounces into the end zone
+            if (Kick == KickKind.Punt && lz >= 93 && !(humanUnder && r == Returner)) r = null;
             if (r == null)
             {
                 // nobody there: it bounces around until someone falls on it
@@ -568,23 +610,22 @@ namespace FootballGame.Sim.Matches
                 return;
             }
             r.SetAct(Act.Catch, 0.25);
-            if (Kick == KickKind.Kickoff && lz < -1.5)
-            {
-                // fielded deep in the end zone: he takes a knee
-                Ball.Holder = r; r.B.Carrying = true;
-                Emit(EvKind.Toast, "TOUCHBACK", lx, lz);
-                EndPlay(End.Touchback, lx, lz);
-                return;
-            }
+            // fielded in the end zone: the ball is live. A human runs it out or stands still to take a knee; the CPU
+            // kneels on a deep one and brings out a shallow one
+            if (Kick == KickKind.Kickoff && lz < 0 && !IsHuman(r)) _ezCpuKneel = lz < -3.5;
             if (Kick == KickKind.Punt)
             {
-                // a cover man closing on him as it comes down: he waves for the fair catch
-                foreach (var o in Off) if (!o.B.Down && Dist(o, r) < 9) { _fairCatch = true; break; }
-                if (lz >= 86) _fairCatch = true;   // fielded inside his own 14: no risk worth taking
+                if (IsHuman(r)) _fairCatch = _fairAsk;   // his call: no automatic fair catch for the human
+                else
+                {
+                    // a cover man closing on him as it comes down: he waves for the fair catch
+                    foreach (var o in Off) if (!o.B.Down && Dist(o, r) < 9) { _fairCatch = true; break; }
+                    if (lz >= 86) _fairCatch = true;   // fielded inside his own 14: no risk worth taking
+                }
                 if (_fairCatch)
                 {
                     Ball.Holder = r; r.B.Carrying = true;
-                    Emit(EvKind.Toast, "FAIR CATCH", lx, lz);
+                    Emit(EvKind.Toast, r.B.Z >= 100 ? "TOUCHBACK" : "FAIR CATCH", lx, lz);
                     EndPlay(End.DefDowned, r.B.X, r.B.Z);
                     return;
                 }
@@ -694,6 +735,7 @@ namespace FootballGame.Sim.Matches
                         return true;
                     case End.Tackled: case End.OutOfBounds:
                     {
+                        if (z <= 0) { ResultText = "TOUCHBACK"; NewSeries(ArcadeRules.KickoffTouchback, 0); return true; }   // down in his own end zone
                         double spot = SimMath.Clamp(z, 1, 99);
                         NewSeries(spot, x);
                         ResultText = "RETURN TO THE " + SpotText();
@@ -733,6 +775,28 @@ namespace FootballGame.Sim.Matches
                     return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// A returner who fielded it in his end zone: standing still there (KneelAfter seconds for the human, a
+        /// beat for the CPU on a deep kick) he takes a knee for the touchback; running it out keeps it live.
+        /// </summary>
+        void EndZoneKneelTick(double dt)
+        {
+            if (!ReturnerInEndZone) { _ezStill = 0; return; }
+            var c = Ball.Holder;
+            if (c.WrapBy != null || c.DiveT >= 0) { _ezStill = 0; return; }
+            bool human = IsHuman(c);
+            double sp = SimMath.Hypot(c.B.Vx, c.B.Vz);
+            if (!human && !_ezCpuKneel) { _ezStill = 0; return; }
+            if (!human) { c.B.Vx *= 0.8; c.B.Vz *= 0.8; }
+            _ezStill = sp < 1.3 || !human ? _ezStill + dt : 0;
+            if (_ezStill < (human ? KneelAfter : CpuKneelAfter)) return;
+            c.SetAct(Act.Kneel, 2);
+            c.B.Vx = 0; c.B.Vz = 0;
+            Emit(EvKind.Toast, "TOUCHBACK", c.B.X, c.B.Z);
+            if (c.Offense) EndPlay(End.Touchback, c.B.X, c.B.Z);
+            else EndPlay(End.DefDowned, c.B.X, 100);
         }
 
         /// <summary>A new set of downs for the team with the ball (after a kickoff return or a recovered muff).</summary>

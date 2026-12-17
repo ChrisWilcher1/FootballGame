@@ -5,7 +5,7 @@ using FootballGame.Sim.Teams;
 
 namespace FootballGame.Sim.Matches
 {
-    public enum Act { None, Stance, Throw, Catch, Juke, Spin, Tackle, Dive, Block, Stumble, Celebrate, Fake, Pitch, StiffArm, Kick, Hold, Slide, Jam, Wrap }
+    public enum Act { None, Stance, Throw, Catch, Juke, Spin, Tackle, Dive, Block, Stumble, Celebrate, Fake, Pitch, StiffArm, Kick, Hold, Slide, Jam, Wrap, Kneel, CarrierDive }
 
     /// <summary>One man on the field for the current play: a movement body plus his assignment and play state.</summary>
     public sealed class Player
@@ -65,6 +65,8 @@ namespace FootballGame.Sim.Matches
         // QB slide: the play is dead where it starts (SlideX/Z); a late one (a hit already on him) protects nothing
         public double SlideT = -1, SlideX, SlideZ;
         public bool SlideLate;
+        // carrier dive (Dec 17): he leaves his feet forward; the ball is spotted where he lands (a hit mid-air still counts)
+        public double DiveT = -1, DiveVx, DiveVz;
 
         // press coverage: the receiver's release against his jam (JamKind 1 clean / whiffed, 2 stalemate, 3 jammed)
         public Player JamBy;

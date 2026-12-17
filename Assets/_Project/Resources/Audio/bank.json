@@ -2762,25 +2762,25 @@
   },
   {
    "voice": "color",
-   "event": "TOUCHDOWN!",
+   "event": "TD_DRIVE",
    "clip": "Audio/commentary/color/color_touchdown_01_t1",
    "text": "What a drive. They made that look easy."
   },
   {
    "voice": "color",
-   "event": "TOUCHDOWN!",
+   "event": "TD_DRIVE",
    "clip": "Audio/commentary/color/color_touchdown_01_t2",
    "text": "What a drive. They made that look easy."
   },
   {
    "voice": "color",
-   "event": "TOUCHDOWN!",
+   "event": "TD_PASS",
    "clip": "Audio/commentary/color/color_touchdown_02_t1",
    "text": "You can't cover that. That's a perfect play call."
   },
   {
    "voice": "color",
-   "event": "TOUCHDOWN!",
+   "event": "TD_PASS",
    "clip": "Audio/commentary/color/color_touchdown_02_t2",
    "text": "You can't cover that. That's a perfect play call."
   },
@@ -2822,37 +2822,37 @@
   },
   {
    "voice": "color",
-   "event": "TOUCHDOWN!",
+   "event": "TD_DRIVE",
    "clip": "Audio/commentary/color/color_touchdown_06_t1",
    "text": "That's a beautiful drive."
   },
   {
    "voice": "color",
-   "event": "TOUCHDOWN!",
+   "event": "TD_DRIVE",
    "clip": "Audio/commentary/color/color_touchdown_06_t2",
    "text": "That's a beautiful drive."
   },
   {
    "voice": "color",
-   "event": "TOUCHDOWN!",
+   "event": "TD_PASS",
    "clip": "Audio/commentary/color/color_touchdown_07_t1",
    "text": "You just can't cover that."
   },
   {
    "voice": "color",
-   "event": "TOUCHDOWN!",
+   "event": "TD_PASS",
    "clip": "Audio/commentary/color/color_touchdown_07_t2",
    "text": "You just can't cover that."
   },
   {
    "voice": "color",
-   "event": "TOUCHDOWN!",
+   "event": "TD_DRIVE",
    "clip": "Audio/commentary/color/color_touchdown_08_t1",
    "text": "What a finish to that drive."
   },
   {
    "voice": "color",
-   "event": "TOUCHDOWN!",
+   "event": "TD_DRIVE",
    "clip": "Audio/commentary/color/color_touchdown_08_t2",
    "text": "What a finish to that drive."
   },
@@ -2954,61 +2954,61 @@
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "TD_LONG",
    "clip": "Audio/commentary/pbp/pbp_touchdown_04_t1",
    "text": "Thirty, twenty, ten, he is gone! Touchdown!"
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "TD_LONG",
    "clip": "Audio/commentary/pbp/pbp_touchdown_04_t2",
    "text": "Thirty, twenty, ten, he is gone! Touchdown!"
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "TD_LONG",
    "clip": "Audio/commentary/pbp/pbp_touchdown_05_t1",
    "text": "Nobody's going to stop him! Touchdown!"
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "TD_LONG",
    "clip": "Audio/commentary/pbp/pbp_touchdown_05_t2",
    "text": "Nobody's going to stop him! Touchdown!"
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "TD_PASS",
    "clip": "Audio/commentary/pbp/pbp_touchdown_06_t1",
    "text": "Caught in the end zone! Touchdown!"
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "TD_PASS",
    "clip": "Audio/commentary/pbp/pbp_touchdown_06_t2",
    "text": "Caught in the end zone! Touchdown!"
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "TD_DIVE",
    "clip": "Audio/commentary/pbp/pbp_touchdown_07_t1",
    "text": "Dives across the goal line! Touchdown!"
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "TD_DIVE",
    "clip": "Audio/commentary/pbp/pbp_touchdown_07_t2",
    "text": "Dives across the goal line! Touchdown!"
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "PICK_SIX",
    "clip": "Audio/commentary/pbp/pbp_touchdown_08_t1",
    "text": "Pick six! He takes it all the way back!"
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "PICK_SIX",
    "clip": "Audio/commentary/pbp/pbp_touchdown_08_t2",
    "text": "Pick six! He takes it all the way back!"
   },
@@ -3038,13 +3038,13 @@
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "TD_LONG",
    "clip": "Audio/commentary/pbp/pbp_touchdown_11_t1",
    "text": "All the way to the end zone!"
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "TD_LONG",
    "clip": "Audio/commentary/pbp/pbp_touchdown_11_t2",
    "text": "All the way to the end zone!"
   },
@@ -3062,13 +3062,13 @@
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "TD_LONG",
    "clip": "Audio/commentary/pbp/pbp_touchdown_13_t1",
    "text": "Nobody's touching him! Touchdown!"
   },
   {
    "voice": "pbp",
-   "event": "TOUCHDOWN!",
+   "event": "TD_LONG",
    "clip": "Audio/commentary/pbp/pbp_touchdown_13_t2",
    "text": "Nobody's touching him! Touchdown!"
   },

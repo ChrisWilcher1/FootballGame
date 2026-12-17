@@ -7,7 +7,7 @@ using FootballGame.Sim.Teams;
 
 namespace FootballGame.Sim.Net
 {
-    public enum CmdKind : byte { Input = 0, Offense = 1, Defense = 2, Conv = 3 }
+    public enum CmdKind : byte { Input = 0, Offense = 1, Defense = 2, Conv = 3, Audible = 4 }
 
     /// <summary>
     /// One thing a player did, stamped with the tick it applies on: the stick and buttons for that tick, or a play
@@ -140,6 +140,7 @@ namespace FootballGame.Sim.Net
                 case CmdKind.Offense: if (!Match.NeedOffenseCall) return false; Match.ChooseOffense(c.Id); break;
                 case CmdKind.Defense: if (!Match.NeedDefenseCall) return false; Match.ChooseDefense(c.Id); break;
                 case CmdKind.Conv: if (!Match.NeedConvChoice) return false; Match.ChooseConversion(c.Id == "2"); break;
+                case CmdKind.Audible: if (!Match.CanAudible) return false; Match.Audible(c.Id); break;
             }
             Log.Commands.Add(c);
             return true;

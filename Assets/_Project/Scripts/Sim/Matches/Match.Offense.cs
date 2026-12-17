@@ -315,7 +315,10 @@ namespace FootballGame.Sim.Matches
         void CarrierAI(Player e, double dt)
         {
             var b = e.B;
+            if (e.DiveT >= 0) return;
+            if (_ezCpuKneel && ReturnerInEndZone) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }   // a deep kickoff: he takes a knee
             if (e == QB && CpuSlide(e)) return;
+            if (CpuDive(e)) return;
             double dir = e.Offense ? 1 : -1;
             var opp = e.Offense ? Def : Off;
             double bestSc = -1e9, bh = 0;
@@ -480,6 +483,8 @@ namespace FootballGame.Sim.Matches
                     p.EngT = 0; // won with a move
                     if (OffHuman) Emit(EvKind.Toast, "BEAT HIS MAN");
                 }
+                // the passer gets outside him: a rusher stops fighting the block and peels off to chase (contain)
+                if (!p.Offense && p.Job.Type == JobType.Rush && Ball.Holder == QB && !Thrown && !Handed && _qbRunT > 0.3 && Math.Abs(QB.B.X - p.B.X) > 2.5) rate += 2.0;
                 p.EngT -= dt * rate;
                 if (p.EngT <= 0 || bl.B.Down || p.B.Down) Release(p);
             }

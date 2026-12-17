@@ -348,7 +348,7 @@ namespace FootballGame.Game
         {
             var save = CareerSession.Save;
             var p = NewPage();
-            Title(p, "SIGNATURE ABILITIES", "UNLOCK THEM BY RAISING RATINGS  ·  ONE IS ACTIVE IN GAMES");
+            Title(p, "SIGNATURE ABILITIES", "RAISE A RATING TO THE MARK TO EARN ONE  ·  THE ONE YOU PICK BOOSTS YOU IN GAMES");
             var all = CareerStory.Abilities(save.Player.Pos);
             var act = CareerStory.Active(save);
             for (int i = 0; i < all.Length; i++)
@@ -380,7 +380,7 @@ namespace FootballGame.Game
             var unlocks = CareerStory.NewUnlocks(save);
             CareerSession.Write();
             ShowHub();
-            if (unlocks.Count > 0) Reveal("ABILITY UNLOCKED", unlocks[0].Name, unlocks[0].Text + "  ·  " + RatingName(k) + " " + (before + 1),
+            if (unlocks.Count > 0) Reveal("ABILITY UNLOCKED", unlocks[0].Name, unlocks[0].Text + "  ·  " + Perk(unlocks[0]),
                 CareerStory.Active(save)?.Id == unlocks[0].Id ? "EQUIPPED FOR GAME DAY" : "EQUIP IT IN SIGNATURE ABILITIES", null);
         }
 

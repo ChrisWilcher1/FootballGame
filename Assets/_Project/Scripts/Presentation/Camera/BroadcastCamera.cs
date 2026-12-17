@@ -24,6 +24,8 @@ namespace FootballGame.Presentation.CameraRig
         public float LookUp;
 
         float _yaw, _zoom = 1f, _lookUp, _shake;
+        /// <summary>The yaw the camera is showing right now (it eases toward Yaw), so the stick can follow the screen mid-swing.</summary>
+        public float CurrentYaw => _yaw;
         Vector3 _focus, _lastTarget;
         Camera _cam;
 

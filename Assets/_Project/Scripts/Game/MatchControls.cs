@@ -9,7 +9,9 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace FootballGame.Game
 {
-    public enum ControlMode { Hidden, PreSnapOffense, PreSnapDefense, Quarterback, Carrier, Defense, OffenseNoBall, Kick, Receiver, DefenseBallInAir, Route, QbRunner }
+    public enum ControlMode { Hidden, PreSnapOffense, PreSnapDefense, Quarterback, Carrier, Defense, OffenseNoBall, Kick, Receiver, DefenseBallInAir, Route, QbRunner,
+        /// <summary>Dec 17: a punt is coming down to you (FAIR CATCH); your team kicked and you cover (SWITCH); your team has the ball and you block for it (TAKE BALL).</summary>
+        Returner, Coverage, Blocker }
 
     /// <summary>Presses since the runner last read them (a frame can hold zero or several sim ticks).</summary>
     public struct ControlPresses
@@ -34,6 +36,10 @@ namespace FootballGame.Game
         public bool Slide;
         /// <summary>Defender, ball carried: rip at the ball on the next tackle.</summary>
         public bool Strip;
+        /// <summary>Any ball carrier: dive forward (for the goal line or the marker).</summary>
+        public bool Dive;
+        /// <summary>Defense before the snap: open the audible cards.</summary>
+        public bool Audible;
     }
 
     /// <summary>
@@ -77,7 +83,7 @@ namespace FootballGame.Game
         /// <summary>Receiver shape: 1 circle, 2 triangle, RB square. The field markers should use the same sprite.</summary>
         public static Sprite TargetShape(int i) => ControlArt.Shape(i);
 
-        enum Slot { A, B, C, T }
+        enum Slot { A, B, C, T, D }
         enum FingerKind { Stick, Button, Gesture }
 
         sealed class Btn
@@ -137,6 +143,9 @@ namespace FootballGame.Game
             if (hz >= 119) Application.targetFrameRate = 120;
         }
 
+        /// <summary>The defense may audible before this snap (set by the runner before it picks the mode).</summary>
+        public bool AudibleOn = true;
+
         public ControlPresses Consume() { var p = _p; _p = default; return p; }
 
         /// <summary>While the ball is in the air the defensive action button reads PLAY BALL (swat or pick).</summary>
@@ -157,11 +166,14 @@ namespace FootballGame.Game
             {
                 case ControlMode.PreSnapOffense: show.Add("snap"); break;
                 case ControlMode.Kick: show.Add("kick"); break;
-                case ControlMode.PreSnapDefense: show.Add("switch"); break;
+                case ControlMode.PreSnapDefense: show.Add("switch"); if (AudibleOn) show.Add("audible"); break;
                 case ControlMode.Quarterback: show.Add("t1"); show.Add("t2"); show.Add("t3"); if (classic) show.Add("turbo"); break;
-                case ControlMode.Carrier: show.Add("juke"); show.Add("spin"); show.Add("stiff"); if (classic) show.Add("turbo"); break;
+                case ControlMode.Carrier: show.Add("juke"); show.Add("spin"); show.Add("stiff"); show.Add("dive"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Defense: show.Add("tackle"); show.Add("switch"); show.Add("strip"); if (classic) show.Add("turbo"); break;
-                case ControlMode.QbRunner: show.Add("juke"); show.Add("slide"); show.Add("stiff"); if (classic) show.Add("turbo"); break;
+                case ControlMode.QbRunner: show.Add("juke"); show.Add("slide"); show.Add("stiff"); show.Add("dive"); if (classic) show.Add("turbo"); break;
+                case ControlMode.Returner: show.Add("fair"); if (classic) show.Add("turbo"); break;
+                case ControlMode.Coverage: show.Add("switch"); if (classic) show.Add("turbo"); break;
+                case ControlMode.Blocker: show.Add("take"); if (classic) show.Add("turbo"); break;
                 case ControlMode.DefenseBallInAir: show.Add("tackle"); show.Add("switch"); show.Add("pick"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Receiver: show.Add("high"); show.Add("secure"); show.Add("stride"); if (classic) show.Add("turbo"); break;
                 case ControlMode.OffenseNoBall: if (classic) show.Add("turbo"); break;
@@ -413,7 +425,8 @@ namespace FootballGame.Game
         void TrySelect(Finger f, Vector2 end)
         {
             if (PickAt == null) return;
-            if (Mode != ControlMode.PreSnapDefense && Mode != ControlMode.Defense && Mode != ControlMode.DefenseBallInAir) return;
+            // Dec 17: before the snap only. Mid-play a stray tap near the buttons took a far defender and you lost your man.
+            if (Mode != ControlMode.PreSnapDefense) return;
             if (Time.unscaledTime - f.T0 > SelectTapTime || (end - f.Start).magnitude / _pt > SelectTapMovePt) return;
             int i = PickAt(f.Start, SelectTapPt * _pt * (IsTablet ? 1.15f : 1f));
             if (i < 0) return;
@@ -435,6 +448,10 @@ namespace FootballGame.Game
                 case "pick": _p.Pick = true; break;
                 case "slide": _p.Slide = true; break;
                 case "strip": _p.Strip = true; break;
+                case "dive": _p.Dive = true; Haptics.Medium(); break;
+                case "audible": _p.Audible = true; break;
+                case "fair": _p.Catch = 2; break;
+                case "take": _p.Switch = true; break;
                 case "high": _p.Catch = 1; break;
                 case "secure": _p.Catch = 2; break;
                 case "stride": _p.Catch = 3; break;
@@ -501,6 +518,8 @@ namespace FootballGame.Game
             if (kb.gKey.wasPressedThisFrame) { _p.Pick = true; _p.Strip = true; }
             if (kb.vKey.wasPressedThisFrame) _p.Slide = true;
             if (kb.enterKey.wasPressedThisFrame) _p.Snap = true;
+            if (kb.zKey.wasPressedThisFrame) _p.Dive = true;
+            if (kb.tKey.wasPressedThisFrame) _p.Audible = true;
             if (kb.kKey.wasPressedThisFrame && Mode == ControlMode.Kick) { _p.KickGo = true; _p.KickPower = 0.85f; _p.KickAim = 0; }
         }
 
@@ -527,10 +546,12 @@ namespace FootballGame.Game
             Slot.A => new Vector2(96, 92),
             Slot.B => new Vector2(208, 62),
             Slot.C => new Vector2(74, 200),
+            // DIVE: where TURBO sits in Classic (Arcade has no TURBO button); Classic puts it left of slot B
+            Slot.D => ControlSettings.Scheme == ControlScheme.Classic ? new Vector2(304, 66) : new Vector2(196, 168),
             _ => new Vector2(196, 168),
         };
 
-        static float SlotSizePt(Slot s) => s == Slot.A ? 92 : s == Slot.T ? 66 : 70;
+        static float SlotSizePt(Slot s) => s == Slot.A ? 92 : s == Slot.T || s == Slot.D ? 66 : 70;
 
         void Layout()
         {
@@ -596,6 +617,10 @@ namespace FootballGame.Game
             // QB out of the pocket gives himself up; a defender rips at the ball on his next tackle
             Add("slide", "SLIDE", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
             Add("strip", "STRIP", new Color(1f, 0.75f, 0.15f), Slot.C, ControlArt.Circle);
+            Add("dive", "DIVE", new Color(0.95f, 0.3f, 0.55f), Slot.D, ControlArt.Circle);
+            Add("audible", "AUDIBLE", new Color(1f, 0.8f, 0.18f), Slot.C, ControlArt.Circle);
+            Add("fair", "FAIR\nCATCH", new Color(0.85f, 0.85f, 0.85f), Slot.B, ControlArt.Circle);
+            Add("take", "TAKE\nBALL", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
             Add("high", "HIGH\nPOINT", new Color(0.25f, 0.75f, 1f), Slot.A, ControlArt.Circle);
             Add("secure", "SECURE", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
             Add("stride", "IN\nSTRIDE", new Color(1f, 0.6f, 0.2f), Slot.C, ControlArt.Circle);

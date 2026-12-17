@@ -14,7 +14,8 @@ namespace FootballGame.Game
     {
         readonly GameAudio _audio;
         readonly Commentary _booth;
-        bool _deepThrow, _spoke, _opened, _twoMin, _closeLate, _blowout, _redZoneCalled, _picked;
+        bool _deepThrow, _spoke, _opened, _twoMin, _closeLate, _blowout, _redZoneCalled, _picked, _caught, _dove;
+        int _driveSnaps, _drivePoss = -1;
         double _snapLos;
         int _snapPoss;
         Phase _lastPhase = Phase.Final;
@@ -70,7 +71,8 @@ namespace FootballGame.Game
             switch (e.Kind)
             {
                 case EvKind.Snap:
-                    _spoke = false; _deepThrow = false; _picked = false; _snapLos = m.Los; _snapPoss = m.Poss;
+                    _spoke = false; _deepThrow = false; _picked = false; _caught = false; _dove = false; _snapLos = m.Los; _snapPoss = m.Poss;
+                    if (m.Kick == KickKind.None) { _driveSnaps = m.Poss == _drivePoss ? _driveSnaps + 1 : 1; _drivePoss = m.Poss; } else _drivePoss = -1;
                     _booth.NewPlay();
                     // kick plays: no snap call and no gain/loss call at the whistle (the yardage means nothing there)
                     if (m.Kick != KickKind.None) { _spoke = true; break; }
@@ -91,7 +93,7 @@ namespace FootballGame.Game
                     _audio.PlayThrow();
                     break;
                 case EvKind.Catch:
-                    _spoke = true;
+                    _spoke = true; _caught = true;
                     if (_deepThrow) { _booth.Call("CATCH_DEEP", 3, 0.6f); _audio.Crowd(homeBall ? "ooh" : "groan", 0.6f); }
                     else _booth.Call("CATCH", 1, 0f, 0.35f);
                     break;
@@ -133,7 +135,15 @@ namespace FootballGame.Game
                     if (e.Text == "SAFETY!") _booth.Call("SAFETY!", 5, 0.7f);
                     else if (e.Text == "FIELD GOAL!") { }   // no field goal lines recorded yet: the crowd carries it
                     else if (_picked) { _booth.Call("PICK_SIX", 5, 0.9f); _booth.PA("TOUCHDOWN!", 0.6f); }
-                    else { _booth.Call("TOUCHDOWN!", 5, 0.85f); _booth.PA("TOUCHDOWN!", 0.6f); }
+                    else
+                    {
+                        // Dec 17: the call fits the play ("pick six" only ever for a pick); the plain call when there's no special line
+                        string ev = _dove ? "TD_DIVE" : _caught && m.Kick == KickKind.None ? "TD_PASS"
+                                  : m.Kick != KickKind.None || (100 - _snapLos) >= 25 ? "TD_LONG" : "TOUCHDOWN!";
+                        if (ev != "TOUCHDOWN!" && (!_booth.Has("pbp", ev) || Random.value < 0.35f)) ev = "TOUCHDOWN!";
+                        _booth.Call(ev, 5, 0.85f); _booth.PA("TOUCHDOWN!", 0.6f);
+                        if (m.Kick == KickKind.None && _driveSnaps >= 5) _booth.Color("TD_DRIVE", 0.5f);
+                    }
                     _audio.Crowd(homeBall ? "td_roar" : "groan", 1f);
                     break;
                 case EvKind.FirstDown:
@@ -149,6 +159,8 @@ namespace FootballGame.Game
                         case "STIFF ARM!": _booth.Call("STIFF ARM!", 2, 0.4f, 0.7f); _audio.Crowd("ooh", 0.4f); break;
                         case "TRUCKED!": _booth.Call("TRUCKED!", 3, 0.5f); _audio.Crowd("ooh", 0.6f); break;
                         case "BROKEN TACKLE": _booth.Call("BROKEN TACKLE", 2, 0.3f, 0.7f); break;
+                        case "DIVES!": _dove = true; _booth.Call("DIVES!", 2, 0f, 0.5f); break;
+                        case "BREAKS THE PLANE!": _dove = true; break;
                         case "TOE TAP!": _booth.Call("TOE TAP!", 3, 0.6f); _audio.Crowd("ooh", 0.5f); break;
                         case "RECOVERED!": case "SCOOPED UP": case "OFFENSE RECOVERS": _booth.Call("RECOVERED!", 3, 0f); break;
                         case "GANG TACKLE": _booth.Call("GANG TACKLE", 2, 0f, 0.4f); break;

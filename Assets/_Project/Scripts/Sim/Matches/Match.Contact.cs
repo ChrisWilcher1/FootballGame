@@ -146,6 +146,71 @@ namespace FootballGame.Sim.Matches
             return false;
         }
 
+        // ================================================================ carrier dive (Dec 17)
+
+        /// <summary>How long a dive is in the air before he lands and the whistle goes (seconds), and how far past his
+        /// body the ball reaches when he lands (yards).</summary>
+        public const double DiveTime = 0.42, DiveReach = 0.9;
+
+        /// <summary>Any ball carrier on his feet may dive: not the QB still in the pocket (or before a handoff).</summary>
+        bool CanDive(Player c) =>
+            Ball.Holder == c && !c.B.Down && c.DiveT < 0 && c.SlideT < 0 && c.WrapBy == null && !c.IsAct(Act.Catch)
+            && !(c == QB && !Scramble && !Thrown && (Play == null || Play.Type == PlayType.Pass || !Handed) && Kick == KickKind.None);
+
+        /// <summary>He launches the way he is running (upfield if he's standing): a burst, then he skids down.</summary>
+        void StartDive(Player c)
+        {
+            var b = c.B;
+            double sp = SimMath.Hypot(b.Vx, b.Vz), dx, dz;
+            if (sp > 1.0) { dx = b.Vx / sp; dz = b.Vz / sp; }
+            else { dx = 0; dz = c.Offense ? 1 : -1; }
+            double v = Math.Max(sp, 4.2 * Rules.ArcadeRules.SpeedScale) * 1.05;
+            c.DiveT = 0; c.DiveVx = dx; c.DiveVz = dz;
+            b.Vx = dx * v; b.Vz = dz * v; b.Face = Math.Atan2(dx, dz);
+            c.SetAct(Act.CarrierDive, DiveTime + 0.9);
+            c.MoveCd = 9;
+            Emit(EvKind.Toast, "DIVES!", b.X, b.Z);
+        }
+
+        /// <summary>The dive in the air: the ball breaking the plane scores; on landing the ball is spotted at his outstretched arms.</summary>
+        void DiveTick(double dt)
+        {
+            var c = Ball.Holder;
+            if (c == null || c.DiveT < 0 || c.B.Down) return;
+            var b = c.B;
+            c.DiveT += dt;
+            double k = Math.Exp(-dt * 2.6);
+            b.Vx *= k; b.Vz *= k;
+            double reach = DiveReach * SimMath.Clamp(c.DiveT / DiveTime, 0, 1);
+            double bx = b.X + c.DiveVx * reach, bz = b.Z + c.DiveVz * reach;
+            if (Math.Abs(bx) <= Field.HalfWidth)
+            {
+                if (c.Offense && bz >= 100) { Emit(EvKind.Toast, "BREAKS THE PLANE!", bx, 100); EndPlay(End.Touchdown, bx, 100.2); return; }
+                if (!c.Offense && bz <= 0) { EndPlay(End.DefTouchdown, bx, bz); return; }
+            }
+            if (c.DiveT < DiveTime) return;
+            b.Down = true; b.Vx = 0; b.Vz = 0;
+            double sz = c.Offense ? Math.Min(bz, 99.9) : bz;
+            if (c.Offense) EndPlay(sz <= 0 && Kick == KickKind.None ? End.Safety : End.Tackled, bx, sz);
+            else EndPlay(End.DefDowned, bx, sz);
+        }
+
+        /// <summary>The CPU carrier dives for the goal line, or for the marker on a late down, when a tackler is about to get him.</summary>
+        bool CpuDive(Player e)
+        {
+            if (!CanDive(e)) return false;
+            var b = e.B;
+            double toGoal = e.Offense ? 100 - b.Z : b.Z, toMark = e.Offense && Kick == KickKind.None ? FirstDown - b.Z : 99;
+            bool goal = toGoal > 0.4 && toGoal < 2.6, marker = Down >= 3 && toMark > 0.2 && toMark < 1.8;
+            if (!goal && !marker) return false;
+            foreach (var d in e.Offense ? Def : Off)
+            {
+                if (d.B.Down || d.Eng != null) continue;
+                if (Dist(d, e) < 2.2) { StartDive(e); return true; }
+            }
+            return false;
+        }
+
         // ================================================================ strip
 
         /// <summary>When each side last pressed STRIP (the PICK button with the ball carried), and how long it stays live.</summary>

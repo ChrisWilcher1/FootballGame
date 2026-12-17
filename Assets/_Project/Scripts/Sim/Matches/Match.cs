@@ -73,7 +73,9 @@ namespace FootballGame.Sim.Matches
         public double Bx { get; private set; }
         public double Flip { get; private set; } = 1;
         /// <summary>The man the human controls (in a two-player game: the one on the side whose input is being handled; outside that, the local side's).</summary>
-        public Player Ctrl { get => _ctrl[CxSide]; private set => _ctrl[CxSide] = value; }
+        public Player Ctrl { get => _ctrl[CxSide]; private set { if (Mine(value, CxSide)) _ctrl[CxSide] = value; } }
+        /// <summary>Dec 17: a human only ever controls his own team's players (never the other side's QB or carrier).</summary>
+        static bool Mine(Player p, int side) => p == null || (p.TeamIdx & 1) == (side & 1);
         /// <summary>The man each side's human controls (null when that side is CPU or has no man yet).</summary>
         public Player CtrlOf(int side) => _ctrl[side & 1];
         public Player Target { get; private set; }  // the receiver the last pass went to
@@ -194,8 +196,25 @@ namespace FootballGame.Sim.Matches
             Kick = KickKind.None;
             SetPhase(Phase.PlayCall);
             LoadUnits();
-            if (!OffHuman) { if (ConvPending) ChooseConversion(Rng.Next() < 0.3); _offPick = CpuOffCall(); }
+            if (!OffHuman) { if (ConvPending) ChooseConversion(CpuGoesForTwo(Rng.Next())); _offPick = CpuOffCall(); }
             if (!DefHuman) _defPick = CpuDefCall();
+        }
+
+        /// <summary>
+        /// The CPU's try after a touchdown, from the score (the touchdown already counted). In the second half and
+        /// overtime it follows the chart a coach would: 2 when it ties (down 2), when it gets within a field goal
+        /// (down 5), when it puts a team up 3 (up 1) or up a touchdown and a try (up 5); down 1 it takes the 1 to tie. Otherwise, and in the first half, the 1 most of the time. r is one draw of the match RNG.
+        /// </summary>
+        bool CpuGoesForTwo(double r)
+        {
+            int us = Poss == 0 ? Score.H : Score.A, them = Poss == 0 ? Score.A : Score.H, d = us - them;
+            if (Half >= 2 || Ot.Active)
+            {
+                if (d == -2 || d == -5 || d == -10 || d == 1 || d == 5) return true;
+                if (d == -1 || d == -4 || d == -8) return false;
+                return r < 0.15;
+            }
+            return r < 0.3;
         }
 
         /// <summary>Human offense after a touchdown: true = go for 2 from the 10, false = 1 from the 3.</summary>

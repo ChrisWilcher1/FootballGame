@@ -143,7 +143,7 @@ namespace FootballGame.Sim.Matches
                 // a wrap at speed against a man still driving his legs: he carries the tackler a beat before he goes down
                 // a defender who flies in square at speed is a big hit: that stops him on the spot (no drive)
                 bool big = front && (hs ? hitPow > 0.5 : db.Speed > 5.6 * ArcadeRules.SpeedScale && d.A.Weight >= 1);
-                bool instant = big || hs || diving || sack || helpers >= 2 || car.SlideT >= 0 || cb.Speed < 1.6 * ArcadeRules.SpeedScale || ff < -0.25 || !WrapAndDrive;
+                bool instant = big || hs || diving || sack || helpers >= 2 || car.SlideT >= 0 || car.DiveT >= 0 || cb.Speed < 1.6 * ArcadeRules.SpeedScale || ff < -0.25 || !WrapAndDrive;
                 if (!instant)
                 {
                     StartWrap(d, car, ff, behind, !front || odds.Kind == TackleKind.Arm, mv, strip);

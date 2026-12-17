@@ -321,9 +321,12 @@ namespace FootballGame.Game
             if (_hitStop > 0f) { _hitStop -= Time.unscaledDeltaTime; simDt *= 0.08f; }
             if (_td.Holding(_m)) simDt = 0f;   // the dead-ball pause waits for the scorer's dance
             if (_flyT > 0f) { _flyT -= Time.deltaTime; simDt = 0f; Flyover(); }
+            // an audible: the game waits while you pick (online it can't: the menu closes at the snap)
+            if (_audibleOpen) { if (!_m.CanAudible) CloseAudible(); else if (_peer == null) simDt = 0f; }
             int n = _clock.Accumulate(simDt);
             // presses wait for a frame that runs a tick (at 120 fps half the frames run none)
-            var presses = n > 0 ? _ctl.Consume() : default;
+            var presses = n > 0 || _audibleOpen ? _ctl.Consume() : default;
+            if (presses.Audible) OpenAudible();
             for (int i = 0; i < n; i++)
             {
                 var input = BuildInput(i == 0 ? presses : default);
@@ -381,6 +384,10 @@ namespace FootballGame.Game
                 case ControlMode.QbRunner: Tips.Show(_hud, "slide", "Out of the pocket: SLIDE (or swipe down) to give yourself up safely. Slide late and you still take the hit."); break;
                 case ControlMode.Receiver: Tips.Show(_hud, "catch", "The ball is coming to you: HIGH POINT over a defender, SECURE to hold on, IN STRIDE to keep running."); break;
                 case ControlMode.DefenseBallInAir: Tips.Show(_hud, "pick", "Ball in the air: SWAT knocks it down, PICK goes for the interception (riskier)."); break;
+                case ControlMode.Carrier: Tips.Show(_hud, "dive", "DIVE stretches for the goal line or the first down. You go down where you land."); break;
+                case ControlMode.Returner: Tips.Show(_hud, "fair", "Tap FAIR CATCH to call for it. Catch it in the end zone and you can run it out; stand still there to take a knee."); break;
+                case ControlMode.Coverage: Tips.Show(_hud, "cover", "Covering the kick: steer your man, or SWITCH to the one closest to the ball."); break;
+                case ControlMode.Blocker: Tips.Show(_hud, "takeball", "Your team has the ball: block for him, or TAKE BALL to run it yourself."); break;
             }
         }
 
@@ -396,9 +403,36 @@ namespace FootballGame.Game
         public float DefenseZoom = 1.3f;
         bool DefenseView => _m.Human >= 0 && _m.HumanOnDefense && _m.Kick == KickKind.None && !_fastForward;
 
+        float BaseYaw => _m.Poss == 1 ? 180f : 0f;
+        bool _turned;
+
+        /// <summary>
+        /// Dec 17 (expert panel): the camera sits behind whoever has the ball. A punt swings it around as soon as it is
+        /// kicked; a pick or a defensive recovery swings it at the change. No freeze: the swing is the camera's own
+        /// ~0.5 s ease, the play keeps going and the stick follows the screen through it. It stays turned while the ball
+        /// is dead and resets for the next play.
+        /// </summary>
+        bool TurnAround()
+        {
+            if (_m.Phase == Phase.Live)
+            {
+                var h = _m.Ball.Holder;
+                if (h != null) _turned = !h.Offense;
+                else if (_m.Kick == KickKind.Punt && _m.Kicked && !_m.Ball.Loose) _turned = true;
+            }
+            else if (_m.Phase != Phase.Dead) _turned = false;
+            return _turned;
+        }
+
         MatchInput BuildInput(ControlPresses p)
         {
             var s = _ctl.Stick;
+            // the stick is screen-relative: when the camera has swung around (a return, a pick) turn it with the camera
+            if (_cam != null && s != Vector2.zero)
+            {
+                float d = Mathf.DeltaAngle(BaseYaw, _cam.CurrentYaw);
+                if (Mathf.Abs(d) > 0.5f) { var v = Quaternion.Euler(0f, d, 0f) * new Vector3(s.x, 0f, s.y); s = new Vector2(v.x, v.z); }
+            }
             return new MatchInput
             {
                 MoveX = s.x, MoveZ = s.y, Turbo = _ctl.Turbo,
@@ -406,7 +440,7 @@ namespace FootballGame.Game
                 Action = p.Action, Spin = p.Spin, Switch = p.Switch,
                 PassLob = p.PassLob, AimX = p.AimX, AimZ = p.AimZ, ThrowAway = p.ThrowAway,
                 JukeDir = p.JukeDir, StiffArm = p.StiffArm, HitStick = p.HitStick,
-                Catch = p.Catch, Pick = p.Pick || p.Strip, Select = p.Select, Slide = p.Slide,
+                Catch = p.Catch, Pick = p.Pick || p.Strip, Select = p.Select, Slide = p.Slide, Dive = p.Dive,
                 KickGo = p.KickGo, KickPower = p.KickPower, KickAim = p.KickAim * KickAimSign(),
                 Auto = _peer != null && OnlineAutopilot,
                 Snap = p.Snap || (_peer != null && OnlineAutopilot && _m.Phase == Phase.PreSnap && _m.PhaseT > 1.2)
@@ -452,7 +486,7 @@ namespace FootballGame.Game
                 Vector3 vel = new Vector3((float)(mirror ? -b.Vx : b.Vx), 0f, (float)(mirror ? -b.Vz : b.Vz)) * Y;
                 Pose pose = PoseOf(p, out float poseT, out int dir);
                 _views[i].Push(World(b.X, b.Z), Yaw(b.Face), vel, pose, poseT, dir);
-                _views[i].SetControlled(p == _m.Ctrl && _m.Human >= 0 && _m.Phase != Phase.PlayCall);
+                _views[i].SetControlled(p == _m.Ctrl && _m.Human >= 0 && (p.TeamIdx & 1) == (_m.Human & 1) && _m.Phase != Phase.PlayCall);
                 if (snap || possChanged) _views[i].Snap();
             }
             var bs = _m.Ball;
@@ -502,7 +536,7 @@ namespace FootballGame.Game
                 float zoom = 1f, up = 0f;
                 if ((_m.Phase == Phase.PreSnap || (_m.Phase == Phase.Live && !_m.Kicked)) && _m.Kick == KickKind.Kickoff) { f = World(0, _m.Los - 8); zoom = 1.25f; }
                 else if (_m.Phase == Phase.PreSnap && _m.Kick == KickKind.Punt) { f = World(_m.Bx, _m.Los - 6); zoom = 1.05f; }
-                else if ((_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) && DefenseView) { f = World(_m.Bx * 0.6, _m.Los + 3); zoom = DefenseZoom; }
+                else if ((_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) && DefenseView) { f = World(_m.Bx * 0.6, _m.Los + 3); zoom = DefenseZoom * (_audibleOpen ? 1.3f : 1f); }
                 else if (_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) { f = World(_m.Bx, _m.Los - 3); zoom = 0.82f; }
                 else if (_m.PitchU >= 0)
                 {
@@ -543,7 +577,7 @@ namespace FootballGame.Game
                 }
                 _focus.position = f;
                 _cam.Zoom = zoom; _cam.LookUp = up;
-                _cam.Yaw = _m.Poss == 1 ? 180f : 0f;
+                _cam.Yaw = BaseYaw + (TurnAround() ? 180f : 0f);
                 if (possChanged || (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)) _cam.Cut();
             }
             if (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)
@@ -688,9 +722,12 @@ namespace FootballGame.Game
                 else if (_m.Kick == KickKind.FieldGoal) hint = _m.HumanOnOffense ? pull : "FIELD GOAL TRY";
                 else if (_drill != null) hint = _drill.Goal.ToUpperInvariant() + (_m.HumanOnOffense ? " · TAP SNAP" : "");
                 else if (_m.Human < 0) hint = "";
-                else hint = !_m.HumanOnOffense ? "SWITCH TO PICK YOUR DEFENDER" : _m.OffStartRole >= 0 ? "TAP SNAP · RUN YOUR ROUTE · TAP BALL! WHEN OPEN" : "TAP SNAP · THEN TAP A RECEIVER TO THROW";
+                else hint = !_m.HumanOnOffense ? "SWITCH TO PICK YOUR DEFENDER · AUDIBLE TO CHANGE THE CALL" : _m.OffStartRole >= 0 ? "TAP SNAP · RUN YOUR ROUTE · TAP BALL! WHEN OPEN" : "TAP SNAP · THEN TAP A RECEIVER TO THROW";
             }
             else if (_m.Phase == Phase.Live && _m.HumanOnDefense && _m.Ball.Holder != null && _m.Ball.Holder.Offense) hint = "GET CLOSE · TAP TACKLE";
+            // a kick fielded in your end zone: run it out, or stand still and take a knee
+            if (_m.Phase == Phase.Live && _m.ReturnerInEndZone && _m.Returner == _m.Ctrl && _m.Human >= 0)
+                hint = _m.KneelProgress > 0.05 ? "TAKING A KNEE..." : "RUN IT OUT · OR STAND STILL TO TAKE A KNEE";
             if (_fastForward) hint = _m.HumanUnit == 0 ? "YOUR DEFENSE IS ON THE FIELD" : "YOUR OFFENSE HAS THE BALL";
             if (Replaying || _cutting) hint = "";   // the replay and the drive tracker have the screen
             _hud.Hint(hint);
@@ -1281,15 +1318,20 @@ namespace FootballGame.Game
                     if (c == car)
                         mode = c == _m.QB && !_m.Thrown && !_m.Scramble && _m.Play.Type == PlayType.Pass ? ControlMode.Quarterback
                              : c == _m.QB ? ControlMode.QbRunner : ControlMode.Carrier;   // a QB on the move: SLIDE instead of SPIN
+                    else if (_m.Kick == KickKind.Punt && c == _m.Returner && !c.Offense && fl != null && fl.Kick && !_m.FairCatchCalled) mode = ControlMode.Returner;   // FAIR CATCH is yours to call
                     else if (pass && c.Offense && c == fl.Tgt) mode = ControlMode.Receiver;            // pick how to catch it
                     else if (pass && !c.Offense) mode = ControlMode.DefenseBallInAir;                   // swat it or go for the pick
                     else if (car != null && car.Offense != c.Offense) mode = ControlMode.Defense;   // tackle the man with the ball
+                    else if (car != null && car != c && !car.B.Down && (!c.Offense || _m.Kick == KickKind.Kickoff)) mode = ControlMode.Blocker;   // a pick or a return: block, or TAKE BALL
+                    else if (car == null && _m.Kicked && (_m.Kick == KickKind.Kickoff ? !c.Offense : _m.Kick == KickKind.Punt && c.Offense)) mode = ControlMode.Coverage;   // covering the kick: SWITCH
                     else if (c.Offense && c != _m.QB && car == _m.QB && !_m.Thrown && _m.Play.Type == PlayType.Pass && _m.Kick == KickKind.None) mode = ControlMode.Route;   // call for the ball
                     else mode = c.Offense ? ControlMode.OffenseNoBall : ControlMode.Defense;
                 }
             }
-            if (mode != _ctl.Mode)
+            bool aud = _m.CanAudible && _drill == null;
+            if (mode != _ctl.Mode || aud != _ctl.AudibleOn)
             {
+                _ctl.AudibleOn = aud;
                 _ctl.SetMode(mode);
                 CoachTip(mode);
                 // the first few times he has the ball or is chasing it, say how turbo works
@@ -1438,6 +1480,8 @@ namespace FootballGame.Game
                 case Act.Kick: if (on) return Pose.Kick; break;
                 case Act.Hold: if (on) return Pose.Hold; break;
                 case Act.Slide: if (on) return Pose.Slide; break;
+                case Act.Kneel: if (on) return Pose.Hold; break;           // a knee in the end zone: the holder's kneel
+                case Act.CarrierDive: if (on) return Pose.Dive; break;     // the carrier's dive for the line
                 case Act.Wrap: if (on && p.Wrapping != null) return Pose.Block; break;   // the tackler upright, driving; the runner keeps churning
             }
             if (p.Eng != null) return Pose.Block;

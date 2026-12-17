@@ -3,6 +3,7 @@ using FootballGame.Sim.Career;
 using FootballGame.Sim.Matches;
 using FootballGame.Sim.Rules;
 using FootballGame.Sim.Teams;
+using FootballGame.Sim.Net;
 
 namespace FootballGame.Game
 {
@@ -108,5 +109,62 @@ namespace FootballGame.Game
             _hud.ShowPlaybook("DEFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), tabs, tab, id => { CallDefense(id); _menuShown = false; _hud.HideMenu(); });
             Tips.Show(_hud, "defcall", "COACH'S PICKS read the situation. ZONE drops into areas, MAN follows a receiver, BLITZ sends extra rushers.");
         }
-    }
+    
+        // ---------------------------------------------------------------- Dec 17: defensive audibles
+
+        bool _audibleOpen;
+
+        /// <summary>Three checks out of the current call: the best ZONE, MAN and BLITZ for the situation that aren't the
+        /// call already on (the coach's picks first, then the book), plus the current call to keep it.</summary>
+        List<DefCall> AudibleChoices()
+        {
+            var cur = _m.Call;
+            var st = _m.DefTeam.Style;
+            var order = new List<string>(PlayCaller.CoachDefPicks(_m.CallSit(), st != null ? st.DefScheme : DefScheme.Balanced, new List<string>(), 8));
+            foreach (var c in DefenseCalls.Calls) if (!order.Contains(c.Id)) order.Add(c.Id);
+            var list = new List<DefCall>();
+            foreach (var cat in new[] { "ZONE", "MAN", "BLITZ" })
+                foreach (var id in order)
+                {
+                    var c = DefenseCalls.ById(id);
+                    if (c == null || c == cur || c.Cat != cat) continue;
+                    list.Add(c); break;
+                }
+            foreach (var id in order)
+            {
+                if (list.Count >= 3) break;
+                var c = DefenseCalls.ById(id);
+                if (c != null && c != cur && !list.Contains(c)) list.Add(c);
+            }
+            return list;
+        }
+
+        void OpenAudible()
+        {
+            if (!_m.CanAudible || _hud.MenuOpen || _drill != null) return;
+            var cur = _m.Call;
+            var tab = new MatchHud.Tab { Name = "AUDIBLES" };
+            tab.Items.Add(new CardItem("KEEP: " + cur.Name, cur.Desc, cur.Id, Art.PlayArt.Defense(cur), "CALLED"));
+            foreach (var c in AudibleChoices())
+                tab.Items.Add(new CardItem(c.Name, c.Desc, c.Id, Art.PlayArt.Defense(c), c.Cat));
+            _audibleOpen = true;
+            _hud.ShowPlaybook("AUDIBLE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), "YOUR CALL: " + cur.Name + "  ·  PICK A NEW ONE OR KEEP IT",
+                new List<MatchHud.Tab> { tab }, 0, id =>
+                {
+                    CloseAudible();
+                    if (id != cur.Id && _m.CanAudible) { CallAudible(id); _hud.Toast("AUDIBLE: " + DefenseCalls.ById(id).Name, 1.2f); }
+                });
+            Tips.Show(_hud, "audible", "Check out of your call before the snap. The game waits while you pick (in head-to-head it doesn't).");
+        }
+
+        void CloseAudible() { if (!_audibleOpen) return; _audibleOpen = false; _hud.HideMenu(); }
+
+        /// <summary>The audible goes through the same channels as a play call: the online log, the tape, or straight in.</summary>
+        void CallAudible(string id)
+        {
+            if (_peer != null) _peer.Call(CmdKind.Audible, id);
+            else if (_tape != null) _tape.Audible(_m, id);
+            else _m.Audible(id);
+        }
+}
 }

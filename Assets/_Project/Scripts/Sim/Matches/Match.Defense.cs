@@ -61,6 +61,14 @@ namespace FootballGame.Sim.Matches
             bool readRun = car == QB && !Scramble && !Thrown && !Handed && job.Type == JobType.Zone && !job.Deep
                            && _qbRunT > react * 0.8 + SimMath.Lerp(0.55, 0.15, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1))
                            && Dist(d, car) < 16;
+            // Dec 17, QB scrambles: the linebacker who isn't rushing becomes the spy once the passer takes off (mirrors
+            // him 4-5 yards off the line, then fills when he crosses it), and a man defender whose man stayed short
+            // (inside 5 yards of the line) comes off him to the passer. A dropback QB used to run free for 7 a carry.
+            if (car == QB && !Scramble && !Thrown && !Handed && !rushing && Play.Type == PlayType.Pass && _qbRunT > SpyRead(d))
+            {
+                if (d.DRole == DefRole.LB && job.Type != JobType.Rush) { Move.MoveToward(b, QB.B.X, Math.Max(Los + 3.5, QB.B.Z + 4), top * 0.95, dt); return; }
+                if (job.Type == JobType.Man && Off[(int)job.On].B.Z < Los + 5 && Dist(d, car) < 12) { PursueCarrier(d, car, dt, false); return; }
+            }
             // a ball carrier other than the passer in the pocket: pursue, once he has read it
             if (car != null && car.Offense && (car != QB || Scramble || rushing || job.Type == JobType.Spy || readRun))
             {
@@ -95,6 +103,9 @@ namespace FootballGame.Sim.Matches
             }
         }
 
+        /// <summary>How long the passer has to be on the move before this defender reads the scramble (Awareness).</summary>
+        double SpyRead(Player d) => 0.25 + SimMath.Lerp(0.35, 0.05, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1));
+
         double _possT; // when the current carrier got the ball (catch / handoff)
         double _qbRunT; // how long the passer has been on the move behind the line
 
@@ -115,9 +126,18 @@ namespace FootballGame.Sim.Matches
                 // take a deeper angle than the straight intercept: plan for him to be a step faster than he is now,
                 // and a defender already downfield never turns back toward the line (no over-pursuit, no cutback lane)
                 double cs = SimMath.Hypot(car.B.Vx, car.B.Vz);
-                double k = cs > 0.5 ? 1.15 : 1;
+                // Dec 17: a man already behind the carrier (relative to where he's running) doesn't plan for a faster
+                // carrier, and one who can't win the race (no intercept inside 2 s) no longer aims 2 s down the
+                // carrier's path, which had him running alongside or away; he closes on a short lead instead
+                bool behind = cs > 0.5 && (b.X - car.B.X) * car.B.Vx + (b.Z - car.B.Z) * car.B.Vz < 0;
+                double k = cs > 0.5 && !behind ? 1.15 : 1;
                 var ip = ContactMath.InterceptPoint(car.B.X, car.B.Z, car.B.Vx * k, car.B.Vz * k, b.X, b.Z, sp, 2);
                 tx = ip.X; tz = ip.Z;
+                if (ip.T >= 1.999 || behind)
+                {
+                    double lead = SimMath.Clamp(Dist(d, car) / Math.Max(1, sp) * 0.45, 0.12, 0.55);
+                    tx = car.B.X + car.B.Vx * lead; tz = car.B.Z + car.B.Vz * lead;
+                }
                 double ahead = car.Offense ? b.Z - car.B.Z : car.B.Z - b.Z;     // + = the defender is between him and the goal
                 if (ahead > 1.5 && Dist(d, car) > 3)
                 {
@@ -153,17 +173,17 @@ namespace FootballGame.Sim.Matches
         /// </summary>
         double LostStep(Player d, Player w)
         {
-            double route = Eff(w, Rating.RTE) * 0.55 + Eff(w, Rating.AGI) * 0.3 + Eff(w, Rating.ACL) * 0.15;
+            double route = Eff(w, Rating.RTE) * 0.65 + Eff(w, Rating.AGI) * 0.22 + Eff(w, Rating.ACL) * 0.13;
             double cov = Eff(d, Rating.MCV) * 0.6 + Eff(d, Rating.AGI) * 0.25 + Eff(d, Rating.ACL) * 0.15;
-            double edge = SimMath.Clamp((route - cov) / 18, -1.5, 1.8);
+            double edge = SimMath.Clamp((route - cov) / 16, -2.0, 2.2);
             double sharp = SimMath.Clamp(w.BreakDa / (Math.PI / 2), 0.4, 1.3);
             double lost = (LostStepBase + LostStepPerEdge * edge + Rng.Range(-0.08, 0.12)) * sharp;
             if (d.Job.Press && w.JamKind == 1) lost += 0.04;   // a press corner who whiffed on the jam is already turned around
-            return SimMath.Clamp(lost, 0, 0.55);
+            return SimMath.Clamp(lost, 0, 0.62);
         }
 
         /// <summary>Tuning for <see cref="LostStep"/> (seconds): the lost step for an even matchup and per rating edge.</summary>
-        public double LostStepBase = 0.06, LostStepPerEdge = 0.18;
+        public double LostStepBase = 0.06, LostStepPerEdge = 0.26;   // Dec 17: per edge 0.18 -> 0.26, route running counts for more
         /// <summary>
         /// Coverage tuning (Dec 14, from 64-96 game CPU runs: receivers with 2+ yards at the catch went from 25% to 40%,
         /// completion and interceptions about where they were). ManGap*: how much a better route runner trails his man
@@ -171,7 +191,7 @@ namespace FootballGame.Sim.Matches
         /// of zone reaction time it takes to pick up a new receiver. DeepLean: how far a deep zone leans to the receiver.
         /// AirSpeed / AirReactAdd: speed and extra reaction (seconds) breaking on a thrown ball.
         /// </summary>
-        public double ManGapScale = 18, ManGapMax = 2.5, ZoneLeashK = 0.3, ZoneSwK = 1.0, DeepLean = 0.55, AirSpeed = 0.97, AirReactAdd = 0.1;
+        public double ManGapScale = 13, ManGapMax = 2.8, ZoneLeashK = 0.3, ZoneSwK = 1.0, DeepLean = 0.55, AirSpeed = 0.97, AirReactAdd = 0.1;
 
         /// <summary>Man coverage (jobTarget "man"): inside leverage, a cushion, anticipation from Awareness, a reaction lag on the break.</summary>
         void CoverMan(Player d, double dt)
@@ -205,7 +225,7 @@ namespace FootballGame.Sim.Matches
             d.SeenVz += (w.B.Vz - d.SeenVz) * Math.Min(1, dt / rct);
             double lev = d.Job.Press ? 0 : 0.55 * (Math.Sign(Bx - w.B.X) == 0 ? 1 : Math.Sign(Bx - w.B.X));
             double mcv = Eff(d, Rating.MCV);
-            double gap = SimMath.Clamp(((Eff(w, Rating.RTE) * 0.6 + Eff(w, Rating.AGI) * 0.4) - mcv) / ManGapScale, -0.4, ManGapMax);
+            double gap = SimMath.Clamp(((Eff(w, Rating.RTE) * 0.6 + Eff(w, Rating.AGI) * 0.4) - mcv) / ManGapScale, -0.9, ManGapMax);   // an elite cover man sits tighter on an average route runner
             // anticipation: a smart defender plays where his man is going, but not while he is recovering from a lost step
             double ant = d.BeatAntT > 0 ? 0 : rct * SimMath.Lerp(0.3, 0.8, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1));
             double mx = w.B.X + lev + d.SeenVx * ant - d.SeenVx * 0.12 * (1 + gap);
