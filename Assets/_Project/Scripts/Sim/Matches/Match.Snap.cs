@@ -41,6 +41,7 @@ namespace FootballGame.Sim.Matches
             RestoreQb();
             Kick = KickKind.None; _ret = false; _kicked = false; _held = false; Kicker = null; Returner = null;
             _callFor = null;
+            _rbRead = 0;
             _readInit = false;   // the passer's reads are per play (they were only ever set up on the first pass play)
             StatsReset();
             PlayT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;

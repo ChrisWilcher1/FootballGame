@@ -46,11 +46,26 @@ namespace FootballGame.Sim.Matches
             }
             if (car != null && car != QB) { Escort(e, car, dt); return; }
             if (Play.Type == PlayType.Run && e == O(OffRole.RB) && !Handed) { FollowRoute(e, dt, top * 0.85); return; }
+            // Dec 17 IQ pass 2: blitz pickup. Against four or more rushers the back reads it (Awareness) and stays in
+            // to pick up the free man instead of running his route.
+            if (IqPass && e == O(OffRole.RB) && Play.Type == PlayType.Pass && !Play.Screen && !Thrown && Ball.Holder == QB && PlayT < 1.6 && RbStays(e))
+            { PickUpRusher(e, dt); return; }
             FollowRoute(e, dt, top);
         }
 
         /// <summary>Dec 17 IQ pass switch (scramble drill, finding holes, safety rotation, seam carry).</summary>
         public bool IqPass = true;
+
+        int _rbRead;   // 0 = not read yet this play, 1 = stays in to block, 2 = runs his route
+
+        int Rushers() { int n = 0; foreach (var d in Def) if (d.Job.Type == JobType.Rush) n++; return n; }
+
+        bool RbStays(Player rb)
+        {
+            if (_rbRead == 0)
+                _rbRead = Rushers() >= 4 && Rng.Next() < SimMath.Lerp(0.4, 0.9, SimMath.Clamp((Eff(rb, Rating.AWR) - 50) / 49, 0, 1)) ? 1 : 2;
+            return _rbRead == 1;
+        }
 
         /// <summary>How long the passer has to be on the move before this receiver plays the scramble drill.</summary>
         double ScrambleRead(Player e) => SimMath.Lerp(0.9, 0.35, SimMath.Clamp((Eff(e, Rating.AWR) - 50) / 49, 0, 1));
@@ -176,6 +191,16 @@ namespace FootballGame.Sim.Matches
                 if (O(OffRole.RB).Route.Count > 0) _readOrder.Add(O(OffRole.RB));
                 _readT0 = Play.Screen ? 0.55 : Play.PlayAction ? 1.65 : Quick.Contains(Play.Id) ? 1.0 : Deep.Contains(Play.Id) ? 1.55 : 1.3;
                 _readStep = SimMath.Lerp(0.7, 0.38, (iq - 50) / 49);
+                if (IqPass && !Play.Screen)
+                {
+                    // Dec 17 IQ pass 2, the pre-snap read (a smart passer gets it right more often): a blitz with no
+                    // deep help means get it out early to the short man, or take the shot over the top if a man is
+                    // already behind it; a soft shell (two or more deep) means work the short and middle routes first
+                    int deepN = 0; foreach (var d in Def) if (d.Job.Deep) deepN++;
+                    bool right = Rng.Next() > SimMath.Lerp(0.45, 0.1, SimMath.Clamp((iq - 50) / 49, 0, 1));
+                    if (right && Rushers() >= 4) { _readT0 = Math.Max(0.75, _readT0 - 0.4); if (deepN == 0 && O(OffRole.RB).Route.Count > 0) { _readOrder.Remove(O(OffRole.RB)); _readOrder.Insert(0, O(OffRole.RB)); } }
+                    else if (right && deepN >= 2 && deepPlay) _readOrder.Reverse();
+                }
             }
             if (t < _readT0 || _readOrder.Count == 0) return;
             if (Play.Screen && t > 1.55 && !O(OffRole.RB).B.Down) { Fire(O(OffRole.RB)); return; }
