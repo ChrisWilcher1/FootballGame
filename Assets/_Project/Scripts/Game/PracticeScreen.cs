@@ -59,6 +59,7 @@ namespace FootballGame.Game
             var p = go.GetComponent<RectTransform>();
             UiKit.Fill(Img(p, "Dim", _fade, new Color(0.01f, 0.02f, 0.04f, 0.95f)));
             UiKit.Fill(Img(p, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.6f)));
+            p = UiKit.SetupCanvas(go);   // everything else stays inside the safe area
 
             var h = League.Teams[Home]; var a = League.Teams[Away];
             Label(p, new Vector2(0.5f, 1f), new Vector2(0, -95), new Vector2(1400, 120), 96, "PRACTICE", Color.white, FontStyle.BoldAndItalic);
@@ -77,9 +78,9 @@ namespace FootballGame.Game
                 Label(box, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(480, 40), 24, ("GOOD REP: " + d.Goal).ToUpperInvariant(), Soft);
                 int best = Best(kind);
                 Label(box, new Vector2(0.5f, 0f), new Vector2(0, 170), new Vector2(480, 40), 28, best < 0 ? "NOT RUN YET" : $"BEST  {best} OF {Reps}", best < 0 ? Soft : Color.white, FontStyle.BoldAndItalic);
-                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 75), new Vector2(380, 100), "START", 54, i == 0 ? Gold : new Color(0.25f, 0.5f, 1f, 0.98f), () => Begin(kind), i == 0 ? Ink : (Color?)null);
+                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 75), new Vector2(380, 100), "START", 54, Gold, () => Begin(kind), Ink);
             }
-            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(340, 84), "BACK", 40, Btn, Close);
+            Button(p, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "BACK", 38, Btn, Close);
         }
 
         /// <summary>Starts a practice drill: the scene reloads into the drill (MatchRunner reads <see cref="GameSetup.Practice"/>).</summary>

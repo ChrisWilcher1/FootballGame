@@ -46,6 +46,7 @@ namespace FootballGame.Online
             _root = go.GetComponent<RectTransform>();
             UiKit.Fill(Img(_root, "Dim", _fade, new Color(0.01f, 0.02f, 0.04f, 0.95f)));
             UiKit.Fill(Img(_root, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.6f)));
+            _root = UiKit.SetupCanvas(go);   // everything else stays inside the safe area
             AccountService.Changed += MarkDirty;
         }
 
@@ -81,9 +82,9 @@ namespace FootballGame.Online
 
             if (!string.IsNullOrEmpty(AccountService.LastMessage))
                 Label(_page, new Vector2(0.5f, 0f), new Vector2(0, 190), new Vector2(1500, 40), 28, AccountService.LastMessage, AccountService.Busy ? Soft : Gold);
-            Button(_page, new Vector2(0.5f, 0f), new Vector2(-200, 80), new Vector2(340, 90), "BACK", 40, Btn, Close);
+            Button(_page, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "BACK", 38, Btn, Close);
             if (AccountService.Ready && AccountService.LinkedCount > 0)
-                Button(_page, new Vector2(0.5f, 0f), new Vector2(200, 80), new Vector2(340, 90), "SIGN OUT", 36, new Color(0.45f, 0.14f, 0.16f, 0.95f), AccountService.SignOut);
+                Button(_page, new Vector2(0.5f, 0f), new Vector2(0, 72), new Vector2(340, 84), "SIGN OUT", 36, new Color(0.45f, 0.14f, 0.16f, 0.95f), AccountService.SignOut);
             if (AccountService.Ready)
                 Label(_page, new Vector2(1f, 0f), new Vector2(-220, 40), new Vector2(380, 30), 18, "PLAYER ID " + Short(AccountService.PlayerId), new Color(1, 1, 1, 0.35f), FontStyle.Normal);
         }

@@ -9,6 +9,36 @@ namespace FootballGame.Game
         static Font _font;
         public static Font Font => _font != null ? _font : (_font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
 
+        /// <summary>
+        /// One canvas setup for every screen: 1920x1080 reference, scaled with "Expand" so the whole 16:9 layout always
+        /// fits (iPhone: matches height and gets wider; iPad 4:3: matches width and gets taller). Returns a content rect
+        /// inset to the device safe area (Dynamic Island, rounded corners, home bar); put full-screen dims on the
+        /// canvas itself and everything else in the returned rect.
+        /// </summary>
+        public static RectTransform SetupCanvas(GameObject canvasGo)
+        {
+            var scaler = canvasGo.GetComponent<CanvasScaler>();
+            if (scaler != null)
+            {
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1920, 1080);
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            }
+            return SafeChild(canvasGo.transform);
+        }
+
+        /// <summary>A child rect kept on the device safe area; its parent must cover the whole screen.</summary>
+        public static RectTransform SafeChild(Transform fullScreenParent)
+        {
+            var safe = new GameObject("Safe", typeof(RectTransform)).GetComponent<RectTransform>();
+            safe.SetParent(fullScreenParent, false);
+            safe.gameObject.AddComponent<SafeFrame>().Apply();
+            return safe;
+        }
+
+        /// <summary>Stretches a solid overlay well past its parent so it still covers the screen edges outside the safe area.</summary>
+        public static RectTransform Bleed(RectTransform rt) => Fill(rt, -600, -600, -600, -600);
+
         public static RectTransform Img(Transform parent, string name, Sprite sprite, Color color)
         {
             var go = new GameObject(name, typeof(Image));

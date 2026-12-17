@@ -57,6 +57,7 @@ namespace FootballGame.Game
         float _celeT, _hitStop;
         BroadcastDirector _director;
         readonly ContactDirector _contacts = new ContactDirector();
+        readonly System.Collections.Generic.List<Rect> _tagBlockers = new System.Collections.Generic.List<Rect>();
         readonly TouchdownDirector _td = new TouchdownDirector();
         StadiumDressing _dressing;
         int _celeTeam, _seenH, _seenA;
@@ -701,8 +702,9 @@ namespace FootballGame.Game
                 bool you = _career != null && _mySpot != null && recv[i].Spot == _mySpot;
                 _hud.Marker(i, _camera, _views[vi].transform.position + Vector3.up * 2.4f, qbMode, you);
             }
-            // rating tags under every player before the snap (pause menu > RATINGS turns them off)
+            // rating tags under every player before the snap; they step aside from each other and from the buttons (pause menu > RATINGS turns them off)
             bool tags = RatingTagsOn && !_attract && !_fastForward && _m.Phase == Phase.PreSnap && _m.Kick == KickKind.None && !_hud.MenuOpen;
+            if (tags) { _ctl.VisibleButtonRects(_tagBlockers); _hud.BeginTags(_tagBlockers); }
             for (int i = 0; i < _m.All.Count; i++)
             {
                 var p = _m.All[i];
@@ -794,17 +796,17 @@ namespace FootballGame.Game
                         var items = new List<CardItem>
                         {
                             new CardItem("GRADE " + o.Letter, CareerStatText(line), "career", null, _career.Player.Pos.ToString()),
-                            new CardItem($"+{o.DevPoints} DEVELOPMENT", why.Count > 0 ? string.Join("  ·  ", why) : "No bonus points this time", "career", null, "PROGRESS"),
+                            new CardItem($"+{o.DevPoints} DEVELOPMENT", why.Count > 0 ? string.Join("  ·  ", why) : "NO BONUS POINTS THIS TIME", "career", null, "PROGRESS"),
                             new CardItem($"COACH TRUST {o.Trust}", (o.TrustDelta >= 0 ? "+" : "") + o.TrustDelta + (o.RoleUp ? "  ·  YOU'RE NOW " + o.Role + "!" : o.RoleDown ? "  ·  DOWN TO " + o.Role : "  ·  " + o.Role), "career", null, "COACH"),
                             new CardItem("CONTINUE", "Back to your career", "career"),
                         };
-                        if (o.GoalMet && o.Goal != null) items.Insert(items.Count - 1, new CardItem("STATEMENT MADE", o.Goal.Text + "  ·  " + o.GoalReward, "career", null, "STORY"));
+                        if (o.GoalMet && o.Goal != null) items.Insert(items.Count - 1, new CardItem("STATEMENT MADE", (o.Goal.Text + "  ·  " + o.GoalReward).ToUpperInvariant(), "career", null, "STORY"));
                         _hud.ShowCards(head, CareerTeams.Tag(_career.Player) + (o.Challenge != null ? "  ·  COACH'S ASK " + (o.Met ? "DELIVERED" : "MISSED") : "") + (o.GoalMet ? "  ·  STATEMENT MADE" : ""), items, Leave);
                     }
                     else if (_peer != null)
                     {
                         _finalHead = head;
-                        ShowOnlineFinal($"HEAD-TO-HEAD  ·  {hs.City} {hs.Name} vs {aws.City} {aws.Name}");
+                        ShowOnlineFinal("HEAD-TO-HEAD  ·  " + FinalStatLine());
                     }
                     else
                     {
@@ -813,7 +815,7 @@ namespace FootballGame.Game
                             new CardItem("REMATCH", "Same teams, new game", "again"),
                             new CardItem("MAIN MENU", "Pick new teams", "menu"),
                         };
-                        _hud.ShowCards(head, $"{hs.City} {hs.Name} vs {aws.City} {aws.Name}", items, Leave);
+                        _hud.ShowCards(head, FinalStatLine(), items, Leave);
                     }
                 }
                 return;
@@ -955,6 +957,14 @@ namespace FootballGame.Game
             _hud.ShowList(head, sub, items, id => { if (id == "yes") Leave(leaveId); else ShowPauseMenu(); }, primaryFirst: true);
         }
 
+        /// <summary>The post-game second line: total yards and turnovers for both teams.</summary>
+        string FinalStatLine()
+        {
+            var a = CareerRules.BoxFor(_m.Teams[0], _m.Stats, ""); var b = CareerRules.BoxFor(_m.Teams[1], _m.Stats, "");
+            string ha = _m.Teams[0].Style.Abbr, hb = _m.Teams[1].Style.Abbr;
+            return $"TOTAL YARDS  {ha} {a.PassYd + a.RushYd} - {hb} {b.PassYd + b.RushYd}  ·  TURNOVERS  {ha} {a.Turnovers} - {hb} {b.Turnovers}";
+        }
+
         /// <summary>Every setting on one page, in two groups; tapping a row changes it and saves right away.</summary>
         void ShowSettingsMenu()
         {
@@ -977,7 +987,7 @@ namespace FootballGame.Game
             };
             if (_career != null) items.Add(new CardItem("Your other unit", null, "simview", null, WatchLive ? "LIVE" : "TRACKER"));
             items.Add(new CardItem("DONE", null, "done"));
-            _hud.ShowList("SETTINGS", "Tap a row to change it", items, id =>
+            _hud.ShowList("SETTINGS", "TAP A ROW TO CHANGE IT", items, id =>
             {
                 switch (id)
                 {

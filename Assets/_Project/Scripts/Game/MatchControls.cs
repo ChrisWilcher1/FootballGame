@@ -465,7 +465,7 @@ namespace FootballGame.Game
             foreach (var b in _btn.Values)
             {
                 if (!b.Visible) continue;
-                Vector2 c = b.Rt.position; float r = b.Rt.sizeDelta.x * 0.5f * 1.2f;
+                Vector2 c = b.Rt.anchoredPosition; float r = b.Rt.sizeDelta.x * 0.5f * 1.2f;
                 float d = (p - c).sqrMagnitude;
                 if (d <= r * r && d < bd) { bd = d; best = b; }
             }
@@ -525,10 +525,22 @@ namespace FootballGame.Game
 
         // ================================================================ layout
 
-        bool IsTablet => (float)Screen.width / Mathf.Max(1, Screen.height) < 1.6f;
+        /// <summary>Capture tests: lay the buttons out for this screen size (pixels) and safe area (fractions) instead of the editor's.</summary>
+        public static Vector2? ScreenOverride;
+        static float ScrW => ScreenOverride?.x ?? Screen.width;
+        static float ScrH => ScreenOverride?.y ?? Screen.height;
+
+        bool IsTablet => ScrW / Mathf.Max(1, ScrH) < 1.6f;
 
         void ComputeMetrics()
         {
+            if (ScreenOverride.HasValue)
+            {
+                var n = SafeFrame.Normalized();
+                _safe = new Rect(n.x * ScrW, n.y * ScrH, n.width * ScrW, n.height * ScrH);
+                _pt = ScrH / 393f;
+                return;
+            }
             _safe = Screen.safeArea;
             if (_safe.width < 10) _safe = new Rect(0, 0, Screen.width, Screen.height);
 #if UNITY_EDITOR
@@ -562,10 +574,26 @@ namespace FootballGame.Game
                 Vector2 o = SlotPt(b.Slot) * kPos;
                 float x = ControlSettings.LeftHanded ? _safe.xMin + o.x : _safe.xMax - o.x;
                 float size = SlotSizePt(b.Slot) * b.SizeMul * k;
-                b.Rt.position = new Vector2(x, _safe.yMin + o.y);
+                b.Rt.anchoredPosition = new Vector2(x, _safe.yMin + o.y);
                 b.Rt.sizeDelta = Vector2.one * size;
-                b.Glow.position = b.Rt.position;
+                // labels scale with the button (a fixed pixel size read tiny on a 3x phone) and keep clear of the rim
+                int fs = Mathf.Max(12, Mathf.RoundToInt(size * (b.Label.text.Contains("\n") ? 0.2f : 0.24f)));
+                b.Label.resizeTextMaxSize = fs; b.Label.fontSize = fs;
+                var lr = b.Label.rectTransform; lr.anchorMin = new Vector2(0.08f, lr.anchorMin.y); lr.anchorMax = new Vector2(0.92f, lr.anchorMax.y);
+                b.Glow.anchoredPosition = b.Rt.anchoredPosition;
                 b.Glow.sizeDelta = Vector2.one * size * 1.35f;
+            }
+        }
+
+        /// <summary>Screen rects (pixels) of the buttons showing now, so name tags can step out from under them.</summary>
+        public void VisibleButtonRects(List<Rect> into)
+        {
+            into.Clear();
+            foreach (var b in _btn.Values)
+            {
+                if (!b.Visible) continue;
+                Vector2 c = b.Rt.anchoredPosition, sz = b.Rt.sizeDelta * 1.1f;
+                into.Add(new Rect(c - sz * 0.5f, sz));
             }
         }
 
@@ -651,7 +679,7 @@ namespace FootballGame.Game
             show &= KickAiming && screen.z > 0;
             if (_aimMark.gameObject.activeSelf != show) _aimMark.gameObject.SetActive(show);
             if (!show) return;
-            _aimMark.position = screen;
+            _aimMark.anchoredPosition = (Vector2)screen;
             _aimMark.sizeDelta = Vector2.one * 52f * _pt;
             _aimImg.color = KickColor(KickPower, carries);
         }
@@ -665,7 +693,7 @@ namespace FootballGame.Game
             show &= AimReceiver >= 0 && screen.z > 0;
             if (_aimMark.gameObject.activeSelf != show) _aimMark.gameObject.SetActive(show);
             if (!show) return;
-            _aimMark.position = screen;
+            _aimMark.anchoredPosition = (Vector2)screen;
             float s = 46f * _pt * (1f + 0.08f * Mathf.Sin(Time.unscaledTime * 10f));
             _aimMark.sizeDelta = Vector2.one * s;
             var c = TargetColors[Mathf.Clamp(AimReceiver, 0, 2)]; c.a = 0.95f;
@@ -679,20 +707,20 @@ namespace FootballGame.Game
             Vector2 rest = new Vector2(ControlSettings.LeftHanded ? _safe.xMax - 110 * _pt : _safe.xMin + 110 * _pt, _safe.yMin + 100 * _pt);
             Vector2 origin = active ? _stickOrigin : rest;
             float a = active ? 1f : 0.55f;   // a faint ghost at rest, full when the thumb is down
-            _base.sizeDelta = Vector2.one * radiusPx * 2f; _base.position = origin;
-            _rim.sizeDelta = _base.sizeDelta; _rim.position = origin;
-            _knob.sizeDelta = Vector2.one * radiusPx * 0.88f; _knob.position = origin + (active ? _raw : Vector2.zero) * radiusPx;
+            _base.sizeDelta = Vector2.one * radiusPx * 2f; _base.anchoredPosition = origin;
+            _rim.sizeDelta = _base.sizeDelta; _rim.anchoredPosition = origin;
+            _knob.sizeDelta = Vector2.one * radiusPx * 0.88f; _knob.anchoredPosition = origin + (active ? _raw : Vector2.zero) * radiusPx;
             _baseImg.color = new Color(1, 1, 1, 0.16f * a);
             _knobImg.color = new Color(1, 1, 1, 0.55f * a);
             _rimImg.color = Turbo ? new Color(1f, 0.55f, 0.1f, 0.95f) : new Color(1, 1, 1, 0.3f * a);
             _turboRing.gameObject.SetActive(stickOn); _turboTag.transform.parent.gameObject.SetActive(stickOn);
-            _turboRing.sizeDelta = _base.sizeDelta * 1.16f; _turboRing.position = origin;
+            _turboRing.sizeDelta = _base.sizeDelta * 1.16f; _turboRing.anchoredPosition = origin;
             _turboRingImg.fillAmount = Mathf.Clamp01(TurboEnergy);
             bool low = TurboEnergy < 0.2f;
             float pulse = Turbo ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 18f) : 1f;
             _turboRingImg.color = low ? new Color(1f, 0.25f, 0.2f, 0.8f * a) : new Color(1f, 0.55f, 0.1f, (Turbo ? 1f : 0.55f) * a * pulse);
             var tag = (RectTransform)_turboTag.transform.parent;
-            tag.position = origin + new Vector2(0, -radiusPx * 1.16f - 16 * _pt);
+            tag.anchoredPosition = origin + new Vector2(0, -radiusPx * 1.16f - 16 * _pt);
             tag.localScale = Vector3.one * (_pt * (Turbo ? 1.15f : 1f));
             bool arcade = ControlSettings.Scheme == ControlScheme.Arcade;
             _turboTag.text = Turbo ? "TURBO!" : low ? "TURBO LOW" : "TURBO";   // the long "push to edge" line ran into the scoreboard; the coach tip teaches it
@@ -704,7 +732,7 @@ namespace FootballGame.Game
             if (meter)
             {
                 var kb = _btn["kick"].Rt;
-                _kickMeter.position = kb.position; _kickMeter.sizeDelta = kb.sizeDelta * 1.32f;
+                _kickMeter.anchoredPosition = kb.anchoredPosition; _kickMeter.sizeDelta = kb.sizeDelta * 1.32f;
                 _kickMeterImg.fillAmount = KickPower;
                 _kickMeterImg.color = KickColor(KickPower, true);
                 _btn["kick"].Label.text = KickPower > KickSweetMax ? "TOO\nMUCH" : Mathf.RoundToInt(KickPower * 100) + "%";

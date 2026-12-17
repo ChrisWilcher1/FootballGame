@@ -50,6 +50,7 @@ namespace FootballGame.Game
             _root = go.GetComponent<RectTransform>();
             UiKit.Fill(Img(_root, "Dim", _fade, new Color(0.01f, 0.02f, 0.04f, 0.95f)));
             UiKit.Fill(Img(_root, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.6f)));
+            _root = UiKit.SetupCanvas(go);   // everything else stays inside the safe area
             ShowChoice();
         }
 
@@ -97,7 +98,7 @@ namespace FootballGame.Game
             Button(join, new Vector2(0.5f, 0f), new Vector2(0, 90), new Vector2(480, 110), "JOIN", 60, new Color(0.25f, 0.5f, 1f, 0.98f), Join);
 
             if (error != null) Label(p, new Vector2(0.5f, 0f), new Vector2(0, 190), new Vector2(1400, 40), 28, error, new Color(1f, 0.45f, 0.4f));
-            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(340, 84), "BACK", 40, Btn, Close);
+            Button(p, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "BACK", 38, Btn, Close);
         }
 
         void ShowWaiting(bool hosting)

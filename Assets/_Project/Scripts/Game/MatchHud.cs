@@ -33,7 +33,7 @@ namespace FootballGame.Game
         Text _home, _away, _homeScore, _awayScore, _down, _clock, _half, _banner, _bannerSub, _toast, _result, _hint, _menuHeader, _menuSub;
         RectTransform _menuSubPlate;
         Image _homeBlock, _awayBlock, _homeLogo, _awayLogo, _possH, _possA, _bannerBar, _bannerEdge, _toastBg, _downBg;
-        RectTransform _bannerRt, _toastRt, _menu, _menuGrid, _pauseBtn;
+        RectTransform _bannerRt, _toastRt, _menu, _menuGrid, _pauseBtn, _safe;
         float _bannerT, _bannerDur = 1, _toastT, _scoreFlashH, _scoreFlashA;
         int _lastH = -1, _lastA = -1;
         readonly List<GameObject> _cards = new List<GameObject>();
@@ -56,10 +56,7 @@ namespace FootballGame.Game
             _canvas = go.GetComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 80;
-            var scaler = go.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 1f;
+            _safe = UiKit.SetupCanvas(go);   // Expand scaling (iPad fits) + a safe-area rect for edge-anchored pieces
             _round = UiKit.RoundRect(64, 14);
             _circle = UiKit.Circle(64);
             _slant = UiKit.Slant(512, 96, 0.35f);
@@ -84,7 +81,7 @@ namespace FootballGame.Game
                 _markers[i] = m;
             }
             // pause
-            _pauseBtn = Img(_canvas.transform, "Pause", _circle, new Color(0, 0, 0, 0.45f));
+            _pauseBtn = Img(_safe, "Pause", _circle, new Color(0, 0, 0, 0.45f));
             UiKit.Place(_pauseBtn, new Vector2(1, 1), new Vector2(-70, -60), new Vector2(76, 76));
             for (int k = -1; k <= 1; k += 2)
             {
@@ -205,7 +202,23 @@ namespace FootballGame.Game
         }
 
         public void Result(string text) { _result.text = text; }
-        public void Hint(string text) { _hint.text = text; }
+        Image _hintPlate;
+        /// <summary>The coach's one-line tip, on a dark plate so it reads over yard numbers and name tags.</summary>
+        public void Hint(string text)
+        {
+            if (_hint.text == text) return;
+            _hint.text = text;
+            if (_hintPlate == null)
+            {
+                var holder = (RectTransform)_hint.transform.parent;
+                var plate = Img(holder, "Plate", _round, new Color(0.03f, 0.04f, 0.08f, 0.8f));
+                plate.SetAsFirstSibling();
+                _hintPlate = plate.GetComponent<Image>();
+            }
+            bool on = !string.IsNullOrEmpty(text);
+            _hintPlate.gameObject.SetActive(on);
+            if (on) UiKit.Place(_hintPlate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(Mathf.Min(1300, _hint.preferredWidth + 48), 42));
+        }
 
         /// <summary>Puts a receiver marker over a world position (or hides it).</summary>
         public void Marker(int i, Camera cam, Vector3 world, bool show, bool you = false)
@@ -300,7 +313,51 @@ namespace FootballGame.Game
             var crt = (RectTransform)_canvas.transform;
             var uiCam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(crt, sp, uiCam, out var local))
-                tag.anchoredPosition = local + new Vector2(0, -6);
+                tag.anchoredPosition = Settle(local + new Vector2(0, -6), tag.sizeDelta);
+        }
+
+        // tags step out of each other's way (the line of scrimmage piles them up) and out from under the buttons
+        readonly List<Rect> _tagPlaced = new List<Rect>(), _tagBlock = new List<Rect>();
+
+        /// <summary>Call once a frame before the rating tags, with the touch buttons' screen rects (pixels).</summary>
+        public void BeginTags(List<Rect> buttonScreenRects)
+        {
+            _tagPlaced.Clear(); _tagBlock.Clear();
+            if (buttonScreenRects == null) return;
+            var crt = (RectTransform)_canvas.transform;
+            var uiCam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
+            foreach (var r in buttonScreenRects)
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(crt, r.min, uiCam, out var a) &&
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle(crt, r.max, uiCam, out var b))
+                    _tagBlock.Add(Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y)));
+            // the coach's tip line too
+            if (_hintPlate != null && _hintPlate.gameObject.activeInHierarchy)
+            {
+                var c = new Vector3[4]; _hintPlate.rectTransform.GetWorldCorners(c);
+                Vector2 lo = crt.InverseTransformPoint(c[0]), hi = crt.InverseTransformPoint(c[2]);
+                _tagBlock.Add(Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y));
+            }
+        }
+
+        /// <summary>Top-center anchor point -> the first nearby spot where the tag hides nothing (else where it was).</summary>
+        Vector2 Settle(Vector2 at, Vector2 size)
+        {
+            float w = size.x + 4, h = size.y + 3;
+            Vector2[] tries = { Vector2.zero, new Vector2(0, -h), new Vector2(-w * 0.55f, 0), new Vector2(w * 0.55f, 0),
+                                new Vector2(-w * 0.55f, -h), new Vector2(w * 0.55f, -h), new Vector2(0, -2 * h) };
+            foreach (var o in tries)
+            {
+                var p = at + o;
+                var r = new Rect(p.x - size.x * 0.5f, p.y - size.y, size.x, size.y);
+                bool clear = true;
+                foreach (var q in _tagPlaced) if (q.Overlaps(r)) { clear = false; break; }
+                if (clear) foreach (var q in _tagBlock) if (q.Overlaps(r)) { clear = false; break; }
+                if (!clear) continue;
+                _tagPlaced.Add(r);
+                return p;
+            }
+            _tagPlaced.Add(new Rect(at.x - size.x * 0.5f, at.y - size.y, size.x, size.y));
+            return at;
         }
 
         public void HideRatingTags() { foreach (var t in _rtags) if (t.gameObject.activeSelf) t.gameObject.SetActive(false); }
@@ -436,7 +493,7 @@ namespace FootballGame.Game
         {
             if (hide)
             {
-                foreach (var n in new[] { "Scorebug", "Result" })
+                foreach (var n in new[] { "Scorebug", "Result", "Hint" })
                 {
                     var t = _canvas.transform.Find(n);
                     if (t != null && t.gameObject.activeSelf) { t.gameObject.SetActive(false); _hidden.Add(t.gameObject); }
@@ -547,9 +604,10 @@ namespace FootballGame.Game
                 _menuSub = TextAt(_menu, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1200, 36), 26, TextAnchor.MiddleCenter);
                 _menuSub.color = new Color(0.78f, 0.84f, 0.95f);
                 _menuGrid = new GameObject("Grid", typeof(RectTransform)).GetComponent<RectTransform>();
-                _menuGrid.SetParent(_menu, false);
+                var menuSafe = UiKit.SafeChild(_menu);   // cards and tabs stay clear of the Dynamic Island and corners
+                _menuGrid.SetParent(menuSafe, false);
                 _tabBar = new GameObject("Tabs", typeof(RectTransform)).GetComponent<RectTransform>();
-                _tabBar.SetParent(_menu, false);
+                _tabBar.SetParent(menuSafe, false);
                 UiKit.Place(_tabBar, new Vector2(0.5f, 1f), new Vector2(0, -212), new Vector2(1800, 64));
             }
             UiKit.Fill(_menuGrid, 40, 40, 40, tabs ? 250 : 175);
@@ -603,7 +661,7 @@ namespace FootballGame.Game
                 bool val = !string.IsNullOrEmpty(it.Tag);
                 var t = TextAt(row, new Vector2(0.5f, 0.5f), new Vector2(val ? -w * 0.5f + 30 + (w - 300) * 0.5f : 0, 0), new Vector2(val ? w - 300 : w - 40, h - 14),
                                link ? 24 : 34, val ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, null, link ? FontStyle.Normal : FontStyle.BoldAndItalic);
-                t.text = it.Title; t.color = prime ? Ink : link ? new Color(0.7f, 0.78f, 0.92f) : Color.white;
+                t.text = link ? it.Title : it.Title.ToUpperInvariant(); t.color = prime ? Ink : link ? new Color(0.7f, 0.78f, 0.92f) : Color.white;
                 t.resizeTextForBestFit = true; t.resizeTextMinSize = 18; t.resizeTextMaxSize = link ? 24 : 34;
                 if (val)
                 {

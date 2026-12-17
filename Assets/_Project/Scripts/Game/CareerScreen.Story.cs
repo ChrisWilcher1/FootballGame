@@ -120,7 +120,7 @@ namespace FootballGame.Game
             var ab = CareerStory.Active(save);
             Label(p, new Vector2(0.5f, 0f), new Vector2(0, 175), new Vector2(1600, 30), 22,
                 (ab != null ? "SIGNATURE: " + ab.Name + "  ·  " : "") + CareerRise.Role(save.Trust) + "  ·  " + CareerRise.FeaturedCount(save) + " FEATURED PLAYS", Soft);
-            Button(p, new Vector2(0f, 0f), new Vector2(240, 80), new Vector2(300, 96), "BACK", 38, Btn, ShowHub);
+            Button(p, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "BACK", 38, Btn, ShowHub);
             Button(p, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(520, 110), "KICK OFF", 56, Gold, PlayGame, Ink);
             string[] diffs = { "ROOKIE", "PRO", "ALL-PRO" };
             Button(p, new Vector2(1f, 0f), new Vector2(-240, 80), new Vector2(340, 70), "DIFFICULTY: " + diffs[(int)GameSetup.Difficulty], 26, Btn,
@@ -371,7 +371,7 @@ namespace FootballGame.Game
                         CareerStory.SetActive(save, a.Id); CareerSession.Write(); ShowAbilities();
                     }, on ? Ink : (Color?)null);
             }
-            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(380, 90), "BACK", 46, Gold, ShowHub, Ink);
+            Button(p, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "BACK", 38, Btn, ShowHub);
         }
 
         /// <summary>Raise a rating from the hub; if it unlocks an ability, show the reveal.</summary>

@@ -52,6 +52,7 @@ namespace FootballGame.Game
             _root = go.GetComponent<RectTransform>();
             UiKit.Fill(Img(_root, "Dim", _fade, new Color(0.01f, 0.02f, 0.04f, 0.95f)));
             UiKit.Fill(Img(_root, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.6f)));
+            _root = UiKit.SetupCanvas(go);   // everything else stays inside the safe area
             if (CareerSession.Load() != null) ShowHub(); else ShowCreate();
         }
 
@@ -135,7 +136,7 @@ namespace FootballGame.Game
                 var off = Img(p, "Continue", _slant, new Color(Btn.r, Btn.g, Btn.b, 0.5f)); UiKit.Place(off, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(520, 100));
                 Label(off, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(480, 80), 40, "PICK A POSITION", new Color(Soft.r, Soft.g, Soft.b, 0.5f), TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             }
-            Button(p, new Vector2(0f, 0f), new Vector2(240, 80), new Vector2(300, 96), "BACK", 40, Btn, Close);
+            Button(p, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "BACK", 38, Btn, Close);
         }
 
         void ShowCreate()
@@ -144,7 +145,6 @@ namespace FootballGame.Game
             if (!_posChosen) { ShowPosition(); return; }
             var p = NewPage();
             Title(p, "BUILD YOUR PLAYER", _draft.Pos + "  ·  " + PosNames[(int)_draft.Pos]);
-            Button(p, new Vector2(0f, 1f), new Vector2(260, -95), new Vector2(360, 88), "CHANGE POSITION", 28, Btn, () => { _posChosen = false; ShowPosition(); });
 
             // name, number
             Stepper(p, new Vector2(-470, -470), "FIRST NAME", _draft.First, d => { _firstI = (_firstI + d + Firsts.Length) % Firsts.Length; _draft.First = Firsts[_firstI]; ShowCreate(); });
@@ -255,12 +255,12 @@ namespace FootballGame.Game
             var p = NewPage();
             PageHead(p, 3, save.Games + (save.Games == 1 ? " CAREER GAME" : " CAREER GAMES") + "  ·  HALL OF FAME " + CareerRise.Legacy(save) + "/" + CareerRise.HallOfFame);
             // Dec 17: TOTALS or GAME BY GAME
-            Button(p, new Vector2(0.5f, 1f), new Vector2(-150, -262), new Vector2(280, 52), "TOTALS", 24, _gameLog ? Btn : Sel, () => { _gameLog = false; ShowStats(); });
-            Button(p, new Vector2(0.5f, 1f), new Vector2(150, -262), new Vector2(280, 52), "GAME BY GAME", 24, _gameLog ? Sel : Btn, () => { _gameLog = true; ShowStats(); });
+            Button(p, new Vector2(0.5f, 1f), new Vector2(-150, -294), new Vector2(280, 52), "TOTALS", 24, _gameLog ? Btn : Sel, () => { _gameLog = false; ShowStats(); });
+            Button(p, new Vector2(0.5f, 1f), new Vector2(150, -294), new Vector2(280, 52), "GAME BY GAME", 24, _gameLog ? Sel : Btn, () => { _gameLog = true; ShowStats(); });
             if (_gameLog) { GameLogPanel(p, save); return; }
             // the Hall of Fame meter
             int legacy = CareerRise.Legacy(save);
-            var meter = Img(p, "HofTrack", _round, new Color(1, 1, 1, 0.1f)); UiKit.Place(meter, new Vector2(0.5f, 1f), new Vector2(0, -226), new Vector2(900, 12));
+            var meter = Img(p, "HofTrack", _round, new Color(1, 1, 1, 0.1f)); UiKit.Place(meter, new Vector2(0.5f, 1f), new Vector2(0, -236), new Vector2(900, 12));
             var fill = Img(meter, "HofFill", _round, Gold); UiKit.Place(fill, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(Mathf.Max(16, 900f * legacy / CareerRise.HallOfFame), 16), new Vector2(0f, 0.5f));
 
             // season and career totals for your position

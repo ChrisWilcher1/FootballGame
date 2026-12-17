@@ -69,7 +69,7 @@ namespace FootballGame.Game
                 }
             }
             if (!string.IsNullOrEmpty(sub)) Label(p, new Vector2(0.5f, 1f), new Vector2(0, -200), new Vector2(1600, 32), 24, sub, Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
-            Button(p, new Vector2(0f, 0f), new Vector2(190, 56), new Vector2(300, 66), "MAIN MENU", 30, Btn, Close);
+            Button(p, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "MAIN MENU", 38, Btn, Close);
         }
 
         // ------------------------------------------------------------------ HOME
@@ -360,7 +360,7 @@ namespace FootballGame.Game
             UiKit.Place(you, new Vector2(0.5f, 0f), new Vector2(0, 200), new Vector2(1740, 90));
             Label(you, new Vector2(0f, 0.5f), new Vector2(240, 0), new Vector2(420, 60), 30, "YOU  ·  GRADE " + CareerRules.Letter(g.Grade), Gold, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
             Label(you, new Vector2(0f, 0.5f), new Vector2(1070, 0), new Vector2(1100, 60), 26, string.Join("   ·   ", MyLine(save.Player.Pos, g.Mine)), Color.white, TextAnchor.MiddleLeft);
-            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(380, 90), "BACK", 46, Gold, () => back(), Ink);
+            Button(p, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "BACK", 38, Btn, () => back());
         }
 
         void BoxSide(RectTransform p, TeamBox b, int pts, float x, bool mine)

@@ -48,6 +48,7 @@ namespace FootballGame.Game
             _root = go.GetComponent<RectTransform>();
             var dim = Img(_root, "Dim", _fade, new Color(0.01f, 0.02f, 0.04f, 0.9f)); UiKit.Fill(dim);
             var dim2 = Img(_root, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.45f)); UiKit.Fill(dim2);
+            _root = UiKit.SetupCanvas(go);   // everything else stays inside the safe area
 
             // title
             var title = Txt(_root, new Vector2(0.5f, 1f), new Vector2(0, -105), new Vector2(1200, 150), 140, FontStyle.BoldAndItalic);
@@ -68,7 +69,7 @@ namespace FootballGame.Game
             {
                 int k = i;
                 var b = Img(_root, "Diff" + i, _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
-                UiKit.Place(b, new Vector2(0.5f, 0f), new Vector2((i - 1) * 250, 215), new Vector2(240, 66));
+                UiKit.Place(b, new Vector2(0.5f, 0f), new Vector2(-170 + (i - 1) * 250, 215), new Vector2(240, 66));   // one centered row with HALF
                 var img = b.GetComponent<Image>(); img.raycastTarget = true;
                 b.gameObject.AddComponent<Button>().onClick.AddListener(() => { GameSetup.Difficulty = (Difficulty)k; Refresh(); });
                 var t = Txt(b, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(220, 56), 30, FontStyle.BoldAndItalic); t.text = names[i];
@@ -76,7 +77,7 @@ namespace FootballGame.Game
             }
             // half length for quick games (O5)
             var half = Img(_root, "Half", _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
-            UiKit.Place(half, new Vector2(0.5f, 0f), new Vector2(640, 215), new Vector2(300, 66));
+            UiKit.Place(half, new Vector2(0.5f, 0f), new Vector2(390, 215), new Vector2(300, 66));
             half.GetComponent<Image>().raycastTarget = true;
             _half = Txt(half, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280, 56), 26, FontStyle.BoldAndItalic);
             half.gameObject.AddComponent<Button>().onClick.AddListener(() =>
@@ -148,33 +149,33 @@ namespace FootballGame.Game
 
         void OpenCareer()
         {
-            _root.gameObject.SetActive(false);
+            _root.parent.gameObject.SetActive(false);
             var cs = gameObject.AddComponent<CareerScreen>();
-            cs.OnClose = () => { if (_root != null) _root.gameObject.SetActive(true); };
+            cs.OnClose = () => { if (_root != null) _root.parent.gameObject.SetActive(true); };
         }
 
         Text _account;
 
         void OpenAccount()
         {
-            _root.gameObject.SetActive(false);
-            Accounts.Open(gameObject, () => { if (_root != null) _root.gameObject.SetActive(true); });
+            _root.parent.gameObject.SetActive(false);
+            Accounts.Open(gameObject, () => { if (_root != null) _root.parent.gameObject.SetActive(true); });
         }
 
         void OpenPractice()
         {
-            _root.gameObject.SetActive(false);
+            _root.parent.gameObject.SetActive(false);
             var ps = gameObject.AddComponent<PracticeScreen>();
             ps.Home = _cards[0].Index; ps.Away = _cards[1].Index;
-            ps.OnClose = () => { if (_root != null) _root.gameObject.SetActive(true); };
+            ps.OnClose = () => { if (_root != null) _root.parent.gameObject.SetActive(true); };
         }
 
         void OpenOnline()
         {
-            _root.gameObject.SetActive(false);
+            _root.parent.gameObject.SetActive(false);
             var os = gameObject.AddComponent<OnlineScreen>();
             os.Home = _cards[0].Index; os.Away = _cards[1].Index;
-            os.OnClose = () => { if (_root != null) _root.gameObject.SetActive(true); };
+            os.OnClose = () => { if (_root != null) _root.parent.gameObject.SetActive(true); };
         }
 
         TeamCard MakeCard(Vector2 pos, string role, int index)
@@ -230,7 +231,7 @@ namespace FootballGame.Game
             }
             for (int i = 0; i < 3; i++)
                 _diff[i].color = (int)GameSetup.Difficulty == i ? new Color(0.25f, 0.5f, 1f, 0.98f) : new Color(0.12f, 0.15f, 0.22f, 0.95f);
-            if (_half != null) _half.text = "HALF: " + (GameSetup.HalfSec / 60) + " MIN";
+            if (_half != null) _half.text = (GameSetup.HalfSec / 60) + " MIN HALVES";
         }
 
         void Update()
