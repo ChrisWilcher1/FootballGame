@@ -118,6 +118,12 @@ namespace FootballGame.Sim.Matches
             else Move.MoveToward(b, b.X, b.Z, 0, dt);
 
             if (PThrow != null) return;
+            // a human receiver called for it: the passer gets it to him once he's set (career, skill positions)
+            if (_callFor != null && t >= 0.9 && !(Play.PlayAction && t < 1.45))
+            {
+                var c = _callFor; _callFor = null;
+                if (!c.B.Down) { Fire(c); return; }
+            }
             double iq = Eff(e, Rating.AWR);
             if (!_readInit)
             {

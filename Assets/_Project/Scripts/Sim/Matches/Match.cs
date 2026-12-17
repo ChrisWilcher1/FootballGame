@@ -25,6 +25,13 @@ namespace FootballGame.Sim.Matches
         public int Human = 0;
         /// <summary>The defender the human starts each defensive snap on (a DefRole), or -1 for the middle linebacker. Career mode puts you on your own player.</summary>
         public int DefStartRole = -1;
+        /// <summary>
+        /// Career at a skill position (RB, WR, TE): the human starts each offensive snap on this player (an OffRole)
+        /// instead of the quarterback. The CPU quarterback runs the play; the human runs the route (it runs itself
+        /// with the stick at rest) and can call for the ball with the action button.
+        /// </summary>
+        public int OffStartRole = -1;
+        Player _callFor;   // the human's receiver asked for the ball this play
 
         public readonly Player[] Off = new Player[Roles.Count];
         public readonly Player[] Def = new Player[Roles.Count];

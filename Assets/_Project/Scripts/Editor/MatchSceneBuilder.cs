@@ -3,6 +3,7 @@ using System.Linq;
 using FootballGame.Game;
 using FootballGame.Presentation.CameraRig;
 using UnityEditor;
+using MenuItem = UnityEditor.MenuItem;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;

@@ -64,31 +64,87 @@ namespace FootballGame.Game
             return _page;
         }
 
-        // ------------------------------------------------------------------ create a player
+        // ------------------------------------------------------------------ choose a position, then build the player
 
-        void ShowCreate()
+        bool _posChosen;
+
+        static readonly string[] PosNames = { "QUARTERBACK", "RUNNING BACK", "WIDE RECEIVER", "TIGHT END", "LINEBACKER", "CORNERBACK", "SAFETY", "DEFENSIVE LINE" };
+        static readonly string[] PosText =
         {
-            if (_draft == null)
-            {
-                _firstI = UnityEngine.Random.Range(0, Firsts.Length); _lastI = UnityEngine.Random.Range(0, Lasts.Length);
-                _draft = new CreatedPlayer { First = Firsts[_firstI], Last = Lasts[_lastI], Number = 12, Pos = CareerPos.QB, Skin = 1 };
-            }
-            var p = NewPage();
-            Title(p, "NEW CAREER", "START IN THE LOCAL LEAGUE  ·  EARN YOUR WAY TO THE PROS");
+            "Runs the offense. Reads the defense and puts the ball on time.",
+            "Takes the handoff, finds the hole and runs through contact.",
+            "Beats coverage with routes and speed, then makes the catch.",
+            "Big target over the middle who also blocks in the run game.",
+            "Plays the middle: stops the run, blitzes, covers short zones.",
+            "Shadows their best receiver and fights for every ball.",
+            "Last line of defense. Reads the QB and breaks on deep throws.",
+            "Wins at the snap, chases the quarterback, stuffs the run.",
+        };
 
-            // position
-            Label(p, new Vector2(0.5f, 1f), new Vector2(0, -250), new Vector2(900, 36), 28, "POSITION", Gold);
+        void EnsureDraft()
+        {
+            if (_draft != null) return;
+            _firstI = UnityEngine.Random.Range(0, Firsts.Length); _lastI = UnityEngine.Random.Range(0, Lasts.Length);
+            _draft = new CreatedPlayer { First = Firsts[_firstI], Last = Lasts[_lastI], Number = 12, Pos = CareerPos.QB, Skin = 1 };
+            _posChosen = false; _posPick = -1;
+        }
+
+        int _posPick = -1;
+
+        /// <summary>Pick a position and go on to the player builder (tests and captures).</summary>
+        public void PickPosition(CareerPos pos) { EnsureDraft(); _posPick = (int)pos; _draft.Pos = pos; _posChosen = true; ShowCreate(); }
+
+        void ShowPosition()
+        {
+            EnsureDraft();
+            var p = NewPage();
+            Title(p, "CHOOSE YOUR POSITION", "IT SHAPES YOUR WHOLE CAREER");
             var all = (CareerPos[])Enum.GetValues(typeof(CareerPos));
+            Label(p, new Vector2(0.5f, 1f), new Vector2(-660, -250), new Vector2(400, 34), 26, "OFFENSE", Gold, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+            Label(p, new Vector2(0.5f, 1f), new Vector2(-660, -540), new Vector2(400, 34), 26, "DEFENSE", Gold, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
             for (int i = 0; i < all.Length; i++)
             {
                 var pos = all[i];
-                Button(p, new Vector2(0.5f, 1f), new Vector2((i - (all.Length - 1) * 0.5f) * 196, -305), new Vector2(186, 66), pos.ToString(), 32,
-                    _draft.Pos == pos ? Sel : Btn, () => { _draft.Pos = pos; ShowCreate(); });
+                bool def = CareerRules.IsDefense(pos);
+                int col = 0; for (int j = 0; j < i; j++) if (CareerRules.IsDefense(all[j]) == def) col++;
+                bool on = _posPick == (int)pos;
+                var card = Img(p, "Pos" + pos, _round, on ? Sel : Panel);
+                UiKit.Place(card, new Vector2(0.5f, 1f), new Vector2(-660 + col * 440, def ? -680 : -390), new Vector2(410, 230));
+                if (on)
+                {
+                    card.localScale = Vector3.one * 1.04f;
+                    var edge = Img(card, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0.5f, 1f), new Vector2(0, -3), new Vector2(410, 6));
+                }
+                Label(card, new Vector2(0f, 1f), new Vector2(30 + 70, -50), new Vector2(140, 70), 60, pos.ToString(), Color.white, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+                Label(card, new Vector2(0f, 1f), new Vector2(180 + 105, -52), new Vector2(210, 30), 22, PosNames[i], on ? Color.white : Gold, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+                Label(card, new Vector2(0f, 1f), new Vector2(30 + 175, -128), new Vector2(350, 64), 21, PosText[i], on ? Color.white : Soft, TextAnchor.MiddleLeft, FontStyle.Normal);
+                var keys = CareerRules.KeyRatings(pos);
+                var top = new List<string>(); for (int k = 0; k < keys.Length && k < 3; k++) top.Add(RatingName(keys[k]));
+                Label(card, new Vector2(0f, 1f), new Vector2(30 + 175, -196), new Vector2(350, 28), 18, "KEY: " + string.Join("  ·  ", top), Color.white, TextAnchor.MiddleLeft);
+                Clickable(card, () => { _posPick = (int)pos; _draft.Pos = pos; ShowPosition(); });
             }
-            var keys = CareerRules.KeyRatings(_draft.Pos);
-            var names = new List<string>(); foreach (var k in keys) names.Add(RatingName(k));
-            Label(p, new Vector2(0.5f, 1f), new Vector2(0, -365), new Vector2(1500, 32), 24,
-                (CareerRules.IsDefense(_draft.Pos) ? "DEFENSE" : "OFFENSE") + "  ·  YOU DEVELOP: " + string.Join("  ·  ", names), Soft);
+            if (_posPick >= 0)
+            {
+                var keys = CareerRules.KeyRatings(_draft.Pos);
+                var names = new List<string>(); foreach (var k in keys) names.Add(RatingName(k));
+                Label(p, new Vector2(0.5f, 0f), new Vector2(0, 190), new Vector2(1700, 32), 24, "YOU DEVELOP: " + string.Join("  ·  ", names), Soft);
+                Button(p, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(520, 100), "CONTINUE", 52, Gold, () => { _posChosen = true; ShowCreate(); }, Ink);
+            }
+            else
+            {
+                var off = Img(p, "Continue", _slant, new Color(Btn.r, Btn.g, Btn.b, 0.5f)); UiKit.Place(off, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(520, 100));
+                Label(off, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(480, 80), 40, "PICK A POSITION", new Color(Soft.r, Soft.g, Soft.b, 0.5f), TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            }
+            Button(p, new Vector2(0f, 0f), new Vector2(240, 80), new Vector2(300, 96), "BACK", 40, Btn, Close);
+        }
+
+        void ShowCreate()
+        {
+            EnsureDraft();
+            if (!_posChosen) { ShowPosition(); return; }
+            var p = NewPage();
+            Title(p, "BUILD YOUR PLAYER", _draft.Pos + "  ·  " + PosNames[(int)_draft.Pos]);
+            Button(p, new Vector2(0f, 1f), new Vector2(260, -95), new Vector2(360, 88), "CHANGE POSITION", 28, Btn, () => { _posChosen = false; ShowPosition(); });
 
             // name, number
             Stepper(p, new Vector2(-470, -470), "FIRST NAME", _draft.First, d => { _firstI = (_firstI + d + Firsts.Length) % Firsts.Length; _draft.First = Firsts[_firstI]; ShowCreate(); });
@@ -112,7 +168,7 @@ namespace FootballGame.Game
             Stepper(p, new Vector2(300, -620), "PRO TEAM YOU'RE AIMING FOR", (s.City + " " + s.Name).ToUpperInvariant(),
                 d => { _proTeam = (_proTeam + d + League.Teams.Length) % League.Teams.Length; ShowCreate(); }, 620);
 
-            Button(p, new Vector2(0.5f, 0f), new Vector2(-300, 120), new Vector2(380, 96), "BACK", 44, Btn, Close);
+            Button(p, new Vector2(0.5f, 0f), new Vector2(-300, 120), new Vector2(380, 96), "BACK", 44, Btn, () => { _posChosen = false; ShowPosition(); });
             Button(p, new Vector2(0.5f, 0f), new Vector2(160, 120), new Vector2(520, 110), "START CAREER", 56, Gold, StartCareer, Ink);
         }
 
@@ -154,7 +210,7 @@ namespace FootballGame.Game
                 var o = CareerSession.LastOutcome;
                 var bar = Img(p, "Last", _round, o.Win ? new Color(0.1f, 0.35f, 0.2f, 0.92f) : new Color(0.38f, 0.1f, 0.12f, 0.92f));
                 UiKit.Place(bar, new Vector2(0.5f, 1f), new Vector2(0, -158), new Vector2(1700, 52));
-                string ch = (o.Challenge != null ? "  ·  CHALLENGE " + (o.Met ? "MET" : "MISSED") : "") + (o.GoalMet ? "  ·  STORY GOAL MET" : "");
+                string ch = (o.Challenge != null && o.Met ? "  ·  COACH'S ASK DELIVERED" : "") + (o.GoalMet ? "  ·  STATEMENT MADE" : "");
                 Label(bar, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1660, 44), 26,
                     $"LAST GAME: {CareerSession.LastScore?.ToUpperInvariant()}  ·  GRADE {o.Letter}{ch}  ·  +{o.DevPoints} DEVELOPMENT  ·  TRUST {(o.TrustDelta >= 0 ? "+" : "")}{o.TrustDelta}" + (o.RoleUp ? "  ·  NOW " + o.Role + "!" : ""), Color.white);
             }
@@ -174,8 +230,8 @@ namespace FootballGame.Game
                 int today = CareerSession.Today;
                 var daily = CareerRise.DailyFor(today, save.Player.Pos);
                 Label(p, new Vector2(0.5f, 0f), new Vector2(0, 122), new Vector2(820, 36), 24, CareerRise.DailyDoneToday(save, today)
-                    ? "DAILY CHALLENGE DONE  ·  A NEW ONE TOMORROW"
-                    : "DAILY CHALLENGE: " + daily.Text.ToUpperInvariant() + "  ·  +1 DEVELOPMENT", Gold);
+                    ? "DAILY REP DONE  ·  NEW ONE TOMORROW"
+                    : "DAILY REP: " + daily.Text.ToUpperInvariant() + "  ·  +1 DEVELOPMENT", Gold);
             }
             StandingsPanel(p, save);
             NextPanel(p, save);
@@ -185,7 +241,7 @@ namespace FootballGame.Game
                 _confirmDelete ? new Color(0.6f, 0.12f, 0.12f, 0.95f) : Btn, () =>
                 {
                     if (!_confirmDelete) { _confirmDelete = true; ShowHub(); return; }
-                    _confirmDelete = false; CareerSession.Delete(); _draft = null; ShowCreate();
+                    _confirmDelete = false; CareerSession.Delete(); _draft = null; _posChosen = false; ShowCreate();
                 });
             if (save.HasStory) StoryMoment(p, save);
             PostGameReveal(save);
@@ -211,7 +267,7 @@ namespace FootballGame.Game
             var edge = Img(box, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0.5f, 1f), new Vector2(0, -3), new Vector2(1180, 6));
             bool who = !string.IsNullOrEmpty(b.Who) && CareerStory.Get(save, b.Who) != null;
             if (who) Speaker(box, save, b.Who);
-            string head = b.Id != null && b.Id.StartsWith("arc_") ? CareerStory.ArcName(save.TierNo) : "AFTER THE GAME";
+            string head = b.Id != null && b.Id.StartsWith("arc_") ? "CHAPTER " + (save.TierNo + 1) + "  ·  " + CareerStory.ArcName(save.TierNo) : "POSTGAME";
             Label(box, who ? new Vector2(1f, 1f) : new Vector2(0.5f, 1f), who ? new Vector2(-260, -60) : new Vector2(0, -60), new Vector2(480, 40), 28, head, Gold,
                 who ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, who ? -205 : -140), new Vector2(1080, 110), 38, b.Text, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -399,10 +455,10 @@ namespace FootballGame.Game
                 lg.GetComponent<Image>().preserveAspect = true;
                 Label(box, new Vector2(0.5f, 1f), new Vector2(0, -250), new Vector2(480, 30), 24, (ng.Home ? "VS  " : "AT  ") + opp.City.ToUpperInvariant(), Soft);
                 Label(box, new Vector2(0.5f, 1f), new Vector2(0, -288), new Vector2(480, 50), 44, opp.Name.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
-                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -328), new Vector2(480, 26), 20, venue.Name.ToUpperInvariant() + "  ·  STRENGTH " + L.Teams[ng.Opp].Str, Soft);
+                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -328), new Vector2(480, 26), 20, venue.Name.ToUpperInvariant() + "  ·  TEAM OVR " + L.Teams[ng.Opp].Str, Soft);
                 var ch = CareerRules.ChallengeFor(save.Player.Pos, save.Games);
                 var cb = Img(box, "Challenge", _round, new Color(1, 0.8f, 0.18f, 0.12f)); UiKit.Place(cb, new Vector2(0.5f, 1f), new Vector2(0, -390), new Vector2(470, 70));
-                Label(cb, new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(450, 26), 20, "GAME CHALLENGE  (+2 DEVELOPMENT)", Gold);
+                Label(cb, new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(450, 26), 20, "COACH'S ASK  ·  +2 DEVELOPMENT", Gold);
                 Label(cb, new Vector2(0.5f, 0.5f), new Vector2(0, -14), new Vector2(450, 30), 24, ch.Text.ToUpperInvariant(), Color.white);
                 string[] diffs = { "ROOKIE", "PRO", "ALL-PRO" };
                 Button(box, new Vector2(0.5f, 0f), new Vector2(0, 142), new Vector2(300, 48), "DIFFICULTY: " + diffs[(int)GameSetup.Difficulty], 22, Btn,
@@ -433,7 +489,7 @@ namespace FootballGame.Game
                         Label(box, new Vector2(0.5f, 1f), new Vector2(0, -405), new Vector2(480, 30), 24, (dt.City + " " + dt.Name).ToUpperInvariant(), Color.white);
                     }
                     bool combined = save.Combine != null && save.Combine.Done, drafted = save.Draft != null && save.Draft.Done;
-                    Button(box, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(420, 100), drafted ? "START PRO CAREER" : combined ? "DRAFT NIGHT" : "GO TO THE COMBINE", drafted ? 36 : 40, Gold, () =>
+                    Button(box, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(420, 100), drafted ? "START PRO CAREER" : combined ? "DRAFT NIGHT" : "GO TO THE COMBINE", drafted || !combined ? 34 : 40, Gold, () =>
                     {
                         if (drafted) { CareerRules.NextSeason(save); CareerSession.LastOutcome = null; CareerSession.LastDrill = null; CareerSession.Write(); ShowHub(); }
                         else if (combined) ShowDraft(); else ShowCombine();

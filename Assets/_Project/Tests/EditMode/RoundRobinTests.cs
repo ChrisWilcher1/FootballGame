@@ -1,8 +1,10 @@
+using System.Collections;
 using System.IO;
 using System.Text;
 using FootballGame.Sim.Matches;
 using FootballGame.Sim.Teams;
 using NUnit.Framework;
+using UnityEngine.TestTools;
 
 namespace FootballGame.Tests
 {
@@ -16,8 +18,10 @@ namespace FootballGame.Tests
     {
         const int Rounds = 8;
 
-        [Test]
-        public void EveryTeamWinsAFairShare()
+        // A UnityTest (yields between games) so the 30-minute Timeout is Unity's frame-based one: NUnit's Timeout on a
+        // plain [Test] runs it on a worker thread, which deadlocked the editor (Dec 15: the run never finished).
+        [UnityTest, Timeout(1800000)]
+        public IEnumerator EveryTeamWinsAFairShare()
         {
             int n = League.Teams.Length;
             var wins = new double[n]; var games = new int[n]; var pf = new int[n]; var pa = new int[n];
@@ -35,6 +39,7 @@ namespace FootballGame.Tests
                     if (m.Score.H > m.Score.A) wins[h]++;
                     else if (m.Score.A > m.Score.H) wins[a]++;
                     else { wins[h] += 0.5; wins[a] += 0.5; ties++; }
+                    if (g % 8 == 0) yield return null;
                 }
             var sb = new StringBuilder();
             sb.AppendLine($"round robin x{Rounds}: {g} games, {ties} ties; gate: 20-80% and rising with overall");

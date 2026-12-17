@@ -31,6 +31,7 @@ namespace FootballGame.Game
         Canvas _canvas;
         Sprite _round, _circle, _slant, _fadeUp, _fadeDown;
         Text _home, _away, _homeScore, _awayScore, _down, _clock, _half, _banner, _bannerSub, _toast, _result, _hint, _menuHeader, _menuSub;
+        RectTransform _menuSubPlate;
         Image _homeBlock, _awayBlock, _homeLogo, _awayLogo, _possH, _possA, _bannerBar, _bannerEdge, _toastBg, _downBg;
         RectTransform _bannerRt, _toastRt, _menu, _menuGrid, _pauseBtn;
         float _bannerT, _bannerDur = 1, _toastT, _scoreFlashH, _scoreFlashA;
@@ -183,6 +184,9 @@ namespace FootballGame.Game
             _toast = TextAt(_toastRt, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520, 60), 44, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
             _toastRt.gameObject.SetActive(false);
         }
+
+        /// <summary>Takes a banner down at once (a replay starting shouldn't play under the last play's banner).</summary>
+        public void ClearBanner() { _bannerT = 0; if (_bannerRt != null) _bannerRt.gameObject.SetActive(false); }
 
         public void Banner(string text, float secs = 1.6f, string sub = null)
         {
@@ -537,6 +541,9 @@ namespace FootballGame.Game
                 UiKit.Place(head, new Vector2(0.5f, 1f), new Vector2(0, -78), new Vector2(1400, 92));
                 var headEdge = Img(head, "Edge", _slant, Gold); UiKit.Place(headEdge, new Vector2(0.5f, 0f), new Vector2(0, 0), new Vector2(1330, 6), new Vector2(0.5f, 0f));
                 _menuHeader = TextAt(head, new Vector2(0.5f, 0.5f), new Vector2(0, 8), new Vector2(1200, 56), 46, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
+                // the second line sits over the stadium (end-zone wordmarks, the midfield logo): a dark plate keeps it readable
+                _menuSubPlate = Img(_menu, "SubPlate", _round, new Color(0.03f, 0.04f, 0.08f, 0.88f));
+                UiKit.Place(_menuSubPlate, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(700, 42));
                 _menuSub = TextAt(_menu, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1200, 36), 26, TextAnchor.MiddleCenter);
                 _menuSub.color = new Color(0.78f, 0.84f, 0.95f);
                 _menuGrid = new GameObject("Grid", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -553,6 +560,8 @@ namespace FootballGame.Game
             // the scorebug and the play result sit where the cards and the menu's second line go: hide them under the menu
             HideUnderMenu(true);
             _menuHeader.text = header; _menuSub.text = sub ?? "";
+            _menuSubPlate.gameObject.SetActive(!string.IsNullOrEmpty(sub));
+            _menuSubPlate.sizeDelta = new Vector2(Mathf.Min(1240, _menuSub.preferredWidth + 56), 42);
         }
 
         void LayoutCards(IList<CardItem> items, Action<string> pick)

@@ -132,7 +132,8 @@ namespace FootballGame.Game
                 {
                     _cur.End = _m.TickNo;
                     var b = _m.Ball;
-                    _cur.Spot = b.Holder != null ? b.Holder.B.Z : b.Z;
+                    // no one holding it: an incomplete pass (or a spike) ends at the line, not where the ball landed
+                    _cur.Spot = b.Holder != null ? b.Holder.B.Z : _cur.Kick ? b.Z : _cur.Los;
                     _cur.Text = (string.IsNullOrEmpty(_cur.Name) ? "" : _cur.Name + "  ·  ") + (_m.ResultText ?? "");
                     if (_cur.Kick) _cur.MaxGain = _m.Kick == KickKind.Kickoff || _m.Kick == KickKind.Punt ? ReturnYards() : 0;
                     _marks.Add(_cur);
@@ -190,6 +191,7 @@ namespace FootballGame.Game
                 _ghost.Match.Events.Clear();
                 if (_ghost.Tick < _repStart) return;
                 _live = _m; _m = _ghost.Match;
+                _hud.ClearBanner();
                 _contacts.Reset();
                 _drawnPoss = -1; PushAll(true);
                 if (_cam != null) _cam.Cut();

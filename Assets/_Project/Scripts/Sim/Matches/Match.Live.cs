@@ -155,6 +155,13 @@ namespace FootballGame.Sim.Matches
                 return;
             }
             _bufMove = 0;
+            // a human receiver before the throw (career, skill positions): the action button calls for the ball
+            if (offenseSide && Ctrl != QB && _in.Action && Ball.Holder == QB && Play.Type == PlayType.Pass && !Thrown && PThrow == null && !Scramble
+                && Kick == KickKind.None && Ctrl.Route.Count > 0 && _callFor == null)
+            {
+                _callFor = Ctrl;
+                Emit(EvKind.Toast, "CALLING FOR IT");
+            }
             // a receiver the ball is in the air to picks how he catches it
             if (offenseSide && Ball.Fl != null && _in.Catch > 0) { _catchTs[CxSide] = PlayT; _catchModes[CxSide] = _in.Catch; }
             if (_in.Select > 0 && !offenseSide) SelectDefender(_in.Select - 1);
@@ -212,6 +219,8 @@ namespace FootballGame.Sim.Matches
             bool holding = Ball.Holder == e;
             // let go of the stick on defense and he plays his assignment like the CPU would (he never tackles on his own)
             if (m < 0.15 && !e.Offense && !holding && Kick == KickKind.None && e.Eng == null && !e.IsAct(Act.Stumble)) { DefenseAI(e, dt); return; }
+            // a human receiver before the throw (career, skill positions): with the stick at rest his route runs itself
+            if (m < 0.15 && e.Offense && !holding && e != QB && Kick == KickKind.None && Ball.Holder == QB && !Thrown && !Handed && PThrow == null) { OffenseAI(e, dt); return; }
             bool inPocket = e == QB && holding && !Scramble && Play.Type == PlayType.Pass && !Thrown;
             double top = b.Caps.Top;
             if (e.IsAct(Act.Spin)) top *= 0.82;

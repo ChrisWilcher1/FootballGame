@@ -26,7 +26,7 @@ namespace FootballGame.Tests
             float oldVolume = AudioListener.volume;
             AudioListener.volume = 0f;
             CareerSession.PathOverride = Path.Combine(Application.temporaryCachePath, "career_capture_test.json");
-            CareerSession.Delete();
+            CareerSession.Delete(); ResumeStore.Clear();   // a game left over from an earlier run would turn PLAY into RESUME
             var log = new System.Text.StringBuilder();
             try
             {
@@ -38,6 +38,9 @@ namespace FootballGame.Tests
                 yield return Wait(1.0f);
                 var screen = Object.FindFirstObjectByType<CareerScreen>();
                 Assert.IsNotNull(screen, "the career screen opens from the title");
+                Shot("0_position");
+                screen.PickPosition(FootballGame.Sim.Career.CareerPos.QB);
+                yield return Wait(0.3f);
                 Shot("1_create");
 
                 // 2. start the career → the season hub
@@ -54,6 +57,7 @@ namespace FootballGame.Tests
                 yield return null;
                 yield return Wait(6.0f);
                 var drillRunner = Object.FindFirstObjectByType<MatchRunner>();
+                NoTape(drillRunner);
                 var dm = (Match)typeof(MatchRunner).GetField("_m", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(drillRunner);
                 Assert.IsNotNull(dm.Drill, "the drill scene runs a drill");
                 Shot("2b_drill");
@@ -78,6 +82,7 @@ namespace FootballGame.Tests
                 yield return null;
                 yield return Wait(6.0f);
                 var liveRunner = Object.FindFirstObjectByType<MatchRunner>();
+                NoTape(liveRunner);
                 var lm = (Match)typeof(MatchRunner).GetField("_m", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(liveRunner);
                 var pos = CareerSession.Save.Player.Pos;
                 bool def = FootballGame.Sim.Career.CareerRules.IsDefense(pos);
@@ -98,7 +103,9 @@ namespace FootballGame.Tests
                 screen = Object.FindFirstObjectByType<CareerScreen>();
                 Assert.IsNotNull(screen);
 
-                // 3. play the week-one game (the CPU plays it for us)
+                // 3. play the week-one game (the CPU plays it for us). The 2e game was left mid-way and saved for
+                // resume; PLAY would pick it up (paused, WELCOME BACK), so drop it: this step wants a fresh game.
+                ResumeStore.Clear();
                 MatchRunner.Autoplay = true;
                 screen.PlayGame();
                 yield return null;
@@ -110,11 +117,24 @@ namespace FootballGame.Tests
                 Shot("3_game");
 
                 // 4. run the game to the end in the sim, then let the runner show the final card and record it
+                NoTape(runner);
+                // the fast-forward below would cross the late-game clutch offer, which pauses the game for an answer
+                typeof(MatchRunner).GetField("_clutchOffered", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(runner, true);
                 var m = (Match)typeof(MatchRunner).GetField("_m", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(runner);
                 Assert.IsNotNull(m);
                 for (int i = 0; i < 60 * 60 * 30 && m.Phase != Phase.Final; i++) { m.Tick(default, 1.0 / 60); m.Events.Clear(); }
                 Assert.AreEqual(Phase.Final, m.Phase);
+                // the test jumped the sim past a play call the runner had a menu up for: let it show the final card
+                typeof(MatchRunner).GetField("_menuShown", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(runner, false);
+                // a drive-tracker cut-away that was on when the game ended plays out its rows first
+                for (float w = 0; w < 30f && CareerSession.Save.Games == 0; w += Time.unscaledDeltaTime) yield return null;
                 yield return Wait(1.0f);
+                if (CareerSession.Save.Games != 1)
+                {
+                    var f = BindingFlags.NonPublic | BindingFlags.Instance;
+                    string St(string n) { var fi = typeof(MatchRunner).GetField(n, f); return n + "=" + (fi != null ? fi.GetValue(runner) : "?"); }
+                    log.AppendLine("NOT RECORDED: " + string.Join(" ", St("_paused"), St("_menuShown"), St("_cutting"), St("_cutRunning"), St("_rep"), St("_flyT"), St("_onlineOver"), St("_attract")) + $" ts={Time.timeScale} phase={m.Phase} runnerM={(typeof(MatchRunner).GetField("_m", f).GetValue(runner) == m)}");
+                }
                 Assert.AreEqual(1, CareerSession.Save.Games, "the game went into the career");
                 Assert.IsNotNull(CareerSession.LastOutcome);
                 var saved = JsonUtility.FromJson<FootballGame.Sim.Career.CareerSave>(File.ReadAllText(CareerSession.PathOverride));
@@ -130,6 +150,7 @@ namespace FootballGame.Tests
                 Assert.IsNotNull(hub, "the hub opens again after the game");
                 Assert.IsTrue(CareerSession.Save.HasStory, "a story moment waits after the game");
                 Shot("5_hub_story");
+                yield return Wait(1.2f); Shot("5a_level_up_settled");   // the reveal's big number counts up and pops in
                 log.AppendLine($"story: {CareerSession.Save.Story.Text} [{CareerSession.Save.Story.ALabel} / {CareerSession.Save.Story.BLabel}]");
                 hub.AnswerStory(0);
                 yield return Wait(0.3f);
@@ -169,6 +190,7 @@ namespace FootballGame.Tests
                 hub.Refresh(); yield return Wait(0.3f); Shot("12_combine_invite");
                 hub.ShowCombine(); yield return Wait(0.7f); Shot("13_combine");
                 for (int e = 0; e < 3; e++) { hub.CombineTapNow(); yield return Wait(e == 0 ? 0.4f : 0.1f); if (e == 0) Shot("13b_forty"); yield return Wait(1.6f); }
+                yield return Wait(0.8f);   // the three results pop in one after another
                 Shot("14_combine_results");
                 Assert.IsTrue(save.Combine.Done);
                 hub.ShowDraft(); yield return Wait(7f); Shot("15_draft_night");
@@ -177,14 +199,20 @@ namespace FootballGame.Tests
             }
             finally
             {
-                MatchRunner.Autoplay = false; MatchRunner.SeedOverride = 0;
+                MatchRunner.Autoplay = false; MatchRunner.SeedOverride = 0; Time.timeScale = 1f;
                 GameSetup.Started = false; GameSetup.Career = false; GameSetup.Drill = false; CareerSession.OpenHub = false;
-                CareerSession.Delete();
+                CareerSession.Delete(); ResumeStore.Clear();
                 CareerSession.PathOverride = null;
                 AudioListener.volume = oldVolume;
                 File.WriteAllText("Logs/career/career_report.txt", log.ToString());
             }
         }
+
+        /// <summary>
+        /// This test ticks the match itself (fast-forwarding), which the runner's tape (replays, resume) can't record:
+        /// drop the tape so the runner doesn't throw "tape and match out of step".
+        /// </summary>
+        static void NoTape(MatchRunner r) => typeof(MatchRunner).GetField("_tape", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(r, null);
 
         static IEnumerator Wait(float seconds)
         {

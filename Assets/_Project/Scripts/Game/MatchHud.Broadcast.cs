@@ -71,7 +71,7 @@ namespace FootballGame.Game
             if (_tip == null)
             {
                 _tip = Img(_canvas.transform, "CoachTip", _round, new Color(0.05f, 0.07f, 0.12f, 0.93f));
-                UiKit.Place(_tip, new Vector2(0.5f, 0f), new Vector2(0, 250), new Vector2(1100, 118));
+                UiKit.Place(_tip, new Vector2(0.5f, 0f), new Vector2(0, 440), new Vector2(1100, 118));   // above the hint line, the SKIP button (lower right, up to y 234) and the big action button
                 var edge = Img(_tip, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(10, 118), new Vector2(0f, 0.5f));
                 _tipHead = TextAt(_tip, new Vector2(0f, 1f), new Vector2(34, -10), new Vector2(1040, 36), 24, TextAnchor.UpperLeft, new Vector2(0f, 1f), FontStyle.BoldAndItalic);
                 _tipHead.color = Gold;
@@ -181,6 +181,8 @@ namespace FootballGame.Game
             UiKit.Place(head, new Vector2(0.5f, 1f), new Vector2(0, -78), new Vector2(1400, 92));
             var headEdge = Img(head, "Edge", _slant, Gold); UiKit.Place(headEdge, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(1330, 6), new Vector2(0.5f, 0f));
             _driveTitle = TextAt(head, new Vector2(0.5f, 0.5f), new Vector2(0, 8), new Vector2(1200, 56), 44, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
+            var subPlate = Img(_drive, "SubPlate", _round, new Color(0.03f, 0.04f, 0.08f, 0.88f));
+            UiKit.Place(subPlate, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1240, 42));
             _driveSub = TextAt(_drive, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1300, 36), 26, TextAnchor.MiddleCenter);
             _driveSub.color = new Color(0.78f, 0.84f, 0.95f);
             var field = Img(_drive, "Field", _round, new Color(0.07f, 0.3f, 0.14f, 1f));
@@ -188,6 +190,9 @@ namespace FootballGame.Game
             _driveRows = new GameObject("Rows", typeof(RectTransform)).GetComponent<RectTransform>();
             _driveRows.SetParent(field, false);
             UiKit.Place(_driveRows, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(FieldW, FieldH));
+            // the play-by-play sits over the field (the midfield logo): a dark panel behind it
+            var pbpBg = Img(_drive, "PbpPlate", _round, new Color(0.03f, 0.04f, 0.08f, 0.93f));
+            UiKit.Place(pbpBg, new Vector2(0.5f, 0f), new Vector2(-120, 112), new Vector2(1180, 200));
             var scoreBg = Img(_drive, "Score", _round, new Color(0.06f, 0.08f, 0.13f, 0.95f));
             UiKit.Place(scoreBg, new Vector2(0.5f, 0f), new Vector2(560, 210), new Vector2(380, 70));
             _driveScore = TextAt(scoreBg, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360, 60), 34, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
