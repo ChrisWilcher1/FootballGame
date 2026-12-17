@@ -220,7 +220,7 @@ namespace FootballGame.Game
             if (on) UiKit.Place(_hintPlate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(Mathf.Min(1300, _hint.preferredWidth + 48), 42));
         }
 
-        RectTransform _clockRoot; Text _clock;
+        RectTransform _playClockRoot; Text _playClock;
         /// <summary>
         /// Head-to-head play clock / forfeit warning, top right and above every menu (the playbook is open while it runs).
         /// Null or empty hides it.
@@ -228,20 +228,20 @@ namespace FootballGame.Game
         public void PlayClock(string text, bool urgent = false)
         {
             bool on = !string.IsNullOrEmpty(text);
-            if (_clockRoot == null)
+            if (_playClockRoot == null)
             {
                 if (!on) return;
-                _clockRoot = UiKit.SafeChild(_canvas.transform);
-                _clockRoot.name = "PlayClock";
-                var plate = Img(_clockRoot, "Plate", _round, new Color(0.03f, 0.04f, 0.08f, 0.88f));
+                _playClockRoot = UiKit.SafeChild(_canvas.transform);
+                _playClockRoot.name = "PlayClock";
+                var plate = Img(_playClockRoot, "Plate", _round, new Color(0.03f, 0.04f, 0.08f, 0.88f));
                 UiKit.Place(plate, new Vector2(1f, 1f), new Vector2(-200, -150), new Vector2(360, 64));
-                _clock = TextAt(plate, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(350, 60), 30, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
+                _playClock = TextAt(plate, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(350, 60), 30, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
             }
-            _clockRoot.gameObject.SetActive(on);
+            _playClockRoot.gameObject.SetActive(on);
             if (!on) return;
-            _clockRoot.SetAsLastSibling();
-            _clock.text = text;
-            _clock.color = urgent ? new Color(1f, 0.42f, 0.35f) : Gold;
+            _playClockRoot.SetAsLastSibling();
+            _playClock.text = text;
+            _playClock.color = urgent ? new Color(1f, 0.42f, 0.35f) : Gold;
         }
 
         /// <summary>Puts a receiver marker over a world position (or hides it).</summary>
