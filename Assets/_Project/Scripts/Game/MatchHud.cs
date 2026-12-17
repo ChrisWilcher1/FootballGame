@@ -66,7 +66,7 @@ namespace FootballGame.Game
             BuildScorebug();
             BuildBanner();
             _result = MakeText(_canvas.transform, "Result", new Vector2(0.5f, 0.86f), new Vector2(1300, 56), 34);
-            _hint = MakeText(_canvas.transform, "Hint", new Vector2(0.5f, 0.205f), new Vector2(1300, 40), 26);
+            _hint = MakeText(_canvas.transform, "Hint", new Vector2(0.5f, 0.79f), new Vector2(1300, 40), 26);   // up top: down low it ran under the thumb buttons
             _hint.color = new Color(1, 1, 1, 0.75f);
             for (int i = 0; i < 3; i++)
             {
@@ -187,7 +187,7 @@ namespace FootballGame.Game
 
         public void Banner(string text, float secs = 1.6f, string sub = null)
         {
-            if (string.IsNullOrEmpty(text)) return;
+            if (string.IsNullOrEmpty(text) || MenuOpen) return;   // never on top of a menu's cards
             _banner.text = text; _bannerSub.text = sub ?? "";
             _bannerT = _bannerDur = secs;
             _bannerBar.color = new Color(_accent.r * 0.85f, _accent.g * 0.85f, _accent.b * 0.85f, 0.95f);
@@ -429,7 +429,7 @@ namespace FootballGame.Game
         {
             foreach (var n in new[] { "Scorebug", "Pause", "Result", "Hint" })
             {
-                var t = _canvas.transform.Find(n);
+                var t = n == "Pause" ? _pauseBtn : _canvas.transform.Find(n);   // the pause button lives in the safe-area rect
                 if (t != null) t.gameObject.SetActive(on);
             }
         }
@@ -615,6 +615,7 @@ namespace FootballGame.Game
             if (!tabs) _tabs = null;
             _menu.SetAsLastSibling();
             _menu.gameObject.SetActive(true);
+            if (_bannerRt != null) _bannerRt.gameObject.SetActive(false);   // a lingering FINAL / TOUCHDOWN banner sat on top of the cards
             // the scorebug and the play result sit where the cards and the menu's second line go: hide them under the menu
             HideUnderMenu(true);
             _menuHeader.text = header; _menuSub.text = sub ?? "";

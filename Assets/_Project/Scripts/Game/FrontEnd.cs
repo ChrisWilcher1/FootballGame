@@ -58,9 +58,9 @@ namespace FootballGame.Game
             var sub = Txt(_root, new Vector2(0.5f, 1f), new Vector2(0, -228), new Vector2(1000, 50), 36, FontStyle.BoldAndItalic);
             sub.text = "ARCADE  FOOTBALL"; sub.color = new Color(0.82f, 0.88f, 1f);
 
-            _cards[0] = MakeCard(new Vector2(-430, 20), "YOU", GameSetup.Home);
-            _cards[1] = MakeCard(new Vector2(430, 20), "CPU", GameSetup.Away);
-            var vs = Txt(_root, new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(200, 140), 96, FontStyle.BoldAndItalic);
+            _cards[0] = MakeCard(new Vector2(-430, -5), "YOU", GameSetup.Home);
+            _cards[1] = MakeCard(new Vector2(430, -5), "CPU", GameSetup.Away);
+            var vs = Txt(_root, new Vector2(0.5f, 0.5f), new Vector2(0, -5), new Vector2(200, 140), 96, FontStyle.BoldAndItalic);
             vs.text = "VS"; vs.color = Gold;
 
             // difficulty
@@ -182,14 +182,14 @@ namespace FootballGame.Game
         {
             var c = new TeamCard { Index = index };
             c.Root = Img(_root, "Team" + role, _round, Ink);
-            UiKit.Place(c.Root, new Vector2(0.5f, 0.5f), pos, new Vector2(620, 560));
+            UiKit.Place(c.Root, new Vector2(0.5f, 0.5f), pos, new Vector2(620, 520));   // clears the subtitle on an iPhone's safe area
             var bg = Img(c.Root, "Bg", _round, Color.blue); UiKit.Fill(bg, 8, 8, 8, 8); c.Bg = bg.GetComponent<Image>();
             var sheen = Img(bg, "Sheen", UiKit.Fade(64, true), new Color(1, 1, 1, 0.14f)); UiKit.Fill(sheen, 0, 300, 0, 0);
             var shade = Img(bg, "Shade", UiKit.Fade(64, false), new Color(0, 0, 0, 0.55f)); UiKit.Fill(shade, 0, 0, 0, 260);
             var roleTag = Img(c.Root, "Role", _slant, Gold); UiKit.Place(roleTag, new Vector2(0.5f, 1f), new Vector2(0, 0), new Vector2(170, 48));
             c.Role = Txt(roleTag, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(150, 40), 30, FontStyle.BoldAndItalic); c.Role.text = role; c.Role.color = Ink;
             c.Role.GetComponent<Shadow>().enabled = false;
-            var logo = Img(c.Root, "Logo", null, Color.white); UiKit.Place(logo, new Vector2(0.5f, 1f), new Vector2(0, -200), new Vector2(290, 290));
+            var logo = Img(c.Root, "Logo", null, Color.white); UiKit.Place(logo, new Vector2(0.5f, 1f), new Vector2(0, -178), new Vector2(256, 256));
             c.Logo = logo.GetComponent<Image>(); c.Logo.preserveAspect = true;
             c.City = Txt(c.Root, new Vector2(0.5f, 0f), new Vector2(0, 170), new Vector2(560, 44), 34, FontStyle.Bold); c.City.color = new Color(1, 1, 1, 0.85f);
             c.Name = Txt(c.Root, new Vector2(0.5f, 0f), new Vector2(0, 118), new Vector2(560, 74), 66, FontStyle.BoldAndItalic);
