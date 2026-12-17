@@ -300,6 +300,7 @@ namespace FootballGame.Game
             {
                 // frozen: keep drawing the last frame, no sim time passes
                 _ctl.Consume();
+                UpdateControlsMode();   // the menu is open, so the stick and buttons (AUDIBLE, SWITCH) go away instead of sitting on it
                 return;
             }
             if (_attract && _m.Phase == Phase.Final)

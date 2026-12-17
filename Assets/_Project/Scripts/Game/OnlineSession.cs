@@ -6,6 +6,7 @@ namespace FootballGame.Game
     public static class OnlineSession
     {
         public static LanMatch Lan;
+        public static System.Func<string, System.Threading.Tasks.Task<bool>> SendReport;
 
         /// <summary>
         /// Internet play through Unity Relay, registered by the Online code when its packages are in the build: host

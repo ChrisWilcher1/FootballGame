@@ -17,6 +17,9 @@ namespace FootballGame.Online
     /// </summary>
     public static class ReportUploader
     {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Register() => FootballGame.Game.OnlineSession.SendReport = Send;
+
         public static string Root => Path.Combine(Application.persistentDataPath, "Reports");
 
         /// <summary>Sends this report and any older unsent ones. True if this one went.</summary>

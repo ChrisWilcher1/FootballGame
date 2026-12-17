@@ -104,7 +104,7 @@ namespace FootballGame.Game
             if (folder == null) { _hud.Banner("REPORT FAILED", 2.4f, null); yield break; }
             // Dec 17: it goes to the developers (Unity Cloud Save); with no signal it waits on the phone and goes later
             _hud.Banner("SENDING REPORT...", 1.6f, null);
-            var send = FootballGame.Online.ReportUploader.Send(folder);
+            var send = OnlineSession.SendReport != null ? OnlineSession.SendReport(folder) : System.Threading.Tasks.Task.FromResult(false);
             float t0 = Time.unscaledTime;
             while (!send.IsCompleted && Time.unscaledTime - t0 < 20f) yield return null;
             bool sent = send.IsCompleted && !send.IsFaulted && send.Result;
