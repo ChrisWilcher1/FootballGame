@@ -115,7 +115,7 @@ namespace FootballGame.Game
             Label(bub, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820, 96), 30, "“" + card.Story + "”", Color.white, TextAnchor.MiddleLeft, FontStyle.Italic);
             var ch = CareerRules.ChallengeFor(save.Player.Pos, save.Games);
             Objective(sp, -285, "MAKE A STATEMENT", card.Goal.Text, card.Reward, Gold, new Color(1, 0.8f, 0.18f, 0.14f), Gold);
-            Objective(sp, 285, "COACH'S ASK", ch.Text, "DO IT: +2 DEVELOPMENT POINTS", Sel, new Color(0.25f, 0.5f, 1f, 0.18f), new Color(0.55f, 0.75f, 1f));
+            Objective(sp, 285, "COACH'S ASK", ch.Text, "DO IT: +2 SKILL POINTS", Sel, new Color(0.25f, 0.5f, 1f, 0.18f), new Color(0.55f, 0.75f, 1f));
 
             var ab = CareerStory.Active(save);
             Label(p, new Vector2(0.5f, 0f), new Vector2(0, 175), new Vector2(1600, 30), 22,
@@ -397,7 +397,7 @@ namespace FootballGame.Game
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(1000, 40), 30, head, Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             var bigT = Label(box, new Vector2(0.5f, 1f), new Vector2(0, -160), new Vector2(1040, 120), 92, big, Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             StartCoroutine(Pop(bigT.rectTransform, 0.1f));
-            if (devCount >= 0) StartCoroutine(CountUp(bigT, "+", devCount, " DEVELOPMENT", 0.15f));
+            if (devCount >= 0) StartCoroutine(CountUp(bigT, "+", devCount, " SKILL POINTS", 0.15f));
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -255), new Vector2(1000, 40), 28, detail, Soft);
             int i = 0;
             if (extra != null)
@@ -442,7 +442,7 @@ namespace FootballGame.Game
             // column 2: development, counting up, with where it came from
             var dev = Label(box, new Vector2(0.5f, 1f), new Vector2(0, -175), new Vector2(560, 100), 80, "+" + o.DevPoints, Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             StartCoroutine(CountUp(dev, "+", o.DevPoints, "", 0.2f));
-            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -240), new Vector2(560, 30), 24, "DEVELOPMENT POINTS", Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -240), new Vector2(560, 30), 24, "SKILL POINTS", Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             int gradePts = o.Grade >= 90 ? 4 : o.Grade >= 80 ? 3 : o.Grade >= 70 ? 2 : o.Grade >= 60 ? 1 : 0;
             var rows = new List<(string, int)> { ("GAME GRADE", gradePts) };
             if (o.BigPlays > 0) rows.Add(("BIG PLAYS", o.BigPlays));

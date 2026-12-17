@@ -380,34 +380,75 @@ namespace FootballGame.Game
 
         bool _noAbilityStrip;
 
+        // Dec 17 (Chris): spend skill points with + and -, see what it costs, then CONFIRM; nothing is spent until then
+        readonly Dictionary<Rating, int> _pending = new Dictionary<Rating, int>();
+        int PendingTotal() { int n = 0; foreach (var v in _pending.Values) n += v; return n; }
+        int Pending(Rating k) => _pending.TryGetValue(k, out var v) ? v : 0;
+
         void PlayerPanel(RectTransform p, CareerSave save, float x = -560)
         {
             var box = Img(p, "You", _round, Panel);
-            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(x, -60), new Vector2(560, 600));
-            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(520, 40), 28, "RATINGS", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(x, -60), new Vector2(620, 600));
+            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(580, 40), 28, "RATINGS", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             var sig = CareerStory.Active(save); var nxt = CareerStory.NextUnlock(save);
             // Dec 17: say what the ability does, not just its name ("ACCURACY 80 UNLOCKS DIMES" meant nothing)
             // MY PLAYER shows the signature ability in its own card beside this one: no second strip here
-            if (!_noAbilityStrip) Button(box, new Vector2(0.5f, 0f), new Vector2(0, 26), new Vector2(520, 40), sig != null ? "ABILITY ON: " + sig.Name + "  ·  " + Perk(sig) : nxt != null ? "AT " + nxt.At + " " + RatingName(nxt.Needs) + ": " + nxt.Name + " (" + Perk(nxt) + ")" : "SIGNATURE ABILITIES", 18,
+            if (!_noAbilityStrip) Button(box, new Vector2(0.5f, 0f), new Vector2(0, 26), new Vector2(580, 40), sig != null ? "ABILITY ON: " + sig.Name + "  ·  " + Perk(sig) : nxt != null ? "AT " + nxt.At + " " + RatingName(nxt.Needs) + ": " + nxt.Name + " (" + Perk(nxt) + ")" : "SIGNATURE ABILITIES", 18,
                 new Color(0.16f, 0.3f, 0.6f, 0.9f), ShowAbilities);
-            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(520, 28), 22,
-                $"DEV POINTS {save.Dev.Bank}  ·  MAX RATING {CareerRules.Cap(save)}" + (CareerRise.RoleIndex(save.Trust) >= 3 ? " (CAPTAIN +" + CareerRules.CaptainBonus + ")" : save.TierNo < 3 ? "  ·  +" + CareerRules.CaptainBonus + " AS CAPTAIN" : ""), save.Dev.Bank > 0 ? Color.white : Soft);
+            int cap = CareerRules.Cap(save), left = save.Dev.Bank - PendingTotal();
+            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -74), new Vector2(580, 30), 24,
+                $"SKILL POINTS LEFT {left}  ·  1 POINT = +1  ·  MAX {cap}", left > 0 ? Color.white : Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -104), new Vector2(580, 24), 18,
+                CareerRise.RoleIndex(save.Trust) >= 3 ? "CAPTAIN: MAX RATING +" + CareerRules.CaptainBonus : save.TierNo < 3 ? "BECOME CAPTAIN FOR +" + CareerRules.CaptainBonus + " MAX RATING" : "", Soft);
             var keys = CareerRules.KeyRatings(save.Player.Pos);
-            float rowH = Mathf.Min(56, 470f / keys.Length);
+            float rowH = Mathf.Min(70, 330f / keys.Length);
             for (int i = 0; i < keys.Length; i++)
             {
                 var k = keys[i];
-                int v = CareerRules.RatingOf(save, k) ?? 70;
-                float y = -120 - i * rowH;
-                Label(box, new Vector2(0f, 1f), new Vector2(150, y), new Vector2(240, rowH - 6), 24, RatingName(k), Color.white, TextAnchor.MiddleLeft);
-                var track = Img(box, "Track", _round, new Color(1, 1, 1, 0.08f)); UiKit.Place(track, new Vector2(0f, 1f), new Vector2(355, y), new Vector2(150, 14));
-                float f = Mathf.InverseLerp(60, 99, v);
-                var fill = Img(track, "Fill", _round, Color.Lerp(new Color(0.9f, 0.55f, 0.2f), new Color(0.3f, 0.85f, 0.45f), f));
+                int v = CareerRules.RatingOf(save, k) ?? 70, add = Pending(k);
+                float y = -150 - i * rowH;
+                if (i % 2 == 0) { var band = Img(box, "Band", _round, new Color(1, 1, 1, 0.04f)); UiKit.Place(band, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(596, rowH - 4)); }
+                Label(box, new Vector2(0f, 1f), new Vector2(140, y + 8), new Vector2(240, 32), 24, RatingName(k), Color.white, TextAnchor.MiddleLeft);
+                var track = Img(box, "Track", _round, new Color(1, 1, 1, 0.08f)); UiKit.Place(track, new Vector2(0f, 1f), new Vector2(140, y - 18), new Vector2(240, 8));
+                float f = Mathf.InverseLerp(60, 99, v + add);
+                var fill = Img(track, "Fill", _round, add > 0 ? Gold : Color.Lerp(new Color(0.9f, 0.55f, 0.2f), new Color(0.3f, 0.85f, 0.45f), f));
                 fill.anchorMin = new Vector2(0, 0); fill.anchorMax = new Vector2(f, 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
-                Label(box, new Vector2(0f, 1f), new Vector2(460, y), new Vector2(60, rowH - 6), 28, v.ToString(), Color.white);
-                if (CareerRules.CanRaise(save, k))
-                    Button(box, new Vector2(0f, 1f), new Vector2(522, y), new Vector2(54, 44), "+", 34, Sel, () => RaiseAndReveal(save, k));
+                Label(box, new Vector2(0f, 1f), new Vector2(335, y), new Vector2(130, rowH - 8), add > 0 ? 24 : 30, add > 0 ? $"{v + add} (+{add})" : v.ToString(), add > 0 ? Gold : Color.white);
+                // big touch targets: - and + with room between them
+                bool canAdd = left > 0 && v + add < cap, canSub = add > 0;
+                Button(box, new Vector2(0f, 1f), new Vector2(448, y), new Vector2(76, rowH - 10), "–", 40, canSub ? Btn : new Color(0.1f, 0.12f, 0.17f, 0.5f), () =>
+                {
+                    if (Pending(k) <= 0) return;
+                    _pending[k] = Pending(k) - 1; ShowPlayer();
+                }, canSub ? Color.white : new Color(1, 1, 1, 0.3f), _round);
+                Button(box, new Vector2(0f, 1f), new Vector2(548, y), new Vector2(76, rowH - 10), "+", 40, canAdd ? Sel : new Color(0.1f, 0.12f, 0.17f, 0.5f), () =>
+                {
+                    int l = save.Dev.Bank - PendingTotal(), cur = (CareerRules.RatingOf(save, k) ?? 70) + Pending(k);
+                    if (l <= 0 || cur >= CareerRules.Cap(save)) return;
+                    _pending[k] = Pending(k) + 1; ShowPlayer();
+                }, canAdd ? Color.white : new Color(1, 1, 1, 0.3f), _round);
             }
+            int total = PendingTotal();
+            if (total > 0)
+            {
+                Button(box, new Vector2(0.5f, 0f), new Vector2(-150, 60), new Vector2(260, 72), "RESET", 30, Btn, () => { _pending.Clear(); ShowPlayer(); });
+                Button(box, new Vector2(0.5f, 0f), new Vector2(140, 60), new Vector2(300, 72), $"CONFIRM +{total}", 32, Gold, () => ConfirmPending(save), Ink);
+            }
+            else if (_noAbilityStrip)
+                Label(box, new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(580, 60), 20,
+                    save.Dev.Bank > 0 ? "TAP + TO PLAN WHERE YOUR POINTS GO, THEN CONFIRM" : "WIN, PLAY WELL AND PRACTICE TO EARN SKILL POINTS", Soft);
+        }
+
+        /// <summary>Spends the planned points, stays on MY PLAYER, and shows any ability it unlocked.</summary>
+        void ConfirmPending(CareerSave save)
+        {
+            foreach (var kv in _pending) for (int i = 0; i < kv.Value; i++) CareerRules.Raise(save, kv.Key);
+            _pending.Clear();
+            var unlocks = CareerStory.NewUnlocks(save);
+            CareerSession.Write();
+            ShowPlayer();
+            if (unlocks.Count > 0) Reveal("ABILITY UNLOCKED", unlocks[0].Name, unlocks[0].Text + "  ·  " + Perk(unlocks[0]),
+                CareerStory.Active(save)?.Id == unlocks[0].Id ? "EQUIPPED FOR GAME DAY" : "EQUIP IT IN SIGNATURE ABILITIES", null);
         }
 
         void StandingsPanel(RectTransform p, CareerSave save, float x = 40)

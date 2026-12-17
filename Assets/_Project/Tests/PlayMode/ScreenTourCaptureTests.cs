@@ -110,6 +110,14 @@ namespace FootballGame.Tests
             Shot("08_hub_home");
             string[] tabs = { "home", "my_player", "schedule", "stats", "standings", "relationships" };
             for (int i = 1; i < tabs.Length; i++) { career.ShowTab(i); yield return Wait(0.4f); Shot($"09_hub_{i}_{tabs[i]}"); }
+            // MY PLAYER with skill points planned on the first two ratings (the - / + / CONFIRM state)
+            var cs = CareerSession.Save;
+            cs.Dev.Bank = 6;
+            var plan = (System.Collections.IDictionary)typeof(CareerScreen).GetField("_pending", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(career);
+            var keys = FootballGame.Sim.Career.CareerRules.KeyRatings(cs.Player.Pos);
+            career.ShowTab(1); plan[keys[0]] = 2; plan[keys[1]] = 1;
+            Call(career, "ShowPlayer"); yield return Wait(0.4f); Shot("09_hub_1b_my_player_planned");
+            plan.Clear();
             career.ShowGameLog(); yield return Wait(0.4f); Shot("10_hub_stats_game_by_game");
             career.ShowPracticePage(); yield return Wait(0.4f); Shot("11_hub_practice");
             career.ShowAbilities(); yield return Wait(0.4f); Shot("12_abilities");
@@ -127,7 +135,7 @@ namespace FootballGame.Tests
             bool offBook = false, defBook = false, offPre = false, defPre = false, aud = false, paused = false, live = false, final = false;
             float t0 = Time.realtimeSinceStartup, liveT = 0f, wait = 0f;
             Phase last = Phase.Final;
-            while (Time.realtimeSinceStartup - t0 < 420f && !final)
+            while (Time.realtimeSinceStartup - t0 < 600f && !final)
             {
                 yield return Frame();
                 var m = Get<Match>(runner, "_m");

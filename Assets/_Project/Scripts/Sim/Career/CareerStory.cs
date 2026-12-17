@@ -240,7 +240,7 @@ namespace FootballGame.Sim.Career
                             ? Beat("arc_local_1", "coach", $"Coach {coach} posts the depth chart: your name is above {rl}'s. The job is yours.",
                                 "Thank the coach", "+3 TRUST", 3, 0, 0, 2, "Tell the room you earned it", "+4 FANS", 0, 4, 0, 0)
                             : Beat("arc_local_1", "coach", $"Coach {coach} keeps {rl} as the starter for now. \"Keep stacking good days.\"",
-                                "Ask what to work on", "+1 DEVELOPMENT, +1 TRUST", 1, 0, 1, 2, "Ask to be traded", "+2 FANS, -3 TRUST", -3, 2, 0, -3);
+                                "Ask what to work on", "+1 SKILL POINT, +1 TRUST", 1, 0, 1, 2, "Ask to be traded", "+2 FANS, -3 TRUST", -3, 2, 0, -3);
                     }
                     if (save.ArcStage == 2 && game >= 6)
                     {
@@ -248,7 +248,7 @@ namespace FootballGame.Sim.Career
                         return Beat("arc_local_2", "rival", Remembers(save, "won_job")
                                 ? $"{rival} lost his job to you, but he's at the facility at 6 a.m. asking to train together."
                                 : $"{rival} is still starting, and he asks if you want to watch film with him.",
-                            "Train together", "+1 DEVELOPMENT", 0, 0, 1, 4, "Go it alone", "+2 TRUST", 2, 0, 0, -1);
+                            "Train together", "+1 SKILL POINT", 0, 0, 1, 4, "Go it alone", "+2 TRUST", 2, 0, 0, -1);
                     }
                     break;
                 case 1:
@@ -266,7 +266,7 @@ namespace FootballGame.Sim.Career
                             ? Beat("arc_reg_1", "rival", $"You beat {rl}'s club. He finds you at midfield: \"See you in the playoffs.\"",
                                 "Shake it off, respect", "+2 TRUST", 2, 0, 0, 3, "Remind him about \"fluke\"", "+5 FANS", 0, 5, 0, -3)
                             : Beat("arc_reg_1", "rival", $"{rl} got the better of you this time, and he's all over the highlights.",
-                                "Study his tape", "+1 DEVELOPMENT", 0, 0, 1, 0, "Call for a rematch", "+3 FANS", 0, 3, 0, -1);
+                                "Study his tape", "+1 SKILL POINT", 0, 0, 1, 0, "Call for a rematch", "+3 FANS", 0, 3, 0, -1);
                     }
                     break;
                 case 2:
@@ -282,7 +282,7 @@ namespace FootballGame.Sim.Career
                         int avg = Avg(save.Grades);
                         string read = avg >= 82 ? "\"A first-round talent.\"" : avg >= 72 ? "\"A mid-round prospect with upside.\"" : "\"Not ready yet.\"";
                         return Beat("arc_nat_1", "reporter", $"{N(save, "reporter")} gets hold of a scouting report on you: {read}",
-                            "Pin it in your locker", "+1 DEVELOPMENT", 0, 0, 1, 0, "Say you don't read reports", "+2 TRUST", 2, 0, 0, 1);
+                            "Pin it in your locker", "+1 SKILL POINT", 0, 0, 1, 0, "Say you don't read reports", "+2 TRUST", 2, 0, 0, 1);
                     }
                     break;
                 default:
@@ -296,7 +296,7 @@ namespace FootballGame.Sim.Career
                     {
                         save.ArcStage = 2;
                         return Beat("arc_pro_1", "rival", $"{rival}, the veteran at your position, offers to show you how he studies film.",
-                            "Learn from him", "+1 DEVELOPMENT", 0, 0, 1, 3, "You've got your own way", "+2 FANS", 0, 2, 0, -2);
+                            "Learn from him", "+1 SKILL POINT", 0, 0, 1, 3, "You've got your own way", "+2 FANS", 0, 2, 0, -2);
                     }
                     if (save.ArcStage == 2 && save.Trust >= 80 && !Remembers(save, "captain"))
                     {

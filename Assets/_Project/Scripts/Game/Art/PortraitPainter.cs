@@ -5,6 +5,7 @@ using UnityEngine;
 namespace FootballGame.Game.Art
 {
     /// <summary>
+    /// Career cast portraits: photo headshots from Resources/Portraits when present, else the drawn fallback below.
     /// Simple broadcast-graphic head-and-shoulders portraits for the career cast (C1): a colored backdrop, shoulders
     /// in a shirt or polo, a head in one of four skin tones and one of five hair shapes. Drawn once per look and cached.
     /// </summary>
@@ -15,9 +16,47 @@ namespace FootballGame.Game.Art
         static readonly Color[] Shirts = { new Color(0.13f, 0.2f, 0.42f), new Color(0.45f, 0.1f, 0.12f), new Color(0.15f, 0.35f, 0.22f), new Color(0.2f, 0.2f, 0.24f), new Color(0.42f, 0.32f, 0.1f), new Color(0.3f, 0.18f, 0.45f) };
         static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
 
+        // Photo portraits (Resources/Portraits/{set}_{skin}.bytes = round 256 px PNG): one face per role, gender and skin tone.
+        static readonly HashSet<string> Women = new HashSet<string> { "Dana", "Tasha", "Monique", "Jenna", "Priya", "Keisha", "Lena" };
+        static readonly Dictionary<string, Sprite> Photos = new Dictionary<string, Sprite>();
+
+        /// <summary>The portrait set for a cast member: role look plus gender ("player_m" for the rival and opposing stars, "player_b" for you).</summary>
+        public static string PhotoSet(CastMember m)
+        {
+            string role;
+            switch (m.Role)
+            {
+                case "coach": role = "coach"; break;
+                case "poscoach": role = "pos"; break;
+                case "reporter": role = "rep"; break;
+                case "agent": role = "agent"; break;
+                case "you": return "player_b";   // a second set, so you never share a face with the star you face
+                default: return "player_m";      // rival, opposing stars
+            }
+            return role + (m.First != null && Women.Contains(m.First) ? "_f" : "_m");
+        }
+
+        static Sprite Photo(CastMember m)
+        {
+            string path = "Portraits/" + PhotoSet(m) + "_" + (Mathf.Abs(m.Skin) % 4);
+            if (Photos.TryGetValue(path, out var s)) return s;
+            // stored as PNG bytes (.bytes) so the repo needs no Git LFS for them
+            var raw = Resources.Load<TextAsset>(path);
+            s = null;
+            if (raw != null)
+            {
+                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                if (tex.LoadImage(raw.bytes, true)) s = UnityEngine.Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+            }
+            Photos[path] = s;
+            return s;
+        }
+
         public static Sprite Sprite(CastMember m, int size = 128)
         {
             if (m == null) return null;
+            var photo = Photo(m);
+            if (photo != null) return photo;
             string key = m.Role + m.Skin + "_" + m.Hair + "_" + m.Shirt + "_" + size;
             if (Cache.TryGetValue(key, out var s) && s != null) return s;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };

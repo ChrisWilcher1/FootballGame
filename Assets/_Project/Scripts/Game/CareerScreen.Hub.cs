@@ -28,6 +28,7 @@ namespace FootballGame.Game
 
         void GoTab(int i)
         {
+            _pending.Clear();   // planned skill points are only kept while you stay on MY PLAYER
             switch (i)
             {
                 case 0: ShowHub(); break;
@@ -118,7 +119,7 @@ namespace FootballGame.Game
                 Label(box, new Vector2(0.5f, 1f), new Vector2(170, -322 - i * 38), new Vector2(80, 34), 26, v.ToString(), Color.white);
             }
             if (save.Dev.Bank > 0)
-                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 46), new Vector2(500, 62), $"SPEND {save.Dev.Bank} DEVELOPMENT POINT{(save.Dev.Bank == 1 ? "" : "S")}", 24, Sel, ShowPlayer);
+                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 46), new Vector2(500, 62), $"SPEND {save.Dev.Bank} SKILL POINT{(save.Dev.Bank == 1 ? "" : "S")}", 24, Sel, ShowPlayer);
             else
                 Label(box, new Vector2(0.5f, 0f), new Vector2(0, 46), new Vector2(500, 50), 20, "WIN, PLAY WELL AND PRACTICE TO EARN\nPOINTS THAT RAISE YOUR RATINGS", Soft);
         }
@@ -147,7 +148,7 @@ namespace FootballGame.Game
                 Label(box, new Vector2(0.5f, 1f), new Vector2(0, -276 - i * 36), new Vector2(480, 32), 24, lines[i], Color.white);
             if (o != null)
                 Label(box, new Vector2(0.5f, 1f), new Vector2(0, -400), new Vector2(480, 30), 20,
-                    $"+{o.DevPoints} DEVELOPMENT  ·  COACH TRUST {(o.TrustDelta >= 0 ? "+" : "")}{o.TrustDelta}" + (o.RoleUp ? "  ·  NOW " + o.Role + "!" : ""), Soft);
+                    $"+{o.DevPoints} SKILL POINTS  ·  COACH TRUST {(o.TrustDelta >= 0 ? "+" : "")}{o.TrustDelta}" + (o.RoleUp ? "  ·  NOW " + o.Role + "!" : ""), Soft);
             var gi = save.Log.Count - 1;
             Button(box, new Vector2(0.5f, 0f), new Vector2(0, 46), new Vector2(360, 62), "BOX SCORE", 30, Btn, () => ShowBoxScore(gi, ShowHub));
         }
@@ -212,12 +213,12 @@ namespace FootballGame.Game
         {
             var save = CareerSession.Save;
             var p = NewPage();
-            PageHead(p, -1, "PRACTICE THIS WEEK  ·  EXTRA DEVELOPMENT POINTS BEFORE THE GAME");
+            PageHead(p, -1, "PRACTICE THIS WEEK  ·  EXTRA SKILL POINTS BEFORE THE GAME");
             var drill = CareerRules.DrillFor(save.Player.Pos);
             var a = Img(p, "Drill", _round, Panel); UiKit.Place(a, new Vector2(0.5f, 0.5f), new Vector2(-400, -60), new Vector2(720, 460));
             Label(a, new Vector2(0.5f, 1f), new Vector2(0, -40), new Vector2(680, 40), 32, "BONUS DRILL", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             Label(a, new Vector2(0.5f, 1f), new Vector2(0, -110), new Vector2(680, 50), 42, CareerRules.DrillName(drill).ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
-            Label(a, new Vector2(0.5f, 1f), new Vector2(0, -190), new Vector2(640, 80), 24, "FIVE REPS ON THE FIELD. EACH GOOD REP COUNTS:\nUP TO +2 DEVELOPMENT POINTS. ONE DRILL A WEEK.", Soft);
+            Label(a, new Vector2(0.5f, 1f), new Vector2(0, -190), new Vector2(640, 80), 24, "FIVE REPS ON THE FIELD. EACH GOOD REP COUNTS:\nUP TO +2 SKILL POINTS. ONE DRILL A WEEK.", Soft);
             if (CareerRules.CanTrain(save)) Button(a, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(420, 90), "START DRILL", 40, Gold, PlayDrill, Ink);
             else Label(a, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(600, 40), 28, "DONE  ·  A NEW DRILL AFTER THE GAME", new Color(0.4f, 0.9f, 0.5f));
 
@@ -226,7 +227,7 @@ namespace FootballGame.Game
             var b = Img(p, "Daily", _round, Panel); UiKit.Place(b, new Vector2(0.5f, 0.5f), new Vector2(400, -60), new Vector2(720, 460));
             Label(b, new Vector2(0.5f, 1f), new Vector2(0, -40), new Vector2(680, 40), 32, "DAILY REP", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             Label(b, new Vector2(0.5f, 1f), new Vector2(0, -110), new Vector2(680, 50), 40, daily.Text.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
-            Label(b, new Vector2(0.5f, 1f), new Vector2(0, -190), new Vector2(640, 80), 24, "DO IT IN YOUR NEXT GAME: +1 DEVELOPMENT POINT.\nA NEW ONE EVERY DAY.", Soft);
+            Label(b, new Vector2(0.5f, 1f), new Vector2(0, -190), new Vector2(640, 80), 24, "DO IT IN YOUR NEXT GAME: +1 SKILL POINT.\nA NEW ONE EVERY DAY.", Soft);
             Label(b, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(600, 40), 28, CareerRise.DailyDoneToday(save, today) ? "DONE TODAY" : "IN YOUR NEXT GAME", CareerRise.DailyDoneToday(save, today) ? new Color(0.4f, 0.9f, 0.5f) : Color.white);
         }
 

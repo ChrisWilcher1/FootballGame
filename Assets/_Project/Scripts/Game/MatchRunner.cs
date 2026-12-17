@@ -779,7 +779,7 @@ namespace FootballGame.Game
                     {
                         int pts = RecordDrill();
                         var drillName = CareerRules.DrillName(CareerRules.DrillFor(_career.Player.Pos)).ToUpperInvariant();
-                        _hud.ShowCards($"DRILL COMPLETE  ·  {_drill.Good} OF {_drill.Reps} GOOD REPS", $"{drillName}  ·  +{pts} DEVELOPMENT", new List<CardItem> { new CardItem("CONTINUE", "Back to your career", "career") }, Leave);
+                        _hud.ShowCards($"DRILL COMPLETE  ·  {_drill.Good} OF {_drill.Reps} GOOD REPS", $"{drillName}  ·  +{pts} SKILL POINTS", new List<CardItem> { new CardItem("CONTINUE", "Back to your career", "career") }, Leave);
                     }
                     else if (_career != null)
                     {
@@ -796,7 +796,7 @@ namespace FootballGame.Game
                         var items = new List<CardItem>
                         {
                             new CardItem("GRADE " + o.Letter, CareerStatText(line), "career", null, _career.Player.Pos.ToString()),
-                            new CardItem($"+{o.DevPoints} DEVELOPMENT", why.Count > 0 ? string.Join("  ·  ", why) : "NO BONUS POINTS THIS TIME", "career", null, "PROGRESS"),
+                            new CardItem($"+{o.DevPoints} SKILL POINTS", why.Count > 0 ? string.Join("  ·  ", why) : "NO BONUS POINTS THIS TIME", "career", null, "PROGRESS"),
                             new CardItem($"COACH TRUST {o.Trust}", (o.TrustDelta >= 0 ? "+" : "") + o.TrustDelta + (o.RoleUp ? "  ·  YOU'RE NOW " + o.Role + "!" : o.RoleDown ? "  ·  DOWN TO " + o.Role : "  ·  " + o.Role), "career", null, "COACH"),
                             new CardItem("CONTINUE", "Back to your career", "career"),
                         };
@@ -1177,7 +1177,7 @@ namespace FootballGame.Game
             if (!_liveGoalSaid && _liveGoal != null && CareerRules.ChallengeMet(_liveGoal, line))
             { _liveGoalSaid = true; _hud.Toast("STATEMENT MADE  ·  " + _liveGoal.Text.ToUpperInvariant(), 2.2f); }
             else if (!_liveAskSaid && _liveAsk != null && CareerRules.ChallengeMet(_liveAsk, line))
-            { _liveAskSaid = true; _hud.Toast("COACH'S ASK DELIVERED  ·  +2 DEVELOPMENT", 2.2f); }
+            { _liveAskSaid = true; _hud.Toast("COACH'S ASK DELIVERED  ·  +2 SKILL POINTS", 2.2f); }
         }
         StatLine _starBefore;
         Phase _starPhase = Phase.PreSnap;

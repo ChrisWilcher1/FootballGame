@@ -105,10 +105,10 @@ namespace FootballGame.Sim.Career
                     "Own your part", "+3 TRUST", 3, 0, 0, "Blame the game plan", "+4 FANS, -3 TRUST", -3, 4, 0));
             if (o.Grade < 65)
                 pool.Add(Beat("rough_day", "A rough day. A veteran offers to stay late and work with you.",
-                    "Stay late", "+1 DEVELOPMENT, +1 TRUST", 1, 0, 1, "Post a confident message to fans", "+3 FANS", 0, 3, 0));
+                    "Stay late", "+1 SKILL POINT, +1 TRUST", 1, 0, 1, "Post a confident message to fans", "+3 FANS", 0, 3, 0));
             if (o.Met)
                 pool.Add(Beat("highlight", "Your highlight is all over the local sports shows.",
-                    "Thank the fans", "+4 FANS", 0, 4, 0, "Back to work tomorrow", "+1 DEVELOPMENT", 0, 0, 1));
+                    "Thank the fans", "+4 FANS", 0, 4, 0, "Back to work tomorrow", "+1 SKILL POINT", 0, 0, 1));
             if (ng != null)
             {
                 var st = CareerRules.Standings(save.League);
@@ -121,7 +121,7 @@ namespace FootballGame.Sim.Career
                     "Lead the celebration", "+3 FANS, +1 TRUST", 1, 3, 0, "Keep it calm, next week matters", "+3 TRUST", 3, 0, 0));
             else
                 pool.Add(Beat("quiet_bus", "A quiet ride home after the loss.",
-                    "Speak up to the team", "+2 TRUST", 2, 0, 0, "Put in extra film work", "+1 DEVELOPMENT", 0, 0, 1));
+                    "Speak up to the team", "+2 TRUST", 2, 0, 0, "Put in extra film work", "+1 SKILL POINT", 0, 0, 1));
             // the most specific moments come first; a little variety between the top two
             int pick = pool.Count > 1 && r.Next() < 0.35 ? 1 : 0;
             CareerStory.Voice(save, pool[pick]);
