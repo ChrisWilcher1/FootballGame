@@ -765,6 +765,9 @@ namespace FootballGame.Game
                     int me = _career != null ? (_careerGame.Home ? 0 : 1) : _m.Human >= 0 ? _m.Human : 0;
                     int us = me == 0 ? _m.Score.H : _m.Score.A, them = me == 0 ? _m.Score.A : _m.Score.H;
                     string head = (us > them ? "YOU WIN  " : us < them ? "YOU LOSE  " : "FINAL  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
+                    // head-to-head: whoever sat idle too long forfeits, whatever the score
+                    if (_m.ForfeitSide >= 0)
+                        head = (_m.ForfeitSide == me ? "YOU FORFEIT  ·  NO MOVES FOR " : "YOU WIN BY FORFEIT  ·  NO MOVES FROM YOUR OPPONENT FOR ") + (int)Match.IdleLimit + " SECONDS";
                     if (_drill != null && _career == null)
                     {
                         bool best = PracticeScreen.Record(_drill.Kind, _drill.Good);
@@ -1097,16 +1100,22 @@ namespace FootballGame.Game
         /// <summary>The other phone: waiting for it, or it's gone, or the two games disagree.</summary>
         void WatchOnline()
         {
-            if (_onlineOver) return;
-            if (_m.Phase == Phase.Final) { if (_menuShown && _finalHead != null) WatchFinal(); return; }
+            if (_onlineOver) { _hud.PlayClock(null); return; }
+            if (_m.Phase == Phase.Final) { _hud.PlayClock(null); if (_menuShown && _finalHead != null) WatchFinal(); return; }
             var link = OnlineSession.Lan?.Link;
             string why = link == null || link.Closed ? "YOUR OPPONENT LEFT" : _peer.DesyncTick >= 0 ? "THE TWO GAMES FELL OUT OF SYNC" : _peer.Waiting > 600 ? "CONNECTION LOST" : null;
             if (why != null)
             {
                 _onlineOver = true;
-                _hud.ShowCards(why, "The game can't go on", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+                bool left = why == "YOUR OPPONENT LEFT";
+                _hud.ShowCards(left ? "YOU WIN BY FORFEIT  ·  YOUR OPPONENT LEFT" : why, left ? "HEAD-TO-HEAD  ·  " + FinalStatLine() : "The game can't go on", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
                 return;
             }
+            double clock = _m.CallClockLeft, idle = _m.IdleLeft(_peer.Side);
+            bool owe = _m.Phase == Phase.PlayCall && !_onlineCalled && (_m.NeedOffenseCall && Mine(true) || _m.NeedDefenseCall && Mine(false) || _m.NeedConvChoice && Mine(true));
+            if (idle < 15) _hud.PlayClock("FORFEIT IN " + Mathf.CeilToInt((float)idle) + "  ·  MAKE A MOVE", true);
+            else if (owe && clock >= 0) _hud.PlayClock("PLAY CLOCK  " + Mathf.CeilToInt((float)clock), clock < 6);
+            else _hud.PlayClock(null);
             if (_peer.Waiting > 30) _hud.Hint("WAITING FOR YOUR OPPONENT");
             else if (_onlineCalled && _m.Phase == Phase.PlayCall) _hud.Hint("WAITING FOR YOUR OPPONENT'S CALL");
             else if (_m.Phase == Phase.PlayCall && !_hud.MenuOpen) _hud.Hint("YOUR OPPONENT IS CALLING A PLAY");

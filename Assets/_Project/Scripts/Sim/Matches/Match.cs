@@ -162,10 +162,62 @@ namespace FootballGame.Sim.Matches
             Step(dt);
         }
 
+        // ---------------------------------------------------------------- head-to-head play clock and inactivity
+        // Online games only (Versus). Both phones run the same sim, so the clock, the auto-call and a forfeit happen on
+        // the same tick on both: no packets of their own, nothing to disagree about.
+
+        /// <summary>Seconds each side has to call a play before the game calls one for them (no penalty, no delay of game).</summary>
+        public const double CallLimit = 20;
+        /// <summary>Seconds a side can sit doing nothing (no stick, no button, no call) before it forfeits.</summary>
+        public const double IdleLimit = 60;
+        readonly double[] _idle = new double[2];
+        /// <summary>The side that forfeited for inactivity (-1 none).</summary>
+        public int ForfeitSide { get; private set; } = -1;
+        /// <summary>Seconds left on the play clock while a human call is still owed online; -1 when there's no clock.</summary>
+        public double CallClockLeft => Versus && Phase == Phase.PlayCall && (NeedOffenseCall || NeedDefenseCall || NeedConvChoice) ? Math.Max(0, CallLimit - PhaseT) : -1;
+        /// <summary>Seconds before this side forfeits for doing nothing (online only; IdleLimit when there's no count running).</summary>
+        public double IdleLeft(int side) => Versus ? Math.Max(0, IdleLimit - _idle[side & 1]) : IdleLimit;
+
+        static bool Active(in MatchInput i) =>
+            i.MoveX * i.MoveX + i.MoveZ * i.MoveZ > 0.01 || i.Turbo || i.PassX || i.PassZ || i.PassRB || i.Action || i.Spin || i.Switch || i.Snap
+            || i.ThrowAway || i.StiffArm || i.HitStick || i.KickGo || i.Pick || i.Slide || i.Dive || i.Catch != 0 || i.Auto;   // Auto: autopilot is a choice the player made
+
+        /// <summary>Is this side expected to do something right now (a call it owes, the snap, or a live play)?</summary>
+        bool OnTheClock(int side)
+        {
+            switch (Phase)
+            {
+                case Phase.PlayCall:
+                    return side == Poss ? (_offPick == null || ConvPending) : _defPick == null;
+                case Phase.PreSnap: return side == Poss;
+                case Phase.Live: return true;
+                default: return false;
+            }
+        }
+
+        void TrackIdle(double dt)
+        {
+            for (int s = 0; s < 2; s++)
+            {
+                if (!SideHuman(s) || Active(_inp[s]) || !OnTheClock(s)) { if (Active(_inp[s])) _idle[s] = 0; continue; }
+                _idle[s] += dt;
+                if (_idle[s] >= IdleLimit && ForfeitSide < 0)
+                {
+                    ForfeitSide = s;
+                    Final("FORFEIT");
+                    return;
+                }
+            }
+        }
+
+        /// <summary>A call made by a person (not the auto-call) counts as activity for the side that made it.</summary>
+        void Called(int side) { if (Versus) _idle[side & 1] = 0; }
+
         void Step(double dt)
         {
             TickNo++;
             PhaseT += dt;
+            if (Versus && Phase != Phase.Final) { TrackIdle(dt); if (Phase == Phase.Final) return; }
             switch (Phase)
             {
                 case Phase.PlayCall: TickPlayCall(); break;
@@ -240,8 +292,8 @@ namespace FootballGame.Sim.Matches
             if (DefHuman) _defPick = null;
         }
 
-        public void ChooseOffense(string playId) { if (Phase == Phase.PlayCall && !ConvPending) _offPick = playId; }
-        public void ChooseDefense(string callId) { if (Phase == Phase.PlayCall) _defPick = callId; }
+        public void ChooseOffense(string playId) { if (Phase == Phase.PlayCall && !ConvPending) { _offPick = playId; Called(Poss); } }
+        public void ChooseDefense(string callId) { if (Phase == Phase.PlayCall) { _defPick = callId; Called(1 - Poss); } }
 
         string CpuOffCall()
         {
@@ -286,6 +338,13 @@ namespace FootballGame.Sim.Matches
 
         void TickPlayCall()
         {
+            if (Versus && PhaseT >= CallLimit)
+            {
+                // the play clock ran out: the game calls it, just as the CPU would (same RNG on both phones)
+                if (ConvPending && OffHuman) ChooseConversion(CpuGoesForTwo(Rng.Next()));
+                if (_offPick == null && !ConvPending) _offPick = CpuOffCall();
+                if (_defPick == null) _defPick = CpuDefCall();
+            }
             if (ConvPending) return;
             if (_offPick == null || _defPick == null) return;
             if (_offPick == "punt") SetupKick(Kicks.Punt, KickKind.Punt);
