@@ -48,6 +48,10 @@ namespace FootballGame.Sim.Matches
                 {
                     var g = DefenseCalls.FlightGuess(fl.Ex, fl.Ez, fl.t, fl.T, Eff(d, Rating.AWR), d.NoiseX, d.NoiseZ);
                     double range = job.Type == JobType.Man ? (fl.Tgt != null && job.On == fl.Tgt.ORole ? 9 : 5) : Attr.ZoneRange(d.A, Ctx(d)) + 1;
+                    // Dec 17 (Chris: "where are the safeties?"): a deep defender goes for any ball he can still get to
+                    // (most of the way there by the time it comes down). Before, the middle safety only broke on balls
+                    // within his zone range (8-16 yd), so a go route on the sideline never saw him leave the middle.
+                    if (DeepHelp && job.Deep) range = Math.Max(range, b.Caps.Top * AirSpeed * Math.Max(0, fl.T - fl.t) + 3);
                     if (Dist(d, g.X, g.Z) < range)
                     {
                         Move.MoveToward(b, g.X, g.Z, top * AirSpeed * (PlayT - fl.T0 > see + 0.3 ? 1.02 : 0.98), dt, 9);
@@ -111,6 +115,8 @@ namespace FootballGame.Sim.Matches
         /// depends on Awareness and chance: one roll per play, a short false step toward the passer, then he recovers.
         /// </summary>
         public bool RollFix = true;
+        /// <summary>Deep defenders break on any deep ball they can reach (see the air-ball read in DefenseAI).</summary>
+        public bool DeepHelp = true;
 
         /// <summary>His man's whole route stays short (blocking back, flat, quick out), so coming off him is safe.</summary>
         bool ShortMan(Player w)
@@ -280,6 +286,14 @@ namespace FootballGame.Sim.Matches
             double ant = d.BeatAntT > 0 ? 0 : rct * SimMath.Lerp(0.3, 0.8, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1));
             double mx = w.B.X + lev + d.SeenVx * ant - d.SeenVx * 0.12 * (1 + gap);
             double mz = w.B.Z + d.SeenVz * ant + (d.Job.Press ? 0.7 : 1.0) - d.SeenVz * 0.1 - gap;
+            // Dec 17: off man keeps his cushion on the stem. He used to aim a yard over his man from the snap, so a
+            // corner 6 yards off came forward to meet a go route and got run past. Now, while the receiver is still
+            // on his vertical stem, the corner gives ground and keeps 2.5-3.5 yards (more with Awareness) on top.
+            if (DeepHelp && !d.Job.Press && w.BreakN == 0 && d.SeenVz > 2)
+            {
+                double cushion = SimMath.Lerp(2.5, 3.5, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1));
+                mz = Math.Max(mz, Math.Min(b.Z, w.B.Z + cushion));
+            }
             double cx = mx - w.B.X, cz = mz - w.B.Z, cm = SimMath.Hypot(cx, cz);
             if (cm < 0.95)
             {
@@ -301,7 +315,9 @@ namespace FootballGame.Sim.Matches
             var ctx = new AlignCtx { Bx = Bx, L = Los, S = Flip, Xx = O(OffRole.X).B.X, Zx = O(OffRole.Z).B.X };
             var lm = DefenseCalls.Landmark(job, ctx, Call);
             double zr = Attr.ZoneRange(d.A, Ctx(d));                     // 8 (poor) .. 16 (elite) yards
-            double RR = job.Deep ? 12 : 8;
+            // Dec 17: the middle safety reads both sides (a vertical on either hash or the numbers), not just what's
+            // in front of him; before, with the outside receivers out of his 12 yards he picked the back and came down
+            double RR = job.Deep ? (DeepHelp && job.Zone == ZoneSpot.DeepM ? 20 : 12) : 8;
             Player best = null; double bk = 1e9;
             foreach (var role in Roles.Eligible)
             {
@@ -320,7 +336,14 @@ namespace FootballGame.Sim.Matches
                 if (job.Deep)
                 {
                     // over the top, but a deep third or half keeps leaning on his landmark
-                    tx = SimMath.Lerp(lm.X, best.B.X, DeepLean); tz = Math.Max(lm.Z - 3, best.B.Z + 2.5);
+                    tx = SimMath.Lerp(lm.X, best.B.X, DeepLean); tz = Math.Max(lm.Z - (DeepHelp ? 0 : 3), best.B.Z + 2.5);
+                    // a vertical closing on his depth: turn and run with him (no more backpedaling while he runs by)
+                    if (DeepHelp && best.B.Vz > 4 && best.B.Z > b.Z - 5)
+                    {
+                        b.Pedal = false;
+                        double ddx = tx - b.X, ddz = tz - b.Z, dm = SimMath.Hypot(ddx, ddz);
+                        if (dm > 0.05) { double sp2 = Math.Min(b.Caps.Top, dm * 4); Move.Drive(b, ddx / dm * sp2, ddz / dm * sp2, dt, 7); return; }
+                    }
                 }
                 else
                 {
