@@ -101,7 +101,14 @@ namespace FootballGame.Game
             }
             catch (System.Exception e) { Debug.LogWarning("Report failed: " + e.Message); folder = null; }
             ShowPauseMenu();
-            _hud.Banner(folder != null ? "REPORT SAVED" : "REPORT FAILED", 2.4f, folder != null ? "FILES APP  ·  FOOTBALLGAME  ·  REPORTS" : null);
+            if (folder == null) { _hud.Banner("REPORT FAILED", 2.4f, null); yield break; }
+            // Dec 17: it goes to the developers (Unity Cloud Save); with no signal it waits on the phone and goes later
+            _hud.Banner("SENDING REPORT...", 1.6f, null);
+            var send = FootballGame.Online.ReportUploader.Send(folder);
+            float t0 = Time.unscaledTime;
+            while (!send.IsCompleted && Time.unscaledTime - t0 < 20f) yield return null;
+            bool sent = send.IsCompleted && !send.IsFaulted && send.Result;
+            _hud.Banner(sent ? "REPORT SENT · THANKS!" : "REPORT SAVED", 2.4f, sent ? null : "IT WILL SEND NEXT TIME YOU'RE ONLINE");
         }
     }
 }

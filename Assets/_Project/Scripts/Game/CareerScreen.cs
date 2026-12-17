@@ -271,8 +271,8 @@ namespace FootballGame.Game
             var keys = KeysFor(save.Player.Pos);
             for (int i = 0; i < keys.Length; i++)
             {
-                float y = -90 - i * 58;
-                if (i % 2 == 0) { var band = Img(box, "Band", _round, new Color(1, 1, 1, 0.04f)); UiKit.Place(band, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(730, 52)); }
+                float y = -84 - i * 52;   // 8 rows end above the season-grade line
+                if (i % 2 == 0) { var band = Img(box, "Band", _round, new Color(1, 1, 1, 0.04f)); UiKit.Place(band, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(730, 46)); }
                 Label(box, new Vector2(0f, 1f), new Vector2(230, y), new Vector2(420, 44), 26, StatName(keys[i]), Color.white, TextAnchor.MiddleLeft);
                 Label(box, new Vector2(1f, 1f), new Vector2(-250, y), new Vector2(160, 44), 30, save.SeasonStats.Get(keys[i]).ToString(), Color.white);
                 Label(box, new Vector2(1f, 1f), new Vector2(-90, y), new Vector2(160, 44), 30, save.CareerStats.Get(keys[i]).ToString(), Soft);
@@ -378,6 +378,8 @@ namespace FootballGame.Game
             return $"WEEK {L.WeekNo + 1} OF {L.Weeks.Count}  ·  {rec}";
         }
 
+        bool _noAbilityStrip;
+
         void PlayerPanel(RectTransform p, CareerSave save, float x = -560)
         {
             var box = Img(p, "You", _round, Panel);
@@ -385,10 +387,11 @@ namespace FootballGame.Game
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(520, 40), 28, "RATINGS", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             var sig = CareerStory.Active(save); var nxt = CareerStory.NextUnlock(save);
             // Dec 17: say what the ability does, not just its name ("ACCURACY 80 UNLOCKS DIMES" meant nothing)
-            Button(box, new Vector2(0.5f, 0f), new Vector2(0, 26), new Vector2(520, 40), sig != null ? "ABILITY ON: " + sig.Name + "  ·  " + Perk(sig) : nxt != null ? "AT " + nxt.At + " " + RatingName(nxt.Needs) + ": " + nxt.Name + " (" + Perk(nxt) + ")" : "SIGNATURE ABILITIES", 18,
+            // MY PLAYER shows the signature ability in its own card beside this one: no second strip here
+            if (!_noAbilityStrip) Button(box, new Vector2(0.5f, 0f), new Vector2(0, 26), new Vector2(520, 40), sig != null ? "ABILITY ON: " + sig.Name + "  ·  " + Perk(sig) : nxt != null ? "AT " + nxt.At + " " + RatingName(nxt.Needs) + ": " + nxt.Name + " (" + Perk(nxt) + ")" : "SIGNATURE ABILITIES", 18,
                 new Color(0.16f, 0.3f, 0.6f, 0.9f), ShowAbilities);
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(520, 28), 22,
-                $"DEVELOPMENT POINTS: {save.Dev.Bank}   ·   MAX RATING FOR NOW {CareerRules.Cap(save)}", save.Dev.Bank > 0 ? Color.white : Soft);
+                $"DEV POINTS {save.Dev.Bank}  ·  MAX RATING {CareerRules.Cap(save)}" + (CareerRise.RoleIndex(save.Trust) >= 3 ? " (CAPTAIN +" + CareerRules.CaptainBonus + ")" : save.TierNo < 3 ? "  ·  +" + CareerRules.CaptainBonus + " AS CAPTAIN" : ""), save.Dev.Bank > 0 ? Color.white : Soft);
             var keys = CareerRules.KeyRatings(save.Player.Pos);
             float rowH = Mathf.Min(56, 470f / keys.Length);
             for (int i = 0; i < keys.Length; i++)

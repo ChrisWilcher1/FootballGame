@@ -375,7 +375,7 @@ namespace FootballGame.Game
             {
                 case ControlMode.PreSnapOffense:
                     if (_m.OffStartRole >= 0) Tips.Show(_hud, "snap_skill", "You play as yourself, not the quarterback. Tap SNAP and run your route.");
-                    else Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button to throw. Hold the button and drag for a touch pass.");
+                    else Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button for a lofted pass. Hold it for a bullet (drag while holding to place it).");
                     break;
                 case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense", "Tap any defender to take him. Let go of the stick and he plays his assignment."); break;
                 case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
@@ -438,7 +438,7 @@ namespace FootballGame.Game
                 MoveX = s.x, MoveZ = s.y, Turbo = _ctl.Turbo,
                 PassX = p.Pass1, PassZ = p.Pass2, PassRB = p.Pass3,
                 Action = p.Action, Spin = p.Spin, Switch = p.Switch,
-                PassLob = p.PassLob, AimX = p.AimX, AimZ = p.AimZ, ThrowAway = p.ThrowAway,
+                PassBullet = p.PassBullet, AimX = p.AimX, AimZ = p.AimZ, ThrowAway = p.ThrowAway,
                 JukeDir = p.JukeDir, StiffArm = p.StiffArm, HitStick = p.HitStick,
                 Catch = p.Catch, Pick = p.Pick || p.Strip, Select = p.Select, Slide = p.Slide, Dive = p.Dive,
                 KickGo = p.KickGo, KickPower = p.KickPower, KickAim = p.KickAim * KickAimSign(),
@@ -922,72 +922,61 @@ namespace FootballGame.Game
             });
         }
 
+        /// <summary>
+        /// Pause (Dec 17 cleanup, Chris: simpler, better put together): one column, RESUME first. CONTROLS and GAME
+        /// OPTIONS are one SETTINGS page; quitting asks first; REPORT A PROBLEM is a quiet link at the bottom.
+        /// </summary>
         void ShowPauseMenu()
         {
             var items = new List<CardItem>
             {
-                new CardItem("RESUME", "Back to the game", "resume"),
-                new CardItem("CONTROLS", "Layout, assists, haptics", "controls"),
-                new CardItem("RATINGS", "Every player on both teams", "ratings"),
-                new CardItem("GAME OPTIONS", "Replays, the other unit, coach tips", "options"),
-                new CardItem("REPORT A PROBLEM", "Saves a screenshot and this game for the developers", "report"),
-                new CardItem("RESTART", "Same teams, from kickoff", "again"),
-                _career != null ? new CardItem("CAREER", "Quit to the career hub (this game isn't counted)", "career")
-                                : new CardItem("MAIN MENU", "Quit to team select", "menu"),
+                new CardItem("RESUME", null, "resume"),
+                new CardItem("SETTINGS", null, "settings"),
+                new CardItem("TEAM RATINGS", null, "ratings"),
+                new CardItem("RESTART GAME", null, "again"),
+                new CardItem(_career != null ? "QUIT TO CAREER" : "QUIT TO MAIN MENU", null, "quit"),
+                new CardItem("REPORT A PROBLEM", null, "~report"),
             };
-            _hud.ShowCards("PAUSED", Situation(), items, id =>
+            _hud.ShowList("PAUSED", Situation(), items, id =>
             {
                 if (id == "resume") { _paused = false; Time.timeScale = 1f; _hud.HideMenu(); return; }
-                if (id == "controls") { ShowControlsMenu(); return; }
-                if (id == "options") { ShowOptionsMenu(); return; }
+                if (id == "settings") { ShowSettingsMenu(); return; }
                 if (id == "report") { Report(); return; }
                 if (id == "ratings") { _rosterPage = (_m.Human >= 0 ? _m.Human : 0) * 2 + (_m.HumanOnDefense ? 1 : 0); ShowRatingsMenu(); return; }
-                Leave(id);
-            });
+                if (id == "again") { ConfirmLeave("RESTART THIS GAME?", "From the opening kickoff, same teams", "again"); return; }
+                if (id == "quit") { ConfirmLeave("QUIT THIS GAME?", _career != null ? "It won't count in your career" : "Back to team select", _career != null ? "career" : "menu"); return; }
+            }, primaryFirst: true);
         }
 
-        /// <summary>Game options: instant replays, how the career shows the unit you don't play, coach tips.</summary>
-        void ShowOptionsMenu()
+        void ConfirmLeave(string head, string sub, string leaveId)
         {
-            var items = new List<CardItem>
-            {
-                new CardItem("INSTANT REPLAYS: " + (ReplaysOn ? "ON" : "OFF"), "Replays after touchdowns, turnovers and big hits", "replays"),
-                new CardItem("OTHER UNIT: " + (WatchLive ? "LIVE" : "TRACKER"), "Career: how the unit you don't play is shown", "simview"),
-                new CardItem("COACH TIPS: " + (Tips.On ? "ON" : "OFF"), "Short tips the first times something comes up", "tips"),
-                new CardItem("RESET TIPS", "Show every tip again", "tipsreset"),
-                new CardItem("DONE", "Back to pause", "done"),
-            };
-            _hud.ShowCards("GAME OPTIONS", "Tap a card to change it", items, id =>
-            {
-                switch (id)
-                {
-                    case "replays": ReplaysOn = !ReplaysOn; break;
-                    case "simview": WatchLive = !WatchLive; break;
-                    case "tips": Tips.On = !Tips.On; break;
-                    case "tipsreset": Tips.Reset(); _hud.Toast("TIPS RESET", 1.2f); break;
-                    case "done": ShowPauseMenu(); return;
-                }
-                ShowOptionsMenu();
-            });
+            var items = new List<CardItem> { new CardItem("KEEP PLAYING", null, "back"), new CardItem("YES", null, "yes") };
+            _hud.ShowList(head, sub, items, id => { if (id == "yes") Leave(leaveId); else ShowPauseMenu(); }, primaryFirst: true);
         }
 
-        /// <summary>Controls settings page: each card cycles one setting; saved and applied right away.</summary>
-        void ShowControlsMenu()
+        /// <summary>Every setting on one page, in two groups; tapping a row changes it and saves right away.</summary>
+        void ShowSettingsMenu()
         {
             Controls.ControlSettings.EnsureLoaded();
             string Pct(float v) => Mathf.RoundToInt(v * 100) + "%";
+            string On(bool v) => v ? "ON" : "OFF";
             var items = new List<CardItem>
             {
-                new CardItem("SCHEME: " + Controls.ControlSettings.Scheme.ToString().ToUpperInvariant(), "Arcade: tap icons · Classic: buttons", "scheme"),
-                new CardItem("ASSIST: " + (Controls.ControlSettings.Assist == Controls.AssistLevel.AllPro ? "ALL-PRO" : Controls.ControlSettings.Assist.ToString().ToUpperInvariant()), "Aim and pursuit help", "assist"),
-                new CardItem("BUTTONS: " + Pct(Controls.ControlSettings.ButtonScale), "Button size", "size"),
-                new CardItem("OPACITY: " + Pct(Controls.ControlSettings.Opacity), "How see-through buttons are", "opacity"),
-                new CardItem("HAND: " + (Controls.ControlSettings.LeftHanded ? "LEFT" : "RIGHT"), "Which thumb has the buttons", "hand"),
-                new CardItem("HAPTICS: " + (Controls.ControlSettings.HapticsOn ? "ON" : "OFF"), "Vibration on hits and catches", "haptics"),
-                new CardItem("GESTURES: " + (Controls.ControlSettings.Gestures ? "ON" : "OFF"), "Swipe to juke, spin and dive", "gestures"),
-                new CardItem("DONE", "Back to pause", "done"),
+                new CardItem("CONTROLS", null, null),
+                new CardItem("Button layout", null, "scheme", null, Controls.ControlSettings.Scheme.ToString().ToUpperInvariant()),
+                new CardItem("Assist", null, "assist", null, Controls.ControlSettings.Assist == Controls.AssistLevel.AllPro ? "ALL-PRO" : Controls.ControlSettings.Assist.ToString().ToUpperInvariant()),
+                new CardItem("Button size", null, "size", null, Pct(Controls.ControlSettings.ButtonScale)),
+                new CardItem("Button opacity", null, "opacity", null, Pct(Controls.ControlSettings.Opacity)),
+                new CardItem("Buttons on", null, "hand", null, Controls.ControlSettings.LeftHanded ? "LEFT" : "RIGHT"),
+                new CardItem("Vibration", null, "haptics", null, On(Controls.ControlSettings.HapticsOn)),
+                new CardItem("Swipe moves", null, "gestures", null, On(Controls.ControlSettings.Gestures)),
+                new CardItem("GAME", null, null),
+                new CardItem("Instant replays", null, "replays", null, On(ReplaysOn)),
+                new CardItem("Coach tips", null, "tips", null, On(Tips.On)),
             };
-            _hud.ShowCards("CONTROLS", "Tap a card to change it", items, id =>
+            if (_career != null) items.Add(new CardItem("Your other unit", null, "simview", null, WatchLive ? "LIVE" : "TRACKER"));
+            items.Add(new CardItem("DONE", null, "done"));
+            _hud.ShowList("SETTINGS", "Tap a row to change it", items, id =>
             {
                 switch (id)
                 {
@@ -998,11 +987,14 @@ namespace FootballGame.Game
                     case "hand": Controls.ControlSettings.LeftHanded = !Controls.ControlSettings.LeftHanded; break;
                     case "haptics": Controls.ControlSettings.HapticsOn = !Controls.ControlSettings.HapticsOn; break;
                     case "gestures": Controls.ControlSettings.Gestures = !Controls.ControlSettings.Gestures; break;
+                    case "replays": ReplaysOn = !ReplaysOn; break;
+                    case "simview": WatchLive = !WatchLive; break;
+                    case "tips": Tips.On = !Tips.On; if (Tips.On) Tips.Reset(); break;
                     case "done": ShowPauseMenu(); return;
                 }
                 Controls.ControlSettings.Save();
                 ApplyAssists();
-                ShowControlsMenu();
+                ShowSettingsMenu();
             });
         }
 
@@ -1351,6 +1343,7 @@ namespace FootballGame.Game
             if (mode != _ctl.Mode || aud != _ctl.AudibleOn)
             {
                 _ctl.AudibleOn = aud;
+                if (_ctl.Mode == ControlMode.Kick && mode != ControlMode.Kick) _hud.HideTip();   // the KICK tip was left over the camera swing
                 _ctl.SetMode(mode);
                 CoachTip(mode);
                 // the first few times he has the ball or is chasing it, say how turbo works

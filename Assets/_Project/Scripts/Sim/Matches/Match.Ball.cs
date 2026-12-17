@@ -53,6 +53,10 @@ namespace FootballGame.Sim.Matches
             double spd = Attr.ThrowVelocity(QB.A, pt.Type, Ctx(QB));
             double px = r.B.X, pz = r.B.Z, TT = 0.5;
             for (int k = 0; k < 4; k++) { double d0 = SimMath.Hypot(px - sx, pz - sz); TT = d0 / spd + 0.1; px = r.B.X + r.B.Vx * TT; pz = r.B.Z + r.B.Vz * TT; }
+            // Dec 17: near the goal line the lead ran him on through the back of the end zone and the ball sailed into
+            // the stands. His route stops at the back line, so the lead does too.
+            double back = 100 + Field.EndZoneDepth;
+            if (pz > back - 1.5) { pz = back - 1.5; TT = SimMath.Hypot(px - sx, pz - sz) / spd + 0.1; }
             double d = SimMath.Hypot(px - sx, pz - sz);
             double pres = 0;
             foreach (var q in Def) if (q.Job.Type == JobType.Rush && q.Eng == null && !q.B.Down && Dist(q, QB) < 2.3) { pres = 1; break; }
@@ -69,6 +73,7 @@ namespace FootballGame.Sim.Matches
                 lx = pt.LeadX / lm * 2.2; lz = pt.LeadZ / lm * 2.2; px += lx; pz += lz;
             }
             px = SimMath.Clamp(px, -Field.HalfWidth - 2, Field.HalfWidth + 2);
+            pz = Math.Min(pz, back + 1.5);   // a miss can land just past the end line, not in the seats
             Ball.Holder = null;
             Ball.Fl = new Flight { Sx = sx, Sz = sz, Sy = 2.1, Ex = px, Ez = pz, Ix = px0 + lx, Iz = pz0 + lz, T = TT, t = 0, H = ContactMath.ArcHeight(TT), Tgt = r, T0 = PlayT, Type = pt.Type };
             Target = r;

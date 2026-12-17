@@ -84,6 +84,8 @@ namespace FootballGame.Game
             _tip.gameObject.SetActive(true);
         }
 
+        public void HideTip() { if (_tip != null) _tip.gameObject.SetActive(false); }
+
         public bool TipShowing => _tip != null && _tip.gameObject.activeSelf;
 
         void LateUpdate()

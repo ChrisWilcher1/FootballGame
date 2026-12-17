@@ -116,7 +116,7 @@ namespace FootballGame.Tests
                     {
                         Call(runner, "Pause"); yield return null; yield return null;
                         Shot("a9_pause_menu");
-                        Call(runner, "ShowOptionsMenu"); yield return null; yield return null;
+                        Call(runner, "ShowSettingsMenu"); yield return null; yield return null;
                         Shot("a10_game_options");
                         Set(runner, "_paused", false); Time.timeScale = 1f; hud.HideMenu();
                         optDone = true;

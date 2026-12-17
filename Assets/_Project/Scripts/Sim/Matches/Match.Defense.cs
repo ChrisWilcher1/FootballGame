@@ -60,14 +60,15 @@ namespace FootballGame.Sim.Matches
             // man defenders stay on their man and deep zones stay deep until he crosses the line
             bool readRun = car == QB && !Scramble && !Thrown && !Handed && job.Type == JobType.Zone && !job.Deep
                            && _qbRunT > react * 0.8 + SimMath.Lerp(0.55, 0.15, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1))
-                           && Dist(d, car) < 16;
+                           && Dist(d, car) < 16 && (!RollFix || !DeepThreat(d));
             // Dec 17, QB scrambles: the linebacker who isn't rushing becomes the spy once the passer takes off (mirrors
             // him 4-5 yards off the line, then fills when he crosses it), and a man defender whose man stayed short
             // (inside 5 yards of the line) comes off him to the passer. A dropback QB used to run free for 7 a carry.
             if (car == QB && !Scramble && !Thrown && !Handed && !rushing && Play.Type == PlayType.Pass && _qbRunT > SpyRead(d))
             {
                 if (d.DRole == DefRole.LB && job.Type != JobType.Rush) { Move.MoveToward(b, QB.B.X, Math.Max(Los + 3.5, QB.B.Z + 4), top * 0.95, dt); return; }
-                if (job.Type == JobType.Man && Off[(int)job.On].B.Z < Los + 5 && Dist(d, car) < 12) { PursueCarrier(d, car, dt, false); return; }
+                if (job.Type == JobType.Man && (RollFix ? ShortMan(Off[(int)job.On]) : Off[(int)job.On].B.Z < Los + 5) && Dist(d, car) < 12) { PursueCarrier(d, car, dt, false); return; }
+                if (RollFix && Bite(d, car, dt)) return;
             }
             // a ball carrier other than the passer in the pocket: pursue, once he has read it
             if (car != null && car.Offense && (car != QB || Scramble || rushing || job.Type == JobType.Spy || readRun))
@@ -102,6 +103,55 @@ namespace FootballGame.Sim.Matches
                 default: Move.MoveToward(b, QB.B.X, QB.B.Z, top, dt); break;
             }
         }
+
+        /// <summary>
+        /// Dec 17 (2), roll-out deep shots. Chris went 5 for 5 deep: rolling to the sideline pulled the corner up
+        /// every time (a man corner whose receiver was still inside 5 yards, or a flat corner reading run) and his man
+        /// ran free behind him. Now coverage holds until the passer crosses the line, and a bite is a mistake that
+        /// depends on Awareness and chance: one roll per play, a short false step toward the passer, then he recovers.
+        /// </summary>
+        public bool RollFix = true;
+
+        /// <summary>His man's whole route stays short (blocking back, flat, quick out), so coming off him is safe.</summary>
+        bool ShortMan(Player w)
+        {
+            if (w.B.Z >= Los + 5) return false;
+            foreach (var pt in w.Route) if (pt.Z > Los + 6) return false;
+            return true;
+        }
+
+        /// <summary>An underneath defender with a receiver going deep through his area carries him instead of reading run.</summary>
+        bool DeepThreat(Player d)
+        {
+            foreach (var role in Roles.Eligible)
+            {
+                var w = Off[(int)role];
+                if (w.Route.Count == 0 || w.BlockOn != null) continue;
+                bool deepRoute = false;
+                foreach (var pt in w.Route) if (pt.Z > Los + 12) { deepRoute = true; break; }
+                if (deepRoute && Math.Abs(w.B.X - d.B.X) < 7 && w.B.Z > d.B.Z - 3 && w.B.Z < d.B.Z + 6) return true;
+            }
+            return false;
+        }
+
+        /// <summary>One chance per play to bite on the passer on the move: 30% for a poor reader, 4% for an elite one,
+        /// halved for a deep defender and when he's far from the passer. A bite is 0.35-0.65 s of stepping downhill.</summary>
+        bool Bite(Player d, Player car, double dt)
+        {
+            if (!d.BiteRolled)
+            {
+                d.BiteRolled = true;
+                double aw = SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1);
+                double ch = SimMath.Lerp(BiteMax, BiteMin, aw) * (d.Job.Deep ? 0.5 : 1) * (Dist(d, car) < 15 ? 1 : 0.5);
+                if (Rng.Next() < ch) d.BiteT = PlayT + Rng.Range(0.35, 0.65);
+            }
+            if (PlayT >= d.BiteT) return false;
+            Move.MoveToward(d.B, SimMath.Lerp(d.B.X, car.B.X, 0.5), Math.Max(Los + 1, d.B.Z - 3), d.B.Caps.Top * 0.85, dt);
+            return true;
+        }
+
+        /// <summary>Bite chance at Awareness 50 and 99 (see <see cref="Bite"/>).</summary>
+        public double BiteMax = 0.30, BiteMin = 0.04;
 
         /// <summary>How long the passer has to be on the move before this defender reads the scramble (Awareness).</summary>
         double SpyRead(Player d) => 0.25 + SimMath.Lerp(0.35, 0.05, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1));

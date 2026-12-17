@@ -212,7 +212,7 @@ namespace FootballGame.Game
         {
             var save = CareerSession.Save;
             var p = NewPage();
-            PageHead(p, 0, "PRACTICE THIS WEEK  ·  EXTRA DEVELOPMENT POINTS BEFORE THE GAME");
+            PageHead(p, -1, "PRACTICE THIS WEEK  ·  EXTRA DEVELOPMENT POINTS BEFORE THE GAME");
             var drill = CareerRules.DrillFor(save.Player.Pos);
             var a = Img(p, "Drill", _round, Panel); UiKit.Place(a, new Vector2(0.5f, 0.5f), new Vector2(-400, -60), new Vector2(720, 460));
             Label(a, new Vector2(0.5f, 1f), new Vector2(0, -40), new Vector2(680, 40), 32, "BONUS DRILL", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
@@ -237,7 +237,7 @@ namespace FootballGame.Game
             var save = CareerSession.Save;
             var p = NewPage();
             PageHead(p, 1);
-            PlayerPanel(p, save, -420);
+            _noAbilityStrip = true; PlayerPanel(p, save, -420); _noAbilityStrip = false;
             var box = Img(p, "Profile", _round, Panel);
             UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(380, -60), new Vector2(940, 600));
             Meter(box, -60, "COACH TRUST", save.Trust, "HOW MUCH THE COACH COUNTS ON YOU: YOUR ROLE (" + CareerRise.Role(save.Trust) + "), YOUR SNAPS AND FEATURED PLAYS");

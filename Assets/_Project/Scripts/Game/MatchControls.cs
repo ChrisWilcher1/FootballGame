@@ -17,8 +17,8 @@ namespace FootballGame.Game
     public struct ControlPresses
     {
         public bool Pass1, Pass2, Pass3, Action, Spin, Switch, Snap;
-        /// <summary>Receiver button was held and released: lofted touch pass placed by AimX/AimZ (yards).</summary>
-        public bool PassLob;
+        /// <summary>Receiver button was held and released: a bullet, placed by AimX/AimZ (yards) if he dragged.</summary>
+        public bool PassBullet;
         public float AimX, AimZ;
         public bool ThrowAway, StiffArm, HitStick;
         /// <summary>The KICK button was pulled back and released: kick with this power (0..1) and aim (degrees, + = screen right).</summary>
@@ -48,11 +48,11 @@ namespace FootballGame.Game
     /// three context buttons, always in the same three slots, so muscle memory carries from offense to defense:
     ///   slot A (big): SNAP · receiver 1 · JUKE · TACKLE/SWAT · HIGH POINT;  slot B: receiver 2 · SPIN · SWITCH · SECURE;
     ///   slot C: RB · STIFF ARM · PICK · IN STRIDE. On defense a quick tap on a defender takes control of him.
-    /// Receiver buttons: tap = quick throw (fires on lift), hold 0.18 s and drag = place a lofted touch pass, release to throw,
+    /// Receiver buttons: tap = lofted pass (fires on lift; very short ones still go on a line), hold 0.18 s = bullet (drag to place it), release to throw,
     /// drag back onto the button to cancel. Other buttons fire on touch-down. Swipes on the right half: left/right = juke
     /// that way, up = stiff arm (carrier) or hit stick (defense, also a flick up off TACKLE), down = throw it away (QB).
     /// Sizes are in points from the safe-area corners so they stay thumb-sized on every iPhone and iPad.
-    /// Editor keys: WASD/arrows move, Shift turbo, 1/2/3 throw (hold Alt for a touch pass), Space action, E spin,
+    /// Editor keys: WASD/arrows move, Shift turbo, 1/2/3 throw (hold Alt for a bullet), Space action, E spin,
     /// F stiff arm, R hit stick, X throw away, Q switch, Enter snap (auto kick on a kick), K kick at 85% straight.
     /// </summary>
     [DefaultExecutionOrder(-100)]
@@ -384,7 +384,7 @@ namespace FootballGame.Game
             int i = ReceiverIndex(f.Btn);
             if (f.Aiming && f.Cancel) { AimReceiver = -1; AimYards = Vector2.zero; return; }
             if (i == 0) _p.Pass1 = true; else if (i == 1) _p.Pass2 = true; else _p.Pass3 = true;
-            if (f.Aiming) { _p.PassLob = true; _p.AimX = AimYards.x; _p.AimZ = AimYards.y; }
+            if (f.Aiming) { _p.PassBullet = true; _p.AimX = AimYards.x; _p.AimZ = AimYards.y; }
             f.Fired = true;
             AimReceiver = -1; AimYards = Vector2.zero;
             Haptics.Light();
@@ -503,9 +503,9 @@ namespace FootballGame.Game
             if (k != Vector2.zero) raw = k.normalized * (kb.leftShiftKey.isPressed ? 1f : 0.9f);
             if (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed) turbo = true;
             bool lob = kb.leftAltKey.isPressed || kb.rightAltKey.isPressed;
-            if (kb.digit1Key.wasPressedThisFrame) { _p.Pass1 = true; _p.PassLob = lob; }
-            if (kb.digit2Key.wasPressedThisFrame) { _p.Pass2 = true; _p.PassLob = lob; }
-            if (kb.digit3Key.wasPressedThisFrame) { _p.Pass3 = true; _p.PassLob = lob; }
+            if (kb.digit1Key.wasPressedThisFrame) { _p.Pass1 = true; _p.PassBullet = lob; }
+            if (kb.digit2Key.wasPressedThisFrame) { _p.Pass2 = true; _p.PassBullet = lob; }
+            if (kb.digit3Key.wasPressedThisFrame) { _p.Pass3 = true; _p.PassBullet = lob; }
             if (kb.spaceKey.wasPressedThisFrame) _p.Action = true;
             if (kb.eKey.wasPressedThisFrame) _p.Spin = true;
             if (kb.fKey.wasPressedThisFrame) _p.StiffArm = true;

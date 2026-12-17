@@ -44,7 +44,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>The human returner has waved for a fair catch on this punt.</summary>
         public bool FairCatchCalled => _fairAsk;
         /// <summary>How long a returner standing in his end zone waits before he takes a knee (human / CPU), seconds.</summary>
-        public const double KneelAfter = 2.5, CpuKneelAfter = 0.6;
+        public const double KneelAfter = 1.2, CpuKneelAfter = 0.6;
         /// <summary>The ball carrier is a kick returner standing in his own end zone (he can still run it out).</summary>
         public bool ReturnerInEndZone => Kick != KickKind.None && _fielded && Ball.Holder != null && Ball.Holder == Returner && InOwnEndZone(Ball.Holder);
         /// <summary>0..1 toward the automatic knee while he stands still in the end zone.</summary>

@@ -24,12 +24,12 @@ namespace FootballGame.Tests
                 {
                     MoveX = r.Range(-1.6, 1.6), MoveZ = r.Range(-1.6, 1.6), Turbo = r.Next() < 0.5, PassX = r.Next() < 0.2, Snap = r.Next() < 0.2,
                     Action = r.Next() < 0.2, HitStick = r.Next() < 0.2, AimX = r.Range(-20, 20), AimZ = r.Range(-5, 30), JukeDir = r.Next() < 0.5 ? -1 : 1,
-                    KickGo = r.Next() < 0.1, KickPower = r.Next(), KickAim = r.Range(-12, 12), PassLob = r.Next() < 0.3, StiffArm = r.Next() < 0.1,
+                    KickGo = r.Next() < 0.1, KickPower = r.Next(), KickAim = r.Range(-12, 12), PassBullet = r.Next() < 0.3, StiffArm = r.Next() < 0.1,
                 };
                 var q = InputCodec.Quantize(a);
                 Assert.AreEqual(a.MoveX, q.MoveX, 1e-4); Assert.AreEqual(a.AimZ, q.AimZ, 0.01); Assert.AreEqual(a.KickPower, q.KickPower, 1e-4);
                 Assert.AreEqual(a.Turbo, q.Turbo); Assert.AreEqual(a.PassX, q.PassX); Assert.AreEqual(a.Snap, q.Snap); Assert.AreEqual(a.HitStick, q.HitStick);
-                Assert.AreEqual(a.KickGo, q.KickGo); Assert.AreEqual(a.PassLob, q.PassLob); Assert.AreEqual(a.StiffArm, q.StiffArm); Assert.AreEqual(a.JukeDir, q.JukeDir);
+                Assert.AreEqual(a.KickGo, q.KickGo); Assert.AreEqual(a.PassBullet, q.PassBullet); Assert.AreEqual(a.StiffArm, q.StiffArm); Assert.AreEqual(a.JukeDir, q.JukeDir);
                 Assert.IsTrue(InputCodec.Same(q, InputCodec.Quantize(q)), "quantizing twice changes nothing");
             }
         }

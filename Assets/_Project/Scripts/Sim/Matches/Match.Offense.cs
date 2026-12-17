@@ -224,13 +224,15 @@ namespace FootballGame.Sim.Matches
             QB.SetAct(Act.Throw, 0.42);
         }
 
-        /// <summary>Human throw. Type by distance (bullet short, lob long); the stick leads the receiver.</summary>
+        /// <summary>Human throw. Tap = lofted (by distance), hold = bullet; the stick leads the receiver.</summary>
         void ThrowTo(Player r)
         {
             if (!(Ball.Holder == QB && !Scramble && !Thrown && PThrow == null && Play.Type == PlayType.Pass && QB.B.Z <= Los + 0.3)) return;
             if (r.Route.Count == 0) return;
-            var type = Dist(r, QB) < 15 ? AttributeModel.ThrowType.Bullet : AttributeModel.ThrowType.Touch;
-            if (_in.PassLob) type = Dist(r, QB) < 12 ? AttributeModel.ThrowType.Touch : AttributeModel.ThrowType.Lob;
+            // Dec 17 (Chris): tap = lofted pass (touch, a deep ball over the top past 18 yards; a very short one still
+            // goes on a line), hold = bullet. Before, a tap was a bullet short and a touch pass long, a hold a lob.
+            double rd = Dist(r, QB);
+            var type = _in.PassBullet || rd < 8 ? AttributeModel.ThrowType.Bullet : rd < 18 ? AttributeModel.ThrowType.Touch : AttributeModel.ThrowType.Lob;
             var pt = new PendingThrow { To = r, Type = type, Delay = QB.A.HasTrait(Traits.QuickRelease) ? 0.11 : 0.17 };
             double am = SimMath.Hypot(_in.AimX, _in.AimZ);
             if (am > 0.25)

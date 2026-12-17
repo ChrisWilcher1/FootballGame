@@ -69,6 +69,36 @@ namespace FootballGame.Tests
             Assert.Greater(ranOut, 0, "running it out is a return");
         }
 
+        /// <summary>Chris (Dec 17): running out the back of the end zone with a kickoff ends the play at once (touchback).</summary>
+        [Test]
+        public void OutTheBackOfTheEndZoneIsATouchback()
+        {
+            int outs = 0;
+            for (uint g = 0; g < 12 && outs < 2; g++)
+            {
+                var m = Human(300 + g * 13);
+                for (int t = 0; t < 60 * 60 * 30 && m.Phase != Phase.Final && outs < 2; t++)
+                {
+                    Calls(m);
+                    bool ours = m.Kick == KickKind.Kickoff && m.Poss == 0;
+                    var r = m.Returner;
+                    bool before = ours && m.Phase == Phase.Live && m.Ball.Holder == null;
+                    m.Tick(new MatchInput { Snap = true, Auto = !ours }, Dt);
+                    if (before && m.Ball.Holder == r && r != null && r.B.Z < 0)
+                    {
+                        double t0 = m.PlayT, minZ = 0;
+                        while (m.Phase == Phase.Live && m.PlayT - t0 < 6) { m.Tick(new MatchInput { MoveZ = -1, Turbo = true }, Dt); minZ = Math.Min(minZ, r.B.Z); m.Events.Clear(); }
+                        Assert.AreNotEqual(Phase.Live, m.Phase, "the play ends");
+                        Assert.Greater(minZ, -FootballGame.Sim.Core.Field.EndZoneDepth - 0.6, "he never gets far past the end line");
+                        Assert.AreEqual("TOUCHBACK", m.ResultText);
+                        outs++;
+                    }
+                    m.Events.Clear();
+                }
+            }
+            Assert.Greater(outs, 0, "some kickoffs come down in the end zone");
+        }
+
         /// <summary>A human punt returner is never fair caught for him: only his FAIR CATCH call does it.</summary>
         [Test]
         public void HumanCallsHisOwnFairCatch()

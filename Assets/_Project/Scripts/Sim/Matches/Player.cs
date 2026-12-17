@@ -42,6 +42,7 @@ namespace FootballGame.Sim.Matches
         public int SeenBreakN;              // the last break of his man he has reacted to
         public double BeatT, BeatAntT;      // lost a step: still running the old way / not yet anticipating again
         public double BeatVx, BeatVz;       // the way he was running when the receiver broke
+        public bool BiteRolled; public double BiteT = -1;   // Dec 17: bit on a rolling passer (one roll per play)
         public Player ZoneTgt;              // the receiver a zone defender is on
         public double ZoneSwT = -99;        // when he picked that receiver up
         public double Stun;

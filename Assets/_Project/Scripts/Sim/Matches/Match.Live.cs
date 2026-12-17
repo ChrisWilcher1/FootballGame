@@ -417,12 +417,21 @@ namespace FootballGame.Sim.Matches
             if (car.Offense)
             {
                 if (b.Z >= 100 && Math.Abs(b.X) <= Field.HalfWidth) { EndPlay(End.Touchdown, b.X, b.Z); return; }
-                if (Math.Abs(b.X) > Field.HalfWidth) { EndPlay(End.OutOfBounds, b.X, b.Z); return; }
+                // Dec 17: out of his own end zone (the back line or the sideline) the play is over at once: a
+                // touchback on a kick return, a safety otherwise. Before, only the sideline counted and he could
+                // run on past the end line toward the stands.
+                bool outBack = b.Z < -Field.EndZoneDepth;
+                if (Math.Abs(b.X) > Field.HalfWidth || outBack)
+                {
+                    if (b.Z < 0 && Kick == KickKind.None) { EndPlay(End.Safety, b.X, b.Z); return; }
+                    EndPlay(End.OutOfBounds, b.X, b.Z); return;
+                }
             }
             else
             {
                 if (b.Z <= 0 && Math.Abs(b.X) <= Field.HalfWidth) { EndPlay(End.DefTouchdown, b.X, b.Z); return; }
-                if (Math.Abs(b.X) > Field.HalfWidth) { EndPlay(End.DefDowned, b.X, b.Z); return; }
+                // a punt or a pick taken out of the back of his own end zone: touchback
+                if (Math.Abs(b.X) > Field.HalfWidth || b.Z > 100 + Field.EndZoneDepth) { EndPlay(End.DefDowned, b.X, b.Z); return; }
             }
         }
     }

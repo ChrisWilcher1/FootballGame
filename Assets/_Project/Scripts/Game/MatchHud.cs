@@ -564,6 +564,57 @@ namespace FootballGame.Game
             _menuSubPlate.sizeDelta = new Vector2(Mathf.Min(1240, _menuSub.preferredWidth + 56), 42);
         }
 
+        /// <summary>
+        /// Dec 17 (Chris: the pause menu should be cleaner and simpler): a single column of rows. Each row is a title
+        /// on the left and, for a setting, its value in gold on the right (CardItem.Tag); no descriptions. The first
+        /// row can be the primary action (gold), and ids starting with "~" are drawn as a quiet text link at the bottom.
+        /// Section headers: an item whose Id is null.
+        /// </summary>
+        public void ShowList(string header, string sub, IList<CardItem> items, Action<string> pick, bool primaryFirst = false)
+        {
+            OpenMenu(header, sub, false);
+            foreach (var c in _cards) Destroy(c);
+            _cards.Clear();
+            const float w = 820, gap = 10, secH = 46;
+            int nRows = 0, nSec = 0; foreach (var it in items) { if (it.Id == null) nSec++; else nRows++; }
+            float h = Mathf.Clamp((820 - nSec * (secH + gap)) / Mathf.Max(1, nRows) - gap, 54, 78);   // long lists get slimmer rows
+            float total = 0;
+            foreach (var it in items) total += (it.Id == null ? secH : h) + gap;
+            float y = Mathf.Min(total * 0.5f, 380);
+            for (int i = 0; i < items.Count; i++)
+            {
+                var it = items[i];
+                if (it.Id == null)
+                {
+                    var sec = TextAt(_menuGrid, new Vector2(0.5f, 0.5f), new Vector2(0, y - secH * 0.5f), new Vector2(w, secH), 24, TextAnchor.LowerLeft, null, FontStyle.Bold);
+                    sec.text = it.Title; sec.color = new Color(0.62f, 0.7f, 0.85f);
+                    _cards.Add(sec.gameObject);
+                    y -= secH + gap; continue;
+                }
+                bool link = it.Id.StartsWith("~");
+                bool prime = primaryFirst && i == 0;
+                var row = Img(_menuGrid, "Row", _round, link ? new Color(0, 0, 0, 0) : prime ? Gold : new Color(0.1f, 0.13f, 0.2f, 0.98f));
+                UiKit.Place(row, new Vector2(0.5f, 0.5f), new Vector2(0, y - h * 0.5f), new Vector2(link ? 420 : w, link ? 56 : h));
+                row.GetComponent<Image>().raycastTarget = true;
+                var btn = row.gameObject.AddComponent<Button>();
+                var colors = btn.colors; colors.highlightedColor = new Color(1.2f, 1.2f, 1.3f); colors.pressedColor = new Color(0.7f, 0.85f, 1.2f); btn.colors = colors;
+                string id = link ? it.Id.Substring(1) : it.Id;
+                btn.onClick.AddListener(() => pick(id));
+                bool val = !string.IsNullOrEmpty(it.Tag);
+                var t = TextAt(row, new Vector2(0.5f, 0.5f), new Vector2(val ? -w * 0.5f + 30 + (w - 300) * 0.5f : 0, 0), new Vector2(val ? w - 300 : w - 40, h - 14),
+                               link ? 24 : 34, val ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, null, link ? FontStyle.Normal : FontStyle.BoldAndItalic);
+                t.text = it.Title; t.color = prime ? Ink : link ? new Color(0.7f, 0.78f, 0.92f) : Color.white;
+                t.resizeTextForBestFit = true; t.resizeTextMinSize = 18; t.resizeTextMaxSize = link ? 24 : 34;
+                if (val)
+                {
+                    var v = TextAt(row, new Vector2(1f, 0.5f), new Vector2(-30 - 120, 0), new Vector2(240, h - 14), 30, TextAnchor.MiddleRight, null, FontStyle.Bold);
+                    v.text = it.Tag; v.color = Gold;
+                }
+                _cards.Add(row.gameObject);
+                y -= (link ? 56 : h) + gap;
+            }
+        }
+
         void LayoutCards(IList<CardItem> items, Action<string> pick)
         {
             foreach (var c in _cards) Destroy(c);

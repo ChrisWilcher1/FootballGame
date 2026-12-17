@@ -154,7 +154,7 @@ namespace FootballGame.Tests
                 var o = Season(s);
                 bool any = true;
                 while (s.Dev.Bank > 0 && any) { any = false; foreach (var p in s.Pts) any |= CareerRules.Raise(s, p.Rating); }
-                foreach (var p in s.Pts) Assert.LessOrEqual(70 + p.Pts, CareerRules.Tiers[s.TierNo].Cap);
+                foreach (var p in s.Pts) Assert.LessOrEqual(70 + p.Pts, System.Math.Min(99, CareerRules.Tiers[s.TierNo].Cap + CareerRules.CaptainBonus));
                 if (s.TierNo == 3 && o.Champion) champs++; else CareerRules.NextSeason(s);
             }
             Assert.AreEqual(3, s.TierNo); Assert.GreaterOrEqual(champs, 1);

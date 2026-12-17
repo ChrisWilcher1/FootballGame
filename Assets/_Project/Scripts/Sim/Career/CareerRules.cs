@@ -307,7 +307,12 @@ namespace FootballGame.Sim.Career
 
         // ------------------------------------------------------------------ your player
 
-        public static int Cap(CareerSave save) => Tiers[save.TierNo].Cap;
+        /// <summary>
+        /// The highest a rating can go now: the league's cap, plus <see cref="CaptainBonus"/> once the coach makes you
+        /// captain (Dec 17, Chris: made captain and the cap didn't move). Moving up a league raises it for real.
+        /// </summary>
+        public static int Cap(CareerSave save) => Math.Min(99, Tiers[save.TierNo].Cap + (CareerRise.RoleIndex(save.Trust) >= 3 ? CaptainBonus : 0));
+        public const int CaptainBonus = 3;
 
         static RatingPoints Find(CareerSave save, Rating k)
         {
