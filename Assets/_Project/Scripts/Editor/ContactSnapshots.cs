@@ -60,7 +60,7 @@ namespace FootballGame.EditorTools
             cam.transform.position = new Vector3(5f, 2f, 3f); cam.transform.LookAt(Vector3.up);
             cam.Render(); cam.Render();
 
-            var rows = new List<string> { "block engaged", "shed: swim", "shed: rip", "shed: bull rush", "wrap tackle", "broken tackle", "TD floss", "TD c-walk" };
+            var rows = new List<string> { "block engaged", "shed: swim", "shed: rip", "shed: bull rush", "wrap tackle", "broken tackle", "TD floss", "TD c-walk", "wrap and drive", "press: hand fight", "press: jammed, rerouted", "press: corner whiffs" };
             var sheet = new Texture2D(Cell * Cols, Cell * rows.Count, TextureFormat.RGB24, false);
             var read = new Texture2D(Cell, Cell, TextureFormat.RGB24, false);
             const float dt = 1f / 60f;
@@ -71,9 +71,10 @@ namespace FootballGame.EditorTools
             for (int ri = 0; ri < rows.Count; ri++)
             {
                 a.Anim = new PlayerAnimator(a.Rig); b.Anim = new PlayerAnimator(b.Rig);
-                bool tackle = ri == 4 || ri == 5;
-                float dur = ri == 0 ? 1.6f : ri <= 2 ? 0.8f : ri == 3 ? 1.1f : ri == 4 ? 1.4f : ri == 5 ? 0.9f : ri == 6 ? 1.6f : 5.0f;
-                bool dance = ri >= 6;
+                bool tackle = ri == 4 || ri == 5 || ri == 8;
+                float dur = ri == 0 ? 1.6f : ri <= 2 ? 0.8f : ri == 3 ? 1.1f : ri == 4 ? 1.4f : ri == 5 ? 0.9f : ri == 6 ? 1.6f : ri == 7 ? 5.0f
+                          : ri == 8 ? 0.6f : ri == 9 ? 0.5f : ri == 10 ? 0.6f : 0.3f;
+                bool dance = ri == 6 || ri == 7;
                 // settle into the starting pose
                 for (int i = 0; i < 60; i++)
                 {
@@ -97,6 +98,8 @@ namespace FootballGame.EditorTools
                         case 1: case 2: case 3: ContactDirector.PoseShed(b.View, a.View, ri - 1, -1f, tt); break;
                         case 4: director.PoseTackle(b.View, a.View, tt); break;
                         case 5: ContactDirector.PoseBroken(b.View, a.View, tt); break;
+                        case 8: ContactDirector.PoseWrapPair(b.View, a.View, Mathf.Clamp01(tt / dur)); break;
+                        case 9: case 10: case 11: ContactDirector.PoseJam(a.View, b.View, ri == 9 ? 2 : ri == 10 ? 3 : 1, 1, Mathf.Clamp01(tt / dur)); break;
                         default: Dances.Apply(a.Rig, ri == 6 ? Dances.Kind.Floss : Dances.Kind.CWalk, tt, 1f); break;
                     }
                     a.View.ApplySkin(); b.View.ApplySkin();
@@ -144,6 +147,26 @@ namespace FootballGame.EditorTools
                     a.Go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                     b.Go.transform.SetPositionAndRotation(new Vector3(0, 0, 60f), Quaternion.identity);
                     break;
+                case 8:
+                {
+                    // the runner drags the tackler, who hangs on from his left side
+                    var c = new Vector3(0, 0, 1.6f * t);
+                    a.Go.transform.SetPositionAndRotation(c, Quaternion.identity);
+                    b.Go.transform.SetPositionAndRotation(c + new Vector3(-0.5f, 0, 0.15f), Quaternion.Euler(0, 110f, 0));
+                    break;
+                }
+                case 9: case 10: case 11:
+                {
+                    // receiver at the line facing +z, the press corner a yard in front facing him; he releases to his right (+x)
+                    float u = row == 9 ? t / 0.5f : row == 10 ? t / 0.6f : t / 0.3f;
+                    Vector3 w = row == 9 ? new Vector3(0.35f * u, 0, 0.15f * u)
+                              : row == 10 ? (u < 0.32f ? new Vector3(0, 0, -0.25f * u / 0.32f) : new Vector3(0.9f * (u - 0.32f) / 0.68f, 0, -0.25f + 0.5f * (u - 0.32f) / 0.68f))
+                              : new Vector3(0.7f * Mathf.Sin(Mathf.PI * u), 0, 0.9f * u);
+                    Vector3 cb = row == 11 ? new Vector3(-0.35f * u, 0, 1.0f) : w + new Vector3(0.05f, 0, 0.85f);
+                    a.Go.transform.SetPositionAndRotation(w, Quaternion.identity);
+                    b.Go.transform.SetPositionAndRotation(cb, Quaternion.Euler(0, 180f, 0));
+                    break;
+                }
                 default:
                 {
                     // carrier runs +z; the tackler arrives from his front-left
@@ -171,6 +194,14 @@ namespace FootballGame.EditorTools
                     break;
                 case 6: case 7:
                     a.Anim.Tick(dt, Vector3.zero, Pose.Normal, 0, 0, ctx); b.Anim.Tick(dt, Vector3.zero, Pose.Normal, 0, 0, ctx);
+                    break;
+                case 8:
+                    a.Anim.Tick(dt, new Vector3(0, 0, 1.6f), Pose.Normal, 0, 0, carry);
+                    b.Anim.Tick(dt, Vector3.zero, Pose.Block, 0.6f, 0, ctx);   // as in game (MatchRunner.PoseOf: a wrapping tackler drives upright)
+                    break;
+                case 9: case 10: case 11:
+                    a.Anim.Tick(dt, new Vector3(0.5f, 0, 1.2f), Pose.Normal, 0, 0, ctx);
+                    b.Anim.Tick(dt, new Vector3(0, 0, -0.5f), Pose.Normal, 0, 0, ctx);
                     break;
                 default:
                     a.Anim.Tick(dt, new Vector3(0, 0, 4.5f), Pose.Normal, 0, 0, carry);

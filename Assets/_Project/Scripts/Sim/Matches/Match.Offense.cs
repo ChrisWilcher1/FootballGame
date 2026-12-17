@@ -18,7 +18,7 @@ namespace FootballGame.Sim.Matches
         {
             var b = e.B;
             if (b.Down) { b.Vx *= 0.85; b.Vz *= 0.85; return; }
-            if (e.Lunge) return;
+            if (e.Lunge || e.WrapBy != null || e.Wrapping != null || e.SlideT >= 0) return;
             if (Kick != KickKind.None) { ReturnAI(e, dt); return; }
             double top = b.Caps.Top;
             var car = Ball.Holder;
@@ -53,7 +53,7 @@ namespace FootballGame.Sim.Matches
         void FollowRoute(Player e, double dt, double sp)
         {
             var b = e.B;
-            if (e.JamT > 0) { e.JamT -= dt; sp *= 0.3; }
+            if (JamRelease(e, dt)) return;
             if (e.BrkT > 0) { e.BrkT -= dt; sp *= SimMath.Lerp(1, e.BrkK, Math.Max(0, e.BrkT) / 0.3); }
             if (e.Ri < e.Route.Count)
             {
@@ -309,6 +309,7 @@ namespace FootballGame.Sim.Matches
         void CarrierAI(Player e, double dt)
         {
             var b = e.B;
+            if (e == QB && CpuSlide(e)) return;
             double dir = e.Offense ? 1 : -1;
             var opp = e.Offense ? Def : Off;
             double bestSc = -1e9, bh = 0;

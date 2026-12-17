@@ -9,7 +9,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace FootballGame.Game
 {
-    public enum ControlMode { Hidden, PreSnapOffense, PreSnapDefense, Quarterback, Carrier, Defense, OffenseNoBall, Kick, Receiver, DefenseBallInAir }
+    public enum ControlMode { Hidden, PreSnapOffense, PreSnapDefense, Quarterback, Carrier, Defense, OffenseNoBall, Kick, Receiver, DefenseBallInAir, QbRunner }
 
     /// <summary>Presses since the runner last read them (a frame can hold zero or several sim ticks).</summary>
     public struct ControlPresses
@@ -30,6 +30,10 @@ namespace FootballGame.Game
         public bool Pick;
         /// <summary>A defender was tapped on the field: his role index + 1 (0 = none).</summary>
         public int Select;
+        /// <summary>QB carrier: slide feet first and give himself up.</summary>
+        public bool Slide;
+        /// <summary>Defender, ball carried: rip at the ball on the next tackle.</summary>
+        public bool Strip;
     }
 
     /// <summary>
@@ -156,7 +160,8 @@ namespace FootballGame.Game
                 case ControlMode.PreSnapDefense: show.Add("switch"); break;
                 case ControlMode.Quarterback: show.Add("t1"); show.Add("t2"); show.Add("t3"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Carrier: show.Add("juke"); show.Add("spin"); show.Add("stiff"); if (classic) show.Add("turbo"); break;
-                case ControlMode.Defense: show.Add("tackle"); show.Add("switch"); if (classic) show.Add("turbo"); break;
+                case ControlMode.Defense: show.Add("tackle"); show.Add("switch"); show.Add("strip"); if (classic) show.Add("turbo"); break;
+                case ControlMode.QbRunner: show.Add("juke"); show.Add("slide"); show.Add("stiff"); if (classic) show.Add("turbo"); break;
                 case ControlMode.DefenseBallInAir: show.Add("tackle"); show.Add("switch"); show.Add("pick"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Receiver: show.Add("high"); show.Add("secure"); show.Add("stride"); if (classic) show.Add("turbo"); break;
                 case ControlMode.OffenseNoBall: if (classic) show.Add("turbo"); break;
@@ -388,6 +393,12 @@ namespace FootballGame.Game
                     else _p.Spin = true;
                     Haptics.Selection();
                     break;
+                case ControlMode.QbRunner:
+                    if (horiz) { _p.Action = true; _p.JukeDir = Mathf.Sign(d.x); }
+                    else if (d.y > 0) _p.StiffArm = true;
+                    else _p.Slide = true;   // swipe down: slide
+                    Haptics.Selection();
+                    break;
                 case ControlMode.Quarterback:
                     if (!horiz && d.y < 0) { _p.ThrowAway = true; Haptics.Selection(); }
                     break;
@@ -421,6 +432,8 @@ namespace FootballGame.Game
                 case "switch": _p.Switch = true; break;
                 case "snap": _p.Snap = true; break;
                 case "pick": _p.Pick = true; break;
+                case "slide": _p.Slide = true; break;
+                case "strip": _p.Strip = true; break;
                 case "high": _p.Catch = 1; break;
                 case "secure": _p.Catch = 2; break;
                 case "stride": _p.Catch = 3; break;
@@ -484,7 +497,8 @@ namespace FootballGame.Game
             if (kb.cKey.wasPressedThisFrame) _p.Catch = 1;
             if (kb.vKey.wasPressedThisFrame) _p.Catch = 2;
             if (kb.bKey.wasPressedThisFrame) _p.Catch = 3;
-            if (kb.gKey.wasPressedThisFrame) _p.Pick = true;
+            if (kb.gKey.wasPressedThisFrame) { _p.Pick = true; _p.Strip = true; }
+            if (kb.vKey.wasPressedThisFrame) _p.Slide = true;
             if (kb.enterKey.wasPressedThisFrame) _p.Snap = true;
             if (kb.kKey.wasPressedThisFrame && Mode == ControlMode.Kick) { _p.KickGo = true; _p.KickPower = 0.85f; _p.KickAim = 0; }
         }
@@ -577,6 +591,9 @@ namespace FootballGame.Game
             Add("turbo", "TURBO", new Color(1f, 0.5f, 0.1f), Slot.T, ControlArt.Circle);
             // ball in the air: the defender's PICK (SWAT is the TACKLE button), the receiver's three ways to catch it
             Add("pick", "PICK", new Color(0.2f, 0.75f, 0.95f), Slot.C, ControlArt.Circle);
+            // QB out of the pocket gives himself up; a defender rips at the ball on his next tackle
+            Add("slide", "SLIDE", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
+            Add("strip", "STRIP", new Color(1f, 0.75f, 0.15f), Slot.C, ControlArt.Circle);
             Add("high", "HIGH\nPOINT", new Color(0.25f, 0.75f, 1f), Slot.A, ControlArt.Circle);
             Add("secure", "SECURE", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
             Add("stride", "IN\nSTRIDE", new Color(1f, 0.6f, 0.2f), Slot.C, ControlArt.Circle);

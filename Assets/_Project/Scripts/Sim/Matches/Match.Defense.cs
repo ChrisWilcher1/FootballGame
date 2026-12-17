@@ -12,7 +12,7 @@ namespace FootballGame.Sim.Matches
         {
             var b = d.B;
             if (b.Down) { b.Vx *= 0.85; b.Vz *= 0.85; return; }
-            if (d.Lunge) return;
+            if (d.Lunge || d.Wrapping != null || d.WrapBy != null || d.SlideT >= 0) return;
             b.Pedal = false;
             // a missed wrap-up: he stumbles and gathers himself before he can chase again
             if (d.IsAct(Act.Stumble)) { Move.MoveToward(b, b.X + b.Vx * 0.3, b.Z + b.Vz * 0.3, b.Caps.Top * 0.35, dt, 5); return; }
@@ -127,7 +127,7 @@ namespace FootballGame.Sim.Matches
                 }
             }
             Move.MoveToward(b, tx, tz, sp, dt, 9);
-            if (!IsHuman(d) && Dist(d, car) < WrapReach && d.TackleCd <= 0 && car.Imm <= 0) StartLunge(d, car, false);
+            if (!IsHuman(d) && Dist(d, car) < WrapReach && d.TackleCd <= 0 && car.Imm <= 0 && d.Wrapping == null && !(car.SlideT >= 0 && !car.SlideLate)) StartLunge(d, car, false);
         }
 
         /// <summary>
@@ -158,7 +158,7 @@ namespace FootballGame.Sim.Matches
             double edge = SimMath.Clamp((route - cov) / 18, -1.5, 1.8);
             double sharp = SimMath.Clamp(w.BreakDa / (Math.PI / 2), 0.4, 1.3);
             double lost = (LostStepBase + LostStepPerEdge * edge + Rng.Range(-0.08, 0.12)) * sharp;
-            if (d.Job.Press && w.JamT <= 0) lost += 0.04;   // a press corner who missed the jam is already turned around
+            if (d.Job.Press && w.JamKind == 1) lost += 0.04;   // a press corner who whiffed on the jam is already turned around
             return SimMath.Clamp(lost, 0, 0.55);
         }
 
@@ -179,6 +179,7 @@ namespace FootballGame.Sim.Matches
             var b = d.B;
             var w = Off[(int)d.Job.On];
             if (w.Route.Count == 0 || w.BlockOn != null) { CoverZone(d, Job.ZoneAt(ZoneSpot.Hook, ZoneSide.M), dt); return; }
+            if (JamCover(d, w, dt)) return;
             double rct = Math.Max(0.08, Attr.React(d.A, Ctx(d)));
             if (w.BreakN != d.SeenBreakN)
             {
