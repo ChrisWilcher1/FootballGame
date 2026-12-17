@@ -998,8 +998,11 @@ namespace FootballGame.Game
         GameOutcome RecordCareerGame(int us, int them)
         {
             if (_careerOutcome != null) return _careerOutcome;
-            var o = _careerOutcome = CareerRules.RecordGame(_career, us, them, _m.Stats.For(_mySpot), _bigPlays, CareerSession.Today);
-            var opp = _m.Teams[_careerGame.Home ? 1 : 0].Style;
+            int mine = _careerGame.Home ? 0 : 1;
+            var opp = _m.Teams[1 - mine].Style;
+            var usBox = CareerRules.BoxFor(_m.Teams[mine], _m.Stats, _m.Teams[mine].Style.City + " " + _m.Teams[mine].Style.Name);
+            var themBox = CareerRules.BoxFor(_m.Teams[1 - mine], _m.Stats, opp.City + " " + opp.Name);
+            var o = _careerOutcome = CareerRules.RecordGame(_career, us, them, _m.Stats.For(_mySpot), _bigPlays, CareerSession.Today, usBox, themBox);
             CareerSession.LastOutcome = o; CareerSession.LastDrill = null;
             CareerSession.LastScore = $"{(o.Win ? "W" : "L")} {us}-{them} vs {opp.City} {opp.Name}";
             try { CareerSession.Write(); } catch (System.Exception e) { Debug.LogWarning("Career save failed: " + e.Message); }

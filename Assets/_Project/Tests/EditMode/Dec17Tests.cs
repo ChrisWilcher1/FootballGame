@@ -212,5 +212,24 @@ namespace FootballGame.Tests
             }
             Assert.Greater(switches, 100);
         }
+
+        /// <summary>Item 16: every career game goes in the game log (week, score, your line, both box scores).</summary>
+        [Test]
+        public void CareerGamesGoInTheGameLog()
+        {
+            var save = FootballGame.Sim.Career.CareerRules.NewCareer(new FootballGame.Sim.Career.CreatedPlayer { First = "Sam", Last = "Reed", Pos = FootballGame.Sim.Career.CareerPos.QB }, null, 5);
+            var line = new FootballGame.Sim.Matches.StatLine { Att = 10, Comp = 7, PassYd = 90, PassTd = 1 };
+            var box = new FootballGame.Sim.Career.TeamBox { Name = "Us" };
+            FootballGame.Sim.Career.CareerRules.RecordGame(save, 21, 14, line, 0, 0, box, new FootballGame.Sim.Career.TeamBox { Name = "Them" });
+            FootballGame.Sim.Career.CareerRules.RecordGame(save, 7, 10, line);
+            var log = FootballGame.Sim.Career.CareerRules.SeasonLog(save);
+            Assert.AreEqual(2, log.Count);
+            Assert.AreEqual(1, log[0].Week); Assert.AreEqual(2, log[1].Week);
+            Assert.AreEqual(21, log[0].Us); Assert.AreEqual(14, log[0].Them);
+            Assert.AreEqual(90, log[0].Mine.PassYd);
+            Assert.AreSame(box, log[0].UsBox);
+            line.PassYd = 500;
+            Assert.AreEqual(90, log[0].Mine.PassYd, "the log keeps its own copy of the line");
+        }
 }
 }

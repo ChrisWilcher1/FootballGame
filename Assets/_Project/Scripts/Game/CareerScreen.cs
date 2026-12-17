@@ -185,68 +185,6 @@ namespace FootballGame.Game
 
         // ------------------------------------------------------------------ season hub
 
-        void ShowHub()
-        {
-            var save = CareerSession.Save;
-            var L = save.League;
-            var T = CareerRules.Tiers[save.TierNo];
-            var me = CareerTeams.StyleFor(L, 0);
-            var p = NewPage();
-
-            // header: tier, season, your club
-            var head = Img(p, "Header", _slant, new Color(0.08f, 0.1f, 0.16f, 0.97f));
-            UiKit.Place(head, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(1700, 96));
-            var edge = Img(head, "Edge", _slant, Gold); UiKit.Place(edge, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(1620, 6), new Vector2(0.5f, 0f));
-            var logo = Img(head, "Logo", LogoPainter.Sprite(me, 128), Color.white); UiKit.Place(logo, new Vector2(0f, 0.5f), new Vector2(120, 4), new Vector2(84, 84));
-            logo.GetComponent<Image>().preserveAspect = true;
-            Label(head, new Vector2(0f, 0.5f), new Vector2(520, 16), new Vector2(700, 50), 42, (me.City + " " + me.Name).ToUpperInvariant(), Color.white, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
-            Label(head, new Vector2(0f, 0.5f), new Vector2(565, -22), new Vector2(760, 28), 21, CareerTeams.Tag(save.Player) + "  ·  " + save.Player.Pos + "  ·  " + CareerRise.Role(save.Trust) + "  ·  COACH TRUST " + save.Trust + "  ·  FANS " + save.Fans, Soft, TextAnchor.MiddleLeft);
-            Label(head, new Vector2(1f, 0.5f), new Vector2(-330, 14), new Vector2(560, 44), 34, T.Name.ToUpperInvariant() + "  ·  SEASON " + save.Season, Gold, TextAnchor.MiddleRight, FontStyle.BoldAndItalic);
-            Label(head, new Vector2(1f, 0.5f), new Vector2(-330, -22), new Vector2(560, 28), 22, StatusLine(save), Soft, TextAnchor.MiddleRight);
-
-            // last game
-            if (CareerSession.LastOutcome != null)
-            {
-                var o = CareerSession.LastOutcome;
-                var bar = Img(p, "Last", _round, o.Win ? new Color(0.1f, 0.35f, 0.2f, 0.92f) : new Color(0.38f, 0.1f, 0.12f, 0.92f));
-                UiKit.Place(bar, new Vector2(0.5f, 1f), new Vector2(0, -158), new Vector2(1700, 52));
-                string ch = (o.Challenge != null && o.Met ? "  ·  COACH'S ASK DELIVERED" : "") + (o.GoalMet ? "  ·  STATEMENT MADE" : "");
-                Label(bar, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1660, 44), 26,
-                    $"LAST GAME: {CareerSession.LastScore?.ToUpperInvariant()}  ·  GRADE {o.Letter}{ch}  ·  +{o.DevPoints} DEVELOPMENT  ·  TRUST {(o.TrustDelta >= 0 ? "+" : "")}{o.TrustDelta}" + (o.RoleUp ? "  ·  NOW " + o.Role + "!" : ""), Color.white);
-            }
-
-            if (CareerSession.LastDrill != null)
-                Label(p, new Vector2(0.5f, 1f), new Vector2(0, CareerSession.LastOutcome != null ? -205 : -158), new Vector2(1600, 32), 24,
-                    "THIS WEEK'S DRILL: " + CareerSession.LastDrill.ToUpperInvariant(), Gold);
-
-            PlayerPanel(p, save);
-            if (CareerRules.Next(save) != null)
-            {
-                var drill = CareerRules.DrillFor(save.Player.Pos);
-                if (CareerRules.CanTrain(save))
-                    Button(p, new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(820, 76), "BONUS DRILL: " + CareerRules.DrillName(drill).ToUpperInvariant() + "  ·  UP TO +2 DEVELOPMENT", 28, Btn, PlayDrill);
-                else
-                    Label(p, new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(640, 40), 24, "BONUS DRILL DONE  ·  NEXT ONE AFTER THE GAME", Soft);
-                int today = CareerSession.Today;
-                var daily = CareerRise.DailyFor(today, save.Player.Pos);
-                Label(p, new Vector2(0.5f, 0f), new Vector2(0, 122), new Vector2(820, 36), 24, CareerRise.DailyDoneToday(save, today)
-                    ? "DAILY REP DONE  ·  NEW ONE TOMORROW"
-                    : "DAILY REP: " + daily.Text.ToUpperInvariant() + "  ·  +1 DEVELOPMENT", Gold);
-            }
-            StandingsPanel(p, save);
-            NextPanel(p, save);
-
-            Button(p, new Vector2(0f, 0f), new Vector2(190, 60), new Vector2(300, 70), "MAIN MENU", 32, Btn, Close);
-            Button(p, new Vector2(1f, 0f), new Vector2(-230, 60), new Vector2(380, 70), _confirmDelete ? "TAP AGAIN TO DELETE" : "DELETE CAREER", 26,
-                _confirmDelete ? new Color(0.6f, 0.12f, 0.12f, 0.95f) : Btn, () =>
-                {
-                    if (!_confirmDelete) { _confirmDelete = true; ShowHub(); return; }
-                    _confirmDelete = false; CareerSession.Delete(); _draft = null; _posChosen = false; ShowCreate();
-                });
-            if (save.HasStory) StoryMoment(p, save);
-            PostGameReveal(save);
-        }
-
         /// <summary>Answer the waiting story moment (0 or 1, -1 skips) and redraw the hub; the buttons call this too.</summary>
         public void AnswerStory(int choice)
         {
@@ -315,16 +253,19 @@ namespace FootballGame.Game
         {
             var save = CareerSession.Save;
             var p = NewPage();
-            Title(p, "STATS & RECORDS", CareerTeams.Tag(save.Player) + "  ·  " + save.Player.Pos + "  ·  " + save.Games + (save.Games == 1 ? " CAREER GAME" : " CAREER GAMES")
-                + "  ·  HALL OF FAME " + CareerRise.Legacy(save) + "/" + CareerRise.HallOfFame);
+            PageHead(p, 3, save.Games + (save.Games == 1 ? " CAREER GAME" : " CAREER GAMES") + "  ·  HALL OF FAME " + CareerRise.Legacy(save) + "/" + CareerRise.HallOfFame);
+            // Dec 17: TOTALS or GAME BY GAME
+            Button(p, new Vector2(0.5f, 1f), new Vector2(-150, -262), new Vector2(280, 52), "TOTALS", 24, _gameLog ? Btn : Sel, () => { _gameLog = false; ShowStats(); });
+            Button(p, new Vector2(0.5f, 1f), new Vector2(150, -262), new Vector2(280, 52), "GAME BY GAME", 24, _gameLog ? Sel : Btn, () => { _gameLog = true; ShowStats(); });
+            if (_gameLog) { GameLogPanel(p, save); return; }
             // the Hall of Fame meter
             int legacy = CareerRise.Legacy(save);
-            var meter = Img(p, "HofTrack", _round, new Color(1, 1, 1, 0.1f)); UiKit.Place(meter, new Vector2(0.5f, 1f), new Vector2(0, -238), new Vector2(900, 16));
+            var meter = Img(p, "HofTrack", _round, new Color(1, 1, 1, 0.1f)); UiKit.Place(meter, new Vector2(0.5f, 1f), new Vector2(0, -226), new Vector2(900, 12));
             var fill = Img(meter, "HofFill", _round, Gold); UiKit.Place(fill, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(Mathf.Max(16, 900f * legacy / CareerRise.HallOfFame), 16), new Vector2(0f, 0.5f));
 
             // season and career totals for your position
             var box = Img(p, "Totals", _round, Panel);
-            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(-470, -60), new Vector2(760, 620));
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(-470, -110), new Vector2(760, 560));
             Label(box, new Vector2(1f, 1f), new Vector2(-250, -34), new Vector2(160, 36), 26, "SEASON " + save.Season, Gold);
             Label(box, new Vector2(1f, 1f), new Vector2(-90, -34), new Vector2(160, 36), 26, "CAREER", Gold);
             var keys = KeysFor(save.Player.Pos);
@@ -343,7 +284,7 @@ namespace FootballGame.Game
 
             // best games, achievements, past seasons
             var side = Img(p, "Records", _round, Panel);
-            UiKit.Place(side, new Vector2(0.5f, 0.5f), new Vector2(430, -60), new Vector2(980, 620));
+            UiKit.Place(side, new Vector2(0.5f, 0.5f), new Vector2(430, -110), new Vector2(980, 560));
             Label(side, new Vector2(0f, 1f), new Vector2(250, -34), new Vector2(460, 36), 26, "BEST GAMES", Gold);
             int row = 0;
             foreach (var r in save.Records)
@@ -372,7 +313,59 @@ namespace FootballGame.Game
                     $"SEASON {h.Season}  ·  {tier.ToUpperInvariant()}  ·  {h.W}-{h.L}  ·  GRADE {CareerRules.Letter(h.Grade)}" + (tag != "" ? "  ·  " + tag : ""), Color.white);
             }
 
-            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(380, 90), "BACK", 46, Gold, ShowHub, Ink);
+        }
+
+        bool _gameLog;
+
+        /// <summary>Dec 17: this season game by game, your position's numbers and grade; tap a row for its box score.</summary>
+        void GameLogPanel(RectTransform p, CareerSave save)
+        {
+            var log = CareerRules.SeasonLog(save);
+            var keys = KeysFor(save.Player.Pos);
+            int nk = Mathf.Min(6, keys.Length);
+            var box = Img(p, "GameLog", _round, Panel);
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0, -110), new Vector2(1740, 560));
+            float x0 = 760, dx = 150;
+            Label(box, new Vector2(0f, 1f), new Vector2(110, -32), new Vector2(180, 30), 20, "GAME", Gold, TextAnchor.MiddleLeft);
+            Label(box, new Vector2(0f, 1f), new Vector2(390, -32), new Vector2(360, 30), 20, "OPPONENT", Gold, TextAnchor.MiddleLeft);
+            Label(box, new Vector2(0f, 1f), new Vector2(640, -32), new Vector2(120, 30), 20, "RESULT", Gold);
+            for (int k = 0; k < nk; k++) Label(box, new Vector2(0f, 1f), new Vector2(x0 + k * dx, -32), new Vector2(dx, 30), 16, Short(keys[k]), Gold);
+            Label(box, new Vector2(1f, 1f), new Vector2(-70, -32), new Vector2(120, 30), 20, "GRADE", Gold);
+            if (log.Count == 0) Label(box, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 40), 26, "NO GAMES THIS SEASON YET", Soft);
+            float rowH = Mathf.Min(54, 470f / Mathf.Max(1, log.Count + 1));
+            var tot = new FootballGame.Sim.Matches.StatLine();
+            for (int i = 0; i <= log.Count && log.Count > 0; i++)
+            {
+                bool total = i == log.Count;
+                var g = total ? null : log[i];
+                var line = total ? tot : g.Mine;
+                if (!total) tot.Add(g.Mine);
+                float y = -76 - i * rowH;
+                var band = Img(box, "Row", _round, total ? new Color(1, 0.8f, 0.18f, 0.12f) : i % 2 == 0 ? new Color(1, 1, 1, 0.04f) : new Color(1, 1, 1, 0f));
+                UiKit.Place(band, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(1710, rowH - 4));
+                Label(box, new Vector2(0f, 1f), new Vector2(110, y), new Vector2(180, rowH - 6), 20, total ? "SEASON" : g.Kind == "semi" ? "SEMI" : g.Kind == "final" ? "FINAL" : "WEEK " + g.Week, total ? Gold : Soft, TextAnchor.MiddleLeft);
+                if (!total)
+                {
+                    Label(box, new Vector2(0f, 1f), new Vector2(390, y), new Vector2(360, rowH - 6), 20, ((g.Home ? "VS " : "AT ") + OppFull(g)).ToUpperInvariant(), Color.white, TextAnchor.MiddleLeft);
+                    Label(box, new Vector2(0f, 1f), new Vector2(640, y), new Vector2(120, rowH - 6), 22, (g.Us > g.Them ? "W " : "L ") + g.Us + "-" + g.Them, g.Us > g.Them ? new Color(0.45f, 0.95f, 0.55f) : new Color(1f, 0.5f, 0.5f));
+                    Label(box, new Vector2(1f, 1f), new Vector2(-70, y), new Vector2(120, rowH - 6), 24, CareerRules.Letter(g.Grade), Color.white);
+                    int li = save.Log.IndexOf(g);
+                    Clickable(band, () => ShowBoxScore(li, ShowStats));
+                }
+                for (int k = 0; k < nk; k++) Label(box, new Vector2(0f, 1f), new Vector2(x0 + k * dx, y), new Vector2(dx, rowH - 6), 24, line.Get(keys[k]).ToString(), total ? Gold : Color.white);
+            }
+        }
+
+        static string Short(string key)
+        {
+            switch (key)
+            {
+                case "comp": return "CMP"; case "att": return "ATT"; case "pyd": return "PASS YDS"; case "ptd": return "PASS TD"; case "int": return "INT";
+                case "car": return "CAR"; case "ryd": return "RUSH YDS"; case "rtd": return "RUSH TD"; case "rec": return "REC"; case "recyd": return "REC YDS";
+                case "rectd": return "REC TD"; case "tgt": return "TGT"; case "drop": return "DROPS"; case "fum": return "FUM"; case "tkl": return "TKL";
+                case "sack": return "SACKS"; case "tfl": return "TFL"; case "pbu": return "PBU"; case "dint": return "INT"; case "ff": return "FF"; case "dtd": return "DEF TD";
+                default: return key.ToUpperInvariant();
+            }
         }
 
         static string StatusLine(CareerSave save)
@@ -385,13 +378,11 @@ namespace FootballGame.Game
             return $"WEEK {L.WeekNo + 1} OF {L.Weeks.Count}  ·  {rec}";
         }
 
-        void PlayerPanel(RectTransform p, CareerSave save)
+        void PlayerPanel(RectTransform p, CareerSave save, float x = -560)
         {
             var box = Img(p, "You", _round, Panel);
-            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(-560, -40), new Vector2(560, 600));
-            Label(box, new Vector2(0f, 1f), new Vector2(130, -34), new Vector2(220, 40), 28, "YOUR RATINGS", Gold, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
-            Button(box, new Vector2(1f, 1f), new Vector2(-235, -34), new Vector2(150, 46), "PEOPLE", 24, Btn, ShowPeople);
-            Button(box, new Vector2(1f, 1f), new Vector2(-80, -34), new Vector2(150, 46), "STATS", 24, Btn, ShowStats);
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(x, -60), new Vector2(560, 600));
+            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(520, 40), 28, "RATINGS", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             var sig = CareerStory.Active(save); var nxt = CareerStory.NextUnlock(save);
             // Dec 17: say what the ability does, not just its name ("ACCURACY 80 UNLOCKS DIMES" meant nothing)
             Button(box, new Vector2(0.5f, 0f), new Vector2(0, 26), new Vector2(520, 40), sig != null ? "ABILITY ON: " + sig.Name + "  ·  " + Perk(sig) : nxt != null ? "AT " + nxt.At + " " + RatingName(nxt.Needs) + ": " + nxt.Name + " (" + Perk(nxt) + ")" : "SIGNATURE ABILITIES", 18,
@@ -416,11 +407,11 @@ namespace FootballGame.Game
             }
         }
 
-        void StandingsPanel(RectTransform p, CareerSave save)
+        void StandingsPanel(RectTransform p, CareerSave save, float x = 40)
         {
             var L = save.League;
             var box = Img(p, "Standings", _round, Panel);
-            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(40, -40), new Vector2(600, 600));
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(x, -60), new Vector2(600, 600));
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(560, 40), 30, "STANDINGS", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             var st = CareerRules.Standings(L);
             for (int i = 0; i < st.Count; i++)
@@ -440,30 +431,25 @@ namespace FootballGame.Game
             Label(box, new Vector2(0.5f, 0f), new Vector2(0, 26), new Vector2(560, 26), 18, "TOP FOUR MAKE THE PLAYOFFS", Soft);
         }
 
-        void NextPanel(RectTransform p, CareerSave save)
+        void NextPanel(RectTransform p, CareerSave save, float x = 620)
         {
             var L = save.League;
             var box = Img(p, "Next", _round, Panel);
-            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(620, -40), new Vector2(520, 600));
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(x, -60), new Vector2(520, 600));
             var ng = CareerRules.Next(save);
             if (ng != null)
             {
                 var opp = CareerTeams.StyleFor(L, ng.Opp);
                 var venue = CareerTeams.VenueFor(L, ng.Home ? 0 : ng.Opp);
                 string kind = ng.Kind == "semi" ? "PLAYOFF SEMIFINAL" : ng.Kind == "final" ? "CHAMPIONSHIP" : "WEEK " + ng.Week;
-                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(480, 40), 30, "NEXT: " + kind, Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(480, 40), 30, "NEXT GAME  ·  " + kind, Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
                 var lg = Img(box, "OppLogo", LogoPainter.Sprite(opp, 256), Color.white); UiKit.Place(lg, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(150, 150));
                 lg.GetComponent<Image>().preserveAspect = true;
                 Label(box, new Vector2(0.5f, 1f), new Vector2(0, -250), new Vector2(480, 30), 24, (ng.Home ? "VS  " : "AT  ") + opp.City.ToUpperInvariant(), Soft);
                 Label(box, new Vector2(0.5f, 1f), new Vector2(0, -288), new Vector2(480, 50), 44, opp.Name.ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
                 Label(box, new Vector2(0.5f, 1f), new Vector2(0, -328), new Vector2(480, 26), 20, venue.Name.ToUpperInvariant() + "  ·  TEAM OVR " + L.Teams[ng.Opp].Str, Soft);
-                var ch = CareerRules.ChallengeFor(save.Player.Pos, save.Games);
-                var cb = Img(box, "Challenge", _round, new Color(1, 0.8f, 0.18f, 0.12f)); UiKit.Place(cb, new Vector2(0.5f, 1f), new Vector2(0, -390), new Vector2(470, 70));
-                Label(cb, new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(450, 26), 20, "COACH'S ASK  ·  +2 DEVELOPMENT", Gold);
-                Label(cb, new Vector2(0.5f, 0.5f), new Vector2(0, -14), new Vector2(450, 30), 24, ch.Text.ToUpperInvariant(), Color.white);
-                string[] diffs = { "ROOKIE", "PRO", "ALL-PRO" };
-                Button(box, new Vector2(0.5f, 0f), new Vector2(0, 142), new Vector2(300, 48), "DIFFICULTY: " + diffs[(int)GameSetup.Difficulty], 22, Btn,
-                    () => { GameSetup.Difficulty = (Difficulty)(((int)GameSetup.Difficulty + 1) % 3); ShowHub(); });
+                var rec = MyRecordLine(L, ng.Opp);
+                if (rec != null) Label(box, new Vector2(0.5f, 1f), new Vector2(0, -366), new Vector2(480, 26), 20, rec, Soft);
                 Button(box, new Vector2(0.5f, 0f), new Vector2(0, 62), new Vector2(420, 96), ResumeDue() ? "RESUME GAME" : "PLAY GAME", ResumeDue() ? 48 : 54, Gold, () => { if (ResumeDue()) PlayGame(); else ShowWeek(); }, Ink);
                 return;
             }

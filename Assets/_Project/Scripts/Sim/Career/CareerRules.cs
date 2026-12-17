@@ -43,6 +43,26 @@ namespace FootballGame.Sim.Career
     [Serializable] public sealed class SeasonSummary { public int Season, W, L, Grade; public string Tier; public bool Playoffs, Champion, Promoted; }
     [Serializable] public sealed class Dev { public int Bank, Earned, Spent; }
 
+    /// <summary>Dec 17: one team's side of a box score (team totals and its leaders, as short lines).</summary>
+    [Serializable]
+    public sealed class TeamBox
+    {
+        public string Name, Abbr;
+        public int Comp, Att, PassYd, PassTd, Car, RushYd, RushTd, Turnovers, Sacks, Tkl;
+        public List<string> Leaders = new List<string>();
+    }
+
+    /// <summary>Dec 17: a game you played, for the schedule (tap a result for its box score) and the game log.</summary>
+    [Serializable]
+    public sealed class GameLog
+    {
+        public int Season, Week; public string Tier, Kind;
+        public int Opp; public string OppName; public bool Home;
+        public int Us, Them, Grade;
+        public StatLine Mine = new StatLine();
+        public TeamBox UsBox, ThemBox;   // null when the game was recorded without one
+    }
+
     /// <summary>A short post-game story moment: one line, two choices, each with a visible effect.</summary>
     [Serializable]
     public sealed class StoryBeat
@@ -105,6 +125,7 @@ namespace FootballGame.Sim.Career
         public DraftResult Draft = new DraftResult();
         public string Ability = "";
         public List<string> Unlocked = new List<string>();
+        public List<GameLog> Log = new List<GameLog>();   // Dec 17: every game you played, newest last
     }
 
     /// <summary>Your next game.</summary>
@@ -414,7 +435,7 @@ namespace FootballGame.Sim.Career
         }
 
         /// <summary>Record your game (score, your stats); plays the rest of the week; returns what happened.</summary>
-        public static GameOutcome RecordGame(CareerSave save, int us, int them, StatLine stats, int bigPlays = 0, int today = 0)
+        public static GameOutcome RecordGame(CareerSave save, int us, int them, StatLine stats, int bigPlays = 0, int today = 0, TeamBox usBox = null, TeamBox themBox = null)
         {
             var L = save.League;
             var ng = Next(save);
@@ -443,6 +464,14 @@ namespace FootballGame.Sim.Career
             if (g >= 95) Achieve(save, "a_plus", "A+ game");
             if (stats.RushTd + stats.RecTd + stats.PassTd + stats.DefTd > 0) Achieve(save, "first_td", "First touchdown");
 
+            save.Log = save.Log ?? new List<GameLog>();
+            save.Log.Add(new GameLog
+            {
+                Season = save.Season, Week = ng.Week, Tier = Tiers[save.TierNo].Id, Kind = ng.Kind, Opp = ng.Opp,
+                OppName = ng.Opp >= 0 && ng.Opp < L.Teams.Count ? L.Teams[ng.Opp].Name : "", Home = ng.Home,
+                Us = us, Them = them, Grade = g, Mine = stats.Clone(), UsBox = usBox, ThemBox = themBox,
+            });
+            if (save.Log.Count > 200) save.Log.RemoveAt(0);
             var o = new GameOutcome { Win = win, Grade = g, Letter = Letter(g), Challenge = ch, Met = met, DevPoints = dev, BigPlays = bigPlays, Kind = ng.Kind };
             if (ng.Kind == "regular")
             {
@@ -516,6 +545,39 @@ namespace FootballGame.Sim.Career
         }
 
         /// <summary>Start the next season, a tier up if you were promoted.</summary>
+        /// <summary>The games you played this season (oldest first).</summary>
+        public static List<GameLog> SeasonLog(CareerSave save)
+        {
+            var list = new List<GameLog>();
+            if (save.Log == null) return list;
+            foreach (var g in save.Log) if (g.Season == save.Season && g.Tier == Tiers[save.TierNo].Id) list.Add(g);
+            return list;
+        }
+
+        /// <summary>A team's box score from a finished match: totals over its players and its leaders.</summary>
+        public static TeamBox BoxFor(TeamInfo team, MatchStats stats, string name)
+        {
+            var b = new TeamBox { Name = name, Abbr = team.Abbr };
+            RosterSpot passer = null, rusher = null, catcher = null, tackler = null; StatLine ps = null, rs = null, cs = null, ts = null;
+            foreach (var unit in new[] { team.Offense, team.Defense })
+                foreach (var spot in unit)
+                {
+                    if (spot == null) continue;
+                    var l = stats.For(spot);
+                    b.Comp += l.Comp; b.Att += l.Att; b.PassYd += l.PassYd; b.PassTd += l.PassTd; b.Car += l.Car; b.RushYd += l.RushYd; b.RushTd += l.RushTd;
+                    b.Turnovers += l.Int + l.Fum; b.Sacks += l.Sack; b.Tkl += l.Tkl;
+                    if (l.Att > 0 && (ps == null || l.PassYd > ps.PassYd)) { passer = spot; ps = l; }
+                    if (l.Car > 0 && (rs == null || l.RushYd > rs.RushYd)) { rusher = spot; rs = l; }
+                    if (l.Rec > 0 && (cs == null || l.RecYd > cs.RecYd)) { catcher = spot; cs = l; }
+                    if (l.Tkl > 0 && (ts == null || l.Tkl > ts.Tkl)) { tackler = spot; ts = l; }
+                }
+            if (passer != null) b.Leaders.Add($"PASSING  {passer.Name}  {ps.Comp}/{ps.Att}, {ps.PassYd} YDS" + (ps.PassTd > 0 ? $", {ps.PassTd} TD" : "") + (ps.Int > 0 ? $", {ps.Int} INT" : ""));
+            if (rusher != null) b.Leaders.Add($"RUSHING  {rusher.Name}  {rs.Car} FOR {rs.RushYd}" + (rs.RushTd > 0 ? $", {rs.RushTd} TD" : ""));
+            if (catcher != null) b.Leaders.Add($"RECEIVING  {catcher.Name}  {cs.Rec} FOR {cs.RecYd}" + (cs.RecTd > 0 ? $", {cs.RecTd} TD" : ""));
+            if (tackler != null) b.Leaders.Add($"TACKLES  {tackler.Name}  {ts.Tkl}" + (ts.Sack > 0 ? $", {ts.Sack} SACK" : "") + (ts.DefInt > 0 ? $", {ts.DefInt} INT" : ""));
+            return b;
+        }
+
         public static void NextSeason(CareerSave save)
         {
             if (!save.League.Over) throw new InvalidOperationException("season still running");

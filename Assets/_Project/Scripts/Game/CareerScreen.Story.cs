@@ -36,7 +36,7 @@ namespace FootballGame.Game
         {
             var save = CareerSession.Save;
             var p = NewPage();
-            Title(p, "YOUR PEOPLE", "CHAPTER " + (save.TierNo + 1) + ": " + CareerStory.ArcName(save.TierNo) + "  ·  EVERY ANSWER STAYS WITH THEM");
+            PageHead(p, 5, "THE PEOPLE IN YOUR STORY AND HOW THEY FEEL ABOUT YOU  ·  YOUR ANSWERS AFTER GAMES MOVE THEM");
             var cast = CareerStory.Cast(save);
             int n = cast.Count;
             for (int i = 0; i < n; i++)
@@ -44,7 +44,7 @@ namespace FootballGame.Game
                 var m = cast[i];
                 float x = (i - (n - 1) / 2f) * 340;
                 var card = Img(p, "Person", _round, Panel);
-                UiKit.Place(card, new Vector2(0.5f, 0.5f), new Vector2(x, -40), new Vector2(320, 520));
+                UiKit.Place(card, new Vector2(0.5f, 0.5f), new Vector2(x, -80), new Vector2(320, 520));
                 var band = Img(card, "Role", _slant, Gold); UiKit.Place(band, new Vector2(0.5f, 1f), new Vector2(0, -26), new Vector2(300, 46));
                 var bandT = Label(band, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(280, 40), 20, CareerStory.RoleTitle(m.Role, save), Ink, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
                 bandT.GetComponent<Shadow>().enabled = false;
@@ -60,7 +60,6 @@ namespace FootballGame.Game
                 fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(Mathf.Max(0.05f, f), 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
                 Label(card, new Vector2(0.5f, 1f), new Vector2(0, -445), new Vector2(300, 34), 28, CareerStory.Mood(m), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             }
-            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(380, 90), "BACK", 46, Gold, ShowHub, Ink);
         }
 
         // ------------------------------------------------------------------ C3 game week card
@@ -116,13 +115,16 @@ namespace FootballGame.Game
             Label(bub, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820, 96), 30, "“" + card.Story + "”", Color.white, TextAnchor.MiddleLeft, FontStyle.Italic);
             var ch = CareerRules.ChallengeFor(save.Player.Pos, save.Games);
             Objective(sp, -285, "MAKE A STATEMENT", card.Goal.Text, card.Reward, Gold, new Color(1, 0.8f, 0.18f, 0.14f), Gold);
-            Objective(sp, 285, "COACH'S ASK", ch.Text, "+2 DEVELOPMENT", Sel, new Color(0.25f, 0.5f, 1f, 0.18f), new Color(0.55f, 0.75f, 1f));
+            Objective(sp, 285, "COACH'S ASK", ch.Text, "DO IT: +2 DEVELOPMENT POINTS", Sel, new Color(0.25f, 0.5f, 1f, 0.18f), new Color(0.55f, 0.75f, 1f));
 
             var ab = CareerStory.Active(save);
             Label(p, new Vector2(0.5f, 0f), new Vector2(0, 175), new Vector2(1600, 30), 22,
                 (ab != null ? "SIGNATURE: " + ab.Name + "  ·  " : "") + CareerRise.Role(save.Trust) + "  ·  " + CareerRise.FeaturedCount(save) + " FEATURED PLAYS", Soft);
             Button(p, new Vector2(0f, 0f), new Vector2(240, 80), new Vector2(300, 96), "BACK", 38, Btn, ShowHub);
             Button(p, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(520, 110), "KICK OFF", 56, Gold, PlayGame, Ink);
+            string[] diffs = { "ROOKIE", "PRO", "ALL-PRO" };
+            Button(p, new Vector2(1f, 0f), new Vector2(-240, 80), new Vector2(340, 70), "DIFFICULTY: " + diffs[(int)GameSetup.Difficulty], 26, Btn,
+                () => { GameSetup.Difficulty = (Difficulty)(((int)GameSetup.Difficulty + 1) % 3); ShowWeek(); });
         }
 
         void TapeSide(RectTransform tape, LeagueSeason L, List<Standing> st, int club, int side)

@@ -159,6 +159,18 @@ namespace FootballGame.Tests
                 hub.ShowStats();
                 yield return Wait(0.3f);
                 Shot("6_stats");
+                // Dec 17 hub redesign: every tab, the game log and a box score
+                hub.ShowTab(0); yield return Wait(0.3f); Shot("6a_home");
+                hub.ShowTab(1); yield return Wait(0.3f); Shot("6b_my_player");
+                hub.ShowTab(2); yield return Wait(0.3f); Shot("6c_schedule");
+                hub.ShowGameLog(); yield return Wait(0.3f); Shot("6d_game_by_game");
+                hub.ShowBoxScore(CareerSession.Save.Log.Count - 1, hub.Refresh); yield return Wait(0.3f); Shot("6e_box_score");
+                hub.ShowTab(4); yield return Wait(0.3f); Shot("6f_standings");
+                hub.ShowPracticePage(); yield return Wait(0.3f); Shot("6g_practice");
+                Assert.AreEqual(1, CareerSession.Save.Log.Count, "the game is in the game log");
+                Assert.IsNotNull(CareerSession.Save.Log[0].UsBox, "with a box score");
+                log.AppendLine("box: " + string.Join(" | ", CareerSession.Save.Log[0].UsBox.Leaders) + " || " + string.Join(" | ", CareerSession.Save.Log[0].ThemBox.Leaders));
+                hub.ShowTab(0);
 
                 // 7. play out the season with big games: promotion brings offers, and you pick where to sign
                 var save = CareerSession.Save;

@@ -66,7 +66,8 @@ namespace FootballGame.Tests
                     if (m.NeedOffenseCall)
                     {
                         if (!hud.MenuOpen || (wait += Time.unscaledDeltaTime) < 0.5f) continue;
-                        Call(runner, "OnOffensePick", offCalls++ % 2 == 0 ? "dive" : PassPlay());
+                        // 4th down: punt, so the camera swing gets filmed (it turns to follow their returner)
+                        Call(runner, "OnOffensePick", m.CanPunt ? "punt" : offCalls++ % 2 == 0 ? "dive" : PassPlay());
                         continue;
                     }
                     if (m.NeedDefenseCall)
