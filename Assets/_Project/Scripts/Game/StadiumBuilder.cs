@@ -46,7 +46,8 @@ namespace FootballGame.Game
             Material CrowdMat(CrowdKind k)
             {
                 var cm = new Material(template);
-                Tex(cm, CrowdTexture(home, away, Hex(v.Seats), k), Color.white);
+                // a touch over white: fans are lit by the stadium lights from the front, not by the key light's angle
+                Tex(cm, CrowdTexture(home, away, Hex(v.Seats), k), new Color(1.18f, 1.18f, 1.18f));
                 if (cm.HasProperty("_Smoothness")) cm.SetFloat("_Smoothness", 0f);
                 return cm;
             }
@@ -212,7 +213,7 @@ namespace FootballGame.Game
             float sinYaw = Mathf.Sin(yaw * Mathf.Deg2Rad), cot = 1f / Mathf.Tan(pitch * Mathf.Deg2Rad);
             if (sinYaw >= -0.05f) return null;                     // the sun is behind the canopy's own side
             float edge = SideX + 6f + (top + 6f) * cot * sinYaw;   // where the canopy's inner edge lands on the ground
-            return (x, z) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((x - edge) / 1.6f + 0.5f));
+            return (x, z) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((x - edge) / 4f + 0.5f));
         }
 
         // ------------------------------------------------------------------ roofs
@@ -491,11 +492,11 @@ namespace FootballGame.Game
             var px = new Color32[W * H];
             uint seed = 12345u + (uint)kind * 7919u;
             float R() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216f; }
-            Color seat = Color.Lerp(seatColor, Color.black, 0.3f), seatBack = Color.Lerp(seatColor, Color.black, 0.5f);
+            Color seat = Color.Lerp(seatColor, Color.black, 0.12f), seatBack = Color.Lerp(seatColor, Color.black, 0.4f);
             Color tread = new Color(0.36f, 0.37f, 0.39f), riser = new Color(0.16f, 0.16f, 0.18f);
             Color stair = new Color(0.55f, 0.56f, 0.58f), stairEdge = new Color(0.32f, 0.33f, 0.35f), rail = new Color(0.12f, 0.12f, 0.13f);
             Color homeLight = Color.Lerp(home, Color.white, 0.35f), homeDark = Color.Lerp(home, Color.black, 0.35f);
-            Color[] neutrals = { new Color(0.09f, 0.09f, 0.1f), new Color(0.15f, 0.17f, 0.24f), new Color(0.38f, 0.38f, 0.4f), new Color(0.3f, 0.25f, 0.2f), new Color(0.85f, 0.85f, 0.83f) };
+            Color[] neutrals = { new Color(0.12f, 0.12f, 0.13f), new Color(0.2f, 0.24f, 0.36f), new Color(0.55f, 0.55f, 0.57f), new Color(0.5f, 0.4f, 0.3f), new Color(0.92f, 0.92f, 0.9f), new Color(0.92f, 0.92f, 0.9f) };
             int rows = (H - Parapet) / RowH;
             bool lower = kind != CrowdKind.Upper;
             bool overhang = kind == CrowdKind.Lower;
@@ -516,7 +517,7 @@ namespace FootballGame.Game
                     else
                     {
                         int ry = (y - Parapet) % RowH;
-                        c = ry < 2 ? riser : ry < 5 ? tread : (sx % SeatW) < 1 ? seatBack : seat;
+                        c = ry < 1 ? riser : ry < 3 ? tread : (sx % SeatW) < 1 ? seatBack : seat;
                     }
                     px[y * W + x] = c;
                 }
@@ -525,28 +526,28 @@ namespace FootballGame.Game
             {
                 // the section's own mix: mostly home, sometimes an away block, sometimes a "color rush" of one shade
                 float roll = R();
-                float pHome = roll < 0.1f ? 0.2f : roll < 0.25f ? 0.75f : 0.5f;
-                float pAway = roll < 0.1f ? 0.55f : 0.08f;
-                for (int row = 0; row < rows; row++)
+                float pHome = roll < 0.1f ? 0.25f : roll < 0.25f ? 0.82f : 0.62f;
+                float pAway = roll < 0.1f ? 0.55f : 0.1f;
+                for (int row = rows - 1; row >= 0; row--)   // back rows first: the fans in front cover them
                 {
                     float t = row / (float)(rows - 1);   // 0 front .. 1 back
                     float empty = 0.05f + (kind == CrowdKind.Upper ? Mathf.Clamp01((t - 0.65f) / 0.35f) * 0.3f : 0f);
                     for (int k = 0; k < Seats; k++)
                     {
-                        int x0 = s * Sec + k * SeatW, y0 = Parapet + row * RowH + 4;
+                        int x0 = s * Sec + k * SeatW, y0 = Parapet + row * RowH + 2;
                         if (R() < empty) continue;
                         float p = R();
                         Color shirt = p < pHome ? (R() < 0.75f ? home : R() < 0.5f ? homeLight : homeDark)
                                     : p < pHome + pAway ? away
                                     : neutrals[(int)(R() * neutrals.Length) % neutrals.Length];
-                        shirt *= 0.82f + R() * 0.22f;
+                        shirt *= 0.9f + R() * 0.2f;
                         Color skin = Color.Lerp(new Color(0.3f, 0.19f, 0.13f), new Color(0.92f, 0.75f, 0.62f), R());
                         bool standing = R() < 0.35f;
                         int lift = standing ? 2 : 0, jx = (int)(R() * 3f) - 1;
-                        int bodyH = 6 + (int)(R() * 2f);
-                        for (int yy = 0; yy < bodyH; yy++) for (int xx = 2; xx < SeatW - 2; xx++) Set(px, W, H, x0 + xx + jx, y0 + lift + yy, shirt * (yy < 1 ? 0.8f : 1f));
+                        int bodyH = 7 + (int)(R() * 3f);
+                        for (int yy = 0; yy < bodyH; yy++) for (int xx = 1; xx < SeatW - 1; xx++) Set(px, W, H, x0 + xx + jx, y0 + lift + yy, shirt * (yy < 1 ? 0.8f : 1f));
                         int hy = y0 + lift + bodyH;
-                        for (int yy = 0; yy < 4; yy++) for (int xx = 4; xx < SeatW - 4; xx++) Set(px, W, H, x0 + xx + jx, hy + yy, skin);
+                        for (int yy = 0; yy < 4; yy++) for (int xx = 3; xx < SeatW - 3; xx++) Set(px, W, H, x0 + xx + jx, hy + yy, skin);
                         if (R() < 0.18f) for (int xx = 3; xx < SeatW - 3; xx++) Set(px, W, H, x0 + xx + jx, hy + 3, R() < 0.5f ? shirt : neutrals[0]);   // cap
                         if (standing && R() < 0.2f)
                             for (int yy = 0; yy < 5; yy++) { Set(px, W, H, x0 + 1 + jx, hy + yy, skin); Set(px, W, H, x0 + SeatW - 2 + jx, hy + yy, skin); }   // arms up
@@ -576,7 +577,7 @@ namespace FootballGame.Game
                 for (int y = 0; y < H; y++)
                 {
                     float t = y / (float)H;
-                    float m = Mathf.Lerp(1f, 0.5f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.62f) / 0.38f)));
+                    float m = Mathf.Lerp(1f, 0.64f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.62f) / 0.38f)));
                     if (m >= 0.999f) continue;
                     for (int x = 0; x < W; x++)
                     {
