@@ -70,8 +70,25 @@ namespace FootballGame.Sim.Rules
         /// </summary>
         public const double SpeedScale = 1.32;
         public static readonly LinRange TopSpeed = new LinRange(40, 5.75, 99, 9.6);
-        public static readonly LinRange AccelYds = new LinRange(40, 6.6, 99, 12.2);
+        /// <summary>
+        /// Build-up to top speed (Dec 18 realism pass, was 6.6..12.2): a player needs about a second and a half to
+        /// reach full speed, so a faster man visibly pulls away over 20 yards instead of everyone hitting top speed
+        /// in a stride or two.
+        /// </summary>
+        public static readonly LinRange AccelYds = new LinRange(40, 5.0, 99, 9.4);
         public static readonly LinRange DecelYds = new LinRange(40, 9, 99, 17);
+        /// <summary>
+        /// Ratings realism (Dec 18, Chris): catching and accuracy spread wide enough to feel. An open catch is about
+        /// 99% for elite hands (CTH 99), 97% for a good receiver (88), 94% at 80 and 88% for a back or defender
+        /// around 62. A 20-yard throw misses its spot by about 0.2 yd at ACC 99, 0.5 at 85, 0.75 at 75; short
+        /// throws stay reliable for everyone, deep and pressured ones separate the passers.
+        /// </summary>
+        public static void ApplyRealism(Players.AttributeConfig c)
+        {
+            c.CatchBase = 0.97; c.CatchPivot = 88; c.CatchSlope = 1.0 / 300; c.CatchMax = 0.985;
+            c.ErrBase = 0.22; c.ErrSlope = 1.0 / 45;
+        }
+
         /// <summary>Throws get faster with the players so a lead pass still beats the receiver to the spot.</summary>
         public const double ThrowScale = 1.12;
 

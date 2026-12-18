@@ -34,36 +34,96 @@ namespace FootballGame.Sim.Teams
         static readonly string[] First = { "Marcus", "Devin", "Tyler", "Jalen", "Chris", "Andre", "Brandon", "Isaiah", "Kyle", "Darius", "Trey", "Malik", "Cole", "Jordan", "Nate", "Elijah", "Austin", "Cam", "Derrick", "Zach" };
         static readonly string[] Last = { "Johnson", "Carter", "Brooks", "Hayes", "Mitchell", "Coleman", "Reed", "Bennett", "Foster", "Graham", "Hill", "Price", "Sanders", "Wallace", "Ward", "Bryant", "Fields", "Holmes", "Turner", "Young" };
 
-        // rating template per position group: SPD, ACL, AGI, STR, AWR, plus position skills
-        static void Template(PlayerRatings r, PositionGroup g, double o, SimRandom rng, double noise = 5)
+        // Ratings realism (Dec 18, Chris): ratings split into body (speed, quickness, leaping) and skill (everything a
+        // player learns). Skill moves fully with the team's strength and its stars; the body moves only part way, so a
+        // good team's QB is a better passer, not a faster runner. Speed then stays inside a range for the position.
+        /// <summary>The team strength the templates are written for: a team at this overall plays the template straight.</summary>
+        public const double Center = 78;
+        /// <summary>Share of the team's strength and of a star's bump that reaches speed, acceleration, agility and jumping.</summary>
+        public const double BodyShare = 0.5, BodyStarShare = 0.3;
+        /// <summary>How far body ratings stray from the template (skill ratings use the roster's noise).</summary>
+        public const double BodyNoise = 4;
+
+        static bool IsBody(Rating k) => k == Rating.SPD || k == Rating.ACL || k == Rating.AGI || k == Rating.JMP;
+
+        /// <summary>
+        /// Realistic speed range per position (see <see cref="FortyTime"/> for what each number runs the forty in):
+        /// pocket passers 4.8-5.1, running quarterbacks up to about 4.45, linemen slowest, corners and receivers fastest.
+        /// </summary>
+        public static (double Lo, double Hi) SpeedBand(PositionGroup g, bool runningQb = false) => g switch
         {
-            double V(double b) => SimMath.Clamp(Math.Round(b + (o - 75) + rng.Range(-noise, noise)), 35, 99);
+            PositionGroup.QB => runningQb ? (74, 90) : (55, 78),
+            PositionGroup.RB => (76, 96),
+            PositionGroup.WR => (76, 98),
+            PositionGroup.TE => (66, 86),
+            PositionGroup.OL => (42, 64),
+            PositionGroup.DL => (52, 80),
+            PositionGroup.LB => (68, 89),
+            PositionGroup.CB => (78, 97),
+            PositionGroup.S => (76, 93),
+            _ => (40, 80)
+        };
+
+        /// <summary>
+        /// His 40-yard dash in seconds, estimated from Speed the way the career combine times it
+        /// (<see cref="Career.CareerStory.FortyTime"/>): about 4.3 at 99, 4.5 at 90, 4.75 at 80, 5.0 at 70, 5.35 at 55.
+        /// </summary>
+        public static double FortyTime(double spd) => Math.Round(4.30 + (99 - SimMath.Clamp(spd, 35, 99)) * 0.024, 2);
+
+        // rating template per position group: SPD, ACL, AGI, STR, AWR, plus position skills
+        static void Template(PlayerRatings r, PositionGroup g, double team, double star, double spdExtra, bool runningQb, SimRandom rng, double noise)
+        {
+            var band = SpeedBand(g, runningQb);
+            // one roll per rating, in the same order as before, so every player keeps his name
+            PlayerRatings S(Rating k, double b)
+            {
+                double roll = rng.Next();
+                double v;
+                if (IsBody(k))
+                {
+                    v = b + (team - Center) * BodyShare + star * BodyStarShare + (k == Rating.SPD ? spdExtra : 0) + (roll * 2 - 1) * BodyNoise;
+                    v = Math.Round(v);
+                    if (k == Rating.SPD) v = SimMath.Clamp(v, band.Lo, band.Hi);
+                }
+                else v = Math.Round(b + (team - Center) + star + (roll * 2 - 1) * noise);
+                return r.Set(k, SimMath.Clamp(v, 35, 99));
+            }
             switch (g)
             {
                 case PositionGroup.QB:
-                    r.Set(Rating.SPD, V(70)).Set(Rating.ACL, V(72)).Set(Rating.AGI, V(72)).Set(Rating.STR, V(60)).Set(Rating.AWR, V(78))
-                     .Set(Rating.ACC, V(80)).Set(Rating.PWR, V(82)).Set(Rating.CAR, V(70)).Set(Rating.BTK, V(55)).Set(Rating.VIS, V(70)).Set(Rating.CMP, V(76)); break;
+                    if (runningQb)
+                    {
+                        // dual threat: a runner's legs, a slightly less polished arm
+                        S(Rating.SPD, 85); S(Rating.ACL, 85); S(Rating.AGI, 84); S(Rating.STR, 64); S(Rating.AWR, 78);
+                        S(Rating.ACC, 79); S(Rating.PWR, 82); S(Rating.CAR, 76); S(Rating.BTK, 66); S(Rating.VIS, 78); S(Rating.CMP, 76);
+                    }
+                    else
+                    {
+                        S(Rating.SPD, 67); S(Rating.ACL, 70); S(Rating.AGI, 70); S(Rating.STR, 60); S(Rating.AWR, 80);
+                        S(Rating.ACC, 82); S(Rating.PWR, 83); S(Rating.CAR, 68); S(Rating.BTK, 52); S(Rating.VIS, 68); S(Rating.CMP, 78);
+                    }
+                    break;
                 case PositionGroup.RB:
-                    r.Set(Rating.SPD, V(88)).Set(Rating.ACL, V(88)).Set(Rating.AGI, V(87)).Set(Rating.STR, V(70)).Set(Rating.AWR, V(70))
-                     .Set(Rating.CAR, V(82)).Set(Rating.BTK, V(80)).Set(Rating.VIS, V(78)).Set(Rating.CTH, V(66)).Set(Rating.RTE, V(62)).Set(Rating.PBK, V(55)); break;
+                    S(Rating.SPD, 88); S(Rating.ACL, 89); S(Rating.AGI, 87); S(Rating.STR, 72); S(Rating.AWR, 72);
+                    S(Rating.CAR, 84); S(Rating.BTK, 80); S(Rating.VIS, 78); S(Rating.CTH, 68); S(Rating.RTE, 62); S(Rating.PBK, 55); break;
                 case PositionGroup.WR:
-                    r.Set(Rating.SPD, V(90)).Set(Rating.ACL, V(88)).Set(Rating.AGI, V(88)).Set(Rating.STR, V(60)).Set(Rating.AWR, V(72))
-                     .Set(Rating.CTH, V(82)).Set(Rating.RTE, V(80)).Set(Rating.REL, V(76)).Set(Rating.JMP, V(80)).Set(Rating.CAR, V(72)).Set(Rating.BTK, V(62)).Set(Rating.VIS, V(70)); break;
+                    S(Rating.SPD, 89); S(Rating.ACL, 88); S(Rating.AGI, 87); S(Rating.STR, 60); S(Rating.AWR, 74);
+                    S(Rating.CTH, 84); S(Rating.RTE, 82); S(Rating.REL, 78); S(Rating.JMP, 80); S(Rating.CAR, 72); S(Rating.BTK, 60); S(Rating.VIS, 70); break;
                 case PositionGroup.OL:
-                    r.Set(Rating.SPD, V(55)).Set(Rating.ACL, V(62)).Set(Rating.AGI, V(55)).Set(Rating.STR, V(86)).Set(Rating.AWR, V(74))
-                     .Set(Rating.PBK, V(80)).Set(Rating.RBK, V(78)); break;
+                    S(Rating.SPD, 54); S(Rating.ACL, 62); S(Rating.AGI, 55); S(Rating.STR, 88); S(Rating.AWR, 76);
+                    S(Rating.PBK, 82); S(Rating.RBK, 80); break;
                 case PositionGroup.DL:
-                    r.Set(Rating.SPD, V(66)).Set(Rating.ACL, V(72)).Set(Rating.AGI, V(64)).Set(Rating.STR, V(86)).Set(Rating.AWR, V(70))
-                     .Set(Rating.TAK, V(78)).Set(Rating.PRS, V(78)).Set(Rating.BSH, V(78)); break;
+                    S(Rating.SPD, 68); S(Rating.ACL, 74); S(Rating.AGI, 66); S(Rating.STR, 88); S(Rating.AWR, 72);
+                    S(Rating.TAK, 80); S(Rating.PRS, 80); S(Rating.BSH, 80); break;
                 case PositionGroup.LB:
-                    r.Set(Rating.SPD, V(80)).Set(Rating.ACL, V(80)).Set(Rating.AGI, V(76)).Set(Rating.STR, V(76)).Set(Rating.AWR, V(76))
-                     .Set(Rating.TAK, V(82)).Set(Rating.PRS, V(68)).Set(Rating.BSH, V(72)).Set(Rating.MCV, V(64)).Set(Rating.ZCV, V(72)).Set(Rating.CTH, V(55)); break;
+                    S(Rating.SPD, 80); S(Rating.ACL, 81); S(Rating.AGI, 76); S(Rating.STR, 78); S(Rating.AWR, 78);
+                    S(Rating.TAK, 84); S(Rating.PRS, 70); S(Rating.BSH, 74); S(Rating.MCV, 66); S(Rating.ZCV, 74); S(Rating.CTH, 55); break;
                 case PositionGroup.CB:
-                    r.Set(Rating.SPD, V(90)).Set(Rating.ACL, V(89)).Set(Rating.AGI, V(88)).Set(Rating.STR, V(60)).Set(Rating.AWR, V(72))
-                     .Set(Rating.TAK, V(66)).Set(Rating.MCV, V(80)).Set(Rating.ZCV, V(76)).Set(Rating.CTH, V(62)).Set(Rating.JMP, V(80)); break;
+                    S(Rating.SPD, 90); S(Rating.ACL, 89); S(Rating.AGI, 88); S(Rating.STR, 60); S(Rating.AWR, 74);
+                    S(Rating.TAK, 68); S(Rating.MCV, 82); S(Rating.ZCV, 78); S(Rating.CTH, 60); S(Rating.JMP, 80); break;
                 case PositionGroup.S:
-                    r.Set(Rating.SPD, V(86)).Set(Rating.ACL, V(85)).Set(Rating.AGI, V(82)).Set(Rating.STR, V(68)).Set(Rating.AWR, V(76))
-                     .Set(Rating.TAK, V(76)).Set(Rating.MCV, V(70)).Set(Rating.ZCV, V(80)).Set(Rating.CTH, V(60)).Set(Rating.JMP, V(76)); break;
+                    S(Rating.SPD, 86); S(Rating.ACL, 85); S(Rating.AGI, 82); S(Rating.STR, 70); S(Rating.AWR, 78);
+                    S(Rating.TAK, 78); S(Rating.MCV, 72); S(Rating.ZCV, 82); S(Rating.CTH, 58); S(Rating.JMP, 76); break;
             }
         }
 
@@ -80,25 +140,27 @@ namespace FootballGame.Sim.Teams
 
         /// <summary>
         /// A roster. offBoost / defBoost (optional, per slot) move every rating of that player: a team's stars and
-        /// weak spots. noise: how far each rating strays from the template (plus or minus).
+        /// weak spots (skill ratings fully, speed and quickness only in part). noise: how far each skill rating strays from the
+        /// template (plus or minus). offSpeed / defSpeed: extra speed points for a true burner. runningQb: a dual-threat passer.
         /// </summary>
         public static TeamInfo Make(string city, string name, string abbr, uint primary, uint secondary, double overall, uint seed,
-                                    int[] offBoost = null, int[] defBoost = null, double noise = 5)
+                                    int[] offBoost = null, int[] defBoost = null, double noise = 5,
+                                    int[] offSpeed = null, int[] defSpeed = null, bool runningQb = false)
         {
             var rng = new SimRandom(seed);
             var t = new TeamInfo { City = city, Name = name, Abbr = abbr, Primary = primary, Secondary = secondary, Overall = (int)Math.Round(overall) };
             for (int i = 0; i < Roles.Count; i++)
             {
-                t.Offense[i] = Spot(OffGroups[i], OffNums[i], overall + (offBoost != null ? offBoost[i] : 0), rng, noise);
-                t.Defense[i] = Spot(DefGroups[i], DefNums[i], overall + (defBoost != null ? defBoost[i] : 0), rng, noise);
+                t.Offense[i] = Spot(OffGroups[i], OffNums[i], overall, offBoost != null ? offBoost[i] : 0, offSpeed != null ? offSpeed[i] : 0, runningQb, rng, noise);
+                t.Defense[i] = Spot(DefGroups[i], DefNums[i], overall, defBoost != null ? defBoost[i] : 0, defSpeed != null ? defSpeed[i] : 0, false, rng, noise);
             }
             return t;
         }
 
-        static RosterSpot Spot(PositionGroup g, int num, double overall, SimRandom rng, double noise = 5)
+        static RosterSpot Spot(PositionGroup g, int num, double team, double star, double spdExtra, bool runningQb, SimRandom rng, double noise = 5)
         {
             var a = new Athlete { Weight = WeightOf(g) };
-            Template(a.Ratings, g, overall, rng, noise);
+            Template(a.Ratings, g, team, star, spdExtra, runningQb && g == PositionGroup.QB, rng, noise);
             string nm = First[(int)(rng.Next() * First.Length)] + " " + Last[(int)(rng.Next() * Last.Length)];
             return new RosterSpot { Name = nm, Number = num, Group = g, Athlete = a, Overall = PositionOverall(a.Ratings, g) };
         }
