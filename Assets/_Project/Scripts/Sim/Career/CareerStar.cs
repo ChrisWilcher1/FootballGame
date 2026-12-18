@@ -33,9 +33,9 @@ namespace FootballGame.Sim.Career
                 case CareerPos.RB: return new[] { new FeaturedPlay("counter", "Your cutback run"), new FeaturedPlay("toss", "You to the edge"), new FeaturedPlay("wheel", "You up the sideline") };
                 case CareerPos.WR: return new[] { new FeaturedPlay("dagger", "Your dig over the middle"), new FeaturedPlay("curl", "Your curl at the sticks"), new FeaturedPlay("slant", "Your quick slant") };
                 case CareerPos.TE: return new[] { new FeaturedPlay("post", "Your deep post"), new FeaturedPlay("smash7", "Your corner route"), new FeaturedPlay("flood7", "Your out route") };
-                case CareerPos.LB: return new[] { new FeaturedPlay("lbblitz", "You blitz the A gap"), new FeaturedPlay("firezone", "You come off the edge"), new FeaturedPlay("man", "You take the back") };
+                case CareerPos.LB: return new[] { new FeaturedPlay("lbblitz", "You come late through the gap"), new FeaturedPlay("firezone", "You come off the edge"), new FeaturedPlay("man", "You take the back") };
                 case CareerPos.CB: return new[] { new FeaturedPlay("cover1", "You press the top receiver"), new FeaturedPlay("blitz", "You on an island"), new FeaturedPlay("zone", "You sit in the deep third") };
-                case CareerPos.S: return new[] { new FeaturedPlay("cover1", "You patrol the middle"), new FeaturedPlay("zone", "You read the quarterback"), new FeaturedPlay("prevent", "You keep it in front") };
+                case CareerPos.S: return new[] { new FeaturedPlay("cover1", "You patrol the middle"), new FeaturedPlay("zone", "You read the quarterback"), new FeaturedPlay("sfire", "You walk down and blitz the edge") };
                 default: return new[] { new FeaturedPlay("rush3", "You lead the rush"), new FeaturedPlay("blitz", "Everybody goes, you first"), new FeaturedPlay("firezone", "You and the linebacker") };
             }
         }

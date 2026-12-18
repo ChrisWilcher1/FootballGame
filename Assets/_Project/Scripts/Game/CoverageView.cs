@@ -121,7 +121,11 @@ namespace FootballGame.Game
         {
             switch (j.Type)
             {
-                case JobType.Rush: return j.Contain ? "RUSH · CONTAIN" : "RUSH";
+                case JobType.Rush:
+                    if (j.Lane == RushLane.Edge) return j.Delay ? "DELAY · EDGE" : "BLITZ · EDGE";
+                    if (j.Lane == RushLane.Gap) return (j.Delay ? "DELAY · " : "BLITZ · ") + (j.Side == ZoneSide.M ? "A GAP" : "B GAP");
+                    if (j.Delay) return "DELAY BLITZ";
+                    return j.Contain ? "RUSH · CONTAIN" : "RUSH";
                 case JobType.Spy: return "QB SPY";
                 case JobType.Man:
                     string who = j.On == OffRole.X ? "WR 1" : j.On == OffRole.Z ? "WR 2" : j.On == OffRole.RB ? "RB" : Roles.ShortName(j.On);
@@ -182,7 +186,15 @@ namespace FootballGame.Game
                 double tx, tz; Color c; bool disc = false; double rad = 0;
                 switch (job.Type)
                 {
-                    case JobType.Rush: tx = qb.X; tz = qb.Z; c = RushC; break;
+                    case JobType.Rush:
+                        tx = qb.X; tz = qb.Z; c = RushC;
+                        // Dec 18: a blitzer's line points down his lane (the gap, or the corner he bends around)
+                        if (job.Blitz && job.Lane != RushLane.Straight && !d.LaneDone)
+                        {
+                            var rp = DefenseCalls.RushPoint(job, d.LaneX, m.Los, qb.Z);
+                            tx = rp.X; tz = rp.Z;
+                        }
+                        break;
                     case JobType.Spy: tx = qb.X; tz = qb.Z; c = SpyC; break;
                     case JobType.Man: { var w = m.O(job.On).B; tx = w.X; tz = w.Z; c = ManC; break; }
                     default:

@@ -132,6 +132,9 @@ namespace FootballGame.Sim.Teams
                 case DefScheme.Zone: w *= c.Cat == "ZONE" ? 1.6 : 0.85; break;
                 case DefScheme.Man: w *= c.Cat == "MAN" ? 1.7 : 0.85; break;
             }
+            // Dec 18: the book went from three blitzes to six; each one is called half as often, so the CPU blitzes
+            // as much as it did (just from more places)
+            if (c.Cat == "BLITZ") w *= 0.5;
             return w;
         }
 
