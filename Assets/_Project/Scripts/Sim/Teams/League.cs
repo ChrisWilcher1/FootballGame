@@ -20,6 +20,10 @@ namespace FootballGame.Sim.Teams
         public string Identity = "";
         /// <summary>Rating points added to every rating of the player in each slot: its stars (+) and weak spots (-).</summary>
         public int[] OffBoost = new int[Roles.Count], DefBoost = new int[Roles.Count];
+        /// <summary>Extra speed points for a true burner in that slot (stars' bumps reach speed only in part).</summary>
+        public int[] OffSpeed = new int[Roles.Count], DefSpeed = new int[Roles.Count];
+        /// <summary>A dual-threat quarterback: a runner's legs (most passers are pocket passers, about a 4.9 forty).</summary>
+        public bool RunningQb;
         public OffScheme OffScheme;
         public DefScheme DefScheme;
     }
@@ -58,10 +62,21 @@ namespace FootballGame.Sim.Teams
             P(1, "Ground and pound: a punishing back behind a road-grading line", new[] { (OffRole.RB, 13), (OffRole.C, 6), (OffRole.LG, 6), (OffRole.Z, -6) }, new[] { (DefRole.S, -6) }, OffScheme.Ground, DefScheme.Balanced);
             P(2, "Iron defense: the league's best front", new[] { (OffRole.QB, -6) }, new[] { (DefRole.DL, 10), (DefRole.LB, 9) }, OffScheme.Control, DefScheme.Pressure);
             P(3, "Balanced: a lockdown corner and a sure-handed receiver", new[] { (OffRole.Z, 9), (OffRole.RB, -5) }, new[] { (DefRole.CBX, 9) }, OffScheme.Balanced, DefScheme.Man);
-            P(4, "Track team: the fastest receiver in the league", new[] { (OffRole.X, 10), (OffRole.RB, 6), (OffRole.LG, -5) }, new[] { (DefRole.DT2, -8) }, OffScheme.Spread, DefScheme.Balanced);
+            P(4, "Track team: the fastest receiver in the league, a running quarterback", new[] { (OffRole.X, 10), (OffRole.RB, 6), (OffRole.LG, -5) }, new[] { (DefRole.DT2, -8) }, OffScheme.Spread, DefScheme.Balanced);
             P(5, "Ball hawks: an elite secondary, a shaky offense", new[] { (OffRole.QB, -8), (OffRole.X, -5) }, new[] { (DefRole.CBX, 11), (DefRole.S, 10) }, OffScheme.Control, DefScheme.Man);
             P(6, "Pass rush: two edge terrors, thin at corner", new[] { (OffRole.Z, 4) }, new[] { (DefRole.DL, 11), (DefRole.OLBL, 8), (DefRole.CBZ, -7) }, OffScheme.Balanced, DefScheme.Pressure);
-            P(7, "Elite offense: an MVP quarterback and a deep threat", new[] { (OffRole.QB, 11), (OffRole.Z, 9), (OffRole.RB, 7) }, new[] { (DefRole.LB, -6), (DefRole.S, -4) }, OffScheme.AirRaid, DefScheme.Zone);
+            Speed();
+            P(7, "Elite offense: an MVP quarterback and a deep threat", new[] { (OffRole.QB, 8), (OffRole.Z, 9), (OffRole.RB, 7) }, new[] { (DefRole.LB, -6), (DefRole.S, -4) }, OffScheme.AirRaid, DefScheme.Zone);
+        }
+
+        static void Speed()
+        {
+            // the league's true burners and its running quarterback (Dec 18 ratings realism pass)
+            Teams[4].OffSpeed[(int)OffRole.X] = 6; Teams[4].OffSpeed[(int)OffRole.RB] = 2; Teams[4].RunningQb = true;
+            Teams[7].OffSpeed[(int)OffRole.Z] = 3;
+            Teams[0].OffSpeed[(int)OffRole.X] = 2;
+            Teams[3].DefSpeed[(int)DefRole.CBX] = 3;
+            Teams[5].DefSpeed[(int)DefRole.CBX] = 3; Teams[5].DefSpeed[(int)DefRole.S] = 2;
         }
 
         static (int Ovr, int Off, int Def)[] _grades;
@@ -98,7 +113,7 @@ namespace FootballGame.Sim.Teams
         {
             var s = Teams[index];
             uint rosterSeed = 0x9E3779B9u * (uint)(index + 1) + 0x7F4A7C15u;
-            var t = RosterFactory.Make(s.City, s.Name, s.Abbr, s.Primary, s.Secondary, PlayStrength(s.Overall), rosterSeed, s.OffBoost, s.DefBoost, 7);
+            var t = RosterFactory.Make(s.City, s.Name, s.Abbr, s.Primary, s.Secondary, PlayStrength(s.Overall), rosterSeed, s.OffBoost, s.DefBoost, 7, s.OffSpeed, s.DefSpeed, s.RunningQb);
             t.Overall = s.Overall;
             t.Style = s;
             return t;

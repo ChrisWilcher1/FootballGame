@@ -122,6 +122,7 @@ namespace FootballGame.Sim.Matches
             Versus = versus && human >= 0;
             Attr = new AttributeModel { Difficulty = difficulty };
             Attr.Config.TopSpeed = ArcadeRules.TopSpeed; Attr.Config.AccelYds = ArcadeRules.AccelYds; Attr.Config.DecelYds = ArcadeRules.DecelYds;
+            ArcadeRules.ApplyRealism(Attr.Config);
             Attr.Config.ThrowVelocity = new LinRange(Attr.Config.ThrowVelocity.R0, Attr.Config.ThrowVelocity.V0 * ArcadeRules.ThrowScale, Attr.Config.ThrowVelocity.R1, Attr.Config.ThrowVelocity.V1 * ArcadeRules.ThrowScale);
             Move = new MovementSystem(Attr);
             Rng = new SimRandom(seed);

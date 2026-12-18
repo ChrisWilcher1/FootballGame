@@ -187,7 +187,7 @@ namespace FootballGame.Tests
         public void HumanKeepsHisManAfterAPick()
         {
             int picks = 0;
-            for (uint g = 0; g < 16 && picks < 2; g++)
+            for (uint g = 0; g < 48 && picks < 2; g++)   // 48: the Dec 18 ratings pass made the first 16 seeds pick-free
             {
                 var m = Human(1200 + g * 17);
                 for (int t = 0; t < 60 * 60 * 30 && m.Phase != Phase.Final; t++)

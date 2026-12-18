@@ -83,13 +83,17 @@ namespace FootballGame.Sim.Career
             };
         }
 
-        /// <summary>A playable team for this club; yours carries your player at his position.</summary>
+        /// <summary>A playable team for this club; yours carries your player at his position. seed is kept for callers and no
+        /// longer changes the roster.</summary>
         public static TeamInfo Build(CareerSave save, int clubId, uint seed)
         {
             var L = save.League;
             var s = StyleFor(L, clubId);
             int ovr = L.Teams[clubId].LeagueTeam >= 0 ? s.Overall : L.Teams[clubId].Str;
-            var t = RosterFactory.Make(s.City, s.Name, s.Abbr, s.Primary, s.Secondary, ovr, seed);
+            // the same players all season (Dec 18): the roster comes from the season and the club, not the game's seed,
+            // so the ratings on the rosters page are the team you face
+            uint rosterSeed = unchecked(L.Seed * 2654435761u + (uint)clubId * 40503u + (uint)save.TierNo * 7919u + 17u);
+            var t = RosterFactory.Make(s.City, s.Name, s.Abbr, s.Primary, s.Secondary, ovr, rosterSeed);
             t.Style = s;
             if (L.Teams[clubId].Me) PutPlayer(save, t);
             else

@@ -399,6 +399,18 @@ namespace FootballGame.Game
 
         // ------------------------------------------------------------------ STANDINGS
 
+        void ShowRosters()
+        {
+            var save = CareerSession.Save;
+            _canvas.gameObject.SetActive(false);
+            var rs = gameObject.AddComponent<RosterScreen>();
+            rs.Build = i => CareerTeams.Build(save, i, 0); rs.Count = save.League.Teams.Count; rs.Index = 0;
+            rs.Defense = CareerRules.IsDefense(save.Player.Pos);
+            var mine = CareerTeams.Build(save, 0, 0); var spot = CareerTeams.MySpot(save, mine);
+            rs.Highlight = sp => sp.Name == spot.Name && sp.Number == spot.Number;
+            rs.OnClose = () => { if (_canvas != null) _canvas.gameObject.SetActive(true); };
+        }
+
         void ShowStandings()
         {
             var save = CareerSession.Save;
@@ -406,6 +418,8 @@ namespace FootballGame.Game
             var p = NewPage();
             PageHead(p, 4);
             StandingsPanel(p, save, -330);
+            // every club's roster and ratings, yours included (Dec 18)
+            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 56), new Vector2(560, 66), "TEAM ROSTERS & RATINGS", 28, Btn, ShowRosters);
             var box = Img(p, "Scores", _round, Panel);
             UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(470, -60), new Vector2(760, 600));
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(720, 40), 30, "LATEST SCORES", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);

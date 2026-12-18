@@ -100,6 +100,17 @@ namespace FootballGame.Tests
             if (prac != null) { Call(prac, "Close"); yield return Wait(0.3f); }
 
             // ------------------------------------------------------------ career: position, build, every hub tab
+            // rosters and ratings (Dec 18): offense, then the other unit of the next team
+            Call(front, "OpenRosters"); yield return Wait(0.5f);
+            Shot("05b_rosters_offense");
+            var rost = Object.FindFirstObjectByType<RosterScreen>();
+            if (rost != null)
+            {
+                rost.ShowTeam(4, true); yield return Wait(0.3f); Shot("05c_rosters_defense");
+                rost.ShowTeam(4, false); yield return Wait(0.3f); Shot("05d_rosters_running_qb");
+                Call(rost, "Close"); yield return Wait(0.3f);
+            }
+
             Call(front, "OpenCareer"); yield return Wait(0.6f);
             var career = Object.FindFirstObjectByType<CareerScreen>();
             Assert.IsNotNull(career);
@@ -119,6 +130,9 @@ namespace FootballGame.Tests
             Call(career, "ShowPlayer"); yield return Wait(0.4f); Shot("09_hub_1b_my_player_planned");
             plan.Clear();
             career.ShowGameLog(); yield return Wait(0.4f); Shot("10_hub_stats_game_by_game");
+            Call(career, "ShowRosters"); yield return Wait(0.5f); Shot("10b_hub_rosters");
+            var crost = Object.FindFirstObjectByType<RosterScreen>();
+            if (crost != null) { Call(crost, "Close"); yield return Wait(0.3f); }
             career.ShowPracticePage(); yield return Wait(0.4f); Shot("11_hub_practice");
             career.ShowAbilities(); yield return Wait(0.4f); Shot("12_abilities");
             CareerSession.Delete();

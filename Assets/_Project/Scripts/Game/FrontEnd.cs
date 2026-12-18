@@ -139,6 +139,12 @@ namespace FootballGame.Game
             prac.GetComponent<Image>().raycastTarget = true;
             prac.gameObject.AddComponent<Button>().onClick.AddListener(OpenPractice);
             Txt(prac, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(370, 60), 30, FontStyle.BoldAndItalic).text = "PRACTICE";
+            // every team's roster and ratings (Dec 18): top left, under PRACTICE
+            var rost = Img(_root, "Rosters", _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
+            UiKit.Place(rost, new Vector2(0f, 1f), new Vector2(250, -160), new Vector2(400, 76));
+            rost.GetComponent<Image>().raycastTarget = true;
+            rost.gameObject.AddComponent<Button>().onClick.AddListener(OpenRosters);
+            Txt(rost, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(370, 60), 30, FontStyle.BoldAndItalic).text = "ROSTERS";
             var stampAsset = Resources.Load<TextAsset>("build_stamp");
             var ver = Txt(_root, new Vector2(1f, 0f), new Vector2(-90, 32), new Vector2(260, 30), 18, FontStyle.Normal);
             ver.text = stampAsset != null ? stampAsset.text.Trim().ToUpperInvariant() : "DEV BUILD";
@@ -168,6 +174,14 @@ namespace FootballGame.Game
             var ps = gameObject.AddComponent<PracticeScreen>();
             ps.Home = _cards[0].Index; ps.Away = _cards[1].Index;
             ps.OnClose = () => { if (_root != null) _root.parent.gameObject.SetActive(true); };
+        }
+
+        void OpenRosters()
+        {
+            _root.parent.gameObject.SetActive(false);
+            var rs = gameObject.AddComponent<RosterScreen>();
+            rs.Build = i => League.Build(i, 0); rs.Count = League.Teams.Length; rs.Index = _cards[0].Index;
+            rs.OnClose = () => { if (_root != null) _root.parent.gameObject.SetActive(true); };
         }
 
         void OpenOnline()
