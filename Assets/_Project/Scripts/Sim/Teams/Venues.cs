@@ -59,7 +59,7 @@ namespace FootballGame.Sim.Teams
                 Sky = SkyKind.Overcast, Backdrop = Backdrop.Hills, Decks = 2, ShadeCanopy = true, Seats = 0x2E3B4E, Concrete = 0x8E959E },
             // Bayou: open horseshoe on the river under a humid night sky, turf
             new VenueStyle { Name = "Riverbend Stadium", Nick = "the Riverbend", Capacity = 69200, Roof = RoofKind.Open, Bowl = BowlKind.Horseshoe,
-                Sky = SkyKind.Night, Backdrop = Backdrop.Water, Decks = 3, Turf = true, Seats = 0x8A1240, Concrete = 0x9A9187 },
+                Sky = SkyKind.Night, Backdrop = Backdrop.Skyline, Decks = 3, Turf = true, Halo = true, Seats = 0x8A1240, Concrete = 0x9A9187 },
         };
 
         public static VenueStyle ForTeam(int teamIndex) => All[((teamIndex % All.Length) + All.Length) % All.Length];
