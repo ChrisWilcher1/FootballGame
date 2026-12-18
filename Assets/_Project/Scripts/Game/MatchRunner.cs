@@ -393,7 +393,7 @@ namespace FootballGame.Game
                     else Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button for a lofted pass. Hold it for a bullet (drag while holding to place it).");
                     break;
                 case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense3", "Tap any defender to take him. Hold ZOOM OUT to see every defender's job. Let go of the stick and he plays his assignment."); break;
-                case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
+                case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK the way the arrow points to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
                 case ControlMode.Defense:
                     if (!Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit. STRIP rips at the ball, but he breaks more tackles."))
                         Tips.Show(_hud, "divetackle", "DIVE lays out at the runner from a few yards away. Get a hand on him and he's down; miss and you're on the turf.");
