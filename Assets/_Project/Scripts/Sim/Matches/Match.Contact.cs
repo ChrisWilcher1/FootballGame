@@ -149,8 +149,10 @@ namespace FootballGame.Sim.Matches
         // ================================================================ carrier dive (Dec 17)
 
         /// <summary>How long a dive is in the air before he lands and the whistle goes (seconds), and how far past his
-        /// body the ball reaches when he lands (yards).</summary>
-        public const double DiveTime = 0.42, DiveReach = 0.9;
+        /// body the ball reaches when he lands (yards).
+        /// Dec 18 (Chris: "dive ... at least a couple of yards"): 0.42 s / 0.9 yd and a 4.2 launch went about a yard and a
+        /// half from a standstill; now about 3 yards standing and up to about 4 at full speed.</summary>
+        public const double DiveTime = 0.5, DiveReach = 1.1, DiveLaunchMin = 5.0, DiveLaunchMax = 7.5, DiveDrag = 2.2;
 
         /// <summary>Any ball carrier on his feet may dive: not the QB still in the pocket (or before a handoff).</summary>
         bool CanDive(Player c) =>
@@ -164,7 +166,7 @@ namespace FootballGame.Sim.Matches
             double sp = SimMath.Hypot(b.Vx, b.Vz), dx, dz;
             if (sp > 1.0) { dx = b.Vx / sp; dz = b.Vz / sp; }
             else { dx = 0; dz = c.Offense ? 1 : -1; }
-            double v = Math.Max(sp, 4.2 * Rules.ArcadeRules.SpeedScale) * 1.05;
+            double v = SimMath.Clamp(sp * 1.05, DiveLaunchMin * Rules.ArcadeRules.SpeedScale, DiveLaunchMax * Rules.ArcadeRules.SpeedScale);
             c.DiveT = 0; c.DiveVx = dx; c.DiveVz = dz;
             b.Vx = dx * v; b.Vz = dz * v; b.Face = Math.Atan2(dx, dz);
             c.SetAct(Act.CarrierDive, DiveTime + 0.9);
@@ -179,9 +181,27 @@ namespace FootballGame.Sim.Matches
             if (c == null || c.DiveT < 0 || c.B.Down) return;
             var b = c.B;
             c.DiveT += dt;
-            double k = Math.Exp(-dt * 2.6);
+            double k = Math.Exp(-dt * DiveDrag);
             b.Vx *= k; b.Vz *= k;
             double reach = DiveReach * SimMath.Clamp(c.DiveT / DiveTime, 0, 1);
+            // a defender standing in his path meets him in the air: the dive stops there, short of the plane
+            foreach (var d in c.Offense ? Def : Off)
+            {
+                if (d.B.Down || d.Eng != null) continue;
+                double ox = d.B.X - b.X, oz = d.B.Z - b.Z, od = SimMath.Hypot(ox, oz);
+                if (od < 1.05 && (ox * c.DiveVx + oz * c.DiveVz) > 0.35 * od)
+                {
+                    reach = Math.Min(reach, Math.Max(0, od - 0.6));
+                    double sx = b.X + c.DiveVx * reach, sz0 = b.Z + c.DiveVz * reach;
+                    b.Down = true; b.Vx = 0; b.Vz = 0;
+                    d.SetAct(Act.Tackle, 0.45);
+                    Emit(EvKind.Toast, "STOPPED SHORT!", sx, sz0);
+                    double ssz = c.Offense ? Math.Min(sz0, 99.9) : sz0;
+                    if (c.Offense) EndPlay(ssz <= 0 && Kick == KickKind.None ? End.Safety : End.Tackled, sx, ssz);
+                    else EndPlay(End.DefDowned, sx, ssz);
+                    return;
+                }
+            }
             double bx = b.X + c.DiveVx * reach, bz = b.Z + c.DiveVz * reach;
             if (Math.Abs(bx) <= Field.HalfWidth)
             {

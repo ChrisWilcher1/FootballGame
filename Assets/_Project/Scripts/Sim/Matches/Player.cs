@@ -46,6 +46,7 @@ namespace FootballGame.Sim.Matches
         public Player ZoneTgt;              // the receiver a zone defender is on
         public double ZoneSwT = -99;        // when he picked that receiver up
         public double Stun;
+        public bool LayOut;                 // Dec 18: a defender's DIVE-button layout (Diving is set too)
         public double TackleCd;
         public bool Lunge;                  // in a wrap/dive lunge
         public bool Diving;

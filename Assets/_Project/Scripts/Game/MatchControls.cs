@@ -182,7 +182,7 @@ namespace FootballGame.Game
                 case ControlMode.PreSnapDefense: show.Add("switch"); show.Add("view"); if (AudibleOn) show.Add("audible"); break;
                 case ControlMode.Quarterback: show.Add("t1"); show.Add("t2"); show.Add("t3"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Carrier: show.Add("juke"); show.Add("spin"); show.Add("stiff"); show.Add("dive"); if (classic) show.Add("turbo"); break;
-                case ControlMode.Defense: show.Add("tackle"); show.Add("switch"); show.Add("strip"); if (classic) show.Add("turbo"); break;
+                case ControlMode.Defense: show.Add("tackle"); show.Add("switch"); show.Add("strip"); show.Add("dive"); if (classic) show.Add("turbo"); break;   // Dec 18: DIVE lays out at the carrier
                 case ControlMode.QbRunner: show.Add("juke"); show.Add("slide"); show.Add("stiff"); show.Add("dive"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Returner: show.Add("fair"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Coverage: show.Add("switch"); if (classic) show.Add("turbo"); break;

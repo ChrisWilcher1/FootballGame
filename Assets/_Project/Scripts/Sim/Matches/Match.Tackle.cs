@@ -10,27 +10,38 @@ namespace FootballGame.Sim.Matches
     public sealed partial class Match
     {
         /// <summary>Wrap-up lunge (or a dive from farther out) at the carrier.</summary>
-        void StartLunge(Player d, Player car, bool dive)
+        /// <summary>Dec 18: how long a DIVE-button layout flies (seconds) and how long a man who misses one stays down.</summary>
+        public double LayOutTime = 0.55, DiveMissStun = 1.4;
+
+        void StartLunge(Player d, Player car, bool dive, bool layOut = false)
         {
             var b = d.B;
-            double lead = dive ? 0 : 0.2;
+            // a layout leads the runner (where he'll be when you get there)
+            double lead = layOut ? SimMath.Clamp(Dist(d, car) / 9, 0.1, 0.4) : dive ? 0 : 0.2;
             double dx = car.B.X + car.B.Vx * lead - b.X, dz = car.B.Z + car.B.Vz * lead - b.Z, m = SimMath.Hypot(dx, dz);
             if (m < 1e-6) m = 1;
-            double lu = Math.Min(7 * ArcadeRules.SpeedScale, b.Speed + 3.2 * ArcadeRules.SpeedScale);
+            double lu = Math.Min(7 * ArcadeRules.SpeedScale, b.Speed + (layOut ? 3.8 : 3.2) * ArcadeRules.SpeedScale);
             b.Vx = dx / m * lu; b.Vz = dz / m * lu;
             b.Face = Math.Atan2(dx, dz);
-            d.Lunge = true; d.Diving = dive;
-            d.SetAct(dive ? Act.Dive : Act.Tackle, dive ? 0.5 : 0.42);
+            d.Lunge = true; d.Diving = dive; d.LayOut = layOut;
+            d.SetAct(dive ? Act.Dive : Act.Tackle, layOut ? LayOutTime : dive ? 0.5 : 0.42);
+            if (layOut) d.TackleCd = 0;
         }
 
         /// <summary>A lunge that found nobody: a dive ends on the ground.</summary>
         void EndLunge(Player d)
         {
             d.Lunge = false;
-            if (d.Diving) { d.B.Down = true; d.Stun = 0.7; }
-            d.Diving = false;
+            // Dec 18: a whiffed dive is a man on the turf, not a stumble (Chris: no popping straight back up to chase)
+            if (d.Diving) { d.B.Down = true; d.Stun = DiveMissStun; }
+            d.Diving = false; d.LayOut = false;
             d.TackleCd = 0.3;
         }
+
+        /// <summary>Tackle tries and the ones that held, by a human-controlled tackler and by the CPU (tuning and tests).</summary>
+        public int HumanTackles, HumanTacklesMade, CpuTackles, CpuTacklesMade;
+        /// <summary>Added to a tackle from behind (Dec 18).</summary>
+        public double BehindAssist = 0.07;
 
         /// <summary>Share of the reference big-hit fumble odds the arcade game uses (its 20-50% is too swingy over a short game).</summary>
         public const double BigHitFumbleShare = 0.35;
@@ -96,7 +107,7 @@ namespace FootballGame.Sim.Matches
                 }
                 else qt = 0.8;   // running into him without pressing still wraps most of the time (arcade assist)
             }
-            else qt = SimMath.Clamp(0.6 + 0.35 * SimMath.Clamp((Eff(d, Rating.AWR) - 55) / 40, 0, 1) + (Rng.Next() - 0.5) * 0.1, 0.45, 0.97);
+            else qt = SimMath.Clamp(0.66 + 0.3 * SimMath.Clamp((Eff(d, Rating.AWR) - 55) / 40, 0, 1) + (Rng.Next() - 0.5) * 0.1, 0.45, 0.97);
 
             var tin = new TackleInput
             {
@@ -129,15 +140,21 @@ namespace FootballGame.Sim.Matches
             }
             else p = (odds.P + help) * ArcadeRules.TackleMult;
             if (car == QB && !Scramble && !Handed && !Thrown) p += 0.08;
+            // Dec 18: a man who has run a carrier down from behind gets a hand on him more often (an ankle or a jersey);
+            // chasing from behind was where tackling felt hardest
+            if (behind && !hs) p += BehindAssist;
             if (car.SlideT >= 0) p += 0.15;   // a late slide: he's already going down
             if (strip) p *= StripTackleK;
             bool ok = Rng.Next() < SimMath.Clamp(p, 0.05, 0.97);
+            if (hum) { HumanTackles++; if (ok) HumanTacklesMade++; } else { CpuTackles++; if (ok) CpuTacklesMade++; }
             double ux = cb.X - db.X, uz = cb.Z - db.Z, um = SimMath.Hypot(ux, uz);
             if (um < 1e-6) um = 1;
             ux /= um; uz /= um;
-            d.Lunge = false; d.Diving = false;
+            d.Lunge = false; d.Diving = false; d.LayOut = false;
             if (ok)
             {
+                // a diving tackler takes him down and ends up on the ground with him
+                if (diving) { db.Down = true; d.Stun = 1.0; }
                 bool sack = car == QB && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los;
                 double ff = ContactMath.FallForward(car.A.Weight, cb.Speed / ArcadeRules.SpeedScale, d.A.Weight, db.Speed / ArcadeRules.SpeedScale, Math.Cos(rel));
                 // a wrap at speed against a man still driving his legs: he carries the tackler a beat before he goes down
@@ -165,7 +182,7 @@ namespace FootballGame.Sim.Matches
                 d.SetAct(Act.Stumble, SimMath.Clamp(0.7 - (Eff(d, Rating.AGI) - 60) / 200, 0.4, 0.75));
                 d.TackleCd = 0.7;
             }
-            else { db.Down = true; d.Stun = mv == CarrierMove.None ? 0.8 : 1.2; }
+            else { db.Down = true; d.Stun = diving ? DiveMissStun : mv == CarrierMove.None ? 0.8 : 1.2; }
             string txt;
             if (mv == CarrierMove.Juke && front) { txt = "JUKED!"; db.Vx *= 0.9; db.Vz *= 0.9; }
             else if (mv == CarrierMove.Spin && !front) { txt = "SPUN AWAY!"; db.Vx *= 0.9; db.Vz *= 0.9; }

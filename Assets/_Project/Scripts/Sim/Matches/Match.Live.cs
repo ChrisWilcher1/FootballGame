@@ -58,7 +58,7 @@ namespace FootballGame.Sim.Matches
                 if (p.Imm > 0) p.Imm -= dt;
                 if (p.MoveCd > 0) p.MoveCd -= dt;
                 if (p.Shed > 0) p.Shed -= dt;
-                if (p.B.Down && p.Stun > 0) { p.Stun -= dt; if (p.Stun <= 0 && p != Ball.Holder) { p.B.Down = false; p.Lunge = false; p.Diving = false; } }
+                if (p.B.Down && p.Stun > 0) { p.Stun -= dt; if (p.Stun <= 0 && p != Ball.Holder) { p.B.Down = false; p.Lunge = false; p.Diving = false; p.LayOut = false; } }
             }
 
             // safety valve: no play runs forever
@@ -173,6 +173,11 @@ namespace FootballGame.Sim.Matches
             if (_in.Select > 0 && !offenseSide) SelectDefender(_in.Select - 1);
             else if (_in.Switch) SwitchPlayer();
             if (_in.Pick && Ball.Fl != null && !offenseSide) _pickTs[CxSide] = PlayT;
+            // Dec 18 (Chris): DIVE on defense: lay out at the carrier. Get a hand on him and he goes down; miss and
+            // you're on the turf, out of the play for a beat
+            if (_in.Dive && !offenseSide && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense && !Ctrl.B.Down && !Ctrl.Lunge
+                && Ctrl.Eng == null && Ctrl.Wrapping == null && Ctrl.TackleCd <= 0 && !(Ball.Holder.SlideT >= 0 && !Ball.Holder.SlideLate))
+                StartLunge(Ctrl, Ball.Holder, true, true);
             // the same button with the ball carried: rip at the ball on the next tackle (or as the second man in)
             if (_in.Pick && Ball.Fl == null && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense) _stripTs[CxSide] = PlayT;
             if (_in.Action)
@@ -214,7 +219,7 @@ namespace FootballGame.Sim.Matches
                     double sp = SimMath.Hypot(b.Vx, b.Vz);
                     if (hm > 0.05 && sp > 0.1)
                     {
-                        double k = Math.Min(1, dt * 9);
+                        double k = Math.Min(1, dt * (e.LayOut ? 3.5 : 9));   // a layout is committed: it bends only a little
                         b.Vx += (hx / hm * sp - b.Vx) * k; b.Vz += (hz / hm * sp - b.Vz) * k;
                         b.Face = Math.Atan2(b.Vx, b.Vz);
                     }

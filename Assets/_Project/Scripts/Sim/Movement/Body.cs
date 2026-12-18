@@ -45,6 +45,7 @@ namespace FootballGame.Sim.Movement
         public double Cut;              // last step's plant amount (0..2)
         public double Gait;             // 0 standing .. 1 running, smoothed (drives animation blend)
         public double Distance;         // yards run this play
+        public double CarryDist;        // Dec 18: yards run with the ball this play (fatigue)
         public bool FreeStep;           // last step used free steering
 
         public double Speed => System.Math.Sqrt(Vx * Vx + Vz * Vz);

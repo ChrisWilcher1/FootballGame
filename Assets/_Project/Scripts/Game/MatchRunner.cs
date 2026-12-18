@@ -394,7 +394,10 @@ namespace FootballGame.Game
                     break;
                 case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense3", "Tap any defender to take him. Hold ZOOM OUT to see every defender's job. Let go of the stick and he plays his assignment."); break;
                 case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
-                case ControlMode.Defense: Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit. STRIP rips at the ball, but he breaks more tackles."); break;
+                case ControlMode.Defense:
+                    if (!Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit. STRIP rips at the ball, but he breaks more tackles."))
+                        Tips.Show(_hud, "divetackle", "DIVE lays out at the runner from a few yards away. Get a hand on him and he's down; miss and you're on the turf.");
+                    break;
                 case ControlMode.Route: Tips.Show(_hud, "route", "You're on the field as yourself: your route runs on its own, steer to adjust it. Tap BALL! when you're open and the quarterback will throw it to you."); break;
                 case ControlMode.QbRunner: Tips.Show(_hud, "slide", "Out of the pocket: SLIDE (or swipe down) to give yourself up safely. Slide late and you still take the hit."); break;
                 case ControlMode.Receiver: Tips.Show(_hud, "catch", "The ball is coming to you: HIGH POINT over a defender, SECURE to hold on, IN STRIDE to keep running."); break;

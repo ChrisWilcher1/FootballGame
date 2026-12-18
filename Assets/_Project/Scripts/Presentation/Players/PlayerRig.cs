@@ -44,7 +44,7 @@ namespace FootballGame.Presentation.Players
     public sealed class PlayerAnimator
     {
         readonly PlayerRig _r;
-        float _phase, _down, _lean, _bank, _crouch, _throw, _catch, _lunge, _dive, _block, _spinYaw, _carry, _passer, _cele, _sad, _idleT;
+        float _diveT; float _phase, _down, _lean, _bank, _crouch, _throw, _catch, _lunge, _dive, _block, _spinYaw, _carry, _passer, _cele, _sad, _idleT;
         float _stance0, _stance1, _stance2, _headYaw, _headPitch, _juke, _pedal, _fake, _pitch, _kick, _hold, _slide;
         // falls and get-ups: a real fall accelerates (gravity) toward the side he was moving, lands with a small
         // bounce, and getting up goes through a knee instead of a plank swinging upright
@@ -93,7 +93,12 @@ namespace FootballGame.Presentation.Players
 
             bool stance = pose == Pose.Stance;
             bool isDown = pose == Pose.Down;
-            if (isDown && !_wasDown)
+            if (isDown && !_wasDown && _dive > 0.4f)
+            {
+                // Dec 18: out of a dive he's already laid out: land flat on the chest, skid, no second fall
+                _fallPitchDir = 1f; _fallRollDir = 0f; _fallT = 0.36f; _jolt = 0.8f;
+            }
+            else if (isDown && !_wasDown)
             {
                 // fall the way his momentum carries him; standing still, each man goes his own way
                 float sp = new Vector2(localVel.x, localVel.z).magnitude;
@@ -117,6 +122,8 @@ namespace FootballGame.Presentation.Players
             _catch = Damp(_catch, pose == Pose.Catch ? 1f : 0f, 16f, dt);
             _lunge = Damp(_lunge, pose == Pose.Lunge ? 1f : 0f, 14f, dt);
             _dive = Damp(_dive, pose == Pose.Dive ? 1f : 0f, 12f, dt);
+            _diveT = pose == Pose.Dive ? _diveT + dt : 0f;
+            float diveFlat = Seg(_diveT, 0.05f, 0.3f), diveLand = Seg(_diveT, 0.22f, 0.48f);   // stretch out, then come down
             _block = Damp(_block, pose == Pose.Block ? 1f : 0f, 10f, dt);
             _carry = Damp(_carry, ctx.Carrying && !ctx.Passer && pose != Pose.Throw ? 1f : 0f, 12f, dt);
             _passer = Damp(_passer, ctx.Passer && pose != Pose.Throw ? 1f : 0f, 12f, dt);
@@ -393,8 +400,8 @@ namespace FootballGame.Presentation.Players
             float fallPitch = fallA * _fallPitchDir;
             float fallRoll = fallA * _fallRollDir * 0.9f + _down * (vr - 0.5f) * 12f;
             float jukeRoll = _juke * 16f;
-            r.Root.localRotation = Quaternion.Euler(fallPitch + _lunge * 18f + _dive * 55f - _slide * 55f, _spinYaw + _down * (vr - 0.5f) * 30f, _bank - jukeRoll + fallRoll);
-            r.Root.localPosition = new Vector3(0, Mathf.Sin(fallA * Mathf.Deg2Rad) * 0.15f + _dive * 0.25f * (1f - _down), _dive * 0.3f);
+            r.Root.localRotation = Quaternion.Euler(fallPitch + _lunge * 18f + _dive * (55f + 27f * diveFlat) * (1f - _down) - _slide * 55f, _spinYaw + _down * (vr - 0.5f) * 30f, _bank - jukeRoll + fallRoll);
+            r.Root.localPosition = new Vector3(0, Mathf.Sin(fallA * Mathf.Deg2Rad) * 0.15f + _dive * (0.25f - 0.75f * diveLand) * (1f - _down), _dive * 0.3f);
             // three-point stance: hips at about knee height above it with a flat back, feet planted shoulder-width
             // with the down hand's side staggered back (leg IK so it reads as a stance, not a deep squat)
             if (_stance0 > 0.01f && _down < 0.01f)

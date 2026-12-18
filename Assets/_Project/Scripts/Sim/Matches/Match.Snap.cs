@@ -18,7 +18,7 @@ namespace FootballGame.Sim.Matches
             Move.ResetForSnap(b);
             p.Route.Clear(); p.Ri = 0; p.End = RouteEnd.Continue; p.BrkT = 0; p.BrkK = 1; p.Wobble = 0; p.JamT = 0; p.SpeedMul = 1;
             p.BlockOn = null; p.Eng = null; p.EngT = 0; p.Shed = 0;
-            p.Stun = 0; p.TackleCd = 0; p.Lunge = false; p.Diving = false; p.Imm = 0; p.MoveCd = 0; p.MovesWon = 0;
+            p.Stun = 0; p.TackleCd = 0; p.Lunge = false; p.Diving = false; p.LayOut = false; p.Imm = 0; p.MoveCd = 0; p.MovesWon = 0;
             p.WrapBy = null; p.Wrapping = null; p.WrapT = 0; p.WrapDur = 0; p.WrapBreaks = false; p.WrapBehind = false; p.WrapMashed = false; p.WrapStrip = false;
             p.SlideT = -1; p.SlideLate = false; p.DiveT = -1; p.JamBy = null; p.JamKind = 0; p.JamSide = 0; p.JamDur = 0;
             p.SeenVx = 0; p.SeenVz = 0; p.FlightId = -1;
