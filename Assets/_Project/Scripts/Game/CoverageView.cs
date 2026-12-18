@@ -161,16 +161,18 @@ namespace FootballGame.Game
             }
         }
 
-        static readonly List<Rect> Placed = new List<Rect>();
+        static readonly List<Rect> Placed = new List<Rect>(), Blocks = new List<Rect>();
 
         /// <summary>Draw this frame. views[i] is the model of m.All[i]; pt = pixels per point.</summary>
-        public void Draw(Match m, Camera cam, IList<Component> views, float pt)
+        public void Draw(Match m, Camera cam, IList<Component> views, float pt, List<Rect> blockers = null)
         {
             if (!_shown || m == null || cam == null) return;
             var ctx = new AlignCtx { Bx = m.Bx, L = m.Los, S = m.Flip, Xx = m.O(OffRole.X).B.X, Zx = m.O(OffRole.Z).B.X };
             var mine = m.Human >= 0 ? m.CtrlOf(m.Human) : null;
             var qb = m.QB.B;
             Placed.Clear();
+            Blocks.Clear();
+            if (blockers != null) Blocks.AddRange(blockers);   // the touch buttons: tags step out from under them
             LayoutLegend(pt);
             for (int i = 0; i < _marks.Length; i++)
             {
@@ -237,6 +239,7 @@ namespace FootballGame.Game
                 {
                     bool hit = false;
                     foreach (var q in Placed) if (q.Overlaps(r)) { hit = true; r.y = q.yMax + 2f * pt; break; }
+                    if (!hit) foreach (var q in Blocks) if (q.Overlaps(r)) { hit = true; r.x = q.center.x > Screen.width * 0.5f ? q.xMin - r.width - 4f * pt : q.xMax + 4f * pt; break; }   // step away from the buttons, toward the middle
                     if (!hit) break;
                 }
                 Placed.Add(r);

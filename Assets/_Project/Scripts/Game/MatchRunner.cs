@@ -375,7 +375,7 @@ namespace FootballGame.Game
             if (_td.Active) _celeT = Mathf.Max(_celeT, _td.Remaining);
             BallInHands();
             UpdateHud();
-            if (_coachCam) _coverage?.Draw(_m, _camera, _views, _ctl.PointPx);
+            if (_coachCam) { _ctl.VisibleButtonRects(_tagBlockers); _coverage?.Draw(_m, _camera, _views, _ctl.PointPx, _tagBlockers); }
             StarTag();
             if (_peer != null) WatchOnline();
             UpdateControlsMode();
