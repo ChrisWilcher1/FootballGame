@@ -123,9 +123,16 @@ namespace FootballGame.Tests
         [Test]
         public void SecureCatchGivesUpMomentumInStrideKeepsIt()
         {
-            var secure = CatchSpeeds(2, 101, out int a, out _);
-            var stride = CatchSpeeds(3, 101, out int b, out var tx);
-            Assert.GreaterOrEqual(a, 5); Assert.GreaterOrEqual(b, 5);   // catches in one game: the count moves with how long the CPU drives take
+            // pooled over several games: one game's handful of catches swings with timing changes elsewhere (snap delays)
+            var secure = new List<double>(); var stride = new List<double>();
+            int a = 0, b = 0; Dictionary<string, int> tx = null;
+            foreach (uint seed in new uint[] { 101, 202, 303, 404 })
+            {
+                secure.AddRange(CatchSpeeds(2, seed, out int a1, out _));
+                stride.AddRange(CatchSpeeds(3, seed, out int b1, out tx));
+                a += a1; b += b1;
+            }
+            Assert.GreaterOrEqual(a, 15); Assert.GreaterOrEqual(b, 15);
             double sa = 0, sb = 0; foreach (var v in secure) sa += v; foreach (var v in stride) sb += v;
             sa /= secure.Count; sb /= stride.Count;
             TestContext.WriteLine($"speed after a secure catch {sa:0.00} yd/s, in stride {sb:0.00}; texts {string.Join(", ", tx.Keys)}");
