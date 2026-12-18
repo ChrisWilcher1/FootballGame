@@ -13,6 +13,7 @@ namespace FootballGame.Sim.Teams
         public bool Late;              // the last minute of a half
         public int Margin;             // the offense's score minus the defense's
         public int Seed;               // varies the picks play to play (never the match's own random numbers)
+        public bool MobileQb;          // the passer can run (QB DRAW is in his coach's plans)
 
         public bool RedZone => Try || Los >= 80;
         public bool GoalLine => Los >= 95 || (Try && !TwoPoint);
@@ -57,6 +58,7 @@ namespace FootballGame.Sim.Teams
             if ((s.GoalLine || s.Los >= 88) && (p.Id == "verts" || p.Id == "post" || p.Id == "papost" || p.Id == "dagger" || p.Id == "wheel")) return false;
             if (s.Try && p.Id == "screen") return false;
             if (p.Id == "fades" && !s.RedZone && !s.Try) return false;   // jump balls are a red zone call
+            if (p.Id == "qbdraw" && !s.MobileQb) return false;           // only a quarterback with legs is called on to run
             return true;
         }
 

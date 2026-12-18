@@ -101,6 +101,9 @@ namespace FootballGame.Sim.Teams
                 RunPath = new[] { L(0.6, -4.5), L(1.5, -1), L(2.2, 9) } },
             new OffPlay { Id = "power", Cat = PlayCat.Run, Name = "POWER", Desc = "Downhill behind the guard", Type = PlayType.Run, Form = "tight",
                 RunPath = new[] { L(1.5, -4), L(3, -1.2), L(3.5, 9) } },
+            // Dec 18: a designed run for a quarterback with legs: drop like a pass, the receivers clear out deep, then he takes off
+            new OffPlay { Id = "qbdraw", Cat = PlayCat.Special, Name = "QB DRAW", Desc = "Show pass, then he runs it", Type = PlayType.Pass,
+                X = new[] { L(0, 28) }, Z = new[] { L(0, 28) }, RB = new[] { L(3, 0.5), L(5, 1) }, EndX = C, EndZ = C, EndRB = S },
             new OffPlay { Id = "draw", Cat = PlayCat.Run, Name = "HB DRAW", Desc = "Show pass, hand it late", Type = PlayType.Run,
                 RunPath = new[] { L(0.4, -5.2), L(0.3, -2.5), L(0.3, 9) } },
         };

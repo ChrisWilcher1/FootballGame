@@ -28,7 +28,7 @@ namespace FootballGame.Sim.Teams
         public DefScheme DefScheme;
     }
 
-    /// <summary>The league: eight original teams (no real NFL or NCAA names, marks or color sets copied).</summary>
+    /// <summary>The league: ten original teams (no real NFL or NCAA names, marks or color sets copied).</summary>
     public static class League
     {
         public static readonly TeamStyle[] Teams =
@@ -41,6 +41,9 @@ namespace FootballGame.Sim.Teams
             new TeamStyle { City = "Lakeshore", Name = "Lynx", Abbr = "LKL", Mono = "L", Primary = 0x0F6E4A, Secondary = 0xE8E3D3, Accent = 0x0B0B0B, Shape = LogoShape.Shield, Mask = 0x0B0B0B, Overall = 77 },
             new TeamStyle { City = "Sun Valley", Name = "Scorpions", Abbr = "SUN", Mono = "SV", Primary = 0x6B1E2E, Secondary = 0xF0B323, Accent = 0xFFFFFF, Shape = LogoShape.Diamond, DarkPants = true, Mask = 0xF0B323, Overall = 80 },
             new TeamStyle { City = "Northern", Name = "Lights", Abbr = "NTL", Mono = "N", Primary = 0x0A1F3C, Secondary = 0x44D3E6, Accent = 0xE8F7FF, Shape = LogoShape.Hexagon, Mask = 0x44D3E6, Overall = 83 },
+            // Dec 18 expansion (Chris): a scrambling quarterback's team and a star running back's team
+            new TeamStyle { City = "Cascade", Name = "Wolves", Abbr = "CSW", Mono = "W", Primary = 0x2E3B4E, Secondary = 0x7BD13B, Accent = 0xA9B4C2, Shape = LogoShape.Badge, Mask = 0x7BD13B, Overall = 79 },
+            new TeamStyle { City = "Bayou", Name = "Firebirds", Abbr = "BYF", Mono = "FB", Primary = 0xB5174F, Secondary = 0x0FA3A3, Accent = 0xFFFFFF, Shape = LogoShape.Circle, DarkPants = true, Mask = 0x0FA3A3, Overall = 80 },
         };
 
         /// <summary>
@@ -66,6 +69,8 @@ namespace FootballGame.Sim.Teams
             P(5, "Ball hawks: an elite secondary, a shaky offense", new[] { (OffRole.QB, -8), (OffRole.X, -5) }, new[] { (DefRole.CBX, 11), (DefRole.S, 10) }, OffScheme.Control, DefScheme.Man);
             P(6, "Pass rush: two edge terrors, thin at corner", new[] { (OffRole.Z, 4) }, new[] { (DefRole.DL, 11), (DefRole.OLBL, 8), (DefRole.CBZ, -7) }, OffScheme.Balanced, DefScheme.Pressure);
             Speed();
+            P(8, "Scramble drill: the league's fastest quarterback, a thin receiving corps", new[] { (OffRole.QB, 6), (OffRole.RB, 4), (OffRole.X, -3), (OffRole.LG, -2) }, new[] { (DefRole.LB, 5) }, OffScheme.Spread, DefScheme.Pressure);
+            P(9, "Feature back: the league's best running back, a game-managing quarterback", new[] { (OffRole.RB, 15), (OffRole.C, 4), (OffRole.QB, -6) }, new[] { (DefRole.CBZ, -6), (DefRole.S, -4) }, OffScheme.Ground, DefScheme.Zone);
             P(7, "Elite offense: an MVP quarterback and a deep threat", new[] { (OffRole.QB, 8), (OffRole.Z, 9), (OffRole.RB, 7) }, new[] { (DefRole.LB, -6), (DefRole.S, -4) }, OffScheme.AirRaid, DefScheme.Zone);
         }
 
@@ -75,6 +80,8 @@ namespace FootballGame.Sim.Teams
             Teams[4].OffSpeed[(int)OffRole.X] = 6; Teams[4].OffSpeed[(int)OffRole.RB] = 2; Teams[4].RunningQb = true;
             Teams[7].OffSpeed[(int)OffRole.Z] = 3;
             Teams[0].OffSpeed[(int)OffRole.X] = 2;
+            Teams[8].RunningQb = true; Teams[8].OffSpeed[(int)OffRole.QB] = 4;
+            Teams[9].OffSpeed[(int)OffRole.RB] = 4;
             Teams[3].DefSpeed[(int)DefRole.CBX] = 3;
             Teams[5].DefSpeed[(int)DefRole.CBX] = 3; Teams[5].DefSpeed[(int)DefRole.S] = 2;
         }

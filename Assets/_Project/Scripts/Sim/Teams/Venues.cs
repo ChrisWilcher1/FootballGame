@@ -54,6 +54,12 @@ namespace FootballGame.Sim.Teams
             // Northern: the big modern dome, three decks and a huge halo board
             new VenueStyle { Name = "Aurora Dome", Nick = "the Aurora Dome", Capacity = 73500, Roof = RoofKind.Dome, Bowl = BowlKind.Bowl,
                 Sky = SkyKind.Night, Backdrop = Backdrop.None, Decks = 3, Turf = true, Halo = true, Seats = 0x0E2A4C, Concrete = 0x5E6672 },
+            // Cascade: open bowl in the evergreen hills on a gray, wet afternoon, natural grass, loud and close
+            new VenueStyle { Name = "Timberline Field", Nick = "Timberline", Capacity = 66800, Roof = RoofKind.Open, Bowl = BowlKind.Bowl,
+                Sky = SkyKind.Overcast, Backdrop = Backdrop.Hills, Decks = 2, ShadeCanopy = true, Seats = 0x2E3B4E, Concrete = 0x8E959E },
+            // Bayou: open horseshoe on the river under a humid night sky, turf
+            new VenueStyle { Name = "Riverbend Stadium", Nick = "the Riverbend", Capacity = 69200, Roof = RoofKind.Open, Bowl = BowlKind.Horseshoe,
+                Sky = SkyKind.Night, Backdrop = Backdrop.Water, Decks = 3, Turf = true, Seats = 0x8A1240, Concrete = 0x9A9187 },
         };
 
         public static VenueStyle ForTeam(int teamIndex) => All[((teamIndex % All.Length) + All.Length) % All.Length];
