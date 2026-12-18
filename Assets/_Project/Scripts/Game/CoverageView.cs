@@ -73,8 +73,10 @@ namespace FootballGame.Game
             UnityEngine.Object.Destroy(go.GetComponent<Collider>());
             go.name = name;
             go.transform.SetParent(_root, false);
-            mat = baseMat != null ? new Material(baseMat) : new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-            MakeTransparent(mat);
+            // the saved transparent material (Editor/CoverageMaterial) keeps its shader variant in the phone build
+            var zone = Resources.Load<Material>("CoverageZone");
+            if (zone != null) mat = new Material(zone);
+            else { mat = baseMat != null ? new Material(baseMat) : new Material(Shader.Find("Universal Render Pipeline/Unlit")); MakeTransparent(mat); }
             var r = go.GetComponent<MeshRenderer>();
             r.sharedMaterial = mat;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -83,7 +85,7 @@ namespace FootballGame.Game
         }
 
         /// <summary>The ring material is opaque; the zone areas must see the grass through them (URP Lit/Unlit surface switch).</summary>
-        static void MakeTransparent(Material m)
+        public static void MakeTransparent(Material m)
         {
             if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f);
             if (m.HasProperty("_Blend")) m.SetFloat("_Blend", 0f);
