@@ -78,9 +78,9 @@ namespace FootballGame.Game
                 logo.GetComponent<Image>().preserveAspect = true;
             }
             int off = UnitOvr(t.Offense), def = UnitOvr(t.Defense);
-            Label(head, new Vector2(0f, 0.5f), new Vector2(560, 18), new Vector2(760, 56), 46, (t.City + " " + t.Name).ToUpperInvariant(), Color.white, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
-            Label(head, new Vector2(0f, 0.5f), new Vector2(560, -30), new Vector2(760, 30), 22, style != null ? (style.Identity ?? "").ToUpperInvariant() : "", Soft, TextAnchor.MiddleLeft, FontStyle.Italic);
-            Label(head, new Vector2(1f, 0.5f), new Vector2(-300, 0), new Vector2(460, 56), 34, $"OVR {(int)Math.Round((off + def) / 2.0)}   OFF {off}   DEF {def}", Gold, TextAnchor.MiddleRight, FontStyle.BoldAndItalic);
+            Label(head, new Vector2(0f, 0.5f), new Vector2(590, 18), new Vector2(760, 56), 46, (t.City + " " + t.Name).ToUpperInvariant(), Color.white, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+            Label(head, new Vector2(0f, 0.5f), new Vector2(590, -30), new Vector2(760, 30), 22, style != null ? (style.Identity ?? "").ToUpperInvariant() : "", Soft, TextAnchor.MiddleLeft, FontStyle.Italic);
+            Label(head, new Vector2(1f, 0.5f), new Vector2(-300, 0), new Vector2(460, 56), 34, $"OVR {TeamOvr(t)}   OFF {off}   DEF {def}", Gold, TextAnchor.MiddleRight, FontStyle.BoldAndItalic);
             for (int d = -1; d <= 1; d += 2)
             {
                 int dir = d;
@@ -154,6 +154,9 @@ namespace FootballGame.Game
                 "BOLD = THE RATINGS THAT MAKE HIS OVERALL   ·   GOLD 90+   ·   40 YD = ESTIMATED FORTY TIME   ·   – = NOT HIS JOB", Soft, TextAnchor.MiddleCenter, FontStyle.Italic);
             Button(_page, new Vector2(0f, 0f), new Vector2(200, 70), new Vector2(260, 80), "DONE", 36, Btn, Close);
         }
+
+        /// <summary>All fourteen players averaged, the way team select's grades are (League.Grades).</summary>
+        static int TeamOvr(TeamInfo t) { double s = 0; foreach (var p in t.Offense) s += p.Overall; foreach (var p in t.Defense) s += p.Overall; return (int)Math.Round(s / 14); }
 
         static int UnitOvr(RosterSpot[] u) { double s = 0; foreach (var p in u) s += p.Overall; return (int)Math.Round(s / u.Length); }
 
