@@ -91,5 +91,45 @@ namespace FootballGame.Tests
             }
             Assert.IsTrue(offChecked && liveChecked);
         }
+
+        // ---------------------------------------------------------------- Dec 18 evening: dives, tackling, fatigue
+
+        [Test]
+        public void CarrierDiveGoesAboutThreeYards()
+        {
+            var gains = new System.Collections.Generic.List<double>();
+            for (uint g = 0; g < 6 && gains.Count < 8; g++)
+            {
+                var m = Human(900 + g * 11);
+                double startZ = 0; bool diving = false, stopped = false, wait = false; int poss = -1, score = -1;
+                for (int i = 0; i < 60 * 60 * 10 && m.Phase != Phase.Final && gains.Count < 8; i++)
+                {
+                    Calls(m, id => m.ChooseOffense("dive"), id => m.ChooseDefense(id));
+                    var inp = new MatchInput { Snap = true, Auto = !m.OffHuman };
+                    var c = m.CtrlOf(m.Human);
+                    if (m.Phase == Phase.Live && m.OffHuman && m.Kick == KickKind.None && c != null && m.Ball.Holder == c && c != m.QB && !diving && m.PlayT > 0.9 && c.WrapBy == null)
+                    { inp.Dive = true; startZ = c.B.Z; diving = true; stopped = false; poss = m.Poss; score = m.Score.H + m.Score.A; }
+                    m.Tick(inp, Dt);
+                    foreach (var e in m.Events) if (e.Text == "STOPPED SHORT!") stopped = true;
+                    m.Events.Clear();
+                    if (diving && m.Phase != Phase.Live) { diving = false; wait = true; }
+                    if (wait && m.Phase == Phase.PlayCall)
+                    {
+                        wait = false;   // the next snap's spot is where the dive put the ball
+                        if (!stopped && m.Poss == poss && m.Score.H + m.Score.A == score) gains.Add(m.Los - startZ);
+                    }
+                }
+            }
+            Assert.Greater(gains.Count, 2, "dives in the open");
+            double max = 0; foreach (var x in gains) max = Math.Max(max, x);
+            TestContext.WriteLine("dive gains: " + string.Join(", ", gains.ConvertAll(x => x.ToString("0.0"))));
+            Assert.Greater(max, 2.5, "a dive in the open carries the ball more than two and a half yards");
+        }
+
+        [Test]
+        public void MissedDefensiveDiveStaysDown()
+        {
+            Assert.GreaterOrEqual(new Match(League.Build(1, 3), League.Build(6, 8), 3, human: 0).DiveMissStun, 1.3, "a whiffed layout keeps him on the turf");
+        }
     }
 }
