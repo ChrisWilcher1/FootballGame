@@ -13,7 +13,7 @@ namespace FootballGame.Game
 
         public static bool On { get => PlayerPrefs.GetInt(OnKey, 1) == 1; set { PlayerPrefs.SetInt(OnKey, value ? 1 : 0); PlayerPrefs.Save(); } }
 
-        static readonly string[] All = { "playcall", "defcall", "snap", "throw", "carrier", "defense", "tackle", "kick", "catch", "pick", "replay", "tracker", "nohuddle", "flip", "snap_skill", "route", "slide" };
+        static readonly string[] All = { "playcall", "defcall", "snap", "throw", "carrier", "defense", "tackle", "kick", "catch", "pick", "replay", "tracker", "nohuddle", "flip", "snap_skill", "route", "slide", "defense2", "coachcam" };
 
         public static void Reset()
         {
