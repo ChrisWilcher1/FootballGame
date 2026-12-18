@@ -129,13 +129,13 @@ namespace FootballGame.Game
         // Dec 18: 46 pt / 0.28 s / 14 pt missed real taps (a deliberate tap on glass often runs 0.3 s and drifts)
         public float SelectTapPt = 54f, SelectTapTime = 0.45f, SelectTapMovePt = 20f;
 
-        /// <summary>Dec 18: the coach cam is on (the view button reads ZOOM IN). Set by the runner.</summary>
-        public bool CoachCam
-        {
-            get => _coachCam;
-            set { if (_coachCam == value) return; _coachCam = value; if (_btn.TryGetValue("view", out var b)) b.Label.text = value ? "ZOOM\nIN" : "ZOOM\nOUT"; }
-        }
-        bool _coachCam;
+        /// <summary>Dec 18: the coach cam is on. Set by the runner.</summary>
+        public bool CoachCam { get; set; }
+        /// <summary>Dec 18 (Chris after 1218.1748): ZOOM OUT is held, not toggled: the coach cam shows while it's down.</summary>
+        public bool ViewHeld => Mode == ControlMode.PreSnapDefense && ((_btn.TryGetValue("view", out var b) && b.Visible && b.Held) || _keyView || ViewHold);
+        /// <summary>Capture tests: hold ZOOM OUT without a finger.</summary>
+        public bool ViewHold;
+        bool _keyView;
 
         void OnEnable() { EnhancedTouchSupport.Enable(); }
         void OnDisable() { EnhancedTouchSupport.Disable(); }
@@ -534,7 +534,7 @@ namespace FootballGame.Game
             if (kb.gKey.wasPressedThisFrame) { _p.Pick = true; _p.Strip = true; }
             if (kb.vKey.wasPressedThisFrame) _p.Slide = true;
             if (kb.enterKey.wasPressedThisFrame) _p.Snap = true;
-            if (kb.oKey.wasPressedThisFrame) _p.View = true;   // cOach cam
+            _keyView = kb.oKey.isPressed;   // cOach cam, held
             if (kb.zKey.wasPressedThisFrame) _p.Dive = true;
             if (kb.tKey.wasPressedThisFrame) _p.Audible = true;
             if (kb.kKey.wasPressedThisFrame && Mode == ControlMode.Kick) { _p.KickGo = true; _p.KickPower = 0.85f; _p.KickAim = 0; }

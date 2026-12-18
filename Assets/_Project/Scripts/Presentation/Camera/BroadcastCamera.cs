@@ -24,6 +24,8 @@ namespace FootballGame.Presentation.CameraRig
         public float LookUp;
         /// <summary>Height multiplier the camera eases toward (1 = normal; above 1 looks down more steeply, e.g. the coach cam).</summary>
         public float Lift = 1f;
+        /// <summary>How fast zoom and lift ease (per second).</summary>
+        public float ZoomRate = 2.2f;
 
         float _yaw, _zoom = 1f, _lookUp, _shake, _lift = 1f;
         /// <summary>The yaw the camera is showing right now (it eases toward Yaw), so the stick can follow the screen mid-swing.</summary>
@@ -62,9 +64,9 @@ namespace FootballGame.Presentation.CameraRig
             Vector3 want = Target.position + lead;
             _focus = Vector3.Lerp(_focus, want, 1f - Mathf.Exp(-Smooth * dt));
             _yaw = Mathf.LerpAngle(_yaw, Yaw, 1f - Mathf.Exp(-5f * dt));
-            _zoom = Mathf.Lerp(_zoom, Zoom, 1f - Mathf.Exp(-2.2f * dt));
+            _zoom = Mathf.Lerp(_zoom, Zoom, 1f - Mathf.Exp(-ZoomRate * dt));
             _lookUp = Mathf.Lerp(_lookUp, LookUp, 1f - Mathf.Exp(-4f * dt));
-            _lift = Mathf.Lerp(_lift, Lift, 1f - Mathf.Exp(-3f * dt));
+            _lift = Mathf.Lerp(_lift, Lift, 1f - Mathf.Exp(-Mathf.Max(3f, ZoomRate) * dt));
             _shake = Mathf.MoveTowards(_shake, 0f, dt * 1.6f);
             _shotW = Mathf.MoveTowards(_shotW, _shotOn ? 1f : 0f, dt * (_shotOn ? 2f : 1.2f));
             _shotOn = false;

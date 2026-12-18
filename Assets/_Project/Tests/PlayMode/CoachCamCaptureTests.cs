@@ -99,29 +99,32 @@ namespace FootballGame.Tests
                         Shot(tag + "_a_normal");
                         HitTest(m, ctl, views, "normal", ref hitOk, ref hitAll);
 
-                        // ZOOM OUT: the camera pulls up and back; the game (and the snap) waits
-                        var p = (ControlPresses)PField.GetValue(ctl); p.View = true; PField.SetValue(ctl, p);
+                        // ZOOM OUT held: the camera pulls up and back; the game (and the snap) waits
+                        ctl.ViewHold = true;
                         yield return null;
                         double ph0 = m.PhaseT, clk0 = m.Clock;
                         yield return Wait(1.8f);
                         bool waited = m.Phase == Phase.PreSnap && System.Math.Abs(m.PhaseT - ph0) < 1e-9 && System.Math.Abs(m.Clock - clk0) < 1e-9;
                         if (waited) waitsOk++;
-                        _log.AppendLine($"{tag}: coach cam {(bool)typeof(MatchRunner).GetField("_coachCam", NP).GetValue(runner)}, game waited {waited} (PhaseT {ph0:0.00} -> {m.PhaseT:0.00}, clock {clk0:0.0} -> {m.Clock:0.0}), button label '{Label(ctl)}'");
+                        _log.AppendLine($"{tag}: coach cam {(bool)typeof(MatchRunner).GetField("_coachCam", NP).GetValue(runner)}, game waited {waited} (PhaseT {ph0:0.00} -> {m.PhaseT:0.00}, clock {clk0:0.0} -> {m.Clock:0.0}), button held {ctl.ViewHeld}");
                         Shot(tag + "_b_coach_cam");
                         HitTest(m, ctl, views, "coach cam", ref hitOk, ref hitAll);
 
                         // a tap on the safety while the game waits: he's yours at once
-                        p = (ControlPresses)PField.GetValue(ctl); p.Select = (int)DefRole.S + 1; PField.SetValue(ctl, p);
+                        var p = (ControlPresses)PField.GetValue(ctl); p.Select = (int)DefRole.S + 1; PField.SetValue(ctl, p);
                         yield return null; yield return null; yield return Wait(0.3f);
                         bool took = m.CtrlOf(m.Human) == m.D(DefRole.S);
                         if (took) picksOk++;
                         _log.AppendLine($"{tag}: took the safety while waiting: {took}");
                         Shot(tag + "_c_took_safety");
 
-                        // ZOOM IN: back to the normal view and the play goes on
-                        p = (ControlPresses)PField.GetValue(ctl); p.View = true; PField.SetValue(ctl, p);
-                        yield return Wait(0.6f);
-                        Shot(tag + "_d_zoomed_back_in");
+                        // let go: back to the normal view at once and the play goes on
+                        ctl.ViewHold = false;
+                        yield return null;
+                        bool off = !(bool)typeof(MatchRunner).GetField("_coachCam", NP).GetValue(runner);
+                        yield return Wait(0.5f);
+                        _log.AppendLine($"{tag}: let go -> coach cam off {off}");
+                        Shot(tag + "_d_let_go");
                         filmed++;
                         continue;
                     }
