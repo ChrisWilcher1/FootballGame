@@ -251,6 +251,7 @@ namespace FootballGame.Game
             _ctl = gameObject.AddComponent<MatchControls>();
             _ctl.PickAt = DefenderAt;
             _tackleRing = MakeTackleRing();
+            _coverage = new CoverageView(transform, RingMaterial, (x, z, y) => World(x, z, y), Y);
             _hud = gameObject.AddComponent<MatchHud>();
             _audio = gameObject.AddComponent<GameAudio>();
             _audio.SetVenue(_venue);
@@ -325,10 +326,20 @@ namespace FootballGame.Game
             if (_flyT > 0f) { _flyT -= Time.deltaTime; simDt = 0f; Flyover(); }
             // an audible: the game waits while you pick (online it can't: the menu closes at the snap)
             if (_audibleOpen) { if (!_m.CanAudible) CloseAudible(); else if (_peer == null) simDt = 0f; }
+            // the coach cam: offline the game waits while you read the defense and pick your man (online it can't)
+            if (_coachCam && !CoachCamAllowed) SetCoachCam(false);
+            bool coachHold = _coachCam && _peer == null;
+            if (coachHold) simDt = 0f;
             int n = _clock.Accumulate(simDt);
             // presses wait for a frame that runs a tick (at 120 fps half the frames run none)
-            var presses = n > 0 || _audibleOpen ? _ctl.Consume() : default;
+            var presses = n > 0 || _audibleOpen || coachHold ? _ctl.Consume() : default;
             if (presses.Audible) OpenAudible();
+            if (presses.View) SetCoachCam(!_coachCam);
+            if (coachHold && n == 0)
+            {
+                if (presses.Select > 0) PickNow(presses.Select - 1);
+                else if (presses.Switch) PickNow(-1);
+            }
             for (int i = 0; i < n; i++)
             {
                 var input = BuildInput(i == 0 ? presses : default);
@@ -364,6 +375,7 @@ namespace FootballGame.Game
             if (_td.Active) _celeT = Mathf.Max(_celeT, _td.Remaining);
             BallInHands();
             UpdateHud();
+            if (_coachCam) _coverage?.Draw(_m, _camera, _views, _ctl.PointPx);
             StarTag();
             if (_peer != null) WatchOnline();
             UpdateControlsMode();
@@ -379,7 +391,7 @@ namespace FootballGame.Game
                     if (_m.OffStartRole >= 0) Tips.Show(_hud, "snap_skill", "You play as yourself, not the quarterback. Tap SNAP and run your route.");
                     else Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button for a lofted pass. Hold it for a bullet (drag while holding to place it).");
                     break;
-                case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense", "Tap any defender to take him. Let go of the stick and he plays his assignment."); break;
+                case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense2", "Tap any defender to take him. ZOOM OUT shows every defender's job. Let go of the stick and he plays his assignment."); break;
                 case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
                 case ControlMode.Defense: Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit. STRIP rips at the ball, but he breaks more tackles."); break;
                 case ControlMode.Route: Tips.Show(_hud, "route", "You're on the field as yourself: your route runs on its own, steer to adjust it. Tap BALL! when you're open and the quarterback will throw it to you."); break;
@@ -404,6 +416,43 @@ namespace FootballGame.Game
         /// <summary>Camera distance on defense (1 = the offense's camera). Wider so you can read the formation and the routes.</summary>
         public float DefenseZoom = 1.3f;
         bool DefenseView => _m.Human >= 0 && _m.HumanOnDefense && _m.Kick == KickKind.None && !_fastForward;
+
+        // ------------------------------------------------------------ Dec 18: the coach cam (ZOOM OUT on defense)
+
+        /// <summary>Coach cam: how far out and how much higher than the normal camera (a steep, whole-defense view).</summary>
+        public float CoachZoom = 2.15f, CoachLift = 1.45f;
+        bool _coachCam;
+        CoverageView _coverage;
+        bool CoachCamAllowed => !_attract && DefenseView && _m.Phase == Phase.PreSnap && !Replaying && !_cutting;
+
+        void SetCoachCam(bool on)
+        {
+            if (on && !CoachCamAllowed) return;
+            if (on == _coachCam) return;
+            _coachCam = on;
+            _ctl.CoachCam = on;
+            _coverage?.Show(on);
+            if (on) _hud.HideTip();   // the line-up tip gives way to the colour key
+            if (on) Tips.Show(_hud, "coachcam", _peer == null
+                ? "Every defender's job: blue = deep zone, yellow = short zone, red = his man, orange = rush. Tap one to play him. The game waits until you ZOOM IN."
+                : "Every defender's job: blue = deep zone, yellow = short zone, red = his man, orange = rush. Tap one to play him.");
+            else _hud.HideTip();
+        }
+
+        /// <summary>A defender taken while the coach cam holds the game: no tick runs, so it goes in between ticks (on the tape).</summary>
+        void PickNow(int role)
+        {
+            if (_tape != null) _tape.Pick(_m, role); else _m.HumanPick(role);
+            RefreshRings();
+        }
+
+        void RefreshRings()
+        {
+            for (int i = 0; i < _m.All.Count; i++)
+                if (_views[i] != null) _views[i].SetControlled(IsRinged(_m.All[i]));
+        }
+
+        bool IsRinged(Player p) => p == _m.Ctrl && _m.Human >= 0 && (p.TeamIdx & 1) == (_m.Human & 1) && _m.Phase != Phase.PlayCall;
 
         float BaseYaw => _m.Poss == 1 ? 180f : 0f;
         bool _turned;
@@ -504,7 +553,7 @@ namespace FootballGame.Game
                 Vector3 vel = new Vector3((float)(mirror ? -b.Vx : b.Vx), 0f, (float)(mirror ? -b.Vz : b.Vz)) * Y;
                 Pose pose = PoseOf(p, out float poseT, out int dir);
                 _views[i].Push(World(b.X, b.Z), Yaw(b.Face), vel, pose, poseT, dir);
-                _views[i].SetControlled(p == _m.Ctrl && _m.Human >= 0 && (p.TeamIdx & 1) == (_m.Human & 1) && _m.Phase != Phase.PlayCall);
+                _views[i].SetControlled(IsRinged(p));
                 if (snap || possChanged || swapped) _views[i].Snap();
             }
             var bs = _m.Ball;
@@ -551,9 +600,10 @@ namespace FootballGame.Game
             if (_cam != null)
             {
                 Vector3 f;
-                float zoom = 1f, up = 0f;
+                float zoom = 1f, up = 0f, lift = 1f;
                 if ((_m.Phase == Phase.PreSnap || (_m.Phase == Phase.Live && !_m.Kicked)) && _m.Kick == KickKind.Kickoff) { f = World(0, _m.Los - 8); zoom = 1.25f; }
                 else if (_m.Phase == Phase.PreSnap && _m.Kick == KickKind.Punt) { f = World(_m.Bx, _m.Los - 6); zoom = 1.05f; }
+                else if (_coachCam) { f = World(_m.Bx * 0.4, _m.Los + 7); zoom = CoachZoom; lift = CoachLift; }   // Dec 18: the whole defense from up high
                 else if ((_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) && DefenseView) { f = World(_m.Bx * 0.6, _m.Los + 3); zoom = DefenseZoom * (_audibleOpen ? 1.3f : 1f); }
                 else if (_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) { f = World(_m.Bx, _m.Los - 3); zoom = 0.82f; }
                 else if (_m.PitchU >= 0)
@@ -594,7 +644,7 @@ namespace FootballGame.Game
                     zoom *= 1.06f;
                 }
                 _focus.position = f;
-                _cam.Zoom = zoom; _cam.LookUp = up;
+                _cam.Zoom = zoom; _cam.LookUp = up; _cam.Lift = lift;
                 _cam.Yaw = BaseYaw + (TurnAround() ? 180f : 0f);
                 if (possChanged || (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)) _cam.Cut();
             }
@@ -700,10 +750,10 @@ namespace FootballGame.Game
                 int vi = _m.All.IndexOf(recv[i]);
                 // career (C7): your player's button wears a gold ring, so the coach's "look for him" is right there
                 bool you = _career != null && _mySpot != null && recv[i].Spot == _mySpot;
-                _hud.Marker(i, _camera, _views[vi].transform.position + Vector3.up * 2.4f, qbMode, you);
+                _hud.Marker(i, _camera, _views[vi].transform.position + Vector3.up * 2.4f, qbMode || _coachCam, you);   // coach cam: who WR 1 / WR 2 / RB are
             }
             // rating tags under every player before the snap; they step aside from each other and from the buttons (pause menu > RATINGS turns them off)
-            bool tags = RatingTagsOn && !_attract && !_fastForward && _m.Phase == Phase.PreSnap && _m.Kick == KickKind.None && !_hud.MenuOpen;
+            bool tags = RatingTagsOn && !_attract && !_fastForward && _m.Phase == Phase.PreSnap && _m.Kick == KickKind.None && !_hud.MenuOpen && !_coachCam;   // the coach cam has its own tags
             if (tags) { _ctl.VisibleButtonRects(_tagBlockers); _hud.BeginTags(_tagBlockers); }
             for (int i = 0; i < _m.All.Count; i++)
             {
@@ -741,7 +791,8 @@ namespace FootballGame.Game
                 else if (_m.Kick == KickKind.FieldGoal) hint = _m.HumanOnOffense ? pull : "FIELD GOAL TRY";
                 else if (_drill != null) hint = _drill.Goal.ToUpperInvariant() + (_m.HumanOnOffense ? " · TAP SNAP" : "");
                 else if (_m.Human < 0) hint = "";
-                else hint = !_m.HumanOnOffense ? "SWITCH TO PICK YOUR DEFENDER · AUDIBLE TO CHANGE THE CALL" : _m.OffStartRole >= 0 ? "TAP SNAP · RUN YOUR ROUTE · TAP BALL! WHEN OPEN" : "TAP SNAP · THEN TAP A RECEIVER TO THROW";
+                else if (_coachCam) hint = _m.Call.Name + (_peer == null ? " · GAME WAITS" : "") + " · TAP A DEFENDER TO PLAY HIM · ZOOM IN TO GO";
+                else hint = !_m.HumanOnOffense ? "TAP A DEFENDER TO PLAY HIM · ZOOM OUT TO SEE EVERY JOB" : _m.OffStartRole >= 0 ? "TAP SNAP · RUN YOUR ROUTE · TAP BALL! WHEN OPEN" : "TAP SNAP · THEN TAP A RECEIVER TO THROW";
             }
             else if (_m.Phase == Phase.Live && _m.HumanOnDefense && _m.Ball.Holder != null && _m.Ball.Holder.Offense) hint = "GET CLOSE · TAP TACKLE";
             // a kick fielded in your end zone: run it out, or stand still and take a knee

@@ -40,6 +40,8 @@ namespace FootballGame.Game
         public bool Dive;
         /// <summary>Defense before the snap: open the audible cards.</summary>
         public bool Audible;
+        /// <summary>Dec 18: defense before the snap: ZOOM OUT / ZOOM IN (the coach cam). Presentation only, never sent to the sim.</summary>
+        public bool View;
     }
 
     /// <summary>
@@ -109,6 +111,8 @@ namespace FootballGame.Game
         Vector2 _raw;           // unshaped stick, for drawing the knob under the thumb
         bool _ballInAir;
         float _pt = 1;          // pixels per point
+        /// <summary>Pixels per point on this screen (labels drawn by others size with it).</summary>
+        public float PointPx => _pt;
         Rect _safe;
         Canvas _canvas;
         RectTransform _base, _knob, _rim, _aimMark, _turboRing;
@@ -122,7 +126,16 @@ namespace FootballGame.Game
         /// point within the given radius in pixels, or -1.
         /// </summary>
         public System.Func<Vector2, float, int> PickAt;
-        public float SelectTapPt = 46f, SelectTapTime = 0.28f, SelectTapMovePt = 14f;
+        // Dec 18: 46 pt / 0.28 s / 14 pt missed real taps (a deliberate tap on glass often runs 0.3 s and drifts)
+        public float SelectTapPt = 54f, SelectTapTime = 0.45f, SelectTapMovePt = 20f;
+
+        /// <summary>Dec 18: the coach cam is on (the view button reads ZOOM IN). Set by the runner.</summary>
+        public bool CoachCam
+        {
+            get => _coachCam;
+            set { if (_coachCam == value) return; _coachCam = value; if (_btn.TryGetValue("view", out var b)) b.Label.text = value ? "ZOOM\nIN" : "ZOOM\nOUT"; }
+        }
+        bool _coachCam;
 
         void OnEnable() { EnhancedTouchSupport.Enable(); }
         void OnDisable() { EnhancedTouchSupport.Disable(); }
@@ -166,7 +179,7 @@ namespace FootballGame.Game
             {
                 case ControlMode.PreSnapOffense: show.Add("snap"); break;
                 case ControlMode.Kick: show.Add("kick"); break;
-                case ControlMode.PreSnapDefense: show.Add("switch"); if (AudibleOn) show.Add("audible"); break;
+                case ControlMode.PreSnapDefense: show.Add("switch"); show.Add("view"); if (AudibleOn) show.Add("audible"); break;
                 case ControlMode.Quarterback: show.Add("t1"); show.Add("t2"); show.Add("t3"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Carrier: show.Add("juke"); show.Add("spin"); show.Add("stiff"); show.Add("dive"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Defense: show.Add("tackle"); show.Add("switch"); show.Add("strip"); if (classic) show.Add("turbo"); break;
@@ -284,7 +297,9 @@ namespace FootballGame.Game
                 return;
             }
             bool actionSide = ControlSettings.LeftHanded ? p.x < _safe.center.x : p.x > _safe.center.x;
-            if (actionSide && Mode != ControlMode.Hidden)
+            // Dec 18: before the snap on defense a tap anywhere can take a defender (the strip between the stick zone and
+            // the middle, and the top of the stick side, used to swallow it)
+            if ((actionSide || Mode == ControlMode.PreSnapDefense) && Mode != ControlMode.Hidden)
                 _fingers[id] = new Finger { Kind = FingerKind.Gesture, Start = p, T0 = Time.unscaledTime };
         }
 
@@ -450,6 +465,7 @@ namespace FootballGame.Game
                 case "strip": _p.Strip = true; break;
                 case "dive": _p.Dive = true; Haptics.Medium(); break;
                 case "audible": _p.Audible = true; break;
+                case "view": _p.View = true; break;
                 case "fair": _p.Catch = 2; break;
                 case "take": _p.Switch = true; break;
                 case "high": _p.Catch = 1; break;
@@ -518,6 +534,7 @@ namespace FootballGame.Game
             if (kb.gKey.wasPressedThisFrame) { _p.Pick = true; _p.Strip = true; }
             if (kb.vKey.wasPressedThisFrame) _p.Slide = true;
             if (kb.enterKey.wasPressedThisFrame) _p.Snap = true;
+            if (kb.oKey.wasPressedThisFrame) _p.View = true;   // cOach cam
             if (kb.zKey.wasPressedThisFrame) _p.Dive = true;
             if (kb.tKey.wasPressedThisFrame) _p.Audible = true;
             if (kb.kKey.wasPressedThisFrame && Mode == ControlMode.Kick) { _p.KickGo = true; _p.KickPower = 0.85f; _p.KickAim = 0; }
@@ -647,6 +664,8 @@ namespace FootballGame.Game
             Add("strip", "STRIP", new Color(1f, 0.75f, 0.15f), Slot.C, ControlArt.Circle);
             Add("dive", "DIVE", new Color(0.95f, 0.3f, 0.55f), Slot.D, ControlArt.Circle);
             Add("audible", "AUDIBLE", new Color(1f, 0.8f, 0.18f), Slot.C, ControlArt.Circle);
+            // Dec 18: the coach cam, where DIVE sits (slot D: never shown with it)
+            Add("view", "ZOOM\nOUT", new Color(0.35f, 0.7f, 1f), Slot.D, ControlArt.Circle);
             Add("fair", "FAIR\nCATCH", new Color(0.85f, 0.85f, 0.85f), Slot.B, ControlArt.Circle);
             Add("take", "TAKE\nBALL", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
             Add("high", "HIGH\nPOINT", new Color(0.25f, 0.75f, 1f), Slot.A, ControlArt.Circle);

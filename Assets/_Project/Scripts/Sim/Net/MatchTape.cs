@@ -6,7 +6,7 @@ using FootballGame.Sim.Matches;
 namespace FootballGame.Sim.Net
 {
     /// <summary>Something the human (or the game around the match) did between ticks.</summary>
-    public enum TapeKind : byte { Offense = 1, Defense = 2, Conv = 3, HurryUp = 4, Unit = 5, TakeOver = 6, Assist = 7, Audible = 8 }
+    public enum TapeKind : byte { Offense = 1, Defense = 2, Conv = 3, HurryUp = 4, Unit = 5, TakeOver = 6, Assist = 7, Audible = 8, Pick = 9 }
 
     public struct TapeCmd
     {
@@ -45,6 +45,8 @@ namespace FootballGame.Sim.Net
         public void Defense(Match m, string id) => Do(m, new TapeCmd { Kind = TapeKind.Defense, Id = id });
         public void Conv(Match m, bool two) => Do(m, new TapeCmd { Kind = TapeKind.Conv, Id = two ? "2" : "1" });
         public void Audible(Match m, string id) => Do(m, new TapeCmd { Kind = TapeKind.Audible, Id = id });
+        /// <summary>Dec 18: a defender taken while the coach cam holds the game (N = role index, -1 = SWITCH).</summary>
+        public void Pick(Match m, int role) => Do(m, new TapeCmd { Kind = TapeKind.Pick, N = role });
         public void HurryUp(Match m, bool on) => Do(m, new TapeCmd { Kind = TapeKind.HurryUp, N = on ? 1 : 0 });
         public void Unit(Match m, int unit) => Do(m, new TapeCmd { Kind = TapeKind.Unit, N = unit });
         public void TakeOver(Match m) => Do(m, new TapeCmd { Kind = TapeKind.TakeOver });
@@ -67,6 +69,7 @@ namespace FootballGame.Sim.Net
                 case TapeKind.Defense: m.ChooseDefense(c.Id); break;
                 case TapeKind.Conv: m.ChooseConversion(c.Id == "2"); break;
                 case TapeKind.Audible: m.Audible(c.Id); break;
+                case TapeKind.Pick: m.HumanPick(c.N); break;
                 case TapeKind.HurryUp: m.HurryUp = c.N != 0; break;
                 case TapeKind.Unit: m.HumanUnit = c.N; break;
                 case TapeKind.TakeOver: m.HumanUnit = -1; m.TakeOverUnits(); break;

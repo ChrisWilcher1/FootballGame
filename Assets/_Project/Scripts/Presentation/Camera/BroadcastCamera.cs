@@ -22,8 +22,10 @@ namespace FootballGame.Presentation.CameraRig
         public float Zoom = 1f;
         /// <summary>Extra height to look at, e.g. a ball in the air (meters).</summary>
         public float LookUp;
+        /// <summary>Height multiplier the camera eases toward (1 = normal; above 1 looks down more steeply, e.g. the coach cam).</summary>
+        public float Lift = 1f;
 
-        float _yaw, _zoom = 1f, _lookUp, _shake;
+        float _yaw, _zoom = 1f, _lookUp, _shake, _lift = 1f;
         /// <summary>The yaw the camera is showing right now (it eases toward Yaw), so the stick can follow the screen mid-swing.</summary>
         public float CurrentYaw => _yaw;
         Vector3 _focus, _lastTarget;
@@ -62,6 +64,7 @@ namespace FootballGame.Presentation.CameraRig
             _yaw = Mathf.LerpAngle(_yaw, Yaw, 1f - Mathf.Exp(-5f * dt));
             _zoom = Mathf.Lerp(_zoom, Zoom, 1f - Mathf.Exp(-2.2f * dt));
             _lookUp = Mathf.Lerp(_lookUp, LookUp, 1f - Mathf.Exp(-4f * dt));
+            _lift = Mathf.Lerp(_lift, Lift, 1f - Mathf.Exp(-3f * dt));
             _shake = Mathf.MoveTowards(_shake, 0f, dt * 1.6f);
             _shotW = Mathf.MoveTowards(_shotW, _shotOn ? 1f : 0f, dt * (_shotOn ? 2f : 1.2f));
             _shotOn = false;
@@ -72,14 +75,14 @@ namespace FootballGame.Presentation.CameraRig
         public void Cut()
         {
             if (Target == null) return;
-            _focus = Target.position; _lastTarget = Target.position; _yaw = Yaw; _zoom = Zoom; _lookUp = LookUp;
+            _focus = Target.position; _lastTarget = Target.position; _yaw = Yaw; _zoom = Zoom; _lookUp = LookUp; _lift = Lift;
             Place();
         }
 
         void Place()
         {
             var rot = Quaternion.Euler(0f, _yaw, 0f);
-            transform.position = _focus + rot * new Vector3(0f, Height * _zoom, -Back * _zoom);
+            transform.position = _focus + rot * new Vector3(0f, Height * _zoom * _lift, -Back * _zoom);
             transform.LookAt(_focus + Vector3.up * (1f + _lookUp * 0.5f) + rot * Vector3.forward * 2f);
             if (_shotW > 0f)
             {

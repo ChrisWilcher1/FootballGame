@@ -121,10 +121,22 @@ namespace FootballGame.Sim.Matches
             _ctrl[0] = _ctrl[1] = null;
             if (OffHuman) _ctrl[Poss] = OffStartRole >= 0 && Poss == Human && OffStartRole < Off.Length ? Off[OffStartRole] : QB;
             if (DefHuman) _ctrl[1 - Poss] = D(DefStartRole >= 0 && 1 - Poss == Human ? (DefRole)DefStartRole : DefRole.LB);
-            // a human on defense gets a beat longer to read the formation and check out of the call (audibles)
-            _aiSnapT = DefHuman && !OffHuman ? Rng.Range(2.3, 3.0) : Rng.Range(1.4, 2.4);
+            // a human on defense gets a beat longer to read the formation, pick his man and check out of the call (audibles).
+            // Dec 18: 2.3-3.0 s was too short to find and tap a defender (Chris: "an issue selecting players sometimes").
+            _aiSnapT = DefHuman && !OffHuman ? Rng.Range(3.3, 4.1) : Rng.Range(1.4, 2.4);
             SetPhase(Phase.PreSnap);
             Emit(EvKind.Info, pl.Name + " vs " + call.Name);
+        }
+
+        /// <summary>
+        /// Dec 18: the human defense takes a defender (role index) or, with -1, steps to the next one, between ticks.
+        /// The coach cam holds the game offline, so its taps can't wait for a tick; they go on the tape like an audible.
+        /// </summary>
+        public void HumanPick(int role)
+        {
+            if (Phase != Phase.PreSnap || !DefHuman || Kick != KickKind.None) return;
+            int ks = 1 - Poss;
+            InSide(ks, () => { if (role < 0) SwitchDefender(true); else SelectDefender(role); });
         }
 
         /// <summary>The defense may still check out of its call: before the snap of a normal play, with a human on defense.</summary>
