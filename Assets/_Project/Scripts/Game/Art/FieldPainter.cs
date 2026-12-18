@@ -15,9 +15,9 @@ namespace FootballGame.Game.Art
         const float Y = PlayerView.YardsToMeters;
         const float X0 = -32f, X1 = 32f, Z0 = -14f, Z1 = 114f; // painted area, yards
 
-        public static void Build(Transform parent, Material template, Material postMat, TeamStyle home, TeamStyle away, bool turf = false, int texW = 1024, int texH = 2048)
+        public static void Build(Transform parent, Material template, Material postMat, TeamStyle home, TeamStyle away, bool turf = false, int texW = 1024, int texH = 2048, System.Func<float, float, float> shade = null)
         {
-            var tex = Paint(texW, texH, home, away, turf);
+            var tex = Paint(texW, texH, home, away, turf, shade);
             var m = new Material(template);
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
@@ -53,7 +53,7 @@ namespace FootballGame.Game.Art
             GoalPost(root, 110f, 1, postMat);
         }
 
-        static Texture2D Paint(int W, int H, TeamStyle home, TeamStyle away, bool turf)
+        static Texture2D Paint(int W, int H, TeamStyle home, TeamStyle away, bool turf, System.Func<float, float, float> shade)
         {
             Color homeEz = LogoPainter.C(home.Primary), awayEz = LogoPainter.C(away.Primary);
             var homePal = LogoPainter.Colors(home);
@@ -89,6 +89,17 @@ namespace FootballGame.Game.Art
                     seed = seed * 1664525u + 1013904223u;
                     float n = ((seed >> 9) & 0xFF) / 255f - 0.5f;
                     c *= 1f + n * grain;
+                    if (!turf && inField && z >= 0 && z <= 100)
+                    {
+                        // natural grass: a faint cross cut every five yards across the field (the checkerboard a
+                        // grounds crew mows in), clumpy color, and wear between the hashes that is worst at midfield
+                        c *= ((int)Mathf.Floor((x + 50f) / 5.33f) & 1) == 0 ? 1.025f : 0.985f;
+                        c *= 0.95f + 0.1f * Mathf.PerlinNoise(x * 0.9f + 7f, z * 0.9f);
+                        float lane = Mathf.Clamp01(1f - Mathf.Abs(x) / (hash + 3f));
+                        float mid = Mathf.Clamp01(1f - Mathf.Abs(z - 50f) / 45f);
+                        float wear = lane * lane * (0.35f + 0.65f * mid) * Mathf.Clamp01(Mathf.PerlinNoise(x * 0.35f, z * 0.22f) * 1.6f - 0.35f);
+                        c = Color.Lerp(c, new Color(0.34f, 0.36f, 0.2f), wear * 0.3f);
+                    }
 
                     float paint = 0f;
                     // six-foot white border outside the sidelines and end lines
@@ -144,6 +155,12 @@ namespace FootballGame.Game.Art
                         if (lc.a > 0f) { c = Color.Lerp(c, new Color(lc.r, lc.g, lc.b), lc.a); paint *= 1f - lc.a; }
                     }
                     c = Color.Lerp(c, white, paint);
+                    if (shade != null)
+                    {
+                        // the shadow of the stands or a canopy: cooler and darker (sky light only)
+                        float sh = shade(x, z);
+                        if (sh > 0f) c = Color.Lerp(c, new Color(c.r * 0.5f, c.g * 0.53f, c.b * 0.64f), sh);
+                    }
                     px[j * W + i] = c;
                 }
             }

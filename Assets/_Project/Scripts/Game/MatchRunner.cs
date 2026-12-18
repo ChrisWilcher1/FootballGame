@@ -185,7 +185,7 @@ namespace FootballGame.Game
 
             Color hc = ToColor(home.Primary), ac = ToColor(away.Primary);
             var glowMat = GlowMaterial != null ? GlowMaterial : LineMaterial;
-            Art.FieldPainter.Build(transform, FieldMaterial, PostMaterial != null ? PostMaterial : LineMaterial, home.Style, away.Style, _venue.Turf);
+            Art.FieldPainter.Build(transform, FieldMaterial, PostMaterial != null ? PostMaterial : LineMaterial, home.Style, away.Style, _venue.Turf, shade: StadiumBuilder.FieldShade(_venue));
             _stadium = StadiumBuilder.Build(transform, StandsMaterial, WallMaterial, glowMat, _venue, hc, ac);
             var dressGo = new GameObject("StadiumDressing");
             dressGo.transform.SetParent(transform, false);

@@ -13,13 +13,13 @@ namespace FootballGame.Tests
     /// <summary>
     /// Opens a real match at every team's home venue and films it (Logs/venues/venue_sheet.png, one row per venue):
     /// the start and end of the opening flyover, the broadcast view after the kickoff, a blimp shot from outside, and
-    /// a field-level view up into the stands. Logs/venues/venue_report.txt lists each venue's renderer and triangle
+    /// a field-level view up into the stands, and a sideline riser shot across at the far stands. Logs/venues/venue_report.txt lists each venue's renderer and triangle
     /// counts and the frame time. Runs silent.
     /// </summary>
     public class VenueCaptureTests
     {
-        const int W = 384, H = 216;
-        static readonly string[] Cols = { "flyover start", "flyover end", "broadcast", "blimp", "field level" };
+        const int W = 768, H = 432;
+        static readonly string[] Cols = { "flyover start", "flyover end", "broadcast", "blimp", "field level", "stands close" };
 
         [UnityTest, Timeout(1800000)]
         public IEnumerator FilmEveryVenue()
@@ -70,6 +70,11 @@ namespace FootballGame.Tests
                     probe.transform.position = new Vector3(-22f, 1.7f, 46f);
                     probe.transform.rotation = Quaternion.LookRotation(new Vector3(1f, 0.32f, 0.15f));
                     shots[4] = Render(probe);
+                    // stands close: a sideline camera on a riser at the near 35, looking across at the far stands
+                    probe.fieldOfView = 40f;
+                    probe.transform.position = new Vector3(-12f, 7f, 32f);
+                    probe.transform.rotation = Quaternion.LookRotation(new Vector3(1f, 0.12f, 0.35f));
+                    shots[5] = Render(probe);
                     Object.Destroy(probe.gameObject);
 
                     for (int c = 0; c < shots.Length; c++)

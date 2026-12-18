@@ -42,24 +42,32 @@ namespace FootballGame.Game
             bool lit = v.Sky == SkyKind.Night || v.Sky == SkyKind.Dusk || v.Roof == RoofKind.Dome;
 
             var mats = new Material[4];
-            mats[Crowd] = new Material(template);
-            var tex = CrowdTexture(home, away, Hex(v.Seats));
-            Tex(mats[Crowd], tex, Color.white);
-            if (mats[Crowd].HasProperty("_Smoothness")) mats[Crowd].SetFloat("_Smoothness", 0f);
+            bool one = v.Decks <= 1;
+            Material CrowdMat(CrowdKind k)
+            {
+                var cm = new Material(template);
+                Tex(cm, CrowdTexture(home, away, Hex(v.Seats), k), Color.white);
+                if (cm.HasProperty("_Smoothness")) cm.SetFloat("_Smoothness", 0f);
+                return cm;
+            }
+            mats[Crowd] = CrowdMat(one ? CrowdKind.Single : CrowdKind.Lower);
+            var upperCrowd = one ? mats[Crowd] : CrowdMat(CrowdKind.Upper);
+            Material bankCrowd = null;
             mats[Suites] = new Material(glow);
             Tex(mats[Suites], SuiteTexture(lit), Color.white);
             mats[Ribbon] = new Material(glow);
             Tex(mats[Ribbon], null, Color.Lerp(home, Color.white, 0.25f));
             mats[Concrete] = new Material(template);
             Tex(mats[Concrete], PanelTexture(), Hex(v.Concrete));
-            var facade = new Material(template);
-            Tex(facade, FacadeTexture(lit), Hex(v.Concrete));
+            var facade = new Material(lit ? glow : template);
+            Tex(facade, FacadeTexture(lit, Hex(v.Concrete), home), Color.white);
+            Material crown = null;
+            if (lit) { crown = new Material(glow); Tex(crown, null, Color.Lerp(home, Color.white, 0.2f) * 1.8f); }
             if (facade.HasProperty("_Smoothness")) facade.SetFloat("_Smoothness", 0.25f);
             if (mats[Concrete].HasProperty("_Smoothness")) mats[Concrete].SetFloat("_Smoothness", 0.15f);
             var pad = new Material(wall);
             Tex(pad, null, Color.Lerp(home, Color.black, 0.55f));
 
-            bool one = v.Decks <= 1;
             Tier[] tiers = one
                 ? new[]
                 {
@@ -99,14 +107,25 @@ namespace FootballGame.Game
                 (c: new Vector3(0, 0, EndZ1), d: Vector3.forward, half: endHalf, open: horseshoe),
                 (c: new Vector3(0, 0, EndZ0), d: Vector3.back, half: endHalf, open: false),
             };
-            foreach (var s in sides)
+            // a shade canopy puts the stands under it in shadow
+            Material Shaded(Material m)
             {
+                var sm = new Material(m);
+                if (sm.HasProperty("_BaseColor")) sm.SetColor("_BaseColor", sm.GetColor("_BaseColor") * new Color(0.58f, 0.6f, 0.68f));
+                return sm;
+            }
+            Material shadedLower = null, shadedUpper = null;
+            if (v.ShadeCanopy) { shadedLower = Shaded(mats[Crowd]); shadedUpper = Shaded(upperCrowd); }
+            for (int si = 0; si < sides.Length; si++)
+            {
+                var s = sides[si];
                 Vector3 lat = Vector3.Cross(Vector3.up, s.d);
                 Box(root, "Wall", s.c + Vector3.up * 0.75f, lat * s.half * 2f + s.d * 0.6f + Vector3.up * 1.5f, pad);
                 if (s.open)
                 {
                     // the open end of a horseshoe: a low bank of seats, a plaza and the big board on legs
-                    Slope(root, "EndBank", s.c, s.d, lat, s.half - 8f, 0.5f, 1.6f, 14f, 8f, mats[Crowd]);
+                    if (bankCrowd == null) bankCrowd = CrowdMat(CrowdKind.Single);
+                    Slope(root, "EndBank", s.c, s.d, lat, s.half - 8f, 0.5f, 1.6f, 14f, 8f, bankCrowd, false, true);
                     Slope(root, "EndBankRail", s.c, s.d, lat, s.half - 8f, 14f, 7.9f, 14.3f, 9.2f, mats[Concrete]);
                     Box(root, "Plaza", s.c + s.d * 30f + Vector3.up * 0.3f, lat * (s.half * 2f) + s.d * 32f + Vector3.up * 0.6f, mats[Concrete]);
                     continue;
@@ -121,7 +140,11 @@ namespace FootballGame.Game
                         float zMin = 50f - half, zMax = EndZ1 + 6f + t.Ext * 0.2f;
                         c.z = (zMin + zMax) * 0.5f; half = (zMax - zMin) * 0.5f;
                     }
-                    Slope(root, t.Name, c, s.d, lat, half, t.Off0, t.H0, t.Off1, t.H1, mats[t.Mat]);
+                    var tm = mats[t.Mat];
+                    bool crowd = t.Mat == Crowd;
+                    if (crowd && t.Name == "UpperDeck") tm = upperCrowd;
+                    if (crowd && si == 0 && v.ShadeCanopy) tm = t.Name == "UpperDeck" ? shadedUpper : shadedLower;
+                    Slope(root, t.Name, c, s.d, lat, half, t.Off0, t.H0, t.Off1, t.H1, tm, false, crowd);
                 }
                 // the outside of the stadium: a facade from the ground to the rim behind the top row
                 {
@@ -135,6 +158,13 @@ namespace FootballGame.Game
                     fc.y = top * 0.5f;
                     var size = s.d.x != 0f ? new Vector3(0.8f, top, len) : new Vector3(len, top, 0.8f);
                     Box(root, "Facade", fc, size, facade, new Vector2(len / 14f, 1f));
+                    // an LED crown along the top of the outside, in the home color, at night
+                    if (crown != null)
+                    {
+                        var cc = fc + s.d * 0.45f; cc.y = top - 1.6f;
+                        var csz = s.d.x != 0f ? new Vector3(0.1f, 0.9f, len) : new Vector3(len, 0.9f, 0.1f);
+                        Box(root, "Crown", cc, csz, crown);
+                    }
                 }
                 if (horseshoe && s.d.x != 0f)
                 {
@@ -169,22 +199,38 @@ namespace FootballGame.Game
             return info;
         }
 
+        /// <summary>
+        /// Where the venue's roofing throws shade on the field in a day game (0 lit .. 1 in shadow), for the field
+        /// painter; null when nothing does. Only a shade canopy reaches the field: the rim of an open bowl's stands
+        /// is too far back for the afternoon sun to carry its shadow past the sideline.
+        /// </summary>
+        public static System.Func<float, float, float> FieldShade(VenueStyle v)
+        {
+            if (v == null || !v.ShadeCanopy || v.Roof != RoofKind.Open || v.Sky != SkyKind.Day) return null;
+            VenueAtmosphere.SunAngles(v, out float pitch, out float yaw);
+            float top = v.Decks <= 1 ? 11f : v.Decks >= 3 ? 55f : 45f;
+            float sinYaw = Mathf.Sin(yaw * Mathf.Deg2Rad), cot = 1f / Mathf.Tan(pitch * Mathf.Deg2Rad);
+            if (sinYaw >= -0.05f) return null;                     // the sun is behind the canopy's own side
+            float edge = SideX + 6f + (top + 6f) * cot * sinYaw;   // where the canopy's inner edge lands on the ground
+            return (x, z) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((x - edge) / 1.6f + 0.5f));
+        }
+
         // ------------------------------------------------------------------ roofs
 
         /// <summary>Banks of lights on the rim over both sidelines (and the ends of a bowl); lit at night, gray steel by day.</summary>
         static void LightBanks(Transform root, float sideX, float outer, float top, bool lit, Material glow, Material steel, bool horseshoe)
         {
-            var face = lit ? glow : steel;
+            var face = LampMaterial(glow, lit);
             foreach (float sx in new[] { -1f, 1f })
-                for (int k = 0; k < 3; k++)
+                for (int k = 0; k < 4; k++)
                 {
-                    float z = 8f + k * 42f;
+                    float z = 2f + k * 32f;
                     var bank = new GameObject("LightBank").transform;
                     bank.SetParent(root, false);
                     bank.localPosition = new Vector3(sx * (sideX + outer - 2f), top + 5f, z) * Y;
                     bank.localRotation = Quaternion.Euler(0f, 0f, sx * 28f);   // tilted down toward the field
                     Box(bank, "Frame", Vector3.zero, new Vector3(1.2f, 6f, 24f), steel);
-                    Box(bank, "Lamps", new Vector3(-sx * 0.65f, 0f, 0f), new Vector3(0.15f, 5f, 22.5f), face);
+                    Box(bank, "Lamps", new Vector3(-sx * 0.65f, 0f, 0f), new Vector3(0.15f, 5f, 22.5f), face, new Vector2(12f, 3f));
                     Box(root, "Mast", new Vector3(sx * (sideX + outer - 1f), top + 1f, z), new Vector3(0.8f, 4f, 0.8f), steel);
                 }
             if (!horseshoe)
@@ -196,8 +242,33 @@ namespace FootballGame.Game
                     bank.localPosition = new Vector3(0f, top + 5f, z) * Y;
                     bank.localRotation = Quaternion.Euler(-sz * 28f, 0f, 0f);
                     Box(bank, "Frame", Vector3.zero, new Vector3(30f, 6f, 1.2f), steel);
-                    Box(bank, "Lamps", new Vector3(0f, 0f, -sz * 0.65f), new Vector3(28f, 5f, 0.15f), face);
+                    Box(bank, "Lamps", new Vector3(0f, 0f, -sz * 0.65f), new Vector3(28f, 5f, 0.15f), face, new Vector2(14f, 3f));
                 }
+        }
+
+        /// <summary>A face of stadium lamps: rows of round fixtures in a dark frame. At night the lamps are pushed
+        /// past white so the post-processing bloom gives them a halo; by day they are pale glass.</summary>
+        static Material LampMaterial(Material glow, bool lit)
+        {
+            var m = new Material(glow);
+            Tex(m, LampTexture(lit), lit ? new Color(2.6f, 2.55f, 2.4f) : new Color(0.75f, 0.77f, 0.8f));
+            return m;
+        }
+
+        static Texture2D LampTexture(bool lit)
+        {
+            const int S = 32;
+            var px = new Color32[S * S];
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    float dx = x - S * 0.5f + 0.5f, dy = y - S * 0.5f + 0.5f, r = Mathf.Sqrt(dx * dx + dy * dy) / (S * 0.5f);
+                    Color c = new Color(0.1f, 0.1f, 0.11f);                       // housing
+                    if (r < 0.82f) c = lit ? Color.Lerp(Color.white, new Color(0.85f, 0.85f, 0.8f), r) : Color.Lerp(new Color(0.78f, 0.82f, 0.86f), new Color(0.5f, 0.54f, 0.58f), r);
+                    else if (r < 0.92f) c = new Color(0.35f, 0.36f, 0.38f);       // rim
+                    px[y * S + x] = c;
+                }
+            return Finish(px, S, S, TextureWrapMode.Repeat);
         }
 
         /// <summary>Fixed roof over the stands on all four sides, two huge trusses across the field carrying the
@@ -343,7 +414,7 @@ namespace FootballGame.Game
         }
 
         /// <summary>A raked strip: inner edge at (off0, h0) from the side's center line, outer edge at (off1, h1).</summary>
-        static void Slope(Transform root, string name, Vector3 c, Vector3 d, Vector3 lat, float half, float off0, float h0, float off1, float h1, Material m, bool twoSided = false)
+        static void Slope(Transform root, string name, Vector3 c, Vector3 d, Vector3 lat, float half, float off0, float h0, float off1, float h1, Material m, bool twoSided = false, bool fitV = false)
         {
             Vector3 a = c + d * off0 + Vector3.up * h0, b = c + d * off1 + Vector3.up * h1;
             Vector3 e = b - a;
@@ -366,7 +437,7 @@ namespace FootballGame.Game
                     // per-strip tiling: about 50 seats by 40 rows per tile
                     var inst = new MaterialPropertyBlock();
                     r.GetPropertyBlock(inst);
-                    inst.SetVector("_BaseMap_ST", new Vector4(half * 2f / 50f, Mathf.Max(1f, len / 40f), 0, 0));
+                    inst.SetVector("_BaseMap_ST", new Vector4(half * 2f / 50f, fitV ? 1f : Mathf.Max(1f, len / 40f), 0, 0));
                     r.SetPropertyBlock(inst);
                 }
             }
@@ -407,29 +478,117 @@ namespace FootballGame.Game
 
         // ------------------------------------------------------------------ textures
 
-        /// <summary>Rows of seats with fans: shirts mostly in home colors, some away, some random; a few empty seats.</summary>
-        static Texture2D CrowdTexture(Color home, Color away, Color seatColor)
+        /// <summary>
+        /// One 50-yard run of a deck (tiles across, fills the deck top to bottom): a parapet at the front, rows of
+        /// seats split into sections by stepped aisles with handrails, and fans in mostly home colors with plenty of
+        /// dark and neutral jackets (real crowds read muted, not as confetti). Each section has its own mix, and a few
+        /// are away-fan blocks. Lower decks get two vomitory tunnels and the shade under the deck above; upper decks
+        /// thin out toward the top rows so the seat color shows.
+        /// </summary>
+        static Texture2D CrowdTexture(Color home, Color away, Color seatColor, CrowdKind kind)
         {
-            const int S = 512, cw = 8, rh = 8;
-            var px = new Color32[S * S];
-            uint seed = 12345;
+            const int W = 1024, H = 512, SeatW = 11, Aisle = 14, Seats = 22, Sec = Seats * SeatW + Aisle, RowH = 16, Parapet = 10;
+            var px = new Color32[W * H];
+            uint seed = 12345u + (uint)kind * 7919u;
             float R() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216f; }
-            Color seat = Color.Lerp(seatColor, Color.black, 0.35f), step = new Color(0.1f, 0.1f, 0.12f);
-            for (int i = 0; i < px.Length; i++) px[i] = ((i / S) % rh) < 2 ? step : seat;
-            for (int row = 0; row < S / rh; row++)
-                for (int col = 0; col < S / cw; col++)
+            Color seat = Color.Lerp(seatColor, Color.black, 0.3f), seatBack = Color.Lerp(seatColor, Color.black, 0.5f);
+            Color tread = new Color(0.36f, 0.37f, 0.39f), riser = new Color(0.16f, 0.16f, 0.18f);
+            Color stair = new Color(0.55f, 0.56f, 0.58f), stairEdge = new Color(0.32f, 0.33f, 0.35f), rail = new Color(0.12f, 0.12f, 0.13f);
+            Color homeLight = Color.Lerp(home, Color.white, 0.35f), homeDark = Color.Lerp(home, Color.black, 0.35f);
+            Color[] neutrals = { new Color(0.09f, 0.09f, 0.1f), new Color(0.15f, 0.17f, 0.24f), new Color(0.38f, 0.38f, 0.4f), new Color(0.3f, 0.25f, 0.2f), new Color(0.85f, 0.85f, 0.83f) };
+            int rows = (H - Parapet) / RowH;
+            bool lower = kind != CrowdKind.Upper;
+            bool overhang = kind == CrowdKind.Lower;
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
                 {
-                    if (R() < 0.08f) continue; // empty seat
-                    float k = R();
-                    Color shirt = k < 0.6f ? home : k < 0.75f ? away : k < 0.85f ? Color.white : new Color(R(), R(), R());
-                    shirt *= 0.75f + R() * 0.35f;
-                    Color skin = Color.Lerp(new Color(0.35f, 0.22f, 0.15f), new Color(0.95f, 0.78f, 0.65f), R());
-                    int x0 = col * cw + (int)(R() * 2), y0 = row * rh + 2;
-                    for (int y = 0; y < 4; y++) for (int x = 1; x < cw - 1; x++) Set(px, S, x0 + x, y0 + y, shirt);
-                    for (int y = 4; y < 6; y++) for (int x = 2; x < cw - 2; x++) Set(px, S, x0 + x, y0 + y, skin);
+                    int sx = x % Sec;
+                    Color c;
+                    if (y < Parapet) c = y >= Parapet - 2 ? rail : Color.Lerp(new Color(0.42f, 0.43f, 0.45f), new Color(0.3f, 0.31f, 0.33f), y / (float)Parapet);
+                    else if (sx >= Sec - Aisle)
+                    {
+                        // aisle: concrete steps (two per row), a dark nosing on each, a handrail down the middle
+                        int ry = (y - Parapet) % (RowH / 2);
+                        int ax = sx - (Sec - Aisle);
+                        c = ry < 2 ? stairEdge : stair;
+                        if (ax == Aisle / 2 || ax == Aisle / 2 - 1) c = rail;
+                    }
+                    else
+                    {
+                        int ry = (y - Parapet) % RowH;
+                        c = ry < 2 ? riser : ry < 5 ? tread : (sx % SeatW) < 1 ? seatBack : seat;
+                    }
+                    px[y * W + x] = c;
                 }
-            return Finish(px, S, S, TextureWrapMode.Repeat);
+            int sections = W / Sec;
+            for (int s = 0; s < sections; s++)
+            {
+                // the section's own mix: mostly home, sometimes an away block, sometimes a "color rush" of one shade
+                float roll = R();
+                float pHome = roll < 0.1f ? 0.2f : roll < 0.25f ? 0.75f : 0.5f;
+                float pAway = roll < 0.1f ? 0.55f : 0.08f;
+                for (int row = 0; row < rows; row++)
+                {
+                    float t = row / (float)(rows - 1);   // 0 front .. 1 back
+                    float empty = 0.05f + (kind == CrowdKind.Upper ? Mathf.Clamp01((t - 0.65f) / 0.35f) * 0.3f : 0f);
+                    for (int k = 0; k < Seats; k++)
+                    {
+                        int x0 = s * Sec + k * SeatW, y0 = Parapet + row * RowH + 4;
+                        if (R() < empty) continue;
+                        float p = R();
+                        Color shirt = p < pHome ? (R() < 0.75f ? home : R() < 0.5f ? homeLight : homeDark)
+                                    : p < pHome + pAway ? away
+                                    : neutrals[(int)(R() * neutrals.Length) % neutrals.Length];
+                        shirt *= 0.82f + R() * 0.22f;
+                        Color skin = Color.Lerp(new Color(0.3f, 0.19f, 0.13f), new Color(0.92f, 0.75f, 0.62f), R());
+                        bool standing = R() < 0.35f;
+                        int lift = standing ? 2 : 0, jx = (int)(R() * 3f) - 1;
+                        int bodyH = 6 + (int)(R() * 2f);
+                        for (int yy = 0; yy < bodyH; yy++) for (int xx = 2; xx < SeatW - 2; xx++) Set(px, W, H, x0 + xx + jx, y0 + lift + yy, shirt * (yy < 1 ? 0.8f : 1f));
+                        int hy = y0 + lift + bodyH;
+                        for (int yy = 0; yy < 4; yy++) for (int xx = 4; xx < SeatW - 4; xx++) Set(px, W, H, x0 + xx + jx, hy + yy, skin);
+                        if (R() < 0.18f) for (int xx = 3; xx < SeatW - 3; xx++) Set(px, W, H, x0 + xx + jx, hy + 3, R() < 0.5f ? shirt : neutrals[0]);   // cap
+                        if (standing && R() < 0.2f)
+                            for (int yy = 0; yy < 5; yy++) { Set(px, W, H, x0 + 1 + jx, hy + yy, skin); Set(px, W, H, x0 + SeatW - 2 + jx, hy + yy, skin); }   // arms up
+                    }
+                }
+            }
+            if (lower)
+            {
+                // two vomitory tunnels per run, centered on an aisle a third of the way up
+                foreach (int aisleIdx in new[] { 0, 2 })
+                {
+                    int cx = aisleIdx * Sec + Sec - Aisle / 2, half = SeatW * 4;
+                    int yb = Parapet + RowH * (rows / 3), yt = yb + RowH * 5;
+                    for (int y = yb - 3; y < yt + 4; y++)
+                        for (int x = cx - half - 4; x < cx + half + 4; x++)
+                        {
+                            bool inside = x >= cx - half && x < cx + half && y >= yb && y < yt;
+                            Color c = inside ? Color.Lerp(new Color(0.02f, 0.02f, 0.025f), new Color(0.1f, 0.1f, 0.11f), (y - yb) / (float)(yt - yb))
+                                             : (y >= yt + 2 ? rail : new Color(0.46f, 0.47f, 0.49f));
+                            Set(px, W, H, (x + W) % W, y, c);
+                        }
+                }
+            }
+            if (overhang)
+            {
+                // the deck above shades the back rows
+                for (int y = 0; y < H; y++)
+                {
+                    float t = y / (float)H;
+                    float m = Mathf.Lerp(1f, 0.5f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.62f) / 0.38f)));
+                    if (m >= 0.999f) continue;
+                    for (int x = 0; x < W; x++)
+                    {
+                        var c = (Color)px[y * W + x];
+                        px[y * W + x] = new Color(c.r * m, c.g * m, c.b * m * 1.04f);
+                    }
+                }
+            }
+            return Finish(px, W, H, TextureWrapMode.Repeat);
         }
+
+        enum CrowdKind { Lower, Upper, Single }
 
         /// <summary>The suite level: a band of glass boxes, lit warm inside at night, darker glass by day.</summary>
         static Texture2D SuiteTexture(bool lit)
@@ -501,25 +660,68 @@ namespace FootballGame.Game
             return Finish(px, S, S, TextureWrapMode.Repeat);
         }
 
-        /// <summary>The outside wall: concrete piers, two concourse bands of glass (lit at night) and a top cornice.</summary>
-        static Texture2D FacadeTexture(bool lit)
+        /// <summary>
+        /// The outside of the bowl, ground to rim (one tile = 14 yards across): a stone plinth with gates, then a
+        /// glass curtain wall between concrete piers with the concourse floors showing through, a metal fascia, a
+        /// band in the home color and a dark cap. Glass reflects the sky by day and glows warm at night.
+        /// </summary>
+        static Texture2D FacadeTexture(bool lit, Color concrete, Color accent)
         {
-            const int W = 128, H = 256;
+            const int W = 128, H = 512;
             var px = new Color32[W * H];
-            Color glass = lit ? new Color(1f, 0.86f, 0.6f) : new Color(0.22f, 0.3f, 0.38f);
+            uint seed = 4242;
+            float R() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216f; }
+            var panelOn = new float[64];
+            for (int i = 0; i < panelOn.Length; i++) panelOn[i] = R();
+            Color stone = Color.Lerp(concrete, new Color(0.2f, 0.2f, 0.22f), 0.55f);
+            Color metal = Color.Lerp(concrete, new Color(0.82f, 0.84f, 0.87f), 0.6f);
             for (int y = 0; y < H; y++)
             {
                 float v = y / (float)H;
-                bool band = (v > 0.18f && v < 0.3f) || (v > 0.55f && v < 0.66f);
                 for (int x = 0; x < W; x++)
                 {
-                    bool pier = x % 64 < 10;
-                    bool mullion = x % 16 < 1;
-                    float n = 0.88f + 0.12f * Mathf.PerlinNoise(x * 0.05f, y * 0.05f);
-                    Color c = new Color(n, n, n);
-                    if (band && !pier) c = mullion ? new Color(0.35f, 0.35f, 0.37f) : glass * (0.85f + 0.15f * Mathf.PerlinNoise(x * 0.2f, y * 0.1f));
-                    if (v > 0.94f) c = new Color(0.75f, 0.75f, 0.77f);   // cornice
-                    if (pier) c *= 1.06f;
+                    float n = 0.92f + 0.1f * Mathf.PerlinNoise(x * 0.06f, y * 0.03f);
+                    Color c;
+                    bool glows = false;
+                    if (v < 0.1f)
+                    {
+                        // plinth with a wide gate in the middle of each bay
+                        bool gate = x > 76 && x < 120 && v < 0.075f;
+                        glows = gate;
+                        c = gate ? (lit ? new Color(0.85f, 0.7f, 0.45f) * (0.6f + 0.4f * v / 0.075f) : new Color(0.08f, 0.09f, 0.1f))
+                                 : stone * n * ((y % 12) < 1 ? 0.8f : 1f);
+                    }
+                    else if (v < 0.115f) c = new Color(0.14f, 0.14f, 0.15f);
+                    else if (v < 0.88f)
+                    {
+                        bool pier = x % 64 < 9;
+                        if (pier) c = concrete * n * (x % 64 < 2 ? 0.82f : 1.04f);
+                        else
+                        {
+                            bool slab = Mathf.Abs(v - 0.33f) < 0.012f || Mathf.Abs(v - 0.55f) < 0.012f || Mathf.Abs(v - 0.77f) < 0.012f;
+                            bool mullion = (x % 64 - 9) % 11 == 0 || y % 22 == 0;
+                            int panel = ((x / 11) * 7 + y / 22) % panelOn.Length;
+                            if (slab) c = Color.Lerp(concrete, Color.black, 0.25f);
+                            else if (mullion) c = new Color(0.24f, 0.25f, 0.27f);
+                            else if (lit)
+                            {
+                                glows = true;
+                                // the concourse behind the glass: warm light, brighter near each floor's ceiling
+                                float floorT = Mathf.Repeat((v - 0.115f) / 0.22f, 1f);
+                                c = Color.Lerp(new Color(0.55f, 0.42f, 0.26f), new Color(1f, 0.86f, 0.6f), floorT) * (panelOn[panel] < 0.12f ? 0.45f : 1f);
+                            }
+                            else
+                            {
+                                // sky reflected in the glass: darker low, paler toward the top, a little variation per pane
+                                c = Color.Lerp(new Color(0.2f, 0.27f, 0.34f), new Color(0.55f, 0.66f, 0.76f), v) * (0.9f + 0.15f * panelOn[panel]);
+                            }
+                        }
+                    }
+                    else if (v < 0.96f) c = metal * n * ((x % 32) < 1 || y % 20 < 1 ? 0.85f : 1f);
+                    else if (v < 0.985f) { c = accent; glows = true; }
+                    else c = new Color(0.16f, 0.16f, 0.18f);
+                    // at night the facade is drawn unlit: structure in silhouette against its own glowing glass
+                    if (lit && !glows) c *= 0.3f;
                     px[y * W + x] = c;
                 }
             }
@@ -536,6 +738,6 @@ namespace FootballGame.Game
             return tex;
         }
 
-        static void Set(Color32[] px, int s, int x, int y, Color c) { if (x >= 0 && x < s && y >= 0 && y < s) px[y * s + x] = c; }
+        static void Set(Color32[] px, int w, int h, int x, int y, Color c) { if (x >= 0 && x < w && y >= 0 && y < h) px[y * w + x] = c; }
     }
 }

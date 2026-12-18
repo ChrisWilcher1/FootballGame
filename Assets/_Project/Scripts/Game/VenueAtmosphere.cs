@@ -18,6 +18,15 @@ namespace FootballGame.Game
 
         struct Look { public Color Zenith, Horizon, Ground, Sun, AmbSky, AmbEq, AmbGround; public float SunPitch, SunYaw, SunI, Shadow; }
 
+        /// <summary>The key light's pitch and yaw (degrees) at this venue, as <see cref="Apply"/> sets them.</summary>
+        public static void SunAngles(VenueStyle v, out float pitch, out float yaw)
+        {
+            var look = LookFor(v.Sky);
+            pitch = look.SunPitch; yaw = look.SunYaw;
+            if (v.Roof == RoofKind.Dome) { pitch = 78f; yaw = -20f; }
+            else if (v.Roof == RoofKind.Translucent) pitch = 70f;
+        }
+
         public static void Apply(Transform parent, VenueStyle v, Camera cam, Material glow, Material lit)
         {
             bool roofed = v.Roof == RoofKind.Dome || v.Roof == RoofKind.Translucent;
@@ -451,6 +460,8 @@ namespace FootballGame.Game
                         Color cloudCol = night ? new Color(0.12f, 0.13f, 0.18f) : dusk ? new Color(1f, 0.7f, 0.55f) : new Color(0.97f, 0.97f, 0.98f);
                         c = Color.Lerp(c, cloudCol, Mathf.Clamp01((cl - 0.25f) * 3f) * cloudAmt * Mathf.Clamp01(elev / 4f));
                         if (night && R() < 0.0009f && elev > 15f) c = new Color(0.8f, 0.82f, 0.9f);   // a few stars
+                        // the stadium's own light hanging in the night air: a warm haze low over the rim
+                        if (night) c += new Color(0.11f, 0.09f, 0.06f) * Mathf.Pow(Mathf.Clamp01(1f - elev / 22f), 2f);
                         // the backdrop
                         if (kind[x] != 0 && elev < land[x])
                         {
