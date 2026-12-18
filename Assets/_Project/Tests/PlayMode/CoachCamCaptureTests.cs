@@ -22,7 +22,10 @@ namespace FootballGame.Tests
     /// </summary>
     public class CoachCamCaptureTests
     {
-        const int W = 1280, H = 720;
+        // the shot is taken at the game view's own size: tags and buttons are laid out in its pixels (a fixed 1280x720
+        // shot drew them off to the left, away from the players)
+        static int W => Mathf.Max(64, Screen.width);
+        static int H => Mathf.Max(64, Screen.height);
         const string Dir = "Logs/coachcam";
         static readonly BindingFlags NP = BindingFlags.NonPublic | BindingFlags.Instance;
         static readonly FieldInfo PField = typeof(MatchControls).GetField("_p", NP);

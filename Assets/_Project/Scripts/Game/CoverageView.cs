@@ -29,6 +29,8 @@ namespace FootballGame.Game
         readonly Canvas _canvas;
         readonly Mark[] _marks = new Mark[Roles.Count];
         readonly Func<double, double, double, Vector3> _world;
+        readonly RectTransform _legend;
+        readonly List<(RectTransform dot, Text text)> _legendRows = new List<(RectTransform, Text)>();
         readonly float _y;   // meters per yard
         bool _shown;
 
@@ -53,6 +55,15 @@ namespace FootballGame.Game
                 m.Text = UiKit.Label(m.Plate, "", 26, Color.white);
                 _marks[i] = m;
             }
+            // the colour key, small, down the left edge (the coach tip box sat on top of the defense)
+            _legend = UiKit.Img(_canvas.transform, "CoverageKey", null, new Color(0f, 0f, 0f, 0.55f));
+            foreach (var (txt, col) in new[] { ("DEEP ZONE", DeepC), ("SHORT ZONE", UnderC), ("MAN", ManC), ("RUSH", RushC), ("SPY", SpyC) })
+            {
+                var dot = UiKit.Img(_legend, "Dot", UiKit.Circle(32), col);
+                var lab = UiKit.Img(_legend, "Key", null, new Color(0, 0, 0, 0));
+                var t = UiKit.Label(lab, txt, 20, Color.white, TextAnchor.MiddleLeft);
+                _legendRows.Add((dot, t));
+            }
             Show(false);
         }
 
@@ -63,11 +74,30 @@ namespace FootballGame.Game
             go.name = name;
             go.transform.SetParent(_root, false);
             mat = baseMat != null ? new Material(baseMat) : new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            MakeTransparent(mat);
             var r = go.GetComponent<MeshRenderer>();
             r.sharedMaterial = mat;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
             return go.transform;
+        }
+
+        /// <summary>The ring material is opaque; the zone areas must see the grass through them (URP Lit/Unlit surface switch).</summary>
+        static void MakeTransparent(Material m)
+        {
+            if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f);
+            if (m.HasProperty("_Blend")) m.SetFloat("_Blend", 0f);
+            if (m.HasProperty("_SrcBlend")) m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (m.HasProperty("_DstBlend")) m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (m.HasProperty("_SrcBlendAlpha")) m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            if (m.HasProperty("_DstBlendAlpha")) m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 0f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.DisableKeyword("_ALPHATEST_ON");
+            m.SetShaderPassEnabled("ShadowCaster", false);
+            m.SetShaderPassEnabled("DepthOnly", false);
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
         }
 
         static void Tint(Material m, Color c)
@@ -107,6 +137,28 @@ namespace FootballGame.Game
             }
         }
 
+        void LayoutLegend(float pt)
+        {
+            var safe = Screen.safeArea;
+            if (safe.width < 10) safe = new Rect(0, 0, Screen.width, Screen.height);
+            float row = 15f * pt, w = 96f * pt, h = row * _legendRows.Count + 8f * pt;
+            _legend.anchoredPosition = new Vector2(safe.xMin + 10f * pt + w * 0.5f, safe.yMin + safe.height * 0.62f);
+            _legend.sizeDelta = new Vector2(w, h);
+            for (int i = 0; i < _legendRows.Count; i++)
+            {
+                var (dot, t) = _legendRows[i];
+                float y = h * 0.5f - 4f * pt - row * (i + 0.5f);
+                dot.anchorMin = dot.anchorMax = new Vector2(0.5f, 0.5f);
+                dot.sizeDelta = Vector2.one * 9f * pt;
+                dot.anchoredPosition = new Vector2(-w * 0.5f + 11f * pt, y);
+                var lr = (RectTransform)t.transform.parent;
+                lr.anchorMin = lr.anchorMax = new Vector2(0.5f, 0.5f);
+                lr.sizeDelta = new Vector2(w - 26f * pt, row);
+                lr.anchoredPosition = new Vector2(-w * 0.5f + 22f * pt + (w - 26f * pt) * 0.5f, y);
+                t.fontSize = t.resizeTextMaxSize = Mathf.RoundToInt(10f * pt);
+            }
+        }
+
         static readonly List<Rect> Placed = new List<Rect>();
 
         /// <summary>Draw this frame. views[i] is the model of m.All[i]; pt = pixels per point.</summary>
@@ -117,6 +169,7 @@ namespace FootballGame.Game
             var mine = m.Human >= 0 ? m.CtrlOf(m.Human) : null;
             var qb = m.QB.B;
             Placed.Clear();
+            LayoutLegend(pt);
             for (int i = 0; i < _marks.Length; i++)
             {
                 var d = m.Def[i]; var mk = _marks[i];

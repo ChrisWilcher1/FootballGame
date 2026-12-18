@@ -432,11 +432,7 @@ namespace FootballGame.Game
             _coachCam = on;
             _ctl.CoachCam = on;
             _coverage?.Show(on);
-            if (on) _hud.HideTip();   // the line-up tip gives way to the colour key
-            if (on) Tips.Show(_hud, "coachcam", _peer == null
-                ? "Every defender's job: blue = deep zone, yellow = short zone, red = his man, orange = rush. Tap one to play him. The game waits until you ZOOM IN."
-                : "Every defender's job: blue = deep zone, yellow = short zone, red = his man, orange = rush. Tap one to play him.");
-            else _hud.HideTip();
+            _hud.HideTip();   // the tip box sat over the defense; the coach cam has its own colour key and the hint line says what to do
         }
 
         /// <summary>A defender taken while the coach cam holds the game: no tick runs, so it goes in between ticks (on the tape).</summary>
