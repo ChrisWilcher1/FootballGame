@@ -189,7 +189,24 @@ namespace FootballGame.Game.Art
                 switch (job.Type)
                 {
                     case JobType.Rush:
-                        cv.Path(new List<Vector2> { p, Canvas.P(bx + (al.X - bx) * 0.35, L + fm.QB + 1.5) }, 2.4f, DefInk, true, false);
+                        if (job.Blitz)
+                        {
+                            // Dec 18: a blitzer's arrow runs his lane (the gap, or around the edge) and then bends
+                            // to the passer; a delayed blitz starts with a short dashed creep
+                            var lx = DefenseCalls.LaneX(job, ctx);
+                            var rp = DefenseCalls.RushPoint(job, lx, L, L + fm.QB);
+                            var pts = new List<Vector2> { p };
+                            if (job.Delay)
+                            {
+                                var creep = Canvas.P(al.X + (lx - al.X) * 0.4, al.Z - 1.4);
+                                Dashed(cv, p, creep, 2f, DefInk);
+                                pts[0] = creep;
+                            }
+                            pts.Add(Canvas.P(rp.X, rp.Z));
+                            pts.Add(Canvas.P(bx + (rp.X - bx) * 0.3, L + fm.QB + 1.2));
+                            cv.Path(pts, 2.4f, DefInk, true, false);
+                        }
+                        else cv.Path(new List<Vector2> { p, Canvas.P(bx + (al.X - bx) * 0.35, L + fm.QB + 1.5) }, 2.4f, DefInk, true, false);
                         break;
                     case JobType.Man:
                         int on = (int)job.On;
