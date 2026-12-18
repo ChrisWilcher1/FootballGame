@@ -324,7 +324,11 @@ namespace FootballGame.Sim.Matches
             Try = Conv != ConvType.None || ConvPending, TwoPoint = Conv == ConvType.Two,
             Late = !Ot.Active && Clock < 60, Margin = Score[Poss] - Score[1 - Poss],
             Seed = TickNo,
+            MobileQb = QB != null && Eff(QB, Rating.SPD) >= MobileQbSpeed,
         };
+
+        /// <summary>Speed at which a passer counts as a runner: QB DRAW is called for him and he scrambles more.</summary>
+        public const double MobileQbSpeed = 80;
 
         /// <summary>The offense's last called play (a REPEAT / NO HUDDLE call reuses it).</summary>
         public string LastOffCall { get; private set; }
