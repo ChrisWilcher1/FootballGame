@@ -786,6 +786,8 @@ namespace FootballGame.Game
         RectTransform _kickArrow, _kickThumb, _kickHintTag; Image _kickArrowImg, _kickThumbImg; Text _kickHintText;
         readonly RectTransform[] _kickDots = new RectTransform[3]; readonly Image[] _kickDotImg = new Image[3];
 
+        /// <summary>Screen rect (pixels) the hint must not run over: the scorebug, set by MatchRunner. Zero = none.</summary>
+        public Rect KickHintAvoid;
         /// <summary>True while the ghost thumb is showing (tests and captures read it).</summary>
         public bool KickHintShowing { get; private set; }
 
@@ -797,15 +799,16 @@ namespace FootballGame.Game
             _kickArrow.anchorMin = new Vector2(0.3f, 0.1f); _kickArrow.anchorMax = new Vector2(0.7f, 0.58f);
             _kickArrow.offsetMin = _kickArrow.offsetMax = Vector2.zero;
             _kickArrow.SetAsFirstSibling();   // under the label
+            _kickThumb = UiKit.Img(_canvas.transform, "KickHintThumb", ControlArt.Thumb, new Color(1, 1, 1, 0));
+            _kickThumbImg = _kickThumb.GetComponent<Image>();
+            _kickThumb.gameObject.SetActive(false);
+            // the dots go on top of the thumb so the last one still shows when the thumb stops on it
             for (int i = 0; i < _kickDots.Length; i++)
             {
                 _kickDots[i] = UiKit.Img(_canvas.transform, "KickHintDot" + i, ControlArt.Circle, new Color(1, 1, 1, 0));
                 _kickDotImg[i] = _kickDots[i].GetComponent<Image>();
                 _kickDots[i].gameObject.SetActive(false);
             }
-            _kickThumb = UiKit.Img(_canvas.transform, "KickHintThumb", ControlArt.Thumb, new Color(1, 1, 1, 0));
-            _kickThumbImg = _kickThumb.GetComponent<Image>();
-            _kickThumb.gameObject.SetActive(false);
             _kickHintTag = UiKit.Img(_canvas.transform, "KickHintTag", null, new Color(0, 0, 0, 0));
             _kickHintTag.sizeDelta = new Vector2(200, 40);
             _kickHintText = UiKit.Label(_kickHintTag, "PULL BACK", 22, new Color(1, 1, 1, 0));
@@ -855,7 +858,13 @@ namespace FootballGame.Game
             float env = Mathf.Clamp01(since / 0.6f) * KickHintAlpha;
             Vector2 c = kb.Rt.anchoredPosition;
             // down the screen toward the sweet spot, but stop short of the bottom edge
-            float travel = Mathf.Max(30f * _pt, Mathf.Min(KickPullPt * 0.82f * _pt, c.y - 18f * _pt));
+            float travel = Mathf.Min(KickPullPt * 0.82f * _pt, c.y - 18f * _pt);
+            Vector2 thumbSz = new Vector2(size * 0.5f, size * 0.62f);
+            // and stop above the scorebug if the path would cross it (seen in the Dec 18 capture)
+            var av = KickHintAvoid;
+            if (av.width > 0 && c.x + thumbSz.x * 0.5f > av.xMin && c.x - thumbSz.x * 0.5f < av.xMax && av.yMax < c.y)
+                travel = Mathf.Min(travel, c.y - av.yMax - thumbSz.y * 0.5f - 4f * _pt);
+            travel = Mathf.Max(travel, size * 0.35f);
             float u = (since % KickHintCycle) / KickHintCycle;
             float a, t;
             if (u < 0.15f) { a = u / 0.15f; t = 0f; }                                   // thumb lands on the button
@@ -864,7 +873,7 @@ namespace FootballGame.Game
             else { a = 0f; t = 1f; }
             float press = u < 0.15f ? Mathf.Lerp(1.12f, 1f, u / 0.15f) : 1f;
             _kickThumb.anchoredPosition = c + new Vector2(0, -travel * t);
-            _kickThumb.sizeDelta = new Vector2(size * 0.5f, size * 0.62f) * press;
+            _kickThumb.sizeDelta = thumbSz * press;
             _kickThumbImg.color = new Color(1, 1, 1, env * a);
             for (int i = 0; i < _kickDots.Length; i++)
             {
@@ -876,8 +885,8 @@ namespace FootballGame.Game
                 bool passed = t >= at - 0.02f && a > 0f;
                 _kickDotImg[i].color = new Color(1, 1, 1, env * (passed ? 0.9f : 0.4f));
             }
-            float side = ControlSettings.LeftHanded ? 1f : -1f;
-            _kickHintTag.anchoredPosition = c + new Vector2(side * (size * 0.5f + 70f * _pt), -travel * 0.5f);
+            // PULL BACK sits just above the button (beside it, it landed on the punter)
+            _kickHintTag.anchoredPosition = c + new Vector2(0, size * 0.5f + 16f * _pt);
             _kickHintTag.localScale = Vector3.one * _pt;
             _kickHintText.color = new Color(1, 1, 1, env * 0.9f);
         }
