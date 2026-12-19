@@ -60,7 +60,9 @@ namespace FootballGame.Sim.Contact
         /// dive (all reach, no wrap) has a lower ceiling than a wrap.
         /// </summary>
         public static double TackleCeiling(double btk, bool diving) =>
-            (diving ? 0.87 : 0.97) - Math.Max(0, btk - 60) * 0.005;
+            (diving ? 0.87 : 0.97) - Math.Max(0, btk - 60) * CeilingSlope;
+
+        public static double CeilingSlope = 0.005;
 
         public static TackleOutcome TackleContest(in TackleInput o)
         {

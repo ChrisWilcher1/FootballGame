@@ -146,7 +146,9 @@ namespace FootballGame.Sim.Matches
             else p = (odds.P + help) * ArcadeRules.TackleMult;
             // Dec 19 (Chris): ratings must matter on both sides. On top of the reference contest's own TAK-BTK term
             // (golden-tested, /180), a second swing so 20 points of TAK over BTK, or the other way, moves the odds ~7%
-            p += RatingSwing * (tak - btk + 4);
+            // Only where a human is in the tackle (his tackler or his carrier): CPU-vs-CPU it made the best roster win
+            // 81% of a round robin (the BTK ceiling below already carries ratings there)
+            if (hum || IsHuman(car)) p += RatingSwing * (tak - btk + 4);
             if (car == QB && !Scramble && !Handed && !Thrown) p += 0.08;
             // Dec 18: a man who has run a carrier down from behind gets a hand on him more often (an ankle or a jersey);
             // chasing from behind was where tackling felt hardest
