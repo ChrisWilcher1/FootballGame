@@ -858,8 +858,9 @@ namespace FootballGame.Game
             float env = Mathf.Clamp01(since / 0.6f) * KickHintAlpha;
             Vector2 c = kb.Rt.anchoredPosition;
             // down the screen toward the sweet spot, but stop short of the bottom edge
-            float travel = Mathf.Min(KickPullPt * 0.82f * _pt, c.y - 18f * _pt);
             Vector2 thumbSz = new Vector2(size * 0.5f, size * 0.62f);
+            // the whole thumb stays on screen (its centre stopping 18 pt up still let its lower half run off the bottom)
+            float travel = Mathf.Min(KickPullPt * 0.82f * _pt, c.y - thumbSz.y * 0.5f - 8f * _pt);
             // and stop above the scorebug if the path would cross it (seen in the Dec 18 capture)
             var av = KickHintAvoid;
             if (av.width > 0 && c.x + thumbSz.x * 0.5f > av.xMin && c.x - thumbSz.x * 0.5f < av.xMax && av.yMax < c.y)
@@ -878,7 +879,7 @@ namespace FootballGame.Game
             for (int i = 0; i < _kickDots.Length; i++)
             {
                 // dots run from the button's rim to where the thumb stops (the first one used to hide under the button)
-                float rim = Mathf.Min(size * 0.5f + 8f * _pt, travel * 0.6f) / travel;
+                float rim = Mathf.Min(size * 0.5f + 14f * _pt, travel * 0.6f) / travel;
                 float at = Mathf.Lerp(rim, 1f, i / (_kickDots.Length - 1f));
                 _kickDots[i].anchoredPosition = c + new Vector2(0, -travel * at);
                 _kickDots[i].sizeDelta = Vector2.one * 9f * _pt;
