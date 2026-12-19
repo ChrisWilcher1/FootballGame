@@ -88,7 +88,7 @@ namespace FootballGame.Game
             sh.text = "SCORING"; sh.color = StatDim; _cards.Add(sh.gameObject);
             var cols = ot ? new[] { "1ST", "2ND", "OT", "T" } : new[] { "1ST", "2ND", "T" };
             var score = Card(new Vector2(sideX, top - 40 - 85), new Vector2(sideW, 170), StatRow);
-            float colW = 110, x0 = sideW * 0.5f - 30 - colW * (cols.Length - 0.5f);
+            float colW = 104, x0 = sideW - 30 - colW * (cols.Length - 0.5f);   // columns right-aligned, clear of the names
             for (int c = 0; c < cols.Length; c++)
             {
                 var ch = TextAt(score, new Vector2(0f, 1f), new Vector2(x0 + c * colW, -24), new Vector2(colW, 34), 22, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f));
@@ -101,7 +101,7 @@ namespace FootballGame.Game
                 var logo = Img(score, "Logo", LogoPainter.Sprite(st, 128), Color.white);
                 UiKit.Place(logo, new Vector2(0f, 1f), new Vector2(50, y), new Vector2(54, 54));
                 logo.GetComponent<Image>().preserveAspect = true;
-                var nm = TextAt(score, new Vector2(0f, 1f), new Vector2(90, y), new Vector2(330, 44), 30, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), FontStyle.BoldAndItalic);
+                var nm = TextAt(score, new Vector2(0f, 1f), new Vector2(90, y), new Vector2(x0 - colW * 0.5f - 100, 44), 30, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), FontStyle.BoldAndItalic);
                 nm.text = (st.City + " " + st.Name).ToUpperInvariant(); nm.resizeTextForBestFit = true; nm.resizeTextMinSize = 18; nm.resizeTextMaxSize = 30;
                 var vals = new List<int> { tt.Pts[0], tt.Pts[1] };
                 if (ot) vals.Add(tt.Pts[2]);
