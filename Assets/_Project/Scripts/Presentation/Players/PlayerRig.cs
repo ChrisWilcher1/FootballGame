@@ -48,13 +48,13 @@ namespace FootballGame.Presentation.Players
         float _stance0, _stance1, _stance2, _headYaw, _headPitch, _juke, _pedal, _fake, _pitch, _kick, _hold, _slide;
         // falls and get-ups: a real fall accelerates (gravity) toward the side he was moving, lands with a small
         // bounce, and getting up goes through a knee instead of a plank swinging upright
-        bool _wasDown; float _fallT, _riseT = 9f, _fallPitchDir = 1f, _fallRollDir, _lieAngle, _jolt;
+        bool _wasDown, _diveLanded; float _fallT, _riseT = 9f, _fallPitchDir = 1f, _fallRollDir, _lieAngle, _jolt;
         public PlayerAnimator(PlayerRig r) { _r = r; }
 
         /// <summary>Fall toward this direction in his own frame (x right, y forward) instead of the way his momentum took him.</summary>
         public void OverrideFall(Vector2 localDir)
         {
-            if (localDir.sqrMagnitude < 1e-4f) return;
+            if (localDir.sqrMagnitude < 1e-4f || _diveLanded) return;   // out of a dive he is already flat on his chest
             localDir.Normalize();
             _fallPitchDir = localDir.y; _fallRollDir = -localDir.x;
         }
@@ -96,7 +96,7 @@ namespace FootballGame.Presentation.Players
             if (isDown && !_wasDown && _dive > 0.4f)
             {
                 // Dec 18: out of a dive he's already laid out: land flat on the chest, skid, no second fall
-                _fallPitchDir = 1f; _fallRollDir = 0f; _fallT = 0.36f; _jolt = 0.8f;
+                _fallPitchDir = 1f; _fallRollDir = 0f; _fallT = 0.42f; _jolt = 0.8f; _diveLanded = true;
             }
             else if (isDown && !_wasDown)
             {
@@ -105,6 +105,7 @@ namespace FootballGame.Presentation.Players
                 Vector2 d = sp > 1.2f ? new Vector2(localVel.x, localVel.z) / sp : new Vector2(vr - 0.5f, vr > 0.35f ? 1f : -1f).normalized;
                 _fallPitchDir = d.y; _fallRollDir = -d.x; _fallT = 0f; _jolt = Mathf.Clamp01(sp / 6f);
             }
+            if (!isDown) _diveLanded = false;
             if (!isDown && _wasDown) { _riseT = 0f; _lieAngle = FallAngle(_fallT, vr); }
             if (stance) _riseT = 9f;   // a new play: he's already up
             _wasDown = isDown;
@@ -401,7 +402,7 @@ namespace FootballGame.Presentation.Players
             float fallRoll = fallA * _fallRollDir * 0.9f + _down * (vr - 0.5f) * 12f;
             float jukeRoll = _juke * 16f;
             r.Root.localRotation = Quaternion.Euler(fallPitch + _lunge * 18f + _dive * (55f + 27f * diveFlat) * (1f - _down) - _slide * 55f, _spinYaw + _down * (vr - 0.5f) * 30f, _bank - jukeRoll + fallRoll);
-            r.Root.localPosition = new Vector3(0, Mathf.Sin(fallA * Mathf.Deg2Rad) * 0.15f + _dive * (0.25f - 0.75f * diveLand) * (1f - _down), _dive * 0.3f);
+            r.Root.localPosition = new Vector3(0, Mathf.Sin(fallA * Mathf.Deg2Rad) * 0.15f + _dive * (0.25f - 0.11f * diveLand) * (1f - _down), _dive * 0.3f);
             // three-point stance: hips at about knee height above it with a flat back, feet planted shoulder-width
             // with the down hand's side staggered back (leg IK so it reads as a stance, not a deep squat)
             if (_stance0 > 0.01f && _down < 0.01f)

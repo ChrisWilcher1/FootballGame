@@ -38,9 +38,15 @@ namespace FootballGame.Tests
         {
             foreach (var s in League.Teams)
             {
+                // the painted fallback is 64 px when asked; the mascot emblems come at their own size (512 px)
                 var tex = LogoPainter.Texture(s, 64);
-                Assert.Greater(tex.GetPixel(32, 32).a, 0.9f, s.Name);
-                Assert.Less(tex.GetPixel(0, 63).a, 0.1f, s.Name);
+                int w = tex.width, h = tex.height;
+                float center = 0f;
+                for (int j = -2; j <= 2; j++)
+                    for (int i = -2; i <= 2; i++)
+                        center = Mathf.Max(center, tex.GetPixel(w / 2 + i * w / 40, h / 2 + j * h / 40).a);
+                Assert.Greater(center, 0.9f, s.Name);
+                Assert.Less(tex.GetPixel(0, h - 1).a, 0.1f, s.Name);
             }
         }
 
