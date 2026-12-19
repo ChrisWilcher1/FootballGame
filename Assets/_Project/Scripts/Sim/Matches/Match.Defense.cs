@@ -104,7 +104,7 @@ namespace FootballGame.Sim.Matches
                 case JobType.Man: CoverMan(d, dt); break;
                 case JobType.Zone: CoverZone(d, job, dt); break;
                 case JobType.Spy: Move.MoveToward(b, QB.B.X, Math.Max(Los + 4.5, QB.B.Z + 5), top * 0.9, dt); break;
-                default: Move.MoveToward(b, QB.B.X, QB.B.Z, top, dt); break;
+                default: if (!LaneStep(d, QB, dt)) Move.MoveToward(b, QB.B.X, QB.B.Z, top, dt); break;
             }
         }
 
@@ -182,6 +182,7 @@ namespace FootballGame.Sim.Matches
             double tx, tz;
             if (passRush)
             {
+                if (LaneStep(d, car, dt)) return;
                 double k = Dist(d, car);
                 tx = car.B.X; tz = car.B.Z;
                 if (d.Job.Contain && k > 2.5) tx += Math.Sign(b.X - car.B.X) * 1.2;
@@ -213,6 +214,45 @@ namespace FootballGame.Sim.Matches
             }
             Move.MoveToward(b, tx, tz, sp, dt, 9);
             if (!IsHuman(d) && Dist(d, car) < WrapReach && d.TackleCd <= 0 && car.Imm <= 0 && d.Wrapping == null && !(car.SlideT >= 0 && !car.SlideLate)) StartLunge(d, car, false);
+        }
+
+        /// <summary>How long a delayed blitzer sits in his disguise before he goes (Dec 18).</summary>
+        public const double BlitzDelay = 0.55;
+
+        /// <summary>
+        /// Dec 18 (Chris: the blitzes all went "right in the middle"): a blitzer runs his lane before he turns on the
+        /// passer. A delayed man holds his disguise a beat (creeping toward his lane), a gap man hits the line at his
+        /// gap, an edge man runs outside the line to the passer's depth and then bends in (keeping contain). Returns
+        /// false once he's through (or the play has broken down) and the plain rush takes over.
+        /// </summary>
+        bool LaneStep(Player d, Player qb, double dt)
+        {
+            var j = d.Job;
+            if (d.LaneDone || j.Type != JobType.Rush || !j.Blitz) return false;
+            var b = d.B;
+            if (Scramble || PlayT > 2.4 || qb == null) { d.LaneDone = true; return false; }
+            double sp = b.Caps.Top;
+            if (j.Delay && PlayT < BlitzDelay)
+            {
+                // sit in the disguise: shuffle toward the lane, a step at a time, eyes on the passer
+                Move.MoveToward(b, SimMath.Lerp(b.X, d.LaneX, 0.5), Math.Max(Los + 1.2, b.Z - 0.8), sp * 0.4, dt);
+                b.Face = Math.Atan2(qb.B.X - b.X, qb.B.Z - b.Z);
+                return true;
+            }
+            if (j.Lane == RushLane.Straight) { d.LaneDone = true; return false; }
+            var pt = DefenseCalls.RushPoint(j, d.LaneX, Los, qb.B.Z);
+            // through the line (gap) or level with the passer (edge): bend to him
+            double through = j.Lane == RushLane.Edge ? pt.Z + 0.6 : Los + 0.1;
+            if (b.Z <= through || Dist(d, pt.X, pt.Z) < 1.4) { d.LaneDone = true; return false; }
+            // an edge rusher bends as he gets deep: aim a little inside the corner the closer he is to the passer's depth
+            double tx = pt.X;
+            if (j.Lane == RushLane.Edge)
+            {
+                double prog = SimMath.Clamp((Los + 1.5 - b.Z) / Math.Max(1, Los + 1.5 - pt.Z), 0, 1);
+                tx = SimMath.Lerp(pt.X, qb.B.X, prog * 0.5);
+            }
+            Move.MoveToward(b, tx, pt.Z, sp, dt, 9);
+            return true;
         }
 
         /// <summary>

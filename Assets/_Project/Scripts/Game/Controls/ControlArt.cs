@@ -8,7 +8,7 @@ namespace FootballGame.Game.Controls
     /// </summary>
     public static class ControlArt
     {
-        static Sprite _circle, _tri, _square, _glow, _ring;
+        static Sprite _circle, _tri, _square, _glow, _ring, _arrow, _thumb;
 
         public static Sprite Circle => _circle != null ? _circle : (_circle = Make(128, (x, y) => Disc(x, y, 0.5f)));
         public static Sprite Triangle => _tri != null ? _tri : (_tri = Make(128, Tri));
@@ -24,6 +24,25 @@ namespace FootballGame.Game.Controls
         {
             float d = Vector2.Distance(new Vector2(x, y), new Vector2(0.5f, 0.5f));
             return Mathf.Clamp01((0.5f - d) * 128) * Mathf.Clamp01((d - 0.44f) * 128);
+        }));
+
+        /// <summary>Down arrow (shaft + head) for the KICK button: it shows which way to pull.</summary>
+        public static Sprite ArrowDown => _arrow != null ? _arrow : (_arrow = Make(128, (x, y) =>
+        {
+            Vector2 p = new Vector2(x - 0.5f, y - 0.5f);
+            float shaft = Mathf.Min(Mathf.Clamp01((0.085f - Mathf.Abs(p.x)) * 128), Mathf.Clamp01((0.44f - p.y) * 128) * Mathf.Clamp01((p.y + 0.06f) * 128));
+            Vector2 a = new Vector2(0, -0.44f), b = new Vector2(0.34f, 0.0f), c = new Vector2(-0.34f, 0.0f);   // counter-clockwise, apex down
+            float head = Mathf.Clamp01(Mathf.Min(Edge(p, a, b), Mathf.Min(Edge(p, b, c), Edge(p, c, a))) * 128);
+            return Mathf.Max(shaft, head);
+        }));
+        /// <summary>A thumb pad seen from above (soft-filled oval with a brighter rim), for the ghost-thumb hints.</summary>
+        public static Sprite Thumb => _thumb != null ? _thumb : (_thumb = Make(128, (x, y) =>
+        {
+            float dx = (x - 0.5f) / 0.34f, dy = (y - 0.5f) / 0.46f;
+            float d = Mathf.Sqrt(dx * dx + dy * dy);   // 1 at the oval's edge
+            float inside = Mathf.Clamp01((1f - d) * 40);
+            float rim = Mathf.Clamp01(1f - Mathf.Abs(d - 0.9f) / 0.1f);
+            return Mathf.Max(inside * 0.55f, rim);
         }));
 
         /// <summary>Receiver shape by index: 0 = 1 (circle), 1 = 2 (triangle), 2 = RB (square). Use for the field markers too.</summary>

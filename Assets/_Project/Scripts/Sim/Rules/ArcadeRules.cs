@@ -62,7 +62,9 @@ namespace FootballGame.Sim.Rules
         public const double GoalReach = 0.7;
         public const int Mercy = 28, Periods = 2;
         public const double PeriodSec = 120, OobStopLast = 30;
-        public const double TackleMult = 0.87;   // arcade: a few more broken tackles and yards after contact
+        // Dec 18 (Chris: "too many tackles are broken"): 0.87 -> 0.95. At 0.87 a 39-snap game had 11 missed tackles
+        // (about 3x the pro rate per play) and runs averaged 7.1 yards.
+        public const double TackleMult = 0.95;
         /// <summary>
         /// Real-world speed (Dec 14): the movement curve is sized so a sprinting (turbo) player's 40-yard dash matches
         /// his rating: SPD 99 about 4.27 s, 90 about 4.55, 80 about 4.9, a lineman about 6. The reference engine ran

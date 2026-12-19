@@ -182,7 +182,7 @@ namespace FootballGame.Game
                 case ControlMode.PreSnapDefense: show.Add("switch"); show.Add("view"); if (AudibleOn) show.Add("audible"); break;
                 case ControlMode.Quarterback: show.Add("t1"); show.Add("t2"); show.Add("t3"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Carrier: show.Add("juke"); show.Add("spin"); show.Add("stiff"); show.Add("dive"); if (classic) show.Add("turbo"); break;
-                case ControlMode.Defense: show.Add("tackle"); show.Add("switch"); show.Add("strip"); if (classic) show.Add("turbo"); break;
+                case ControlMode.Defense: show.Add("tackle"); show.Add("switch"); show.Add("strip"); show.Add("dive"); if (classic) show.Add("turbo"); break;   // Dec 18: DIVE lays out at the carrier
                 case ControlMode.QbRunner: show.Add("juke"); show.Add("slide"); show.Add("stiff"); show.Add("dive"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Returner: show.Add("fair"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Coverage: show.Add("switch"); if (classic) show.Add("turbo"); break;
@@ -206,6 +206,7 @@ namespace FootballGame.Game
                 if (f.Kind == FingerKind.Button && f.Btn != null && !f.Btn.Visible) { f.Btn = null; f.Fired = true; }
             if (m != ControlMode.Quarterback) AimReceiver = -1;
             if (m != ControlMode.Kick) { KickAiming = false; KickPower = 0; KickAimDeg = 0; }
+            else if (old != ControlMode.Kick) { _kickModeT0 = Time.unscaledTime; _kickTouched = false; }
             if (m == ControlMode.Hidden || m == ControlMode.PreSnapOffense) { _stickFinger = -1; _edgeT = -1; }
             if (m != old) Haptics.Prepare();
         }
@@ -671,6 +672,7 @@ namespace FootballGame.Game
             Add("high", "HIGH\nPOINT", new Color(0.25f, 0.75f, 1f), Slot.A, ControlArt.Circle);
             Add("secure", "SECURE", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
             Add("stride", "IN\nSTRIDE", new Color(1f, 0.6f, 0.2f), Slot.C, ControlArt.Circle);
+            BuildKickHint();
             _tackleLabel = _btn["tackle"].Label;
             // the triangle reads smaller than a circle at the same box size
             _btn["t2"].SizeMul = 1.08f;
@@ -757,6 +759,7 @@ namespace FootballGame.Game
                 _btn["kick"].Label.text = KickPower > KickSweetMax ? "TOO\nMUCH" : Mathf.RoundToInt(KickPower * 100) + "%";
             }
             else _btn["kick"].Label.text = "KICK";
+            DrawKickHint(meter);
 
             float now = Time.unscaledTime;
             foreach (var b in _btn.Values)
@@ -771,6 +774,112 @@ namespace FootballGame.Game
                 b.GlowImg.color = g;
                 b.Label.color = new Color(1, 1, 1, appear);
             }
+        }
+
+        // ---------------- kick hint (Chris, Dec 18): the KICK button shows a pull-back arrow instead of only the word, and if
+        // nobody touches it for a moment a faint ghost thumb slides down from it along a dotted path, until a thumb lands on it
+
+        /// <summary>Seconds in kick mode without a touch before the ghost thumb starts showing how to pull back.</summary>
+        public float KickHintDelay = 2.5f;
+        const float KickHintCycle = 1.8f, KickHintAlpha = 0.6f;
+        float _kickModeT0; bool _kickTouched;
+        RectTransform _kickArrow, _kickThumb, _kickHintTag; Image _kickArrowImg, _kickThumbImg; Text _kickHintText;
+        readonly RectTransform[] _kickDots = new RectTransform[3]; readonly Image[] _kickDotImg = new Image[3];
+
+        /// <summary>True while the ghost thumb is showing (tests and captures read it).</summary>
+        public bool KickHintShowing { get; private set; }
+
+        void BuildKickHint()
+        {
+            var kb = _btn["kick"];
+            _kickArrow = UiKit.Img(kb.Rt, "KickArrow", ControlArt.ArrowDown, Color.white);
+            _kickArrowImg = _kickArrow.GetComponent<Image>();
+            _kickArrow.anchorMin = new Vector2(0.3f, 0.1f); _kickArrow.anchorMax = new Vector2(0.7f, 0.58f);
+            _kickArrow.offsetMin = _kickArrow.offsetMax = Vector2.zero;
+            _kickArrow.SetAsFirstSibling();   // under the label
+            for (int i = 0; i < _kickDots.Length; i++)
+            {
+                _kickDots[i] = UiKit.Img(_canvas.transform, "KickHintDot" + i, ControlArt.Circle, new Color(1, 1, 1, 0));
+                _kickDotImg[i] = _kickDots[i].GetComponent<Image>();
+                _kickDots[i].gameObject.SetActive(false);
+            }
+            _kickThumb = UiKit.Img(_canvas.transform, "KickHintThumb", ControlArt.Thumb, new Color(1, 1, 1, 0));
+            _kickThumbImg = _kickThumb.GetComponent<Image>();
+            _kickThumb.gameObject.SetActive(false);
+            _kickHintTag = UiKit.Img(_canvas.transform, "KickHintTag", null, new Color(0, 0, 0, 0));
+            _kickHintTag.sizeDelta = new Vector2(200, 40);
+            _kickHintText = UiKit.Label(_kickHintTag, "PULL BACK", 22, new Color(1, 1, 1, 0));
+            _kickHintTag.gameObject.SetActive(false);
+        }
+
+        void DrawKickHint(bool aiming)
+        {
+            var kb = _btn["kick"];
+            bool on = kb.Visible && Mode == ControlMode.Kick;
+            if (on)
+                foreach (var f in _fingers.Values)
+                    if (f.Btn == kb) { _kickTouched = true; break; }
+
+            // the button: a small KICK over a down arrow; while pulling, the arrow steps aside for the power read-out
+            var lr = kb.Label.rectTransform;
+            float size = kb.Rt.sizeDelta.x;
+            if (aiming) { lr.anchorMin = new Vector2(lr.anchorMin.x, 0f); lr.anchorMax = new Vector2(lr.anchorMax.x, 1f); }
+            else
+            {
+                lr.anchorMin = new Vector2(lr.anchorMin.x, 0.56f); lr.anchorMax = new Vector2(lr.anchorMax.x, 0.9f);
+                int fs = Mathf.Max(10, Mathf.RoundToInt(size * 0.17f));
+                kb.Label.resizeTextMaxSize = fs; kb.Label.fontSize = fs;
+            }
+            float now = Time.unscaledTime;
+            float since = now - _kickModeT0 - KickHintDelay;
+            bool hint = on && !aiming && !_kickTouched && since > 0;
+            KickHintShowing = hint;
+            if (_kickArrow.gameObject.activeSelf == aiming) _kickArrow.gameObject.SetActive(!aiming);
+            if (!aiming)
+            {
+                float appear = Mathf.Clamp01((now - kb.ShownAt) / 0.08f);
+                _kickArrowImg.color = new Color(1, 1, 1, 0.95f * appear);
+                // once the hint is up the arrow nudges downward too
+                float bob = hint ? Mathf.Abs(Mathf.Sin(since * Mathf.PI / (KickHintCycle * 0.5f))) * 0.06f : 0f;
+                _kickArrow.anchorMin = new Vector2(0.3f, 0.1f - bob); _kickArrow.anchorMax = new Vector2(0.7f, 0.58f - bob);
+            }
+
+            if (_kickThumb.gameObject.activeSelf != hint)
+            {
+                _kickThumb.gameObject.SetActive(hint); _kickHintTag.gameObject.SetActive(hint);
+                foreach (var d in _kickDots) d.gameObject.SetActive(hint);
+            }
+            if (!hint) return;
+
+            // faint, fading in over 0.6 s: a nudge, not a banner
+            float env = Mathf.Clamp01(since / 0.6f) * KickHintAlpha;
+            Vector2 c = kb.Rt.anchoredPosition;
+            // down the screen toward the sweet spot, but stop short of the bottom edge
+            float travel = Mathf.Max(30f * _pt, Mathf.Min(KickPullPt * 0.82f * _pt, c.y - 18f * _pt));
+            float u = (since % KickHintCycle) / KickHintCycle;
+            float a, t;
+            if (u < 0.15f) { a = u / 0.15f; t = 0f; }                                   // thumb lands on the button
+            else if (u < 0.7f) { a = 1f; t = Mathf.SmoothStep(0f, 1f, (u - 0.15f) / 0.55f); }   // pulls back
+            else if (u < 0.85f) { a = 1f - (u - 0.7f) / 0.15f; t = 1f; }               // lets go
+            else { a = 0f; t = 1f; }
+            float press = u < 0.15f ? Mathf.Lerp(1.12f, 1f, u / 0.15f) : 1f;
+            _kickThumb.anchoredPosition = c + new Vector2(0, -travel * t);
+            _kickThumb.sizeDelta = new Vector2(size * 0.5f, size * 0.62f) * press;
+            _kickThumbImg.color = new Color(1, 1, 1, env * a);
+            for (int i = 0; i < _kickDots.Length; i++)
+            {
+                // dots run from the button's rim to where the thumb stops (the first one used to hide under the button)
+                float rim = Mathf.Min(size * 0.5f + 8f * _pt, travel * 0.6f) / travel;
+                float at = Mathf.Lerp(rim, 1f, i / (_kickDots.Length - 1f));
+                _kickDots[i].anchoredPosition = c + new Vector2(0, -travel * at);
+                _kickDots[i].sizeDelta = Vector2.one * 9f * _pt;
+                bool passed = t >= at - 0.02f && a > 0f;
+                _kickDotImg[i].color = new Color(1, 1, 1, env * (passed ? 0.9f : 0.4f));
+            }
+            float side = ControlSettings.LeftHanded ? 1f : -1f;
+            _kickHintTag.anchoredPosition = c + new Vector2(side * (size * 0.5f + 70f * _pt), -travel * 0.5f);
+            _kickHintTag.localScale = Vector3.one * _pt;
+            _kickHintText.color = new Color(1, 1, 1, env * 0.9f);
         }
     }
 }

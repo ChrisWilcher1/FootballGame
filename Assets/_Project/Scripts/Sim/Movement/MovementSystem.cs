@@ -41,8 +41,28 @@ namespace FootballGame.Sim.Movement
             };
         }
 
+        // ---- Dec 18: legs tire on a long run (Chris: "he keeps running at the same speed throughout the field").
+        // Expert panel pick: per play only (no game-long fatigue, which slows an arcade game down): after
+        // FatigueStart yards with the ball the carrier's top speed eases down, up to FatigueMax lost by FatigueStart + FatigueSpan,
+        // less with high Stamina (STA 99 loses about 60% as much as STA 50). Off unless the match turns it on.
+        public bool FatigueOn;
+        public double FatigueStart = 25, FatigueSpan = 30, FatigueMax = 0.09;
+
+        /// <summary>Top-speed multiplier from the yards he has run this play (1 = fresh).</summary>
+        public double Fatigue(Body e)
+        {
+            // the ball carrier's yards with the ball only: tiring the coverage men (who drop and turn all play) made
+            // every long run longer
+            if (!FatigueOn || !e.Carrying || e.CarryDist <= FatigueStart) return 1;
+            double u = SimMath.Clamp((e.CarryDist - FatigueStart) / FatigueSpan, 0, 1);
+            double sta = SimMath.Clamp((Attr.Eff(e.Athlete, Rating.STA) - 50) / 49, 0, 1);
+            return 1 - FatigueMax * u * SimMath.Lerp(1.15, 0.7, sta);
+        }
+
         private double TurboTop(Body e) => e.TurboOn ? 1 + TurboMath.Boost(Attr.Eff(e.Athlete, Rating.SPD), Turbo) : 1;
-        private double TurboAccel(Body e) => (e.TurboOn ? 1 + Turbo.Accel : 1) * (e.Breakaway ? 1.3 : 1);
+        private double TurboAccel(Body e) => (e.TurboOn ? 1 + Turbo.Accel : 1) * (e.Breakaway ? BreakawayAccel : 1);
+        /// <summary>Extra acceleration for a carrier in the open with everyone behind him (the reference engine's 1.3).</summary>
+        public double BreakawayAccel = 1.3;
 
         /// <summary>
         /// One step toward the wanted velocity (wx, wz). faceX/faceZ: the point a backpedaling defender keeps
@@ -90,7 +110,9 @@ namespace FootballGame.Sim.Movement
             else e.FaceAt = null;
 
             double s = SimMath.Hypot(e.Vx, e.Vz);
-            double top = Math.Max(c.Top * (e.Carrying ? Attr.Config.CarryMult : 1), ws);
+            double fat = Fatigue(e);
+            if (fat < 1) { vx *= fat; vz *= fat; ws *= fat; }
+            double top = Math.Max(c.Top * (e.Carrying ? Attr.Config.CarryMult : 1) * fat, ws);
             double fAcc = e.TurboOn || e.Breakaway ? TurboAccel(e) : 1;
             var cap = new MoveCaps
             {
@@ -140,6 +162,7 @@ namespace FootballGame.Sim.Movement
             e.HipTimer = 0;
             e.FaceAt = null;
             e.Distance = 0;
+            e.CarryDist = 0;
         }
 
         /// <summary>Pushes overlapping bodies apart and trades momentum between them.</summary>
@@ -187,6 +210,7 @@ namespace FootballGame.Sim.Movement
                 e.Z = SimMath.Clamp(e.Z, Field.MinZ, Field.MaxZ);
                 double sp = e.Speed;
                 e.Distance += sp * dt;
+                if (e.Carrying) e.CarryDist += sp * dt;
                 e.Gait += (Math.Min(1, sp / 4.2) - e.Gait) * Math.Min(1, dt * 8);
                 if (e.Down) e.Gait = 0;
                 if (e.FaceAt.HasValue && !e.Down) e.Face = SimMath.AngleLerp(e.Face, e.FaceAt.Value, dt * 9);

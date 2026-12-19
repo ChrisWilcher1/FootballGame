@@ -8,6 +8,12 @@ namespace FootballGame.Sim.Teams
     public enum ZoneSpot { Deep3, DeepM, Half, Quarter, QuarterIn, Flat, Curl, Hook }
     /// <summary>Which side a zone is on: middle, the X receiver's side, or the side away from X.</summary>
     public enum ZoneSide { M, X, OX }
+    /// <summary>
+    /// Dec 18 (Chris: "all three blitzes go right in the middle"): the path a rusher takes. Straight goes at the passer
+    /// (the old rush). Gap hits the line between the guard and the edge (A gap when the side is the middle). Edge
+    /// aligns outside everybody and comes around the corner, then bends to the passer.
+    /// </summary>
+    public enum RushLane { Straight, Gap, Edge }
 
     public readonly struct Job
     {
@@ -16,9 +22,16 @@ namespace FootballGame.Sim.Teams
         public readonly ZoneSide Side;
         public readonly bool Deep, Press, Contain;
         public readonly OffRole On;
-        Job(JobType t, ZoneSpot z, ZoneSide s, bool deep, bool press, bool contain, OffRole on)
-        { Type = t; Zone = z; Side = s; Deep = deep; Press = press; Contain = contain; On = on; }
+        /// <summary>Rushers only: the lane (Side says which side of the ball) and whether he waits a beat first.</summary>
+        public readonly RushLane Lane;
+        public readonly bool Delay;
+        Job(JobType t, ZoneSpot z, ZoneSide s, bool deep, bool press, bool contain, OffRole on, RushLane lane = RushLane.Straight, bool delay = false)
+        { Type = t; Zone = z; Side = s; Deep = deep; Press = press; Contain = contain; On = on; Lane = lane; Delay = delay; }
         public static Job Rush(bool contain = false) => new Job(JobType.Rush, ZoneSpot.Hook, ZoneSide.M, false, false, contain, OffRole.QB);
+        /// <summary>A rusher with a lane: Edge always keeps contain (he's the outside man on that side).</summary>
+        public static Job Blitzer(RushLane lane, ZoneSide side, bool delay = false) =>
+            new Job(JobType.Rush, ZoneSpot.Hook, side, false, false, lane == RushLane.Edge, OffRole.QB, lane, delay);
+        public bool Blitz => Type == JobType.Rush && (Lane != RushLane.Straight || Delay);
         public static Job Man(OffRole on, bool press = false) => new Job(JobType.Man, ZoneSpot.Hook, ZoneSide.M, false, press, false, on);
         public static Job ZoneAt(ZoneSpot z, ZoneSide s, bool deep = false) => new Job(JobType.Zone, z, s, deep, false, false, OffRole.QB);
         public static Job Spy() => new Job(JobType.Spy, ZoneSpot.Hook, ZoneSide.M, false, false, false, OffRole.QB);
@@ -52,6 +65,8 @@ namespace FootballGame.Sim.Teams
         static Job R(bool c = false) => Job.Rush(c);
         static Job Zn(ZoneSpot z, ZoneSide s, bool d = false) => Job.ZoneAt(z, s, d);
         static Job M(OffRole o, bool p = false) => Job.Man(o, p);
+        static Job E(ZoneSide side, bool delay = false) => Job.Blitzer(RushLane.Edge, side, delay);
+        static Job G(ZoneSide side, bool delay = false) => Job.Blitzer(RushLane.Gap, side, delay);
 
         public static readonly DefCall[] Calls =
         {
@@ -62,9 +77,15 @@ namespace FootballGame.Sim.Teams
             Make("cover1", "COVER 1", "Man, 1 deep, 3 rush", "MAN", R(), R(), R(true), M(OffRole.RB), M(OffRole.X, true), M(OffRole.Z, true), Zn(ZoneSpot.DeepM, ZoneSide.M, true)),
             Make("man", "MAN SPY", "Man, 1 deep, QB spy", "MAN", R(), R(), Job.Spy(), M(OffRole.RB), M(OffRole.X), M(OffRole.Z), Zn(ZoneSpot.DeepM, ZoneSide.M, true)),
             Make("goal", "GOAL LINE", "Tight man, 3 rush", "SPECIAL", R(), R(), R(true), Zn(ZoneSpot.Hook, ZoneSide.M), M(OffRole.X, true), M(OffRole.Z, true), M(OffRole.RB), goal: true),
-            Make("blitz", "ZERO BLITZ", "4 rush, no deep help", "BLITZ", R(), R(), R(true), R(), M(OffRole.X, true), M(OffRole.Z, true), M(OffRole.RB)),
-            Make("firezone", "FIRE ZONE", "LB blitz, DT drops", "BLITZ", R(), Zn(ZoneSpot.Hook, ZoneSide.M), R(true), R(), Zn(ZoneSpot.Deep3, ZoneSide.X, true), Zn(ZoneSpot.Deep3, ZoneSide.OX, true), Zn(ZoneSpot.DeepM, ZoneSide.M, true)),
-            Make("lbblitz", "MIKE BLITZ", "4 rush, Cover 1 robber", "BLITZ", R(), R(), M(OffRole.RB), R(), M(OffRole.X, true), M(OffRole.Z, true), Zn(ZoneSpot.DeepM, ZoneSide.M, true)),
+            // Dec 18 (Chris: "it looks like they're all trying to blitz right in the middle ... the plays need to be a
+            // little more creative"): the blitzes come from different places now. Two off the edges, one overloads a
+            // side, one sends a corner, one walks the safety down, and the Mike waits for a tackle to loop wide and comes late.
+            Make("blitz", "ZERO BLITZ", "Edge + B gap, all man, no help", "BLITZ", R(), R(), E(ZoneSide.OX), G(ZoneSide.X), M(OffRole.X, true), M(OffRole.Z, true), M(OffRole.RB)),
+            Make("firezone", "OUTSIDE FIRE", "Both backers off the edges, DT drops", "BLITZ", R(), Zn(ZoneSpot.Hook, ZoneSide.M), E(ZoneSide.OX), E(ZoneSide.X), Zn(ZoneSpot.Deep3, ZoneSide.X, true), Zn(ZoneSpot.Deep3, ZoneSide.OX, true), Zn(ZoneSpot.DeepM, ZoneSide.M, true)),
+            Make("overload", "OVERLOAD FIRE", "Two backers flood one side, Cover 2", "BLITZ", R(), R(), E(ZoneSide.X), G(ZoneSide.X), Zn(ZoneSpot.Half, ZoneSide.X, true), Zn(ZoneSpot.Half, ZoneSide.OX, true), Zn(ZoneSpot.Hook, ZoneSide.M)),
+            Make("cbfire", "CORNER FIRE", "Corner off the edge, safety rotates", "BLITZ", R(), R(), Zn(ZoneSpot.Flat, ZoneSide.OX), Zn(ZoneSpot.Hook, ZoneSide.M), Zn(ZoneSpot.Half, ZoneSide.X, true), E(ZoneSide.OX), Zn(ZoneSpot.Half, ZoneSide.OX, true)),
+            Make("sfire", "SAFETY FIRE", "Safety walks down, both edges, all man", "BLITZ", R(), R(), E(ZoneSide.OX), M(OffRole.RB), M(OffRole.X, true), M(OffRole.Z, true), E(ZoneSide.X)),
+            Make("lbblitz", "MIKE DELAY", "DT loops wide, Mike shoots the gap late", "BLITZ", R(), E(ZoneSide.X), M(OffRole.RB), G(ZoneSide.X, true), M(OffRole.X, true), M(OffRole.Z, true), Zn(ZoneSpot.DeepM, ZoneSide.M, true)),
         };
 
         public static DefCall ById(string id)
@@ -86,6 +107,26 @@ namespace FootballGame.Sim.Teams
             return side == ZoneSide.OX ? -sx : sx;
         }
 
+        /// <summary>Dec 18 blitz lanes: an edge rusher's lane is this far outside the ball, a gap rusher's this far.</summary>
+        public const double EdgeW = 3.6, GapW = 2.1, AGap = 0.6;
+
+        /// <summary>The x of a rusher's lane at the snap (the ball's x for a plain rush).</summary>
+        public static double LaneX(in Job job, in AlignCtx c)
+        {
+            if (job.Type != JobType.Rush || job.Lane == RushLane.Straight) return c.Bx;
+            double sg = SideSign(job.Side, c);
+            if (sg == 0) return c.Bx + (job.Lane == RushLane.Gap ? AGap * (c.S == 0 ? 1 : c.S) : 0);
+            return c.Bx + sg * (job.Lane == RushLane.Edge ? EdgeW : GapW);
+        }
+
+        /// <summary>The point a blitzer runs to before he turns on the passer: a gap just behind the line, or the
+        /// edge at the passer's depth (the corner he bends around).</summary>
+        public static (double X, double Z) RushPoint(in Job job, double laneX, double los, double qbZ)
+        {
+            if (job.Lane == RushLane.Edge) return (laneX, Math.Min(los - 1.2, qbZ + 2.4));
+            return (laneX, los - 0.5);
+        }
+
         /// <summary>Where a zone defender drops to.</summary>
         public static (double X, double Z) Landmark(in Job job, in AlignCtx c, DefCall call, double half = 26.6)
         {
@@ -100,6 +141,18 @@ namespace FootballGame.Sim.Teams
         public static (double X, double Z, bool Stance) Align(DefRole role, in Job job, in AlignCtx c, double[] recX, double[] recZ, DefCall call)
         {
             double L = c.L;
+            if (job.Type == JobType.Rush && job.Blitz)
+            {
+                // Dec 18 blitz alignments: the edge man sets up outside everybody, the gap man over his gap; a corner
+                // or safety shows his blitz late (corner walked in, safety rolled down), the delayed Mike stays home
+                double lx = LaneX(job, c), sg = Math.Sign(lx - c.Bx);
+                bool front = role == DefRole.DL || role == DefRole.DT2 || role == DefRole.OLBL;
+                if (role == DefRole.CBX || role == DefRole.CBZ) return (lx + sg * 4.0, L + 3.0, false);
+                if (role == DefRole.S) return (lx + sg * 0.5, L + 5.0, false);
+                if (job.Delay) return (c.Bx, L + 4.2, false);
+                if (job.Lane == RushLane.Edge) return (lx + sg * 0.7, L + (front ? 1.2 : 1.6), front);
+                return (lx, L + (front ? 1.1 : 2.0), front);
+            }
             if (job.Type == JobType.Rush)
             {
                 switch (role)

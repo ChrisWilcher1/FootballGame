@@ -105,6 +105,7 @@ namespace FootballGame.Tests
                 m.Tick(inp, 1.0 / 60);
                 foreach (var e in m.Events) if (e.Text == "LATE SLIDE!") sliding = false;
                 if (wasLive && m.Phase != Phase.Live && sliding) { checkNext = m.LastEnd == End.Tackled; sliding = false; }
+                if (checkNext && m.Phase == Phase.PreSnap && m.Kick != KickKind.None) checkNext = false;   // the half ended on the slide: a kickoff is next
                 if (checkNext && m.Phase == Phase.PreSnap)
                 {
                     checkNext = false;
