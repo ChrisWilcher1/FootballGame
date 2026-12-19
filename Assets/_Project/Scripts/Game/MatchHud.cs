@@ -107,7 +107,7 @@ namespace FootballGame.Game
 
         void BuildScorebug()
         {
-            var bug = new GameObject("Scorebug", typeof(RectTransform)).GetComponent<RectTransform>();
+            var bug = _bug = new GameObject("Scorebug", typeof(RectTransform)).GetComponent<RectTransform>();
             bug.SetParent(_canvas.transform, false);
             UiKit.Place(bug, new Vector2(0.5f, 0f), new Vector2(0, 62), new Vector2(1180, 78));
             var shadow = Img(bug, "Shadow", _round, new Color(0, 0, 0, 0.35f));
@@ -470,9 +470,19 @@ namespace FootballGame.Game
             }
         }
 
+        RectTransform _bug;
+
         void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            // iPad (4:3): the canvas is taller than 16:9, so the stick's TURBO tag reaches the scorebug's left end;
+            // a slightly smaller scorebug clears it
+            if (_bug != null)
+            {
+                var cr = ((RectTransform)_canvas.transform).rect;
+                float k = cr.height > 0 && cr.width / cr.height < 1.6f ? 0.76f : 1f;
+                if (!Mathf.Approximately(_bug.localScale.x, k)) _bug.localScale = Vector3.one * k;
+            }
             if (_bannerRt.gameObject.activeSelf)
             {
                 _bannerT -= dt;
