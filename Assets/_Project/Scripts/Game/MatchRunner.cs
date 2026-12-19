@@ -783,6 +783,7 @@ namespace FootballGame.Game
                 _ctl.ShowKickAt(_camera.WorldToScreenPoint(spot), true, k.Carries);
             }
             else _ctl.ShowKickAt(Vector3.zero, false, true);
+            if (_ctl.Mode == ControlMode.Kick) _ctl.KickHintAvoid = _hud.ScorebugScreenRect(out var bugRect) ? bugRect : Rect.zero;
             string hint = "";
             if (_m.Phase == Phase.PreSnap)
             {

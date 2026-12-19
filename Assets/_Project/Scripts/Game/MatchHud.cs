@@ -94,9 +94,20 @@ namespace FootballGame.Game
 
         // ------------------------------------------------------------ scorebug
 
+        /// <summary>The scorebug's screen rect in pixels, when it is showing (the kick hint keeps clear of it).</summary>
+        public bool ScorebugScreenRect(out Rect r)
+        {
+            r = default;
+            var t = _canvas != null ? _canvas.transform.Find("Scorebug") as RectTransform : null;
+            if (t == null || !t.gameObject.activeInHierarchy) return false;
+            var c = new Vector3[4]; t.GetWorldCorners(c);   // overlay canvas: world corners are screen pixels
+            r = Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y);
+            return true;
+        }
+
         void BuildScorebug()
         {
-            var bug = new GameObject("Scorebug", typeof(RectTransform)).GetComponent<RectTransform>();
+            var bug = _bug = new GameObject("Scorebug", typeof(RectTransform)).GetComponent<RectTransform>();
             bug.SetParent(_canvas.transform, false);
             UiKit.Place(bug, new Vector2(0.5f, 0f), new Vector2(0, 62), new Vector2(1180, 78));
             var shadow = Img(bug, "Shadow", _round, new Color(0, 0, 0, 0.35f));
@@ -459,9 +470,19 @@ namespace FootballGame.Game
             }
         }
 
+        RectTransform _bug;
+
         void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            // iPad (4:3): the canvas is taller than 16:9, so the stick's TURBO tag reaches the scorebug's left end;
+            // a slightly smaller scorebug clears it
+            if (_bug != null)
+            {
+                var cr = ((RectTransform)_canvas.transform).rect;
+                float k = cr.height > 0 && cr.width / cr.height < 1.6f ? 0.76f : 1f;
+                if (!Mathf.Approximately(_bug.localScale.x, k)) _bug.localScale = Vector3.one * k;
+            }
             if (_bannerRt.gameObject.activeSelf)
             {
                 _bannerT -= dt;
