@@ -469,7 +469,7 @@ namespace FootballGame.Game
             if (_bug != null)
             {
                 var cr = ((RectTransform)_canvas.transform).rect;
-                float k = cr.height > 0 && cr.width / cr.height < 1.6f ? 0.76f : 1f;
+                float asp = cr.height > 0 ? cr.width / cr.height : 2f, k = asp < 1.4f ? 0.68f : asp < 1.6f ? 0.76f : 1f;   // 12.9" iPad Pro is 4:3
                 if (!Mathf.Approximately(_bug.localScale.x, k)) _bug.localScale = Vector3.one * k;
             }
             if (_bannerRt.gameObject.activeSelf)
