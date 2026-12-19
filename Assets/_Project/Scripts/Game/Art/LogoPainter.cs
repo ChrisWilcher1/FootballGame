@@ -78,9 +78,48 @@ namespace FootballGame.Game.Art
             return pal;
         }
 
+        static readonly Dictionary<string, Texture2D> Emblems = new Dictionary<string, Texture2D>();
+
+        /// <summary>
+        /// Dec 18 (Chris: each team should have its own logo, not just its initial): the league's ten teams have a
+        /// drawn mascot emblem, Resources/Logos/{Abbr}.bytes (a 512 px PNG on a transparent background, stored as
+        /// .bytes because *.png goes through Git LFS). Teams without one (career tier opponents) keep the painted
+        /// monogram badge. Readable, so the helmet, midfield and banner painters can sample it too.
+        /// </summary>
+        public static Texture2D Emblem(TeamStyle s)
+        {
+            if (s == null || string.IsNullOrEmpty(s.Abbr)) return null;
+            if (Emblems.TryGetValue(s.Abbr, out var t)) return t;
+            t = null;
+            var bytes = Resources.Load<TextAsset>("Logos/" + s.Abbr);
+            if (bytes != null && InLeague(s))
+            {
+                t = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Emblem_" + s.Abbr };
+                if (t.LoadImage(bytes.bytes, false)) { t.wrapMode = TextureWrapMode.Clamp; t.filterMode = FilterMode.Trilinear; t.anisoLevel = 2; }
+                else t = null;
+            }
+            Emblems[s.Abbr] = t;
+            return t;
+        }
+
+        static bool InLeague(TeamStyle s)
+        {
+            foreach (var t in League.Teams) if (t.Abbr == s.Abbr && t.Name == s.Name) return true;
+            return false;
+        }
+
         /// <summary>Logo color at (x,y) in -1..1 (y up). px = one pixel in those units. Alpha = coverage.</summary>
         public static Color Sample(TeamStyle s, Palette pal, float x, float y, float px)
         {
+            var em = Emblem(s);
+            if (em != null)
+            {
+                if (x < -1f || x > 1f || y < -1f || y > 1f) return new Color(0, 0, 0, 0);
+                // pick the mip that matches the sample spacing so small decals don't shimmer
+                float texels = px * 0.5f * em.width;
+                float mip = Mathf.Clamp(Mathf.Log(Mathf.Max(1f, texels), 2f), 0, em.mipmapCount - 1);
+                return em.GetPixelBilinear((x + 1f) * 0.5f, (y + 1f) * 0.5f, Mathf.RoundToInt(mip));
+            }
             float k = Scale(s.Shape, x, y);
             float a = Mathf.Clamp01((1f - k) / (px * 1.2f) + 0.5f);
             if (a <= 0f) return new Color(0, 0, 0, 0);
@@ -112,6 +151,8 @@ namespace FootballGame.Game.Art
         /// <summary>Logo on a transparent background, for UI images.</summary>
         public static Texture2D Texture(TeamStyle s, int size = 256)
         {
+            var em = Emblem(s);
+            if (em != null) return em;
             string key = s.Abbr + "/" + s.Name + "/" + size;
             if (Cache.TryGetValue(key, out var t) && t != null) return t;
             var pal = Colors(s);

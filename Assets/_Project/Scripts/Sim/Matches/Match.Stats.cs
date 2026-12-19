@@ -11,6 +11,9 @@ namespace FootballGame.Sim.Matches
     public sealed partial class Match
     {
         public readonly MatchStats Stats = new MatchStats();
+        /// <summary>Per side (0 home, 1 away): points by period, first downs, down conversions, plays, time of possession.</summary>
+        public readonly TeamTotals[] Totals = { new TeamTotals(), new TeamTotals() };
+        Score _stScore; double _stClock = -1;
         Player _stThrower, _stCatcher, _stRusher, _stCover, _stPicker;
         bool _stFumbled;
 
@@ -74,6 +77,36 @@ namespace FootballGame.Sim.Matches
             _stFumbled = true;
             if (car != null) S(car).Fum++;
             if (forcedBy != null) S(forcedBy).FF++;
+        }
+
+        /// <summary>
+        /// Once a tick, after the step: points that went up since last tick go to the period being played, game
+        /// clock that ran goes to the team with the ball. Read-only bookkeeping, so lockstep is unaffected.
+        /// </summary>
+        void StatsTick()
+        {
+            if (Drill != null) return;
+            int period = Ot.Active ? 2 : Half >= 2 ? 1 : 0;
+            for (int s = 0; s < 2; s++)
+            {
+                int d = Score[s] - _stScore[s];
+                if (d > 0) Totals[s].Pts[period] += d;
+            }
+            _stScore = Score;
+            if (_stClock >= 0 && Clock < _stClock) Totals[Poss & 1].Top += _stClock - Clock;
+            _stClock = Clock;
+        }
+
+        /// <summary>A scrimmage play ended at spot (not a kick or a try): first downs and 3rd/4th down tries.</summary>
+        void StatsDown(int off, double spot, bool td)
+        {
+            if (!StatsOn || Drill != null) return;
+            var t = Totals[off & 1];
+            t.Plays++;
+            bool made = td || spot >= FirstDown;
+            if (made && !td) t.FirstDowns++;
+            if (Down == 3) { t.ThirdAtt++; if (made) t.ThirdConv++; }
+            else if (Down == 4) { t.FourthAtt++; if (made) t.FourthConv++; }
         }
 
         /// <summary>At the whistle: the play's yards to the passer and catcher, or to the runner; touchdowns.</summary>

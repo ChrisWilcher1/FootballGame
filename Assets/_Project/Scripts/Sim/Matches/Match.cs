@@ -227,6 +227,7 @@ namespace FootballGame.Sim.Matches
                 case Phase.Dead: TickDead(dt); break;
                 case Phase.Halftime: if (PhaseT > 3) StartSecondHalf(); break;
             }
+            StatsTick();
         }
 
         void SetPhase(Phase p) { Phase = p; PhaseT = 0; }

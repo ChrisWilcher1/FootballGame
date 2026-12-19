@@ -850,24 +850,33 @@ namespace FootballGame.Game
                             new CardItem("GRADE " + o.Letter, CareerStatText(line), "career", null, _career.Player.Pos.ToString()),
                             new CardItem($"+{o.DevPoints} SKILL POINTS", why.Count > 0 ? string.Join("  ·  ", why) : "NO BONUS POINTS THIS TIME", "career", null, "PROGRESS"),
                             new CardItem($"COACH TRUST {o.Trust}", (o.TrustDelta >= 0 ? "+" : "") + o.TrustDelta + (o.RoleUp ? "  ·  YOU'RE NOW " + o.Role + "!" : o.RoleDown ? "  ·  DOWN TO " + o.Role : "  ·  " + o.Role), "career", null, "COACH"),
+                            new CardItem("GAME STATS", "Box score, team stats and leaders", "stats", null, "FINAL"),
                             new CardItem("CONTINUE", "Back to your career", "career"),
                         };
-                        if (o.GoalMet && o.Goal != null) items.Insert(items.Count - 1, new CardItem("STATEMENT MADE", (o.Goal.Text + "  ·  " + o.GoalReward).ToUpperInvariant(), "career", null, "STORY"));
-                        _hud.ShowCards(head, CareerTeams.Tag(_career.Player) + (o.Challenge != null ? "  ·  COACH'S ASK " + (o.Met ? "DELIVERED" : "MISSED") : "") + (o.GoalMet ? "  ·  STATEMENT MADE" : ""), items, Leave);
+                        if (o.GoalMet && o.Goal != null) items.Insert(items.Count - 2, new CardItem("STATEMENT MADE", (o.Goal.Text + "  ·  " + o.GoalReward).ToUpperInvariant(), "career", null, "STORY"));
+                        string sub = CareerTeams.Tag(_career.Player) + (o.Challenge != null ? "  ·  COACH'S ASK " + (o.Met ? "DELIVERED" : "MISSED") : "") + (o.GoalMet ? "  ·  STATEMENT MADE" : "");
+                        void Cards() => _hud.ShowCards(head, sub, items, id =>
+                        {
+                            if (id != "stats") { Leave(id); return; }
+                            _hud.ShowGameStats(head, sub, _m, new List<CardItem> { new CardItem("CONTINUE", null, "career"), new CardItem("BACK", null, "back") },
+                                               b => { if (b == "back") Cards(); else Leave(b); });
+                        });
+                        Cards();
                     }
                     else if (_peer != null)
                     {
                         _finalHead = head;
-                        ShowOnlineFinal("HEAD-TO-HEAD  ·  " + FinalStatLine());
+                        ShowOnlineFinal("HEAD-TO-HEAD");
                     }
                     else
                     {
+                        // Dec 18 (Chris): the game stats come up by themselves at the final whistle, the way out under them
                         var items = new List<CardItem>
                         {
                             new CardItem("REMATCH", "Same teams, new game", "again"),
                             new CardItem("MAIN MENU", "Pick new teams", "menu"),
                         };
-                        _hud.ShowCards(head, FinalStatLine(), items, Leave);
+                        _hud.ShowGameStats(head, null, _m, items, Leave);
                     }
                 }
                 return;
@@ -987,6 +996,7 @@ namespace FootballGame.Game
             {
                 new CardItem("RESUME", null, "resume"),
                 new CardItem("SETTINGS", null, "settings"),
+                new CardItem("GAME STATS", null, "stats"),
                 new CardItem("TEAM RATINGS", null, "ratings"),
                 new CardItem("RESTART GAME", null, "again"),
                 new CardItem(_career != null ? "QUIT TO CAREER" : "QUIT TO MAIN MENU", null, "quit"),
@@ -996,6 +1006,12 @@ namespace FootballGame.Game
             {
                 if (id == "resume") { _paused = false; Time.timeScale = 1f; _hud.HideMenu(); return; }
                 if (id == "settings") { ShowSettingsMenu(); return; }
+                if (id == "stats")
+                {
+                    _hud.ShowGameStats("GAME STATS", Situation(), _m, new List<CardItem> { new CardItem("RESUME", null, "resume"), new CardItem("BACK", null, "back") },
+                                       b => { if (b == "resume") { _paused = false; Time.timeScale = 1f; _hud.HideMenu(); } else ShowPauseMenu(); });
+                    return;
+                }
                 if (id == "report") { Report(); return; }
                 if (id == "ratings") { _rosterPage = (_m.Human >= 0 ? _m.Human : 0) * 2 + (_m.HumanOnDefense ? 1 : 0); ShowRatingsMenu(); return; }
                 if (id == "again") { ConfirmLeave("RESTART THIS GAME?", "From the opening kickoff, same teams", "again"); return; }
@@ -1105,7 +1121,7 @@ namespace FootballGame.Game
                 new CardItem("REMATCH", _peer.TheyWantRematch ? "Your opponent is ready" : "Same teams, new game", "rematch", null, _peer.TheyWantRematch ? "THEY'RE IN" : null),
                 new CardItem("MAIN MENU", "Back to the title screen", "menu"),
             };
-            _hud.ShowCards(_finalHead, sub, items, id =>
+            _hud.ShowGameStats(_finalHead, sub, _m, items, id =>
             {
                 if (id != "rematch") { Leave(id); return; }
                 _peer.AskRematch();

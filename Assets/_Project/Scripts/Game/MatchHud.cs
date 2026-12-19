@@ -112,8 +112,9 @@ namespace FootballGame.Game
             {
                 var rt = blk.rectTransform;
                 var sheen = Img(rt, "Sheen", _fadeUp, new Color(1, 1, 1, 0.16f)); UiKit.Fill(sheen, 0, 35, 0, 0);
-                var logo = Img(rt, "Logo", null, Color.white); UiKit.Place(logo, new Vector2(0, 0.5f), new Vector2(42, 0), new Vector2(64, 64));
-                var abbr = TextAt(rt, new Vector2(0, 0.5f), new Vector2(128, 0), new Vector2(110, 56), 38, TextAnchor.MiddleLeft, new Vector2(0, 0.5f));
+                // Dec 18 (Chris): the team's logo, big, rather than just its initials; it rides a little proud of the bar
+                var logo = Img(rt, "Logo", null, Color.white); UiKit.Place(logo, new Vector2(0, 0.5f), new Vector2(50, 2), new Vector2(88, 88));
+                var abbr = TextAt(rt, new Vector2(0, 0.5f), new Vector2(102, 0), new Vector2(116, 56), 36, TextAnchor.MiddleLeft, new Vector2(0, 0.5f));
                 var scoreBg = Img(rt, "ScoreBg", _round, new Color(0, 0, 0, 0.35f)); UiKit.Place(scoreBg, new Vector2(1, 0.5f), new Vector2(-6, 0), new Vector2(64, 58), new Vector2(1, 0.5f));
                 var score = TextAt(scoreBg, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(64, 58), 46, TextAnchor.MiddleCenter);
                 var poss = Img(rt, "Poss", _round, Gold); UiKit.Place(poss, new Vector2(0.5f, 0f), new Vector2(0, 3), new Vector2(230, 6), new Vector2(0.5f, 0f));

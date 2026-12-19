@@ -31,6 +31,12 @@ namespace FootballGame.Sim.Matches
             bool clockLeft = Clock > 0;
             if (Clock <= 0 && !Ot.Active) _halfOver = true;
 
+            if (Drill == null && Kick == KickKind.None && Conv == ConvType.None)
+            {
+                bool offKept = kind == End.Tackled || kind == End.OutOfBounds || kind == End.Touchdown || kind == End.Incomplete;
+                if (offKept) StatsDown(off, kind == End.Incomplete ? Los : z, kind == End.Touchdown);
+                else StatsDown(off, Los, false);   // turnover, safety: a play that didn't make it
+            }
             StatsEndPlay(kind, z);
             if (Drill != null) { EndDrillPlay(kind, z); return; }
             // kick plays: touchbacks, returns, fair catches and field goals are spotted by the kicking rules

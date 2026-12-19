@@ -50,6 +50,18 @@ namespace FootballGame.Sim.Matches
     }
 
     /// <summary>
+    /// Dec 18: one team's game-level numbers for the final stats screen: points by period (1st half, 2nd half,
+    /// overtime), first downs, 3rd and 4th down tries, offensive plays and time of possession (game-clock seconds
+    /// while it had the ball). Kick plays and tries are left out, as in the player lines.
+    /// </summary>
+    public sealed class TeamTotals
+    {
+        public readonly int[] Pts = new int[3];
+        public int FirstDowns, ThirdAtt, ThirdConv, FourthAtt, FourthConv, Plays;
+        public double Top;
+    }
+
+    /// <summary>
     /// The match's box score: one <see cref="StatLine"/> per roster spot, filled in as plays happen (passing,
     /// rushing, receiving, tackles, sacks, takeaways). Kick plays and tries are left out. Career mode reads the
     /// created player's line from here after the game.
