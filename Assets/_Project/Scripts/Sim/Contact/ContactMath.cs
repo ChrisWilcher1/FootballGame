@@ -54,6 +54,14 @@ namespace FootballGame.Sim.Contact
             SimMath.Clamp(0.18 + 0.14 * SimMath.Clamp((tak - 55) / 40, 0, 1), 0.18, 0.32) * SimMath.Clamp(1 - (btk - 75) / 250, 0.85, 1.1);
 
         /// <summary>Tackle contest: skill first (timing and angle, about 70%), ratings second (about 25%), luck last.</summary>
+        /// <summary>
+        /// Dec 19 (Chris): a dive must not always bring him down, and a high break-tackle rating must show. However good
+        /// the tackle, a strong runner keeps a real chance to break it: the ceiling drops with his BTK over 60 (0.97 at 60, 0.82 at 90 for a wrap), and a
+        /// dive (all reach, no wrap) has a lower ceiling than a wrap.
+        /// </summary>
+        public static double TackleCeiling(double btk, bool diving) =>
+            (diving ? 0.87 : 0.97) - Math.Max(0, btk - 60) * 0.005;
+
         public static TackleOutcome TackleContest(in TackleInput o)
         {
             double a = o.Approach;

@@ -154,5 +154,14 @@ namespace FootballGame.Tests
             }
             Assert.Greater(tries, 0, "saw a conversion try");
         }
+
+        [Test]
+        public void BreakTackleRatingAndDiveLeaveTheRunnerAChance()
+        {
+            // Dec 19 (Chris): a dive doesn't always bring him down, and a high BTK must show
+            Assert.Less(FootballGame.Sim.Contact.ContactMath.TackleCeiling(95, false), FootballGame.Sim.Contact.ContactMath.TackleCeiling(65, false) - 0.12);
+            Assert.Less(FootballGame.Sim.Contact.ContactMath.TackleCeiling(75, true), FootballGame.Sim.Contact.ContactMath.TackleCeiling(75, false) - 0.05);
+            Assert.LessOrEqual(FootballGame.Sim.Contact.ContactMath.TackleCeiling(60, true), 0.9, "a dive is never a sure thing");
+        }
     }
 }

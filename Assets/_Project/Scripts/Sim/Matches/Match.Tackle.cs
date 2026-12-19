@@ -11,6 +11,11 @@ namespace FootballGame.Sim.Matches
     {
         /// <summary>Wrap-up lunge (or a dive from farther out) at the carrier.</summary>
         /// <summary>Dec 18: how long a DIVE-button layout flies (seconds) and how long a man who misses one stays down.</summary>
+        /// <summary>Every tackle try, for tests and tuning probes (not used by the game).</summary>
+        public struct TackleTry { public bool Human, Diving, Made; public double Tak, Btk, P; }
+        public Action<TackleTry> OnTackleTry;
+        public double RatingSwing = 0.0034;
+
         public double LayOutTime = 0.55, DiveMissStun = 1.4;
 
         void StartLunge(Player d, Player car, bool dive, bool layOut = false)
@@ -126,7 +131,7 @@ namespace FootballGame.Sim.Matches
                 var o0 = ContactMath.TackleContest(plain);
                 odds.P = o0.P + (odds.P - o0.P) * share;
             }
-            double help = hum && Human >= 0 ? 0.2 : 0;
+            double help = hum && Human >= 0 ? 0.12 : 0;   // the human assist (was 0.2: it pinned every human tackle at the cap, so BTK never showed)
             // hit stick: timed right, it is a real big hit (power from speed, weight and angle): it lands harder and
             // jars the ball loose more, but misses more from the side or behind and against a strong runner
             bool hs = hum && _hitSticks[d.TeamIdx & 1] && qt >= 0.9 && !diving;
@@ -139,14 +144,18 @@ namespace FootballGame.Sim.Matches
                 p = (bh.P + 0.08) * ArcadeRules.TackleMult;
             }
             else p = (odds.P + help) * ArcadeRules.TackleMult;
+            // Dec 19 (Chris): ratings must matter on both sides. On top of the reference contest's own TAK-BTK term
+            // (golden-tested, /180), a second swing so 20 points of TAK over BTK, or the other way, moves the odds ~7%
+            p += RatingSwing * (tak - btk + 4);
             if (car == QB && !Scramble && !Handed && !Thrown) p += 0.08;
             // Dec 18: a man who has run a carrier down from behind gets a hand on him more often (an ankle or a jersey);
             // chasing from behind was where tackling felt hardest
             if (behind && !hs) p += BehindAssist;
             if (car.SlideT >= 0) p += 0.15;   // a late slide: he's already going down
             if (strip) p *= StripTackleK;
-            bool ok = Rng.Next() < SimMath.Clamp(p, 0.05, 0.97);
+            bool ok = Rng.Next() < SimMath.Clamp(p, 0.05, ContactMath.TackleCeiling(btk, diving && !hs));
             if (hum) { HumanTackles++; if (ok) HumanTacklesMade++; } else { CpuTackles++; if (ok) CpuTacklesMade++; }
+            OnTackleTry?.Invoke(new TackleTry { Human = hum, Diving = diving, Made = ok, Tak = tak, Btk = btk, P = p });
             double ux = cb.X - db.X, uz = cb.Z - db.Z, um = SimMath.Hypot(ux, uz);
             if (um < 1e-6) um = 1;
             ux /= um; uz /= um;
