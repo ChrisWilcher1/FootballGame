@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using FootballGame.Game;
+using FootballGame.Presentation.Players;
 using FootballGame.Sim.Matches;
 using FootballGame.Sim.Teams;
 using NUnit.Framework;
@@ -164,7 +165,7 @@ namespace FootballGame.Tests
                         while (k < at.Length)
                         {
                             yield return null; el += Time.unscaledDeltaTime;
-                            if (el >= at[k]) { Shot($"{tag}_{k}_{at[k]:0.00}s"); k++; }
+                            if (el >= at[k]) { Shot($"{tag}_{k}_{at[k]:0.00}s"); _log.AppendLine($"  {at[k]:0.00}s: {RigInfo(runner, m, holder)}"); k++; }
                         }
                         _log.AppendLine($"  {tag}: carrier at {holder.B.Z:0.0} ({System.Math.Abs(holder.B.Z - z0):0.0} yd from the launch), phase {m.Phase}");
                         continue;
@@ -195,6 +196,22 @@ namespace FootballGame.Tests
                 ResumeStore.Clear();
                 File.WriteAllText(Dir + "/report.txt", _log.ToString());
             }
+        }
+
+        /// <summary>What the view and the rig say about him: sim Down, the pose pushed to the view, the rig's fall state,
+        /// the root pivot (at the feet) angles and the head's height above the turf.</summary>
+        static string RigInfo(MatchRunner runner, Match m, Player p)
+        {
+            var views = Get<MatchPlayerView[]>(runner, "_views");
+            int i = m.All.IndexOf(p);
+            if (i < 0 || views[i] == null) return "no view";
+            var v = views[i];
+            var vf = typeof(MatchPlayerView).GetField("_pose", NP);
+            var anim = typeof(MatchPlayerView).GetField("_anim", NP).GetValue(v);
+            string A(string f) { if (anim == null) return "?"; var fi = anim.GetType().GetField(f, NP); return fi == null ? "?" : string.Format("{0:0.##}", fi.GetValue(anim)); }
+            var r = v.Rig;
+            return $"sim down {p.B.Down} act {p.Act} | view pose {vf?.GetValue(v)} forceDown {v.ForceDown} puppet {v.Puppet} | rig dive {A("_dive")} down {A("_down")} fallT {A("_fallT")} pitchDir {A("_fallPitchDir")} rollDir {A("_fallRollDir")} landed {A("_diveLanded")} wasDown {A("_wasDown")}"
+                + (r != null ? $" | root euler {r.Root.localEulerAngles} pos {r.Root.localPosition} head y {r.Head.position.y - v.transform.position.y:0.00} pelvis y {r.Pelvis.position.y - v.transform.position.y:0.00}" : " | no rig");
         }
 
         static string PassPlay()
