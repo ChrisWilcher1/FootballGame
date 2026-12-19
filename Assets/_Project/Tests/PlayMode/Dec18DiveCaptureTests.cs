@@ -165,7 +165,7 @@ namespace FootballGame.Tests
                         while (k < at.Length)
                         {
                             yield return null; el += Time.unscaledDeltaTime;
-                            if (el >= at[k]) { Shot($"{tag}_{k}_{at[k]:0.00}s"); _log.AppendLine($"  {at[k]:0.00}s: {RigInfo(runner, m, holder)}"); k++; }
+                            if (el >= at[k]) { Shot($"{tag}_{k}_{at[k]:0.00}s"); SideShot($"{tag}_{k}_{at[k]:0.00}s_side", runner, m, holder); _log.AppendLine($"  {at[k]:0.00}s: {RigInfo(runner, m, holder)}"); k++; }
                         }
                         _log.AppendLine($"  {tag}: carrier at {holder.B.Z:0.0} ({System.Math.Abs(holder.B.Z - z0):0.0} yd from the launch), phase {m.Phase}");
                         continue;
@@ -212,6 +212,30 @@ namespace FootballGame.Tests
             var r = v.Rig;
             return $"sim down {p.B.Down} act {p.Act} | view pose {vf?.GetValue(v)} forceDown {v.ForceDown} puppet {v.Puppet} | rig dive {A("_dive")} down {A("_down")} fallT {A("_fallT")} pitchDir {A("_fallPitchDir")} rollDir {A("_fallRollDir")} landed {A("_diveLanded")} wasDown {A("_wasDown")}"
                 + (r != null ? $" | root euler {r.Root.localEulerAngles} pos {r.Root.localPosition} head y {r.Head.position.y - v.transform.position.y:0.00} pelvis y {r.Pelvis.position.y - v.transform.position.y:0.00}" : " | no rig");
+        }
+
+        /// <summary>A field-level shot from his side, 6 m off, so flat and upright can't be confused.</summary>
+        void SideShot(string name, MatchRunner runner, Match m, Player p)
+        {
+            var views = Get<MatchPlayerView[]>(runner, "_views");
+            int i = m.All.IndexOf(p);
+            if (i < 0 || views[i] == null) return;
+            var t = views[i].transform;
+            var go = new GameObject("SideProbeCam");
+            var cam = go.AddComponent<Camera>();
+            cam.fieldOfView = 40f; cam.nearClipPlane = 0.1f;
+            Vector3 c = t.position + t.forward * 0.9f;   // the middle of a man lying forward from his feet
+            go.transform.position = c + t.right * 6f + Vector3.up * 0.8f;
+            go.transform.LookAt(c + Vector3.up * 0.5f);
+            var rt = RenderTexture.GetTemporary(640, 360, 24);
+            cam.targetTexture = rt; cam.Render(); cam.targetTexture = null;
+            var prev = RenderTexture.active; RenderTexture.active = rt;
+            var tex = new Texture2D(640, 360, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 640, 360), 0, 0); tex.Apply();
+            RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+            File.WriteAllBytes($"{Dir}/{name}.png", tex.EncodeToPNG());
+            Object.Destroy(tex); Object.Destroy(go);
+            _log.AppendLine($"{name} (view yaw {t.eulerAngles.y:0}, sim face {p.B.Face * Mathf.Rad2Deg:0})");
         }
 
         static string PassPlay()

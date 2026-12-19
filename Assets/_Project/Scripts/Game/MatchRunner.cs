@@ -48,6 +48,7 @@ namespace FootballGame.Game
         BroadcastCamera _cam;
         Camera _camera;
         readonly MatchPlayerView[,,] _models = new MatchPlayerView[2, 2, Roles.Count]; // team, unit (0 offense, 1 defense), slot
+        readonly bool[] _lying = new bool[Roles.Count * 2]; readonly float[] _lieYaw = new float[Roles.Count * 2];
         readonly MatchPlayerView[] _views = new MatchPlayerView[Roles.Count * 2];      // current view per match player
         BallView _ball;
         Transform _focus, _los, _fd;
@@ -552,7 +553,12 @@ namespace FootballGame.Game
                 var b = p.B;
                 Vector3 vel = new Vector3((float)(mirror ? -b.Vx : b.Vx), 0f, (float)(mirror ? -b.Vz : b.Vz)) * Y;
                 Pose pose = PoseOf(p, out float poseT, out int dir);
-                _views[i].Push(World(b.X, b.Z), Yaw(b.Face), vel, pose, poseT, dir);
+                // a man on the turf doesn't swivel: keep the heading he went down with (after the whistle the sim turns
+                // everyone toward the ball, which spun a dived carrier lying flat into a man seen end-on, like standing)
+                float yaw = Yaw(b.Face);
+                if (b.Down) { if (!_lying[i]) { _lying[i] = true; _lieYaw[i] = yaw; } else yaw = _lieYaw[i]; }
+                else _lying[i] = false;
+                _views[i].Push(World(b.X, b.Z), yaw, vel, pose, poseT, dir);
                 _views[i].SetControlled(IsRinged(p));
                 if (snap || possChanged || swapped) _views[i].Snap();
             }

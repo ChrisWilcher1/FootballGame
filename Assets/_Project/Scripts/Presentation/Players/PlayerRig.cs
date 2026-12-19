@@ -48,7 +48,7 @@ namespace FootballGame.Presentation.Players
         float _stance0, _stance1, _stance2, _headYaw, _headPitch, _juke, _pedal, _fake, _pitch, _kick, _hold, _slide;
         // falls and get-ups: a real fall accelerates (gravity) toward the side he was moving, lands with a small
         // bounce, and getting up goes through a knee instead of a plank swinging upright
-        bool _wasDown, _diveLanded; float _fallT, _riseT = 9f, _fallPitchDir = 1f, _fallRollDir, _lieAngle, _jolt;
+        bool _wasDown, _diveLanded; float _diveZ; float _fallT, _riseT = 9f, _fallPitchDir = 1f, _fallRollDir, _lieAngle, _jolt;
         public PlayerAnimator(PlayerRig r) { _r = r; }
 
         /// <summary>Fall toward this direction in his own frame (x right, y forward) instead of the way his momentum took him.</summary>
@@ -123,6 +123,7 @@ namespace FootballGame.Presentation.Players
             _catch = Damp(_catch, pose == Pose.Catch ? 1f : 0f, 16f, dt);
             _lunge = Damp(_lunge, pose == Pose.Lunge ? 1f : 0f, 14f, dt);
             _dive = Damp(_dive, pose == Pose.Dive ? 1f : 0f, 12f, dt);
+            _diveZ = Damp(_diveZ, Mathf.Max(_dive, _diveLanded ? 1f : 0f), _diveLanded || pose == Pose.Dive ? 20f : 3f, dt);   // the slide forward out of a dive stays where he landed
             _diveT = pose == Pose.Dive ? _diveT + dt : 0f;
             float diveFlat = Seg(_diveT, 0.05f, 0.3f), diveLand = Seg(_diveT, 0.22f, 0.48f);   // stretch out, then come down
             _block = Damp(_block, pose == Pose.Block ? 1f : 0f, 10f, dt);
@@ -299,6 +300,14 @@ namespace FootballGame.Presentation.Players
             armL = Mathf.Lerp(armL, brace, _down); armR = Mathf.Lerp(armR, _carry > 0.5f ? -30f : brace, _down);
             elbowL = Mathf.Lerp(elbowL, fwdFall ? 40f : 5f, _down); elbowR = Mathf.Lerp(elbowR, _carry > 0.5f ? 115f : (fwdFall ? 40f : 5f), _down);
             rollL = Mathf.Lerp(rollL, -braceRoll, _down); rollR = Mathf.Lerp(rollR, _carry > 0.5f ? -6f : braceRoll, _down);
+            // out of a dive he stays stretched out where he landed: arms reaching ahead along the turf (the ball out in
+            // front for a carrier), not a raised hand that reads as a man standing
+            if (_diveLanded)
+            {
+                armL = Mathf.Lerp(armL, -165f, _down); armR = Mathf.Lerp(armR, -165f, _down);
+                elbowL = Mathf.Lerp(elbowL, 10f, _down); elbowR = Mathf.Lerp(elbowR, 10f, _down);
+                rollL = Mathf.Lerp(rollL, -8f, _down); rollR = Mathf.Lerp(rollR, 8f, _down);
+            }
             // getting up: a hand pushes off the front knee
             armL = Mathf.Lerp(armL, -40f, rising); elbowL = Mathf.Lerp(elbowL, 20f, rising);
             // celebrate: both arms up (the scorer points at the sky)
@@ -402,7 +411,7 @@ namespace FootballGame.Presentation.Players
             float fallRoll = fallA * _fallRollDir * 0.9f + _down * (vr - 0.5f) * 12f;
             float jukeRoll = _juke * 16f;
             r.Root.localRotation = Quaternion.Euler(fallPitch + _lunge * 18f + _dive * (55f + 27f * diveFlat) * (1f - _down) - _slide * 55f, _spinYaw + _down * (vr - 0.5f) * 30f, _bank - jukeRoll + fallRoll);
-            r.Root.localPosition = new Vector3(0, Mathf.Sin(fallA * Mathf.Deg2Rad) * 0.15f + _dive * (0.25f - 0.11f * diveLand) * (1f - _down), _dive * 0.3f);
+            r.Root.localPosition = new Vector3(0, Mathf.Sin(fallA * Mathf.Deg2Rad) * 0.15f + _dive * (0.25f - 0.11f * diveLand) * (1f - _down), _diveZ * 0.3f);
             // three-point stance: hips at about knee height above it with a flat back, feet planted shoulder-width
             // with the down hand's side staggered back (leg IK so it reads as a stance, not a deep squat)
             if (_stance0 > 0.01f && _down < 0.01f)
