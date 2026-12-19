@@ -49,7 +49,7 @@ namespace FootballGame.Sim.Matches
         void TickLive(double dt)
         {
             PlayT += dt;
-            if (ClockRunning && !Ot.Active && Clock > 0) Clock = Math.Max(0, Clock - dt);
+            if (ClockRunning && !Ot.Active && Conv == Rules.ConvType.None && !ConvPending && Clock > 0) Clock = Math.Max(0, Clock - dt);   // Dec 19 (Chris): no clock on a conversion try
 
             foreach (var p in All)
             {

@@ -388,7 +388,7 @@ namespace FootballGame.Sim.Matches
 
         void TickDead(double dt)
         {
-            if (ClockRunning && !Ot.Active && Clock > 0) Clock = Math.Max(0, Clock - dt);
+            if (ClockRunning && !Ot.Active && Conv == ConvType.None && !ConvPending && Clock > 0) Clock = Math.Max(0, Clock - dt);   // Dec 19 (Chris): no clock on a conversion try
             foreach (var p in All) { p.B.Vx *= 0.9; p.B.Vz *= 0.9; if (p.ActT > 0) p.ActT -= dt; }
             Move.Integrate(_bodies, dt);
             if (PhaseT < _deadDur) return;

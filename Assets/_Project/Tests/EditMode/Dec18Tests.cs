@@ -131,5 +131,28 @@ namespace FootballGame.Tests
         {
             Assert.GreaterOrEqual(new Match(League.Build(1, 3), League.Build(6, 8), 3, human: 0).DiveMissStun, 1.3, "a whiffed layout keeps him on the turf");
         }
+    
+        [Test]
+        public void ClockStandsStillOnConversions()
+        {
+            // Dec 19 (Chris): no game clock on a try
+            var m = new Match(League.Build(1, 77), League.Build(6, 82), 77, human: -1);
+            int tries = 0;
+            for (int i = 0; i < 60 * 60 * 30 && m.Phase != Phase.Final && tries < 4; i++)
+            {
+                if (m.NeedConvChoice) m.ChooseConversion(false);
+                bool conv = m.Conv != FootballGame.Sim.Rules.ConvType.None || m.ConvPending;
+                double c0 = m.Clock;
+                var ph = m.Phase;
+                m.Tick(new MatchInput { Snap = true, Auto = true }, Dt);
+                m.Events.Clear();
+                if (conv && (m.Conv != FootballGame.Sim.Rules.ConvType.None || m.ConvPending))
+                {
+                    Assert.AreEqual(c0, m.Clock, 1e-9, $"clock ran on a try ({ph})");
+                    if (ph == Phase.Live && m.Phase == Phase.Dead) tries++;
+                }
+            }
+            Assert.Greater(tries, 0, "saw a conversion try");
+        }
     }
 }
