@@ -807,7 +807,7 @@ namespace FootballGame.Game
                 else if (_drill != null) hint = _drill.Goal.ToUpperInvariant() + (_m.HumanOnOffense ? " · TAP SNAP" : "");
                 else if (_m.Human < 0) hint = "";
                 else if (_coachCam) hint = _m.Call.Name + (_peer == null ? " · GAME WAITS" : "") + " · LET GO TO PLAY";
-                else hint = !_m.HumanOnOffense ? "TAP A DEFENDER TO PLAY HIM · HOLD ZOOM OUT TO SEE EVERY JOB" : _m.OffStartRole >= 0 ? "TAP SNAP · RUN YOUR ROUTE · TAP BALL! WHEN OPEN" : "TAP SNAP · THEN TAP A RECEIVER TO THROW";
+                else hint = !_m.HumanOnOffense ? "TAP A DEFENDER TO PLAY HIM · HOLD ZOOM OUT TO SEE EVERY JOB" : _m.OffStartRole >= 0 ? "TAP SNAP · RUN YOUR ROUTE · TAP BALL! WHEN OPEN" : _m.Play != null && _m.Play.Type == PlayType.Run ? "TAP SNAP · TAKE THE HANDOFF AND HIT THE HOLE" : "TAP SNAP · THEN TAP A RECEIVER TO THROW";
             }
             else if (_m.Phase == Phase.Live && _m.HumanOnDefense && _m.Ball.Holder != null && _m.Ball.Holder.Offense) hint = "GET CLOSE · TAP TACKLE";
             // a kick fielded in your end zone: run it out, or stand still and take a knee
