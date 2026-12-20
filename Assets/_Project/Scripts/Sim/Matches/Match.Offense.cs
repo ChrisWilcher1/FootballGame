@@ -400,7 +400,7 @@ namespace FootballGame.Sim.Matches
                 double k = Dist(d, car) + (d.Eng != null ? 6 : 0) + (d.B.Z < car.B.Z - 1 ? 4 : 0);
                 if (k < bk) { bk = k; best = d; }
             }
-            if (best != null && best != Ctrl) { Ctrl = best; _pressT = -99; Emit(EvKind.Info, "SWITCH"); }
+            if (best != null && best != Ctrl) { Ctrl = best; _pressT = -99; LatchStick(); Emit(EvKind.Info, "SWITCH"); }
         }
 
         /// <summary>On a throw against the human defense: take the defender best placed to play the catch point.</summary>
@@ -416,7 +416,7 @@ namespace FootballGame.Sim.Matches
                 double k = Dist(d, x, z) + (d.Eng != null ? 6 : 0);
                 if (k < bk) { bk = k; best = d; }
             }
-            if (best != null && best != Ctrl) { Ctrl = best; _pressT = -99; Emit(EvKind.Info, "SWITCH"); }
+            if (best != null && best != Ctrl) { Ctrl = best; _pressT = -99; LatchStick(); Emit(EvKind.Info, "SWITCH"); }
         }
 
         // ================================================================ ball carrier

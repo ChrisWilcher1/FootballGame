@@ -62,8 +62,8 @@ namespace FootballGame.Game.Controls
             if (m == null) return;
             switch (Assist)
             {
-                case AssistLevel.Rookie: m.AssistStrength = 0.55; m.HumanWrapReach = 2.9; m.InputBuffer = 0.20; m.AutoSwitchOnThrow = true; break;
-                case AssistLevel.Pro: m.AssistStrength = 0.40; m.HumanWrapReach = 2.6; m.InputBuffer = 0.15; m.AutoSwitchOnThrow = true; break;
+                case AssistLevel.Rookie: m.AssistStrength = 0.55; m.HumanWrapReach = 2.9; m.InputBuffer = 0.20; m.AutoSwitchOnThrow = false; break;
+                case AssistLevel.Pro: m.AssistStrength = 0.40; m.HumanWrapReach = 2.6; m.InputBuffer = 0.15; m.AutoSwitchOnThrow = false; break;
                 default: m.AssistStrength = 0.15; m.HumanWrapReach = 2.0; m.InputBuffer = 0.10; m.AutoSwitchOnThrow = false; break;
             }
         }

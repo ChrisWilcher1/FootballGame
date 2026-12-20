@@ -142,6 +142,7 @@ namespace FootballGame.Tests
         static Dictionary<string, int> DefenseEvents(uint seed, Func<Match, MatchInput> input, int plays)
         {
             var m = NewMatch(seed);
+            m.AutoSwitchOnThrow = true;   // Dec 20: off in the game; this test needs the man at the catch point to swat it
             var tx = new Dictionary<string, int>(); int n = 0; bool wasLive = false;
             Play(m, "curl", "cover2", input, mm =>
             {

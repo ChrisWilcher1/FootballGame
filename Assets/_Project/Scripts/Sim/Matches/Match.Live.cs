@@ -18,8 +18,12 @@ namespace FootballGame.Sim.Matches
         public double HumanWrapReach = 2.6;   // the player's wrap-up range (the lunge homes in from here)
         /// <summary>How long an early juke/spin/stiff-arm press waits to fire once it becomes legal (seconds).</summary>
         public double InputBuffer = 0.15;
-        /// <summary>On a throw, hand the human defender the man nearest the catch point.</summary>
-        public bool AutoSwitchOnThrow = true;
+        /// <summary>
+        /// On a throw (and the catch), hand the human defender the man nearest the ball. Dec 20 (Chris): off at every
+        /// assist level. He was a DL chasing the QB; the throw handed him a corner, which ran the QB's way with the
+        /// stick. You keep the man you chose; SWITCH still takes the one nearest the ball.
+        /// </summary>
+        public bool AutoSwitchOnThrow = false;
         /// <summary>Dec 17: top speed of a passer who runs with it (scrambles), as a share of his own top speed.</summary>
         public double QbRunScale = 0.9;
         /// <summary>Farthest a placed touch pass can be moved off the auto spot (yards).</summary>
@@ -228,8 +232,9 @@ namespace FootballGame.Sim.Matches
             }
             double ix = _in.MoveX, iz = _in.MoveZ, m = SimMath.Hypot(ix, iz);
             bool holding = Ball.Holder == e;
+            bool latched = !holding && !e.Offense && StickLatched(ix, iz, m);
             // let go of the stick on defense and he plays his assignment like the CPU would (he never tackles on his own)
-            if (m < 0.15 && !e.Offense && !holding && Kick == KickKind.None && e.Eng == null && !e.IsAct(Act.Stumble)) { DefenseAI(e, dt); return; }
+            if ((m < 0.15 || latched) && !e.Offense && !holding && Kick == KickKind.None && e.Eng == null && !e.IsAct(Act.Stumble)) { DefenseAI(e, dt); return; }
             // a human receiver before the throw (career, skill positions): with the stick at rest his route runs itself
             if (m < 0.15 && e.Offense && !holding && e != QB && Kick == KickKind.None && Ball.Holder == QB && !Thrown && !Handed && PThrow == null) { OffenseAI(e, dt); return; }
             bool inPocket = e == QB && holding && !Scramble && Play.Type == PlayType.Pass && !Thrown;
@@ -371,8 +376,34 @@ namespace FootballGame.Sim.Matches
             }
             if (pick == null) foreach (var c in list) if (c.p != Ctrl) { pick = c.p; break; }
             _swL = PlayT;
-            if (pick != null) { Ctrl = pick; _pressT = -99; }
+            if (pick != null) { Ctrl = pick; _pressT = -99; if (!pick.Offense) LatchStick(); }
         }
+
+        // Dec 20: after a live switch on defense the stick is latched: the push that was steering the old man (a DL
+        // after the QB) doesn't send the new one (a corner) the same way. He plays the ball like the CPU until the
+        // stick is let go or moved clearly off that direction (about 35 degrees). Per side.
+        readonly bool[] _latchOn = new bool[2];
+        readonly double[] _latchX = new double[2], _latchZ = new double[2];
+        const double LatchCos = 0.82;
+
+        void LatchStick()
+        {
+            double ix = _in.MoveX, iz = _in.MoveZ, m = SimMath.Hypot(ix, iz);
+            int s = CxSide;
+            _latchOn[s] = Phase == Phase.Live && m >= 0.15;
+            if (_latchOn[s]) { _latchX[s] = ix / m; _latchZ[s] = iz / m; }
+        }
+
+        bool StickLatched(double ix, double iz, double m)
+        {
+            int s = CxSide;
+            if (!_latchOn[s]) return false;
+            if (m < 0.15 || (ix * _latchX[s] + iz * _latchZ[s]) / m < LatchCos) { _latchOn[s] = false; return false; }
+            return true;
+        }
+
+        /// <summary>The human's stick is latched after a switch (tests).</summary>
+        public bool StickLatchedFor(int side) => _latchOn[side & 1];
 
         /// <summary>Tap a defender to take him (role index). Not a man on the ground or the one already controlled.</summary>
         void SelectDefender(int role)
@@ -381,6 +412,7 @@ namespace FootballGame.Sim.Matches
             var d = Def[role];
             if (d == null || (d.TeamIdx & 1) != CxSide || d == Ctrl || (Phase == Phase.Live && d.B.Down)) return;
             Ctrl = d; _pressT = -99;
+            if (!d.Offense) LatchStick();
         }
 
         /// <summary>Pre-snap: step through the defenders left to right.</summary>

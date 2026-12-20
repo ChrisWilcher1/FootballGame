@@ -253,6 +253,7 @@ namespace FootballGame.Game
             _ctl.PickAt = DefenderAt;
             _tackleRing = MakeTackleRing();
             _coverage = new CoverageView(transform, RingMaterial, (x, z, y) => World(x, z, y), Y);
+            _passTarget = new PassTargetView(transform, RingMaterial, (x, z, y) => World(x, z, y), Y);
             _hud = gameObject.AddComponent<MatchHud>();
             _audio = gameObject.AddComponent<GameAudio>();
             _audio.SetVenue(_venue);
@@ -377,6 +378,7 @@ namespace FootballGame.Game
             if (_td.Active) _celeT = Mathf.Max(_celeT, _td.Remaining);
             BallInHands();
             UpdateHud();
+            _passTarget?.Tick(_m, PassTargetView.On && !_attract && !CpuOnly && !Autoplay && !Replaying && !_cutting);
             if (_coachCam) { _ctl.VisibleButtonRects(_tagBlockers); _coverage?.Draw(_m, _camera, _views, _ctl.PointPx, _tagBlockers); }
             StarTag();
             if (_peer != null) WatchOnline();
@@ -428,6 +430,7 @@ namespace FootballGame.Game
         public float CoachZoom = 2.15f, CoachLift = 1.45f;
         bool _coachCam;
         CoverageView _coverage;
+        PassTargetView _passTarget;   // Dec 20: where a thrown ball will land
         bool CoachCamAllowed => !_attract && DefenseView && _m.Phase == Phase.PreSnap && !Replaying && !_cutting;
 
         void SetCoachCam(bool on)
@@ -1062,6 +1065,7 @@ namespace FootballGame.Game
                 new CardItem("GAME", null, null),
                 new CardItem("Instant replays", null, "replays", null, On(ReplaysOn)),
                 new CardItem("Coach tips", null, "tips", null, On(Tips.On)),
+                new CardItem("Pass target", null, "passtarget", null, On(PassTargetView.On)),
             };
             if (_career != null) items.Add(new CardItem("Your other unit", null, "simview", null, WatchLive ? "LIVE" : "TRACKER"));
             items.Add(new CardItem("DONE", null, "done"));
@@ -1077,6 +1081,7 @@ namespace FootballGame.Game
                     case "haptics": Controls.ControlSettings.HapticsOn = !Controls.ControlSettings.HapticsOn; break;
                     case "gestures": Controls.ControlSettings.Gestures = !Controls.ControlSettings.Gestures; break;
                     case "replays": ReplaysOn = !ReplaysOn; break;
+                    case "passtarget": PassTargetView.On = !PassTargetView.On; break;
                     case "simview": WatchLive = !WatchLive; break;
                     case "tips": Tips.On = !Tips.On; if (Tips.On) Tips.Reset(); break;
                     case "done": ShowPauseMenu(); return;

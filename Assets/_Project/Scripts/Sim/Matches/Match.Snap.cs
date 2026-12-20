@@ -119,7 +119,7 @@ namespace FootballGame.Sim.Matches
             Ball.X = bx; Ball.Z = L; Ball.Y = 0.25;
 
             // who the human controls
-            _ctrl[0] = _ctrl[1] = null;
+            _ctrl[0] = _ctrl[1] = null; _latchOn[0] = _latchOn[1] = false;
             if (OffHuman) _ctrl[Poss] = OffStartRole >= 0 && Poss == Human && OffStartRole < Off.Length ? Off[OffStartRole] : QB;
             if (DefHuman) _ctrl[1 - Poss] = D(DefStartRole >= 0 && 1 - Poss == Human ? (DefRole)DefStartRole : DefRole.LB);
             // a human on defense gets a beat longer to read the formation, pick his man and check out of the call (audibles).

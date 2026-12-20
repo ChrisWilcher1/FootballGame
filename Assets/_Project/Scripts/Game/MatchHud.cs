@@ -682,7 +682,7 @@ namespace FootballGame.Game
             _cards.Clear();
             const float w = 820, gap = 10, secH = 46;
             int nRows = 0, nSec = 0; foreach (var it in items) { if (it.Id == null) nSec++; else nRows++; }
-            float h = Mathf.Clamp((820 - nSec * (secH + gap)) / Mathf.Max(1, nRows) - gap, 54, 78);   // long lists get slimmer rows
+            float h = Mathf.Clamp((820 - nSec * (secH + gap)) / Mathf.Max(1, nRows) - gap, 48, 78);   // long lists get slimmer rows (Dec 20: 48 so the career settings page, 12 rows, still fits)
             float total = 0;
             foreach (var it in items) total += (it.Id == null ? secH : h) + gap;
             float y = Mathf.Min(total * 0.5f, 380);

@@ -211,7 +211,7 @@ namespace FootballGame.Sim.Matches
                 if (!ArcadeRules.CatchInBounds(rec.B.X, rec.B.Z, Field.HalfWidth)) { LoosePass("OUT OF BOUNDS"); return; }
                 if (Field.HalfWidth - Math.Abs(rec.B.X) < 0.9) Emit(EvKind.Toast, "TOE TAP!");
                 Ball.Holder = rec; rec.B.Carrying = true; _possT = PlayT;
-                AutoSwitch(rec);
+                if (AutoSwitchOnThrow) AutoSwitch(rec);   // Dec 20: off by default, he keeps his man through the catch
                 if (human && cm == 2) { rec.SetAct(Act.Catch, 0.45); rec.B.Vx *= 0.35; rec.B.Vz *= 0.35; }      // tucks it away, gives up the momentum
                 else if (human && cm == 3) { rec.SetAct(Act.Catch, 0.1); rec.Imm = Math.Max(rec.Imm, 0.2); }   // never breaks stride
                 else rec.SetAct(Act.Catch, 0.25);
