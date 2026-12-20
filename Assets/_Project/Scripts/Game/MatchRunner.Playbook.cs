@@ -26,7 +26,7 @@ namespace FootballGame.Game
 
         CardItem PlayCard(OffPlay p, string sub = null, string tag = null, string id = null)
         {
-            string form = Playbook.Formations.TryGetValue(p.Form, out var fm) ? fm.Name : "SHOTGUN";
+            string form = Playbook.Form(p.Form).Name;
             return new CardItem(p.Name, sub ?? p.Desc, id ?? p.Id, Art.PlayArt.Offense(p, _flip), tag ?? (p.Type == PlayType.Run ? "RUN" : form));
         }
 
@@ -71,6 +71,20 @@ namespace FootballGame.Game
                 }
                 if (t.Items.Count > 0) tabs.Add(t);
             }
+            // Dec 20 (Chris): SPECIAL TEAMS on 4th down: the kicks and their fakes, run and pass
+            if (_drill == null && (_m.CanPunt || _m.CanFieldGoal))
+            {
+                var stTab = new MatchHud.Tab { Name = "SPECIAL TEAMS" };
+                if (_m.CanPunt) stTab.Items.Add(new CardItem("PUNT", "Flip the field and make them go the long way", "punt", null, "KICK"));
+                if (_m.CanFieldGoal)
+                {
+                    double d = ArcadeRules.FieldGoalDistance(_m.Los);
+                    stTab.Items.Add(new CardItem("FIELD GOAL", $"{System.Math.Round(d)} yards · {System.Math.Round(ArcadeRules.FieldGoalOdds(d) * 100)}% from here", "fg", null, "KICK"));
+                }
+                foreach (var p in Playbook.Fakes)
+                    if (p.Fake == FakeKind.Punt ? _m.CanPunt : _m.CanFieldGoal) stTab.Items.Add(PlayCard(p, null, "FAKE"));
+                tabs.Add(stTab);
+            }
             _hud.ShowPlaybook("OFFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), tabs, tab, OnOffensePick, "FLIP", _flip, on => { _flip = on; ShowOffenseBook(_hud.CurrentTab); });
             Tips.Show(_hud, "playcall", "COACH'S PICKS fit the down and distance. The tabs hold the whole playbook; FLIP runs a play to the other side.");
         }
@@ -106,13 +120,36 @@ namespace FootballGame.Game
                     if (c.Cat == cat) t.Items.Add(new CardItem(c.Name, why.TryGetValue(c.Id, out var w) ? w : c.Desc, c.Id, Art.PlayArt.Defense(c), why.ContainsKey(c.Id) ? "FEATURED" : c.Cat));
                 if (t.Items.Count > 0) tabs.Add(t);
             }
+            // Dec 20 (Chris): SPECIAL TEAMS on 4th down: return, block or safe against the punt; block or safe against the field goal
+            if (_drill == null && (_m.CanPunt || _m.CanFieldGoal))
+            {
+                var t = new MatchHud.Tab { Name = "SPECIAL TEAMS" };
+                foreach (var c in StCalls()) t.Items.Add(StCard(c));
+                if (t.Items.Count > 0) tabs.Add(t);
+            }
             _hud.ShowPlaybook("DEFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), tabs, tab, id => { CallDefense(id); _menuShown = false; _hud.HideMenu(); });
             Tips.Show(_hud, "defcall", "COACH'S PICKS read the situation. ZONE drops into areas, MAN follows a receiver, BLITZ sends extra rushers.");
         }
     
-        // ---------------------------------------------------------------- Dec 17: defensive audibles
+        /// <summary>The special teams calls that fit this 4th down (punt calls when they can punt, field goal calls in range).</summary>
+        List<DefCall> StCalls()
+        {
+            var list = new List<DefCall>();
+            bool punt = _m.CanPunt || _m.Kick == KickKind.Punt || _m.LooksLike == KickKind.Punt;
+            bool fg = _m.CanFieldGoal || _m.Kick == KickKind.FieldGoal || _m.LooksLike == KickKind.FieldGoal;
+            foreach (var c in DefenseCalls.SpecialTeams)
+                if (!c.Hidden && (c.Kick == FakeKind.Punt ? punt : fg)) list.Add(c);
+            return list;
+        }
+
+        CardItem StCard(DefCall c) => new CardItem(c.Name, c.Desc, c.Id, Art.PlayArt.Defense(c), c.St == StMode.Block ? "BLOCK" : c.St == StMode.Safe ? "SAFE" : "RETURN");
+
+        // ---------------------------------------------------------------- Dec 17: defensive audibles (Dec 20: offense too)
 
         bool _audibleOpen;
+
+        /// <summary>The human's side can check out of its call now (offense: a normal play; defense: any snap but a kickoff).</summary>
+        bool AudibleAllowed => _drill == null && (_m.HumanOnOffense ? _m.CanOffAudible : _m.HumanOnDefense && _m.CanAudible);
 
         /// <summary>Three checks out of the current call: the best ZONE, MAN and BLITZ for the situation that aren't the
         /// call already on (the coach's picks first, then the book), plus the current call to keep it.</summary>
@@ -141,10 +178,18 @@ namespace FootballGame.Game
 
         void OpenAudible()
         {
-            if (!_m.CanAudible || _hud.MenuOpen || _drill != null) return;
+            if (!AudibleAllowed || _hud.MenuOpen) return;
+            if (_m.HumanOnOffense) { OpenOffAudible(); return; }
             var cur = _m.Call;
             var tab = new MatchHud.Tab { Name = "AUDIBLES" };
             tab.Items.Add(new CardItem("KEEP: " + cur.Name, cur.Desc, cur.Id, Art.PlayArt.Defense(cur), "CALLED"));
+            // Dec 20: against a punt or field goal (or what looks like one) the checks are the other special teams units
+            if (_m.LooksLike != KickKind.None)
+            {
+                foreach (var c in StCalls())
+                    if (c != cur && c.Kick == (_m.LooksLike == KickKind.Punt ? FakeKind.Punt : FakeKind.FieldGoal)) tab.Items.Add(StCard(c));
+            }
+            else
             foreach (var c in AudibleChoices())
                 tab.Items.Add(new CardItem(c.Name, c.Desc, c.Id, Art.PlayArt.Defense(c), c.Cat));
             _audibleOpen = true;
@@ -157,9 +202,48 @@ namespace FootballGame.Game
             Tips.Show(_hud, "audible", "Check out of your call before the snap. The game waits while you pick (in head-to-head it doesn't).");
         }
 
+        /// <summary>
+        /// Dec 20 (Chris: "the ability to audible on offense"): KEEP, FLIP the same play to the other side, and the best
+        /// run, short throw and shot for the situation (the coach's picks), at the line before the snap.
+        /// </summary>
+        void OpenOffAudible()
+        {
+            var cur = _m.Play;
+            string curId = _m.LastOffCall ?? cur.Id;
+            bool flipped = Playbook.IsFlipped(curId);
+            var tab = new MatchHud.Tab { Name = "AUDIBLES" };
+            tab.Items.Add(new CardItem("KEEP: " + cur.Name, cur.Desc, "keep", Art.PlayArt.Offense(cur, flipped), "CALLED"));
+            tab.Items.Add(new CardItem("FLIP: " + cur.Name, "Same play, run to the other side", Playbook.Flipped(cur.Id, !flipped), Art.PlayArt.Offense(cur, !flipped), "FLIP"));
+            var st = _m.OffTeam.Style;
+            var seen = new HashSet<PlayCat>();
+            foreach (var id in PlayCaller.CoachPicks(_m.CallSit(), st != null ? st.OffScheme : OffScheme.Balanced, null, 8))
+            {
+                var p = Playbook.ById(id);
+                if (p.Id == cur.Id || seen.Contains(p.Cat)) continue;
+                seen.Add(p.Cat);
+                tab.Items.Add(PlayCard(p, null, null, Playbook.Flipped(p.Id, _flip)));
+                if (tab.Items.Count >= 5) break;
+            }
+            _audibleOpen = true;
+            _hud.ShowPlaybook("AUDIBLE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), "YOUR PLAY: " + cur.Name + "  ·  CHECK INTO ANOTHER OR KEEP IT",
+                new List<MatchHud.Tab> { tab }, 0, id =>
+                {
+                    CloseAudible();
+                    if (id != "keep" && _m.CanOffAudible) { CallOffAudible(id); _hud.Toast("AUDIBLE: " + Playbook.ById(id).Name, 1.2f); }
+                });
+            Tips.Show(_hud, "offaudible", "Check into another play at the line: FLIP runs it to the other side. The game waits while you pick (in head-to-head it doesn't).");
+        }
+
         void CloseAudible() { if (!_audibleOpen) return; _audibleOpen = false; _hud.HideMenu(); }
 
         /// <summary>The audible goes through the same channels as a play call: the online log, the tape, or straight in.</summary>
+        void CallOffAudible(string id)
+        {
+            if (_peer != null) _peer.Call(CmdKind.OffAudible, id);
+            else if (_tape != null) _tape.OffAudible(_m, id);
+            else _m.OffAudible(id);
+        }
+
         void CallAudible(string id)
         {
             if (_peer != null) _peer.Call(CmdKind.Audible, id);

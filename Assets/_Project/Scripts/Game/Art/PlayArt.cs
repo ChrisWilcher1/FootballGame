@@ -101,7 +101,7 @@ namespace FootballGame.Game.Art
             if (Cache.TryGetValue(key, out var cached) && cached != null) return cached;
             var cv = new Canvas();
             Field(cv);
-            var fm = Playbook.Formations.TryGetValue(pl.Form, out var f) ? f : Playbook.Formations["gun"];
+            var fm = Playbook.Form(pl.Form);
             double s = flip ? -1 : 1; const double bx = 0, L = 0;
             double pXx = bx + s * fm.Xx, pXz = L + fm.Xz, pZx = bx + s * fm.Zx, pZz = L + fm.Zz, pRx = bx + s * fm.RBx, pRz = L + fm.RBz;
             float dot = 7.5f;

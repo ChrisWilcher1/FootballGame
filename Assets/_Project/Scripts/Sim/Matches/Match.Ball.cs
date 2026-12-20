@@ -118,6 +118,8 @@ namespace FootballGame.Sim.Matches
                 }
                 Ball.RotX += dt * (4 + SimMath.Hypot(Ball.Vx, Ball.Vz) * 3); Ball.RotZ += dt * 3;
                 if (_looseIsPass) { if (Ball.LooseT > 0.55) EndPlay(End.Incomplete, Ball.X, Ball.Z); return; }
+                // Dec 20: a blocked kick that rolls out the back of the kicking team's end zone: a safety
+                if (_blocked && Ball.Z < -Field.EndZoneDepth) { EndPlay(End.Safety, Ball.X, Ball.Z); return; }
                 if (Kick == KickKind.Punt && !_fielded)
                 {
                     // a punt nobody fielded: into the end zone is a touchback, over the sideline it's dead there
@@ -289,8 +291,10 @@ namespace FootballGame.Sim.Matches
             {
                 if (Kick == KickKind.Punt && !_fielded)
                 {
+                    // Dec 20: the punting team falls on its own blocked punt in its end zone: a safety
+                    if (_blocked && best.B.Z < 0) { EndPlay(End.Safety, best.B.X, best.B.Z); return; }
                     // the punting team downs a punt nobody fielded: the receiving team's ball right there
-                    Emit(EvKind.Toast, "DOWNED", best.B.X, best.B.Z);
+                    Emit(EvKind.Toast, _blocked ? "RECOVERED" : "DOWNED", best.B.X, best.B.Z);
                     EndPlay(End.Tackled, best.B.X, best.B.Z);
                     return;
                 }

@@ -14,6 +14,11 @@ namespace FootballGame.Sim.Teams
         public int Margin;             // the offense's score minus the defense's
         public int Seed;               // varies the picks play to play (never the match's own random numbers)
         public bool MobileQb;          // the passer can run (QB DRAW is in his coach's plans)
+        // Dec 20 special teams: on 4th down, whether the offense may punt / kick a field goal, and what the CPU
+        // offense's book says it would do here (None = go for it)
+        public bool CanPunt, CanFg;
+        public FakeKind FourthKick;
+        public bool Fourth => Down == 4 && !Try;
 
         public bool RedZone => Try || Los >= 80;
         public bool GoalLine => Los >= 95 || (Try && !TwoPoint);
@@ -116,8 +121,26 @@ namespace FootballGame.Sim.Teams
 
         // ------------------------------------------------------------------ defense
 
+        /// <summary>
+        /// Dec 20: how often a special teams call is made on 4th down. Mostly the return when a punt is coming, a
+        /// block try now and then, the safe unit when the offense might go for it (or fake it).
+        /// </summary>
+        public static double StWeight(DefCall c, CallSituation s)
+        {
+            if (c.Hidden || !s.Fourth) return 0;
+            if (c.Kick == FakeKind.Punt && !s.CanPunt) return 0;
+            if (c.Kick == FakeKind.FieldGoal && !s.CanFg) return 0;
+            switch (s.FourthKick)
+            {
+                case FakeKind.Punt: return c.Kick == FakeKind.FieldGoal ? 0.2 : c.St == StMode.Return ? 3.0 : c.St == StMode.Block ? 1.0 : 0.7;
+                case FakeKind.FieldGoal: return c.Kick == FakeKind.Punt ? 0.2 : c.St == StMode.Block ? 1.6 : 0.7;
+                default: return c.St == StMode.Safe ? 0.5 : c.St == StMode.Return ? 0.25 : 0.2;
+            }
+        }
+
         public static double DefWeight(DefCall c, CallSituation s, DefScheme k)
         {
+            if (c.Kick != FakeKind.None) return StWeight(c, s);
             double w = 1;
             bool goal = s.Los >= 96 || (s.Short && s.Down >= 3);
             if (c.Goal) w = goal ? 2.5 : 0;
@@ -135,7 +158,16 @@ namespace FootballGame.Sim.Teams
             // Dec 18: the book went from three blitzes to six; each one is called half as often, so the CPU blitzes
             // as much as it did (just from more places)
             if (c.Cat == "BLITZ") w *= 0.5;
+            // a kick is coming: most of the time the special teams unit goes out instead
+            if (s.Fourth && s.FourthKick != FakeKind.None) w *= 0.35;
             return w;
+        }
+
+        /// <summary>Every defensive call the play callers pick from: the book, then the special teams calls.</summary>
+        public static IEnumerable<DefCall> AllDef()
+        {
+            foreach (var c in DefenseCalls.Calls) yield return c;
+            foreach (var c in DefenseCalls.SpecialTeams) yield return c;
         }
 
         public static List<string> CoachDefPicks(CallSituation s, DefScheme k, IList<string> featured, int count = 3)
@@ -152,7 +184,7 @@ namespace FootballGame.Sim.Teams
                 }
             var r = new SimRandom((uint)(s.Seed * 2246822519u + 131u));
             var scored = new List<(double sc, DefCall c)>();
-            foreach (var c in DefenseCalls.Calls)
+            foreach (var c in AllDef())
             {
                 double w = DefWeight(c, s, k);
                 if (w <= 0 || picks.Contains(c.Id)) continue;

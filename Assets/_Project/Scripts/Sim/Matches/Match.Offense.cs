@@ -27,6 +27,8 @@ namespace FootballGame.Sim.Matches
             {
                 if (e == QB && Play.Type == PlayType.Pass && !Scramble && !Thrown) { QbAI(e, dt); return; }
                 if (e == QB && Play.Type == PlayType.Run && !Handed) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
+                // Dec 20: a fake run: the designed path first (around the edge while the rush goes for the kicker)
+                if (Play.Fake != FakeKind.None && Play.Type == PlayType.Run && PlayT < (Play.Pitch ? 1.4 : 1.0) && e.Ri < e.Route.Count) { FollowRoute(e, dt, top); return; }
                 CarrierAI(e, dt);
                 return;
             }
@@ -163,6 +165,8 @@ namespace FootballGame.Sim.Matches
             var b = e.B;
             double t = PlayT;
             double dropX = Play.PlayAction ? Bx - Flip * 6.5 : b.X, dropZ = Play.PlayAction ? Los - 6.2 : Play.Screen ? Los - 8.5 : Los - 7.2;
+            // Dec 20: a fake: the punter or holder stays at his depth and rolls a few steps to the play side
+            if (Play.Fake != FakeKind.None) { dropX = Bx + Flip * 3.5; dropZ = Math.Min(b.Z, Los - 5); }
             // feel the rush before it arrives: tackles reach about 4 yards, so pressure builds from 5
             Player pr = null; double prD = 5.0;
             foreach (var d in Def) { if (d.B.Down || d.Eng != null) continue; double k = Dist(d, e); if (k < prD) { prD = k; pr = d; } }

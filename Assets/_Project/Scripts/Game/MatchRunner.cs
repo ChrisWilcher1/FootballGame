@@ -326,7 +326,7 @@ namespace FootballGame.Game
             if (_td.Holding(_m)) simDt = 0f;   // the dead-ball pause waits for the scorer's dance
             if (_flyT > 0f) { _flyT -= Time.deltaTime; simDt = 0f; Flyover(); }
             // an audible: the game waits while you pick (online it can't: the menu closes at the snap)
-            if (_audibleOpen) { if (!_m.CanAudible) CloseAudible(); else if (_peer == null) simDt = 0f; }
+            if (_audibleOpen) { if (!AudibleAllowed) CloseAudible(); else if (_peer == null) simDt = 0f; }
             // the coach cam: offline the game waits while you read the defense and pick your man (online it can't)
             // held, not toggled (Chris): up while ZOOM OUT is down, back to the play the moment it's let go
             bool wantCoach = _ctl.ViewHeld && CoachCamAllowed;
@@ -420,7 +420,7 @@ namespace FootballGame.Game
 
         /// <summary>Camera distance on defense (1 = the offense's camera). Wider so you can read the formation and the routes.</summary>
         public float DefenseZoom = 1.3f;
-        bool DefenseView => _m.Human >= 0 && _m.HumanOnDefense && _m.Kick == KickKind.None && !_fastForward;
+        bool DefenseView => _m.Human >= 0 && _m.HumanOnDefense && _m.Kick == KickKind.None && _m.LooksLike == KickKind.None && !_fastForward;   // Dec 20: a fake looks like the kick
 
         // ------------------------------------------------------------ Dec 18: the coach cam (ZOOM OUT on defense)
 
@@ -608,7 +608,7 @@ namespace FootballGame.Game
                 Vector3 f;
                 float zoom = 1f, up = 0f, lift = 1f;
                 if ((_m.Phase == Phase.PreSnap || (_m.Phase == Phase.Live && !_m.Kicked)) && _m.Kick == KickKind.Kickoff) { f = World(0, _m.Los - 8); zoom = 1.25f; }
-                else if (_m.Phase == Phase.PreSnap && _m.Kick == KickKind.Punt) { f = World(_m.Bx, _m.Los - 6); zoom = 1.05f; }
+                else if (_m.Phase == Phase.PreSnap && _m.LooksLike == KickKind.Punt) { f = World(_m.Bx, _m.Los - 6); zoom = 1.05f; }
                 else if (_coachCam) { f = World(_m.Bx * 0.4, _m.Los + 7); zoom = CoachZoom; lift = CoachLift; }   // Dec 18: the whole defense from up high
                 else if ((_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) && DefenseView) { f = World(_m.Bx * 0.6, _m.Los + 3); zoom = DefenseZoom * (_audibleOpen ? 1.3f : 1f); }
                 else if (_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) { f = World(_m.Bx, _m.Los - 3); zoom = 0.82f; }
@@ -795,8 +795,12 @@ namespace FootballGame.Game
             {
                 const string pull = "PULL BACK ON KICK · SLIDE TO AIM · LET GO (TAP = AUTO)";
                 if (_m.Kick == KickKind.Kickoff) hint = _m.HumanKicks ? pull : "KICKOFF";
-                else if (_m.Kick == KickKind.Punt) hint = _m.HumanOnOffense ? pull : "PUNT · YOUR MAN RETURNS IT";
-                else if (_m.Kick == KickKind.FieldGoal) hint = _m.HumanOnOffense ? pull : "FIELD GOAL TRY";
+                else if (_m.Kick == KickKind.Punt) hint = _m.HumanOnOffense ? pull : "PUNT · YOUR MAN RETURNS IT · AUDIBLE: BLOCK OR SAFE";
+                else if (_m.Kick == KickKind.FieldGoal) hint = _m.HumanOnOffense ? pull : "FIELD GOAL TRY · AUDIBLE: BLOCK OR SAFE";
+                // Dec 20: a fake shows the defense exactly what the real kick shows
+                else if (_m.LooksLike == KickKind.Punt && !_m.HumanOnOffense) hint = "PUNT · YOUR MAN RETURNS IT · AUDIBLE: BLOCK OR SAFE";
+                else if (_m.LooksLike == KickKind.FieldGoal && !_m.HumanOnOffense) hint = "FIELD GOAL TRY · AUDIBLE: BLOCK OR SAFE";
+                else if (_m.LooksLike != KickKind.None) hint = "IT'S A FAKE · TAP SNAP";
                 else if (_drill != null) hint = _drill.Goal.ToUpperInvariant() + (_m.HumanOnOffense ? " · TAP SNAP" : "");
                 else if (_m.Human < 0) hint = "";
                 else if (_coachCam) hint = _m.Call.Name + (_peer == null ? " · GAME WAITS" : "") + " · LET GO TO PLAY";
@@ -1434,7 +1438,7 @@ namespace FootballGame.Game
                     else mode = c.Offense ? ControlMode.OffenseNoBall : ControlMode.Defense;
                 }
             }
-            bool aud = _m.CanAudible && _drill == null;
+            bool aud = AudibleAllowed;
             if (mode != _ctl.Mode || aud != _ctl.AudibleOn)
             {
                 _ctl.AudibleOn = aud;

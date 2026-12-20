@@ -156,7 +156,7 @@ namespace FootballGame.Game
             if (hz >= 119) Application.targetFrameRate = 120;
         }
 
-        /// <summary>The defense may audible before this snap (set by the runner before it picks the mode).</summary>
+        /// <summary>The human's side may audible before this snap (set by the runner before it picks the mode).</summary>
         public bool AudibleOn = true;
 
         public ControlPresses Consume() { var p = _p; _p = default; return p; }
@@ -177,7 +177,7 @@ namespace FootballGame.Game
             var show = new HashSet<string>();
             switch (m)
             {
-                case ControlMode.PreSnapOffense: show.Add("snap"); break;
+                case ControlMode.PreSnapOffense: show.Add("snap"); if (AudibleOn) show.Add("audible"); break;   // Dec 20: the offense can audible too
                 case ControlMode.Kick: show.Add("kick"); break;
                 case ControlMode.PreSnapDefense: show.Add("switch"); show.Add("view"); if (AudibleOn) show.Add("audible"); break;
                 case ControlMode.Quarterback: show.Add("t1"); show.Add("t2"); show.Add("t3"); if (classic) show.Add("turbo"); break;

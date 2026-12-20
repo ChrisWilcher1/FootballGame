@@ -299,6 +299,13 @@ namespace FootballGame.Sim.Matches
             if (DefHuman) _defPick = null;
         }
 
+        /// <summary>Tests and probes: put the ball at a down and spot before the play call (only between plays).</summary>
+        public void SetSituation(int down, double los, double firstDown, double bx = 0)
+        {
+            if (Phase != Phase.PlayCall || ConvPending || Conv != ConvType.None) return;
+            Down = down; Los = los; FirstDown = firstDown; Bx = bx;
+        }
+
         public void ChooseOffense(string playId) { if (Phase == Phase.PlayCall && !ConvPending) { _offPick = playId; Called(Poss); } }
         public void ChooseDefense(string callId) { if (Phase == Phase.PlayCall) { _defPick = callId; Called(1 - Poss); } }
 
@@ -317,9 +324,9 @@ namespace FootballGame.Sim.Matches
             var st = DefTeam.Style;
             var k = st != null ? st.DefScheme : DefScheme.Balanced;
             double total = 0;
-            foreach (var c in DefenseCalls.Calls) total += PlayCaller.DefWeight(c, sit, k);
+            foreach (var c in PlayCaller.AllDef()) total += PlayCaller.DefWeight(c, sit, k);
             double x = Rng.Next() * total;
-            foreach (var c in DefenseCalls.Calls) { x -= PlayCaller.DefWeight(c, sit, k); if (x < 0) return c.Id; }
+            foreach (var c in PlayCaller.AllDef()) { x -= PlayCaller.DefWeight(c, sit, k); if (x < 0) return c.Id; }
             return DefenseCalls.Calls[0].Id;
         }
 
@@ -331,6 +338,8 @@ namespace FootballGame.Sim.Matches
             Late = !Ot.Active && Clock < 60, Margin = Score[Poss] - Score[1 - Poss],
             Seed = TickNo,
             MobileQb = QB != null && Eff(QB, Rating.SPD) >= MobileQbSpeed,
+            CanPunt = PuntAllowed, CanFg = FieldGoalAllowed,
+            FourthKick = FourthKickPlan() == "punt" ? FakeKind.Punt : FourthKickPlan() == "fg" ? FakeKind.FieldGoal : FakeKind.None,
         };
 
         /// <summary>Speed at which a passer counts as a runner: QB DRAW is called for him and he scrambles more.</summary>
@@ -363,7 +372,8 @@ namespace FootballGame.Sim.Matches
             else
             {
                 _humanFlip = OffHuman ? (Playbook.IsFlipped(_offPick) ? -1 : 1) : 0;
-                LastOffCall = _offPick; _lastCallPoss = Poss;
+                // a fake isn't something to REPEAT on the next snap
+                if (!Playbook.IsFake(_offPick)) { LastOffCall = _offPick; _lastCallPoss = Poss; }
                 SetupPlay(Playbook.ById(_offPick), DefenseCalls.ById(_defPick));
             }
         }

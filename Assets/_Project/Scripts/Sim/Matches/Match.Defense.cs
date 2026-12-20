@@ -74,6 +74,9 @@ namespace FootballGame.Sim.Matches
                 if (job.Type == JobType.Man && (RollFix ? ShortMan(Off[(int)job.On]) : Off[(int)job.On].B.Z < Los + 5) && Dist(d, car) < 12) { PursueCarrier(d, car, dt, false); return; }
                 if (RollFix && Bite(d, car, dt)) return;
             }
+            // Dec 20: a fake run out of a punt or field goal: the rush keeps coming at the punter / holder for a beat
+            // before it finds the ball (better readers sooner; a safe unit is looking for it)
+            if (Fooled(d) && car != null && car != QB) { Move.MoveToward(b, QB.B.X, QB.B.Z, top, dt); return; }
             // a ball carrier other than the passer in the pocket: pursue, once he has read it
             if (car != null && car.Offense && (car != QB || Scramble || rushing || job.Type == JobType.Spy || readRun))
             {
@@ -169,6 +172,21 @@ namespace FootballGame.Sim.Matches
         public double BiteMax = 0.30, BiteMin = 0.04;
 
         /// <summary>How long the passer has to be on the move before this defender reads the scramble (Awareness).</summary>
+        /// <summary>Dec 20: a CPU rusher on a fake run who hasn't read it yet (he runs on at the punter / holder and
+        /// doesn't go for the man with the ball).</summary>
+        bool Fooled(Player d) => Kick == KickKind.None && Play != null && Play.Fake != FakeKind.None && Play.Type == PlayType.Run && !d.Offense
+                                 && d.Job.Type == JobType.Rush && !IsHuman(d) && PlayT < FakeRead(d);
+
+        /// <summary>Dec 20: how long a rusher keeps after the kicker before he reads the fake run.</summary>
+        double FakeRead(Player d)
+        {
+            if (Call != null && Call.St == StMode.Safe) return 0.3;
+            double aw = SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1);
+            // the field goal fake takes longer to develop (the kicker comes from 9 yards deep); a block unit is all in
+            double t = Play.Fake == FakeKind.FieldGoal ? SimMath.Lerp(2.2, 1.45, aw) : SimMath.Lerp(1.4, 0.8, aw);
+            // and some see it sooner than others (his read noise for the play)
+            return t + d.NoiseX * 0.35 + (Call != null && Call.St == StMode.Block ? 0.15 : 0);
+        }
         double SpyRead(Player d) => 0.25 + SimMath.Lerp(0.35, 0.05, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1));
 
         double _possT; // when the current carrier got the ball (catch / handoff)
