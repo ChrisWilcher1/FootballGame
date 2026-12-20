@@ -33,7 +33,17 @@ namespace FootballGame.Sim.Teams
         public RouteEnd EndX, EndZ, EndRB;
         public Leg[] RunPath;      // run plays: the back's path, (lateral toward the play side, depth from the LOS)
         public int Side = 1;
+        /// <summary>Dec 20: a fake out of a kick formation (punt or field goal). It lines up exactly like the real
+        /// kick, so the defense can't tell, then plays as a normal run or pass.</summary>
+        public FakeKind Fake;
+        /// <summary>Run: the long snap goes straight to the back (the punt team's up-back), no handoff.</summary>
+        public bool DirectSnap;
+        /// <summary>Run: the quarterback (the holder) pitches it to the back, like HB TOSS.</summary>
+        public bool Pitch;
     }
+
+    /// <summary>Which kick a fake lines up as.</summary>
+    public enum FakeKind { None, Punt, FieldGoal }
 
     /// <summary>The 7-on-7 playbook, ported from the reference game's PLAYS7 / FORMS7 tables.</summary>
     public static class Playbook
@@ -114,10 +124,45 @@ namespace FootballGame.Sim.Teams
         public static string BaseId(string id) => IsFlipped(id) ? id.Substring(0, id.Length - 1) : id;
         public static string Flipped(string id, bool flip) => flip ? BaseId(id) + FlipMark : BaseId(id);
 
+        /// <summary>
+        /// Dec 20 (Chris): the kick formations, for the fakes. Same spots as the real punt and field goal units:
+        /// punt = gunners split wide on the line, the up-back 6 deep, the punter 13 deep; field goal = two wings
+        /// tight, the holder 7 deep, the kicker (the back) 2 to the side of him and 2.6 behind.
+        /// </summary>
+        public static readonly Dictionary<string, Formation> KickForms = new Dictionary<string, Formation>
+        {
+            ["punt"] = new Formation { Id = "punt", Name = "PUNT", Xx = -19, Xz = -0.9, Zx = 19, Zz = -0.9, RBx = 0.7, RBz = -6, QB = -13 },
+            ["fgf"] = new Formation { Id = "fgf", Name = "FIELD GOAL", Xx = -2.5, Xz = -1.3, Zx = 2.5, Zz = -1.3, RBx = -2.0, RBz = -9.6, QB = -7.1 },
+        };
+
+        /// <summary>A formation by id: the playbook's or a kick formation (shotgun when unknown).</summary>
+        public static Formation Form(string id) =>
+            Formations.TryGetValue(id ?? "", out var f) ? f : KickForms.TryGetValue(id ?? "", out var k) ? k : Formations["gun"];
+
+        /// <summary>
+        /// Dec 20 (Chris: "fake field goal and fake punt, run and pass plays"): the fakes. They aren't in the
+        /// regular tabs: the SPECIAL TEAMS tab offers them on 4th down next to PUNT and FIELD GOAL.
+        /// Route legs as in the playbook: X and Z (inward, forward), the back (outward on the play side, forward).
+        /// </summary>
+        public static readonly OffPlay[] Fakes =
+        {
+            new OffPlay { Id = "fakepuntrun", Cat = PlayCat.Special, Name = "FAKE PUNT RUN", Desc = "Snap to the up-back, he takes it", Type = PlayType.Run, Form = "punt",
+                Fake = FakeKind.Punt, DirectSnap = true, RunPath = new[] { L(2.6, -4.6), L(5.5, -2.2), L(7, 1), L(7.5, 9) } },
+            new OffPlay { Id = "fakepuntpass", Cat = PlayCat.Special, Name = "FAKE PUNT PASS", Desc = "Punter throws: gunner up the sideline, up-back in the flat", Type = PlayType.Pass, Form = "punt",
+                Fake = FakeKind.Punt, X = new[] { L(0, 24) }, Z = new[] { L(0, 8), L(-3, 7.5) }, RB = new[] { L(3, 3), L(10, 8) }, EndX = C, EndZ = S, EndRB = C },
+            new OffPlay { Id = "fakefgrun", Cat = PlayCat.Special, Name = "FAKE FG RUN", Desc = "Holder pitches to the kicker on the sweep", Type = PlayType.Run, Form = "fgf",
+                Fake = FakeKind.FieldGoal, Pitch = true, RunPath = new[] { L(-0.2, -7.4), L(4.5, -5.2), L(8.5, -1.2), L(10, 8) } },
+            new OffPlay { Id = "fakefgpass", Cat = PlayCat.Special, Name = "FAKE FG PASS", Desc = "Holder rolls out: wing to the corner, other wing over the middle", Type = PlayType.Pass, Form = "fgf",
+                Fake = FakeKind.FieldGoal, X = new[] { L(-1, 4), L(5, 12) }, Z = new[] { L(-4, 4), L(-9, 14) }, RB = new[] { L(4, 1.5), L(8, 3) }, EndX = C, EndZ = C, EndRB = S },
+        };
+
+        public static bool IsFake(string id) { id = BaseId(id); foreach (var p in Fakes) if (p.Id == id) return true; return false; }
+
         public static OffPlay ById(string id)
         {
             id = BaseId(id);
             foreach (var p in Plays) if (p.Id == id) return p;
+            foreach (var p in Fakes) if (p.Id == id) return p;
             return Plays[0];
         }
 
@@ -125,6 +170,7 @@ namespace FootballGame.Sim.Teams
         {
             id = BaseId(id);
             foreach (var p in Plays) if (p.Id == id) return true;
+            foreach (var p in Fakes) if (p.Id == id) return true;
             return false;
         }
 

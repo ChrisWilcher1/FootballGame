@@ -62,6 +62,7 @@ namespace FootballGame.Sim.Matches
             foreach (var d in tacklers)
             {
                 if (d.B.Down || d.Eng != null || d.TackleCd > 0 || d == car.WrapBy || d.Wrapping != null) continue;
+                if (Fooled(d)) continue;   // Dec 20: still going for the kicker
                 double reach = (d.Lunge ? 1.15 : 0.95) + (IsHuman(d) && Human >= 0 ? 0.4 : 0);
                 if (Dist(d, car) >= reach) continue;
                 // he's already wrapped up: the second man finishes it

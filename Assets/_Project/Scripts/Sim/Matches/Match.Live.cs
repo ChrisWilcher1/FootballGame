@@ -80,7 +80,7 @@ namespace FootballGame.Sim.Matches
             if (Play.Type == PlayType.Run && !Handed && Ball.Holder == QB)
             {
                 var rb = O(OffRole.RB);
-                if (Play.Id == "toss")
+                if (Play.Id == "toss" || Play.Pitch)
                 {
                     // a real pitch: the QB tosses it underhand and the ball is in the air until the back catches it
                     if (_pitchDur <= 0 && PlayT >= 0.28)

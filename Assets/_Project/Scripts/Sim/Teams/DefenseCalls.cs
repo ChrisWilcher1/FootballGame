@@ -43,8 +43,19 @@ namespace FootballGame.Sim.Teams
         public double DeepMul = 1;
         public bool Goal;
         public Job[] Jobs = new Job[Roles.Count]; // indexed by DefRole
+        /// <summary>Dec 20 special teams calls: which kick it is for (None for a normal call) and what the unit does.</summary>
+        public FakeKind Kick;
+        public StMode St;
+        /// <summary>Not in the book (the field goal unit's plain rush when the defense calls nothing for it).</summary>
+        public bool Hidden;
         public Job this[DefRole r] => Jobs[(int)r];
     }
+
+    /// <summary>
+    /// Dec 20: what a special teams unit does against a punt or field goal. Return sets up the return (or, on a
+    /// field goal, a plain rush); Block sends everybody after the kick; Safe keeps men home for the fake.
+    /// </summary>
+    public enum StMode { Return, Block, Safe }
 
     /// <summary>Alignment context: where the ball and the receivers are, in the offense's frame.</summary>
     public struct AlignCtx
@@ -88,9 +99,41 @@ namespace FootballGame.Sim.Teams
             Make("lbblitz", "MIKE DELAY", "DT loops wide, Mike shoots the gap late", "BLITZ", R(), E(ZoneSide.X), M(OffRole.RB), G(ZoneSide.X, true), M(OffRole.X, true), M(OffRole.Z, true), Zn(ZoneSpot.DeepM, ZoneSide.M, true)),
         };
 
+        /// <summary>
+        /// Dec 20 (Chris: "punt return, punt block, punt safe man, field goal block, field goal safe zone"): the
+        /// special teams calls, offered on 4th down. Before the snap they set the kick unit (see Match.Kick); on a
+        /// fake the jobs below are what each man plays once the ball is snapped.
+        /// </summary>
+        public static readonly DefCall[] SpecialTeams =
+        {
+            St(Make("puntret", "PUNT RETURN", "Jam the gunners, set up the return wall", "SPECIAL TEAMS", R(), R(), R(true), R(), M(OffRole.X, true), M(OffRole.Z, true), Zn(ZoneSpot.DeepM, ZoneSide.M, true)), FakeKind.Punt, StMode.Return),
+            St(Make("puntblock", "PUNT BLOCK", "Everybody after the punter, no return", "SPECIAL TEAMS", R(), R(), R(true), R(), R(true), R(true), Zn(ZoneSpot.DeepM, ZoneSide.M, true)), FakeKind.Punt, StMode.Block),
+            St(Make("puntsafe", "PUNT SAFE", "Man on the gunners and up-back, watch the fake", "SPECIAL TEAMS", R(), Zn(ZoneSpot.Hook, ZoneSide.X), M(OffRole.RB), Zn(ZoneSpot.Curl, ZoneSide.OX), M(OffRole.X, true), M(OffRole.Z, true), Zn(ZoneSpot.DeepM, ZoneSide.M, true)), FakeKind.Punt, StMode.Safe),
+            St(Make("fgblock", "FG BLOCK", "Six rush, both edges crash", "SPECIAL TEAMS", R(), R(), R(), R(), R(true), R(true), Job.Spy()), FakeKind.FieldGoal, StMode.Block),
+            St(Make("fgsafe", "FG SAFE", "Three rush, zone behind it for the fake", "SPECIAL TEAMS", R(), R(), Zn(ZoneSpot.Hook, ZoneSide.X), R(), Zn(ZoneSpot.Flat, ZoneSide.X), Zn(ZoneSpot.Flat, ZoneSide.OX), Zn(ZoneSpot.DeepM, ZoneSide.M, true)), FakeKind.FieldGoal, StMode.Safe),
+            Hide(St(Make("fgrush", "FG RUSH", "Push the middle", "SPECIAL TEAMS", R(), R(), R(), R(), R(true), R(true), Zn(ZoneSpot.DeepM, ZoneSide.M, true)), FakeKind.FieldGoal, StMode.Return)),
+        };
+
+        static DefCall St(DefCall c, FakeKind k, StMode m) { c.Kick = k; c.St = m; return c; }
+        static DefCall Hide(DefCall c) { c.Hidden = true; return c; }
+
+        /// <summary>
+        /// The unit that takes the field against this kick: the call itself when it's for this kick, the same idea
+        /// for the other kick (block for block, safe for safe), and the plain unit (return / rush) for a normal call,
+        /// so a fake never shows the defense something different from the real kick.
+        /// </summary>
+        public static DefCall ForKick(DefCall c, FakeKind kick)
+        {
+            var mode = c != null && c.Kick != FakeKind.None ? c.St : StMode.Return;
+            if (c != null && c.Kick == kick) return c;
+            foreach (var s in SpecialTeams) if (s.Kick == kick && s.St == mode) return s;
+            return SpecialTeams[0];
+        }
+
         public static DefCall ById(string id)
         {
             foreach (var c in Calls) if (c.Id == id) return c;
+            foreach (var c in SpecialTeams) if (c.Id == id) return c;
             return Calls[0];
         }
 

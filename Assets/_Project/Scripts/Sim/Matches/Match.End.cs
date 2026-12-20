@@ -63,7 +63,7 @@ namespace FootballGame.Sim.Matches
                     clockStops = true;
                     break;
                 case End.DefTouchdown:
-                    ResultText = (_turnover == PossEnd.Int ? "PICK SIX " : _turnover == PossEnd.Punt ? "PUNT RETURN TD " : "SCOOP AND SCORE ") + DefTeam.Abbr;
+                    ResultText = (_turnover == PossEnd.Int ? "PICK SIX " : _turnover == PossEnd.Punt ? (_blocked ? "BLOCKED PUNT TD " : "PUNT RETURN TD ") : "SCOOP AND SCORE ") + DefTeam.Abbr;
                     Emit(EvKind.Score, "TOUCHDOWN!", x, z);
                     _after = ArcadeRules.After(new AfterInput { Off = off, End = PossEnd.IntTD, Score = Score, Ot = Ot });
                     clockStops = true;
@@ -78,7 +78,7 @@ namespace FootballGame.Sim.Matches
                 {
                     // the defense keeps it: its new line is measured from its own goal (z = 100 in this frame)
                     double start = z >= 100 ? ArcadeRules.DriveStart : SimMath.Clamp(100 - z, 1, 99);
-                    ResultText = (_turnover == PossEnd.Int ? "INTERCEPTION" : "TURNOVER") + " · " + DefTeam.Abbr + " BALL";
+                    ResultText = (_turnover == PossEnd.Int ? "INTERCEPTION" : _blocked ? "BLOCKED KICK" : "TURNOVER") + " · " + DefTeam.Abbr + " BALL";
                     _after = ArcadeRules.After(new AfterInput { Off = off, End = _turnover == PossEnd.None ? PossEnd.Int : _turnover, Start = start, Score = Score, Ot = Ot });
                     clockStops = true;
                     Bx = SimMath.Clamp(-x, -Field.HashHalf, Field.HashHalf);

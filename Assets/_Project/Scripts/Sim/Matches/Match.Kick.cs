@@ -104,11 +104,64 @@ namespace FootballGame.Sim.Matches
         double _kickAt = -1;
         string _fgText;
 
+        // Dec 20: blocked kicks. At the snap a roll (by the unit: block, return, safe) picks the man who comes free;
+        // he gets to the kick point and the ball comes off his hands only if he's really there when it's kicked.
+        Player _blockBy;
+        bool _blocked;
+        /// <summary>This punt or field goal was blocked (the ball is loose, anybody's).</summary>
+        public bool Blocked => _blocked;
+        /// <summary>The man coming free to block this kick (null when nobody is).</summary>
+        public Player BlockBy => _blockBy;
+        StMode KickMode => Call != null && Call.Kick != FakeKind.None ? Call.St : StMode.Return;
+
+        /// <summary>The block roll at the snap: how often the unit gets a man free (the geometry still has to work).</summary>
+        void RollBlock()
+        {
+            var mode = KickMode;
+            double odds = Kick == KickKind.Punt ? (mode == StMode.Block ? 0.16 : mode == StMode.Return ? 0.025 : 0)
+                                                : (mode == StMode.Block ? 0.15 : mode == StMode.Return ? 0.035 : 0);
+            double r = Rng.Next();
+            _blockBy = null;
+            if (r >= odds) return;
+            bool left = r < odds * 0.5;
+            if (Kick == KickKind.Punt) _blockBy = mode == StMode.Block ? D(left ? DefRole.OLBL : DefRole.LB) : D(DefRole.OLBL);
+            else _blockBy = D(left ? DefRole.CBX : DefRole.CBZ);
+            // he times the snap: already moving when the ball is
+            _blockBy.B.Vz = -4.5;
+        }
+
+        /// <summary>The free man's path: around the edge of the protection, then at the spot the ball comes off the foot.</summary>
+        void BlockerRun(Player d, double tx, double tz, double dt)
+        {
+            var b = d.B;
+            double side = Math.Sign(b.X - Bx); if (side == 0) side = 1;
+            double edgeZ = Los - (Kick == KickKind.Punt ? 2.6 : 2.0);
+            // until he's through the line he aims past the edge of the protection (a far point: no easing up), then at the ball
+            if (b.Z > edgeZ) Move.MoveToward(b, Bx + side * (Kick == KickKind.Punt ? 3.2 : 3.0), Los - 7, b.Caps.Top * 1.1, dt, 9);
+            else Move.MoveToward(b, tx, tz - 2, b.Caps.Top * 1.1, dt, 9);
+        }
+
+        /// <summary>The kick comes off the blocker's hands: a live ball, anybody's.</summary>
+        void BlockKick(double x, double z)
+        {
+            _kicked = true; _blocked = true; _ret = true; _held = false;
+            QB.B.Carrying = false;
+            Ball.Holder = null; Ball.Fl = null;
+            Ball.Loose = true; _looseIsPass = false; Ball.LooseT = 0;
+            Ball.X = x; Ball.Z = z; Ball.Y = 1.1;
+            Ball.Vx = Rng.Range(-3, 3); Ball.Vy = Rng.Range(2.5, 5); Ball.Vz = Kick == KickKind.Punt ? -Rng.Range(3, 8) : Rng.Range(-6, 2);
+            _blockBy.SetAct(Act.Dive, 0.5);
+            foreach (var p in All) p.B.FaceAt = null;
+            Emit(EvKind.Big, Kick == KickKind.Punt ? "PUNT BLOCKED!" : "KICK BLOCKED!", x, z);
+            Emit(EvKind.Kick, "BLOCKED", x, z);
+        }
+
         /// <summary>4th down and not a try: the offense may punt (not from inside the other team's 25).</summary>
-        public bool CanPunt => ArcadeRules.Kicking && Phase == Phase.PlayCall && Down == 4 && Conv == ConvType.None && !ConvPending && Los <= 75;
+        public bool CanPunt => Phase == Phase.PlayCall && PuntAllowed;
         /// <summary>4th down and in range: the offense may try a field goal.</summary>
-        public bool CanFieldGoal => ArcadeRules.Kicking && Phase == Phase.PlayCall && Down == 4 && Conv == ConvType.None && !ConvPending
-                                    && ArcadeRules.FieldGoalDistance(Los) <= MaxFieldGoal;
+        public bool CanFieldGoal => Phase == Phase.PlayCall && FieldGoalAllowed;
+        bool PuntAllowed => ArcadeRules.Kicking && Down == 4 && Conv == ConvType.None && !ConvPending && Los <= 75;
+        bool FieldGoalAllowed => ArcadeRules.Kicking && Down == 4 && Conv == ConvType.None && !ConvPending && ArcadeRules.FieldGoalDistance(Los) <= MaxFieldGoal;
 
         // ================================================================ setup
 
@@ -134,7 +187,25 @@ namespace FootballGame.Sim.Matches
         /// go for it when it's short, when it's late and they have to, or when they can't punt.</summary>
         string CpuFourthDown()
         {
-            if (!ArcadeRules.Kicking || Down != 4 || Conv != ConvType.None) return null;
+            var k = FourthKickPlan();
+            if (k == null) return null;
+            // Dec 20: now and then the CPU fakes it (more often when it's short and the defense might sell out to block)
+            double togo = FirstDown - Los;
+            double odds = k == "punt" ? (togo <= 3 && Los >= 35 ? 0.07 : 0.025) : (togo <= 3 ? 0.06 : 0.025);
+            double r = Rng.Next();
+            if (r < odds)
+            {
+                bool run = r < odds * 0.5;
+                return k == "punt" ? (run ? "fakepuntrun" : "fakepuntpass") : (run ? "fakefgrun" : "fakefgpass");
+            }
+            return k;
+        }
+
+        /// <summary>What the CPU offense's book does on this 4th down (no fakes, no random numbers): "punt", "fg" or
+        /// null to go for it. The defense's play caller reads it too.</summary>
+        string FourthKickPlan()
+        {
+            if (!ArcadeRules.Kicking || Down != 4 || Conv != ConvType.None || ConvPending) return null;
             double togo = FirstDown - Los;
             int lead = Score[Poss] - Score[1 - Poss];
             bool late = (Half == 2 && Clock < 45) || Ot.Active;
@@ -157,6 +228,10 @@ namespace FootballGame.Sim.Matches
             if (k != KickKind.Kickoff) RestoreQb();
             Play = pl;
             Call = _defPick != null ? DefenseCalls.ById(_defPick) : DefenseCalls.Calls[0];
+            // Dec 20: the special teams unit the defense sent out (a normal call gets the plain return / rush unit)
+            if (k == KickKind.Punt) Call = DefenseCalls.ForKick(Call, FakeKind.Punt);
+            else if (k == KickKind.FieldGoal) Call = DefenseCalls.ForKick(Call, FakeKind.FieldGoal);
+            _blockBy = null; _blocked = false;
             Kick = k;
             PlayT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
             _readInit = false; _rbRead = 0; _qbTuck = false; _tuckRolled = false;
@@ -196,23 +271,9 @@ namespace FootballGame.Sim.Matches
                 case KickKind.Punt:
                 {
                     Kicker = QB;
-                    Place(O(OffRole.C), bx, L - 0.9, Up);
-                    Place(O(OffRole.LG), bx - 1.5, L - 0.9, Up);
-                    Place(O(OffRole.RG), bx + 1.5, L - 0.9, Up);
-                    Place(O(OffRole.RB), bx + 0.7, L - 6, Up);
-                    Place(QB, bx, L - 13, Up);
-                    Place(O(OffRole.X), -19, L - 0.9, Up);
-                    Place(O(OffRole.Z), 19, L - 0.9, Up);
-                    foreach (var p in new[] { O(OffRole.C), O(OffRole.LG), O(OffRole.RG) }) p.SetAct(Act.Stance, 99);
                     Returner = D(DefRole.S);
-                    Place(D(DefRole.DL), bx - 0.8, L + 0.9, Back);
-                    Place(D(DefRole.DT2), bx + 0.8, L + 0.9, Back);
-                    Place(D(DefRole.OLBL), bx - 3.2, L + 1.2, Back);
-                    Place(D(DefRole.LB), bx + 3.4, L + 3.5, Back);
-                    Place(D(DefRole.CBX), -18, L + 1.6, Back);
-                    Place(D(DefRole.CBZ), 18, L + 1.6, Back);
-                    Place(Returner, bx * 0.5, Math.Min(L + 40, 104), Back);
-                    D(DefRole.DL).SetAct(Act.Stance, 99); D(DefRole.DT2).SetAct(Act.Stance, 99);
+                    PlaceKickOffense(k, 1);
+                    PlaceKickDefense(k, Call, 1);
                     Ball.Reset(bx, L);
                     Ball.X = bx; Ball.Z = L; Ball.Y = 0.25;
                     break;
@@ -221,25 +282,8 @@ namespace FootballGame.Sim.Matches
                 {
                     // field goal: snapper and guards, two wings, the QB holds 7 yards back, the back kicks
                     Kicker = O(OffRole.RB);
-                    double hz = L - 7;
-                    Place(O(OffRole.C), bx, L - 0.9, Up);
-                    Place(O(OffRole.LG), bx - 1.2, L - 0.9, Up);
-                    Place(O(OffRole.RG), bx + 1.2, L - 0.9, Up);
-                    Place(O(OffRole.X), bx - 2.5, L - 1.3, Up);
-                    Place(O(OffRole.Z), bx + 2.5, L - 1.3, Up);
-                    Place(QB, bx + 0.6, hz - 0.1, Up);
-                    double kx = bx - 2.0, kz = hz - 2.6;
-                    Place(Kicker, kx, kz, Math.Atan2(bx - kx, hz - kz));
-                    foreach (var p in new[] { O(OffRole.C), O(OffRole.LG), O(OffRole.RG) }) p.SetAct(Act.Stance, 99);
-                    QB.SetAct(Act.Hold, 99);
-                    Place(D(DefRole.DL), bx - 0.6, L + 0.9, Back);
-                    Place(D(DefRole.DT2), bx + 0.6, L + 0.9, Back);
-                    Place(D(DefRole.OLBL), bx - 2.0, L + 1.0, Back);
-                    Place(D(DefRole.LB), bx + 2.0, L + 1.0, Back);
-                    Place(D(DefRole.CBX), bx - 4.2, L + 1.2, Back);
-                    Place(D(DefRole.CBZ), bx + 4.2, L + 1.2, Back);
-                    Place(D(DefRole.S), bx, L + 9, Back);
-                    foreach (var r in new[] { DefRole.DL, DefRole.DT2, DefRole.OLBL, DefRole.LB }) D(r).SetAct(Act.Stance, 99);
+                    PlaceKickOffense(k, 1);
+                    PlaceKickDefense(k, Call, 1);
                     Ball.Reset(bx, L);
                     Ball.X = bx; Ball.Z = L; Ball.Y = 0.25;
                     break;
@@ -250,9 +294,112 @@ namespace FootballGame.Sim.Matches
             _ctrl[0] = _ctrl[1] = null;
             if (OffHuman) _ctrl[Poss] = k == KickKind.Kickoff ? Returner : k == KickKind.Punt ? O(OffRole.X) : QB;
             if (DefHuman) _ctrl[1 - Poss] = k == KickKind.Punt ? Returner : D(DefRole.LB);
-            _aiSnapT = Rng.Range(1.0, 1.6);
+            // Dec 20: a human on defense gets the same beat as on a normal play to read it and check into a block or safe call
+            _aiSnapT = k != KickKind.Kickoff && DefHuman && !OffHuman ? Rng.Range(3.3, 4.1) : Rng.Range(1.0, 1.6);
             SetPhase(Phase.PreSnap);
             Emit(EvKind.Info, pl.Name);
+        }
+
+        /// <summary>
+        /// The punt or field goal unit's spots (s mirrors it: a fake run to the other side). The real kick and its
+        /// fakes use the same spots, so the defense can't tell them apart.
+        /// </summary>
+        void PlaceKickOffense(KickKind k, double s)
+        {
+            double L = Los, bx = Bx;
+            const double Up = 0;
+            if (k == KickKind.Punt)
+            {
+                Place(O(OffRole.C), bx, L - 0.9, Up);
+                Place(O(OffRole.LG), bx - s * 1.5, L - 0.9, Up);
+                Place(O(OffRole.RG), bx + s * 1.5, L - 0.9, Up);
+                Place(O(OffRole.RB), bx + s * 0.7, L - 6, Up);
+                Place(QB, bx, L - 13, Up);
+                Place(O(OffRole.X), Clampx(bx - s * 19), L - 0.9, Up);
+                Place(O(OffRole.Z), Clampx(bx + s * 19), L - 0.9, Up);
+            }
+            else
+            {
+                double hz = L - 7;
+                Place(O(OffRole.C), bx, L - 0.9, Up);
+                Place(O(OffRole.LG), bx - s * 1.2, L - 0.9, Up);
+                Place(O(OffRole.RG), bx + s * 1.2, L - 0.9, Up);
+                Place(O(OffRole.X), bx - s * 2.5, L - 1.3, Up);
+                Place(O(OffRole.Z), bx + s * 2.5, L - 1.3, Up);
+                Place(QB, bx + s * 0.6, hz - 0.1, Up);
+                double kx = bx - s * 2.0, kz = hz - 2.6;
+                Place(O(OffRole.RB), kx, kz, Math.Atan2(bx - kx, hz - kz));
+                QB.SetAct(Act.Hold, 99);
+            }
+            foreach (var p in new[] { O(OffRole.C), O(OffRole.LG), O(OffRole.RG) }) p.SetAct(Act.Stance, 99);
+        }
+
+        /// <summary>
+        /// Dec 20: the return / block / safe unit's spots. Block walks the backers up and pinches the corners in off
+        /// the gunners (they're released free); safe backs the backers off over the up-back and keeps the corners on
+        /// the gunners; the field goal safe unit stands up three men in zones behind a three-man rush.
+        /// </summary>
+        void PlaceKickDefense(KickKind k, DefCall call, double s)
+        {
+            double L = Los, bx = Bx;
+            const double Back = Math.PI;
+            var mode = call != null ? call.St : StMode.Return;
+            var stance = new List<DefRole> { DefRole.DL, DefRole.DT2 };
+            if (k == KickKind.Punt)
+            {
+                Place(D(DefRole.DL), bx - s * 0.8, L + 0.9, Back);
+                Place(D(DefRole.DT2), bx + s * 0.8, L + 0.9, Back);
+                Place(D(DefRole.S), bx * 0.5, Math.Min(L + 40, 104), Back);
+                switch (mode)
+                {
+                    case StMode.Block:
+                        Place(D(DefRole.OLBL), bx - s * 2.6, L + 1.0, Back);
+                        Place(D(DefRole.LB), bx + s * 2.6, L + 1.0, Back);
+                        Place(D(DefRole.CBX), bx - s * 5.4, L + 1.2, Back);
+                        Place(D(DefRole.CBZ), bx + s * 5.4, L + 1.2, Back);
+                        stance.Add(DefRole.OLBL); stance.Add(DefRole.LB);
+                        break;
+                    case StMode.Safe:
+                        Place(D(DefRole.OLBL), bx + s * 1.2, L + 4.5, Back);
+                        Place(D(DefRole.LB), bx - s * 0.8, L + 6.0, Back);
+                        Place(D(DefRole.CBX), Clampx(bx - s * 18.6), L + 1.4, Back);
+                        Place(D(DefRole.CBZ), Clampx(bx + s * 18.6), L + 1.4, Back);
+                        break;
+                    default:
+                        Place(D(DefRole.OLBL), bx - s * 3.2, L + 1.2, Back);
+                        Place(D(DefRole.LB), bx + s * 3.4, L + 3.5, Back);
+                        Place(D(DefRole.CBX), Clampx(bx - s * 18), L + 1.6, Back);
+                        Place(D(DefRole.CBZ), Clampx(bx + s * 18), L + 1.6, Back);
+                        break;
+                }
+            }
+            else
+            {
+                Place(D(DefRole.DL), bx - s * 0.6, L + 0.9, Back);
+                Place(D(DefRole.DT2), bx + s * 0.6, L + 0.9, Back);
+                switch (mode)
+                {
+                    case StMode.Safe:
+                        Place(D(DefRole.LB), bx + s * 2.0, L + 1.0, Back);
+                        Place(D(DefRole.OLBL), bx - s * 3.0, L + 4.0, Back);
+                        Place(D(DefRole.CBX), bx - s * 5.5, L + 3.5, Back);
+                        Place(D(DefRole.CBZ), bx + s * 5.5, L + 3.5, Back);
+                        Place(D(DefRole.S), bx, L + 11, Back);
+                        stance.Add(DefRole.LB);
+                        break;
+                    default:
+                        bool blk = mode == StMode.Block;
+                        Place(D(DefRole.OLBL), bx - s * 2.0, L + 1.0, Back);
+                        Place(D(DefRole.LB), bx + s * 2.0, L + 1.0, Back);
+                        Place(D(DefRole.CBX), bx - s * (blk ? 4.7 : 4.2), L + (blk ? 1.0 : 1.2), Back);
+                        Place(D(DefRole.CBZ), bx + s * (blk ? 4.7 : 4.2), L + (blk ? 1.0 : 1.2), Back);
+                        Place(D(DefRole.S), bx, L + 9, Back);
+                        stance.Add(DefRole.OLBL); stance.Add(DefRole.LB);
+                        if (blk) { stance.Add(DefRole.CBX); stance.Add(DefRole.CBZ); }
+                        break;
+                }
+            }
+            foreach (var r in stance) D(r).SetAct(Act.Stance, 99);
         }
 
         // ================================================================ the snap and the kick
@@ -269,11 +416,13 @@ namespace FootballGame.Sim.Matches
                     break;
                 case KickKind.Punt:
                     if (!Ot.Active) ClockRunning = true;
+                    RollBlock();
                     SnapTo(QB, QB.B.X, QB.B.Z, 0.62);
                     Emit(EvKind.Snap, "HIKE");
                     break;
                 default:
                     if (!Ot.Active) ClockRunning = true;
+                    RollBlock();
                     SnapTo(QB, Bx, Los - 7, 0.42);
                     Emit(EvKind.Snap, "HIKE");
                     break;
@@ -412,18 +561,30 @@ namespace FootballGame.Sim.Matches
                 foreach (var o in new[] { O(OffRole.C), O(OffRole.LG), O(OffRole.RG), O(OffRole.RB) })
                     if (PlayT > 0.25) MoveFacing(o, o.B.X, Math.Max(L - (o == O(OffRole.RB) ? 6.5 : 2.2), o.B.Z - 0.4), 1.8, 0, dt);
                 foreach (var g in new[] { O(OffRole.X), O(OffRole.Z) }) Move.MoveToward(g.B, g.B.X * 0.92, g.B.Z + 6, g.B.Caps.Top * 0.55, dt);
+                var mode = KickMode;
                 foreach (var d in Def)
                 {
                     if (d == Returner) { Move.MoveToward(d.B, d.B.X, d.B.Z, 0, dt); continue; }
-                    if (d.DRole == DefRole.CBX || d.DRole == DefRole.CBZ) { Move.MoveToward(d.B, d.B.X * 0.95, d.B.Z + 3, d.B.Caps.Top * 0.5, dt); continue; }
-                    if (PlayT > 0.15) Move.MoveToward(d.B, QB.B.X, QB.B.Z, d.B.Caps.Top * 0.72, dt);
+                    if (d == _blockBy) { if (PlayT > 0.05) BlockerRun(d, QB.B.X, QB.B.Z + 1.0, dt); continue; }
+                    bool cb = d.DRole == DefRole.CBX || d.DRole == DefRole.CBZ;
+                    // Dec 20: the block unit sends everybody (the corners from the edges), the safe unit rushes two and
+                    // keeps the backers home on the up-back and the punter; the return unit jams the gunners
+                    if (mode == StMode.Block) { if (PlayT > 0.08) Move.MoveToward(d.B, QB.B.X, QB.B.Z, d.B.Caps.Top * (cb ? 0.95 : 0.85), dt); continue; }
+                    if (cb) { Move.MoveToward(d.B, d.B.X * 0.95, d.B.Z + 3, d.B.Caps.Top * 0.5, dt); continue; }
+                    if (mode == StMode.Safe && (d.DRole == DefRole.OLBL || d.DRole == DefRole.LB)) { Move.MoveToward(d.B, d.B.X, d.B.Z, 0, dt); continue; }
+                    if (PlayT > 0.15) Move.MoveToward(d.B, QB.B.X, QB.B.Z, d.B.Caps.Top * (mode == StMode.Safe ? 0.6 : 0.72), dt);
                 }
                 // the punter catches the snap, takes his two steps and drops it onto his foot
                 if (Ball.Holder == QB)
                 {
                     Move.MoveToward(QB.B, QB.B.X, L - 11, 2.2, dt);
-                    if (_kickAt < 0 && PlayT > 0.9) { QB.SetAct(Act.Kick, 0.7, 1); _kickAt = PlayT + 0.4; Emit(EvKind.Info, "PUNT DROP", QB.B.X, QB.B.Z); }
-                    if (_kickAt >= 0 && PlayT >= _kickAt) BootPunt();
+                    if (_kickAt < 0 && PlayT > 0.9) { QB.SetAct(Act.Kick, 0.7, 1); _kickAt = PlayT + 0.4 + (_blockBy != null ? 0.35 : 0); Emit(EvKind.Info, "PUNT DROP", QB.B.X, QB.B.Z); }
+                    if (_kickAt >= 0 && PlayT >= _kickAt)
+                    {
+                        // the free man got there: it comes off his hands
+                        if (_blockBy != null && !_blockBy.B.Down && Dist(_blockBy, QB.B.X, QB.B.Z + 1.0) < 2.3) BlockKick(QB.B.X, QB.B.Z + 1.0);
+                        else BootPunt();
+                    }
                 }
                 else Move.MoveToward(QB.B, QB.B.X, QB.B.Z, 0, dt);
                 return;
@@ -485,10 +646,16 @@ namespace FootballGame.Sim.Matches
             // the line holds, the rush pushes into it; the wings seal the edges
             foreach (var o in new[] { O(OffRole.C), O(OffRole.LG), O(OffRole.RG), O(OffRole.X), O(OffRole.Z) })
                 if (PlayT > 0.2) MoveFacing(o, o.B.X, Math.Max(L - 1.8, o.B.Z - 0.3), 1.2, 0, dt);
+            var mode = KickMode;
             foreach (var d in Def)
             {
                 if (d.DRole == DefRole.S) { Move.MoveToward(d.B, d.B.X, d.B.Z, 0, dt); continue; }
-                if (PlayT > 0.1) Move.MoveToward(d.B, SimMath.Lerp(d.B.X, bx, 0.3), hz, d.B.Caps.Top * 0.55, dt);
+                if (d == _blockBy && !_kicked) { if (PlayT > 0.05) BlockerRun(d, bx + Math.Sign(d.B.X - bx) * 1.0, L - 3.4, dt); continue; }
+                bool cb = d.DRole == DefRole.CBX || d.DRole == DefRole.CBZ;
+                // Dec 20: the safe unit rushes three and sits the rest in their zones for the fake; the block unit comes hard
+                if (mode == StMode.Safe && (cb || d.DRole == DefRole.OLBL)) { Move.MoveToward(d.B, d.B.X, d.B.Z, 0, dt); continue; }
+                double sp = mode == StMode.Block ? (cb ? 0.9 : 0.7) : 0.55;
+                if (PlayT > 0.1) Move.MoveToward(d.B, SimMath.Lerp(d.B.X, bx, 0.3), hz, d.B.Caps.Top * sp, dt);
             }
             MoveFacing(QB, bx + 0.6, hz - 0.1, 1, -0.35, dt);
             if (_held) Ball.Y = Math.Max(0.28, Ball.Y - dt * 5);
@@ -500,10 +667,15 @@ namespace FootballGame.Sim.Matches
                 {
                     double tx = bx - 0.45, tz = hz - 0.55;
                     Move.MoveToward(kb, tx, tz, 4.6, dt, 9);
-                    if (_kickAt < 0 && (SimMath.Hypot(kb.X - tx, kb.Z - tz) < 0.6 || PlayT > 1.6)) { Kicker.SetAct(Act.Kick, 0.6); _kickAt = PlayT + 0.34; }
+                    if (_kickAt < 0 && (SimMath.Hypot(kb.X - tx, kb.Z - tz) < 0.6 || PlayT > 1.6)) { Kicker.SetAct(Act.Kick, 0.6); _kickAt = PlayT + 0.34 + (_blockBy != null ? 0.12 : 0); }
                 }
                 else Move.MoveToward(kb, kb.X, kb.Z, 0, dt);
-                if (_kickAt >= 0 && PlayT >= _kickAt) BootFieldGoal();
+                if (_kickAt >= 0 && PlayT >= _kickAt)
+                {
+                    // the free man is in the backfield in the ball's path when it comes off the foot: blocked
+                    if (_blockBy != null && !_blockBy.B.Down && _blockBy.B.Z < L - 1.0 && Math.Abs(_blockBy.B.X - bx) < 3.6) BlockKick(bx + Math.Sign(_blockBy.B.X - bx) * 0.6, L - 3.0);
+                    else BootFieldGoal();
+                }
                 return;
             }
             Move.MoveToward(kb, kb.X + 0.2, kb.Z + 1.2, 2, dt);
@@ -685,7 +857,7 @@ namespace FootballGame.Sim.Matches
             {
                 // a bouncing punt nobody fielded: the return team stays off it (touching it makes it live for the
                 // kicking team), the cover men try to down it
-                if (Ball.Loose && Kick == KickKind.Punt && !_fielded && !p.Offense) { Move.MoveToward(b, b.X, Math.Min(b.Z, Ball.Z - 4), b.Caps.Top * 0.5, dt); return; }
+                if (Ball.Loose && Kick == KickKind.Punt && !_fielded && !p.Offense && !_blocked) { Move.MoveToward(b, b.X, Math.Min(b.Z, Ball.Z - 4), b.Caps.Top * 0.5, dt); return; }
                 if (Ball.Loose) Move.MoveToward(b, Ball.X, Ball.Z, b.Caps.Top, dt, 9);
                 else Move.MoveToward(b, b.X, b.Z, 0, dt);
                 return;
@@ -713,6 +885,9 @@ namespace FootballGame.Sim.Matches
         bool EndKick(End kind, double x, double z, int off)
         {
             var k = Kick;
+            // Dec 20: a blocked field goal is a live ball: the normal rules spot it (a turnover on downs, the defense's
+            // ball where it was downed, a scoop and score, or a first down if the kicking team picks it up and gets there)
+            if (k == KickKind.FieldGoal && _blocked) return false;
             if (k == KickKind.FieldGoal || (kind == End.FieldGoal))
             {
                 if (_fgGood && kind == End.FieldGoal)
@@ -755,7 +930,7 @@ namespace FootballGame.Sim.Matches
                 {
                     if (_turnover != PossEnd.None && _turnover != PossEnd.Punt) return false;   // a loose ball the return team fell on: a normal change of possession
                     double start = z >= 100 ? ArcadeRules.DriveStart : SimMath.Clamp(100 - z, 1, 99);
-                    ResultText = z >= 100 ? "TOUCHBACK" : _fairCatch ? "FAIR CATCH" : !_fielded ? "PUNT OUT OF BOUNDS" : "PUNT RETURN";
+                    ResultText = _blocked ? "BLOCKED PUNT · " + DefTeam.Abbr + " BALL" : z >= 100 ? "TOUCHBACK" : _fairCatch ? "FAIR CATCH" : !_fielded ? "PUNT OUT OF BOUNDS" : "PUNT RETURN";
                     _after = ArcadeRules.After(new AfterInput { Off = off, End = PossEnd.Punt, Start = start, Score = Score, Ot = Ot });
                     Bx = SimMath.Clamp(-x, -Field.HashHalf, Field.HashHalf);
                     return true;
@@ -764,7 +939,7 @@ namespace FootballGame.Sim.Matches
                     if (!_fielded)
                     {
                         // nobody fielded it and the punting team downed it: the receiving team's ball at the spot
-                        ResultText = "PUNT DOWNED";
+                        ResultText = _blocked ? "BLOCKED PUNT · " + DefTeam.Abbr + " BALL" : "PUNT DOWNED";
                         _after = ArcadeRules.After(new AfterInput { Off = off, End = PossEnd.Punt, Start = SimMath.Clamp(100 - z, 1, 99), Score = Score, Ot = Ot });
                         Bx = SimMath.Clamp(-x, -Field.HashHalf, Field.HashHalf);
                         return true;

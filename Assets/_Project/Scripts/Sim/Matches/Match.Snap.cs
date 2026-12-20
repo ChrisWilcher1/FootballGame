@@ -47,38 +47,41 @@ namespace FootballGame.Sim.Matches
             PlayT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
             Flip = Rng.Next() < 0.5 ? -1 : 1;
             if (_humanFlip != 0) Flip = _humanFlip;   // a human's call lines up the way its card is drawn (FLIP mirrors it)
+            else if (pl.Fake != FakeKind.None) Flip = 1;   // a fake lines up exactly like the real kick
             _humanFlip = 0;
+            _blockBy = null; _blocked = false;
             // ball on the hash nearest the last spot (field center on the first play of a drive)
             Bx = SimMath.Clamp(Bx, -Field.HashHalf, Field.HashHalf);
             if (Down == 1 && Conv == ConvType.None) Bx = 0;
             double L = Los, bx = Bx, s = Flip;
-            var fm = Playbook.Formations.TryGetValue(pl.Form, out var f) ? f : Playbook.Formations["gun"];
+            var fm = Playbook.Form(pl.Form);
             double pXx = Clampx(bx + s * fm.Xx), pXz = L + fm.Xz, pZx = Clampx(bx + s * fm.Zx), pZz = L + fm.Zz, pRx = Clampx(bx + s * fm.RBx), pRz = L + fm.RBz;
 
-            Place(O(OffRole.C), bx, L - 0.9, 0);
-            Place(O(OffRole.LG), bx + s * 1.15, L - 0.9, 0);
-            Place(O(OffRole.RG), bx - s * 1.15, L - 0.9, 0);
-            Place(QB, bx, L + fm.QB, 0);
-            Place(O(OffRole.RB), pRx, pRz, 0);
-            Place(O(OffRole.X), pXx, pXz, 0);
-            Place(O(OffRole.Z), pZx, pZz, 0);
-            foreach (var p in new[] { O(OffRole.C), O(OffRole.LG), O(OffRole.RG) }) p.SetAct(Act.Stance, 99);
+            if (pl.Fake != FakeKind.None)
+            {
+                // Dec 20: a fake punt or field goal: the kick unit's spots, then it plays like any run or pass
+                PlaceKickOffense(pl.Fake == FakeKind.Punt ? KickKind.Punt : KickKind.FieldGoal, s);
+                pXx = O(OffRole.X).B.X; pXz = O(OffRole.X).B.Z; pZx = O(OffRole.Z).B.X; pZz = O(OffRole.Z).B.Z; pRx = O(OffRole.RB).B.X; pRz = O(OffRole.RB).B.Z;
+            }
+            else
+            {
+                Place(O(OffRole.C), bx, L - 0.9, 0);
+                Place(O(OffRole.LG), bx + s * 1.15, L - 0.9, 0);
+                Place(O(OffRole.RG), bx - s * 1.15, L - 0.9, 0);
+                Place(QB, bx, L + fm.QB, 0);
+                Place(O(OffRole.RB), pRx, pRz, 0);
+                Place(O(OffRole.X), pXx, pXz, 0);
+                Place(O(OffRole.Z), pZx, pZz, 0);
+                foreach (var p in new[] { O(OffRole.C), O(OffRole.LG), O(OffRole.RG) }) p.SetAct(Act.Stance, 99);
+            }
 
             var ctx = new AlignCtx { Bx = bx, L = L, S = s, Xx = pXx, Zx = pZx };
             var recX = new double[Roles.Count]; var recZ = new double[Roles.Count];
             recX[(int)OffRole.X] = pXx; recZ[(int)OffRole.X] = pXz;
             recX[(int)OffRole.Z] = pZx; recZ[(int)OffRole.Z] = pZz;
             recX[(int)OffRole.RB] = pRx; recZ[(int)OffRole.RB] = pRz;
-            for (int i = 0; i < Roles.Count; i++)
-            {
-                var d = Def[i];
-                var job = call.Jobs[i];
-                var al = DefenseCalls.Align((DefRole)i, job, ctx, recX, recZ, call);
-                Place(d, al.X, al.Z, Math.PI);
-                d.Job = job;
-                d.LaneX = DefenseCalls.LaneX(job, ctx);
-                if (al.Stance) d.SetAct(Act.Stance, 99);
-            }
+            if (pl.Fake != FakeKind.None) Call = call = DefenseCalls.ForKick(call, pl.Fake);
+            AlignDefense(call, ctx, recX, recZ);
 
             // protection: guards on the tackles, the center on the blitzing backer if there is one
             O(OffRole.LG).BlockOn = D(DefRole.DT2);
@@ -122,6 +125,7 @@ namespace FootballGame.Sim.Matches
             _ctrl[0] = _ctrl[1] = null; _latchOn[0] = _latchOn[1] = false;
             if (OffHuman) _ctrl[Poss] = OffStartRole >= 0 && Poss == Human && OffStartRole < Off.Length ? Off[OffStartRole] : QB;
             if (DefHuman) _ctrl[1 - Poss] = D(DefStartRole >= 0 && 1 - Poss == Human ? (DefRole)DefStartRole : DefRole.LB);
+            if (DefHuman && pl.Fake == FakeKind.Punt) _ctrl[1 - Poss] = D(DefRole.S);   // as on a real punt: you're back to field it
             // a human on defense gets a beat longer to read the formation, pick his man and check out of the call (audibles).
             // Dec 18: 2.3-3.0 s was too short to find and tap a defender (Chris: "an issue selecting players sometimes").
             _aiSnapT = DefHuman && !OffHuman ? Rng.Range(3.3, 4.1) : Rng.Range(1.4, 2.4);
@@ -140,8 +144,35 @@ namespace FootballGame.Sim.Matches
             InSide(ks, () => { if (role < 0) SwitchDefender(true); else SelectDefender(role); });
         }
 
-        /// <summary>The defense may still check out of its call: before the snap of a normal play, with a human on defense.</summary>
-        public bool CanAudible => Phase == Phase.PreSnap && Kick == KickKind.None && DefHuman && Play != null;
+        /// <summary>The defense may still check out of its call: before the snap, with a human on defense (Dec 20: on a
+        /// punt or field goal too, between the special teams units; not on a kickoff).</summary>
+        public bool CanAudible => Phase == Phase.PreSnap && Kick != KickKind.Kickoff && DefHuman && Play != null;
+
+        /// <summary>What the offense shows before the snap: the real kick, or the kick a fake lines up as.</summary>
+        public KickKind LooksLike => Kick != KickKind.None ? Kick : Play == null || Phase != Phase.PreSnap ? KickKind.None
+            : Play.Fake == FakeKind.Punt ? KickKind.Punt : Play.Fake == FakeKind.FieldGoal ? KickKind.FieldGoal : KickKind.None;
+
+        /// <summary>Dec 20: the offense may check out of its play: before the snap of a normal play (not a kick or a fake),
+        /// with a human on offense.</summary>
+        public bool CanOffAudible => Phase == Phase.PreSnap && Kick == KickKind.None && OffHuman && Play != null && Play.Fake == FakeKind.None && Drill == null;
+
+        /// <summary>
+        /// Dec 20 (Chris: "the ability to audible on offense"): the offense checks into another play at the line.
+        /// Everybody lines up again for it (the defense re-aligns to the new formation with the same call); the human
+        /// defender keeps his man.
+        /// </summary>
+        public void OffAudible(string playId)
+        {
+            if (!CanOffAudible || string.IsNullOrEmpty(playId) || !Playbook.Has(playId) || Playbook.IsFake(playId)) return;
+            var pl = Playbook.ById(playId);
+            var keep = _ctrl[1 - Poss];
+            var call = Call;
+            _humanFlip = Playbook.IsFlipped(playId) ? -1 : 1;
+            LastOffCall = playId; _lastCallPoss = Poss; _offPick = playId;
+            SetupPlay(pl, call);
+            if (keep != null && DefHuman) _ctrl[1 - Poss] = keep;
+            Emit(EvKind.Info, "OFF AUDIBLE " + pl.Name);
+        }
 
         /// <summary>
         /// Dec 17: the defense's audible. The new call replaces the old one before the snap: every defender re-aligns to
@@ -152,21 +183,26 @@ namespace FootballGame.Sim.Matches
             if (!CanAudible) return;
             var call = DefenseCalls.ById(callId);
             if (call == null || call == Call) return;
+            if (Kick == KickKind.Punt || Kick == KickKind.FieldGoal)
+            {
+                // Dec 20: on a punt or field goal the audible is between the special teams units (return, block, safe)
+                call = DefenseCalls.ForKick(call, Kick == KickKind.Punt ? FakeKind.Punt : FakeKind.FieldGoal);
+                if (call == Call) return;
+                Call = call; _defPick = call.Id;
+                var keepK = _ctrl[1 - Poss];
+                PlaceKickDefense(Kick, call, 1);
+                if (Kick == KickKind.Punt) Returner = D(DefRole.S);
+                _ctrl[1 - Poss] = keepK;
+                Emit(EvKind.Info, "AUDIBLE " + call.Name);
+                return;
+            }
+            if (Play.Fake != FakeKind.None) { call = DefenseCalls.ForKick(call, Play.Fake); if (call == Call) return; }
             Call = call; _defPick = call.Id;
             foreach (var w in Off) { w.JamBy = null; w.JamKind = 0; w.JamSide = 0; w.JamDur = 0; w.JamT = 0; }
             var recX = new double[Roles.Count]; var recZ = new double[Roles.Count];
             foreach (var r in Roles.Eligible) { recX[(int)r] = O(r).B.X; recZ[(int)r] = O(r).B.Z; }
             var ctx = new AlignCtx { Bx = Bx, L = Los, S = Flip, Xx = O(OffRole.X).B.X, Zx = O(OffRole.Z).B.X };
-            for (int i = 0; i < Roles.Count; i++)
-            {
-                var d = Def[i];
-                var job = call.Jobs[i];
-                var al = DefenseCalls.Align((DefRole)i, job, ctx, recX, recZ, call);
-                Place(d, al.X, al.Z, Math.PI);
-                d.Job = job;
-                d.LaneX = DefenseCalls.LaneX(job, ctx);
-                if (al.Stance) d.SetAct(Act.Stance, 99);
-            }
+            AlignDefense(call, ctx, recX, recZ);
             O(OffRole.C).BlockOn = CenterAssignment(call);
             if (Play.Type == PlayType.Pass)
                 for (int i = 0; i < Roles.Count; i++)
@@ -175,6 +211,29 @@ namespace FootballGame.Sim.Matches
                     if (d.Job.Type == JobType.Man && d.Job.Press) SetupJam(Off[(int)d.Job.On], d);
                 }
             Emit(EvKind.Info, "AUDIBLE " + call.Name);
+        }
+
+        /// <summary>
+        /// Every defender to his spot for the call. Against a fake punt or field goal the unit stands where it would
+        /// for the real kick (Dec 20); the call's jobs are what each man plays after the snap.
+        /// </summary>
+        void AlignDefense(DefCall call, in AlignCtx ctx, double[] recX, double[] recZ)
+        {
+            var fake = Play != null ? Play.Fake : FakeKind.None;
+            if (fake != FakeKind.None) PlaceKickDefense(fake == FakeKind.Punt ? KickKind.Punt : KickKind.FieldGoal, call, ctx.S);
+            for (int i = 0; i < Roles.Count; i++)
+            {
+                var d = Def[i];
+                var job = call.Jobs[i];
+                if (fake == FakeKind.None)
+                {
+                    var al = DefenseCalls.Align((DefRole)i, job, ctx, recX, recZ, call);
+                    Place(d, al.X, al.Z, Math.PI);
+                    if (al.Stance) d.SetAct(Act.Stance, 99);
+                }
+                d.Job = job;
+                d.LaneX = DefenseCalls.LaneX(job, ctx);
+            }
         }
 
         /// <summary>
@@ -238,6 +297,13 @@ namespace FootballGame.Sim.Matches
             foreach (var w in Off) if (w.JamBy != null) { w.SetAct(Act.Jam, w.JamDur, w.JamKind); w.JamBy.SetAct(Act.Jam, w.JamDur + (w.JamKind == 1 ? 0.2 : 0), w.JamKind); }
             Ball.Holder = QB;
             QB.B.Carrying = true;
+            if (Play.Fake != FakeKind.None)
+            {
+                // Dec 20: the fake is on. The holder gets up; a direct snap goes straight to the up-back.
+                if (QB.Act == Act.Hold) QB.SetAct(Act.None, 0);
+                Emit(EvKind.Big, "IT'S A FAKE!", QB.B.X, QB.B.Z);
+                if (Play.DirectSnap) Handoff(O(OffRole.RB));
+            }
             if (!Ot.Active) ClockRunning = true;
             // the CPU's read of each defender's reaction lag
             foreach (var d in Def) { d.NoiseX = Rng.Range(-1, 1); d.NoiseZ = Rng.Range(-1, 1); }
