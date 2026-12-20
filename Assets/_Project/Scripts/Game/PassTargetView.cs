@@ -6,7 +6,7 @@ namespace FootballGame.Game
 {
     /// <summary>
     /// Dec 20 (Chris: "should there be a target spot as to where the ball is going to land when thrown? Like in older
-    /// football games"): once a pass is in the air, a gold ring on the grass marks where it comes down. It starts wide
+    /// football games"): once a pass is in the air, an ice-blue ring on the grass marks where it comes down. It starts wide
     /// and closes in on the spot as the ball drops, so you can run your man under it on offense or jump the route on
     /// defense. Never before the throw (it would give the read away). Settings > Pass target turns it off.
     /// Presentation only: it reads the flight the sim already decided.
@@ -19,7 +19,8 @@ namespace FootballGame.Game
 
         /// <summary>Outer radius of the ring when the ball lands (yards); it starts StartScale times wider.</summary>
         public const float RadiusYds = 1.15f, StartScale = 2.3f;
-        static readonly Color Gold = new Color(1f, 0.82f, 0.2f);
+        // Dec 20: ice blue, not gold: gold is your own man's marker and the two ran together at the catch
+        static readonly Color Ice = new Color(0.45f, 0.88f, 1f);
 
         readonly Transform _root;
         readonly Material _mat;
@@ -69,7 +70,7 @@ namespace FootballGame.Game
             _root.position = _world(f.Ex, f.Ez, 0.03);
             _root.localScale = new Vector3(d, 1f, d);
             _root.rotation = Quaternion.Euler(0f, Time.unscaledTime * 40f, 0f);   // the tick marks turn slowly
-            var c = Gold; c.a = Mathf.Lerp(0.55f, 0.95f, u);
+            var c = Ice; c.a = Mathf.Lerp(0.55f, 0.95f, u);
             _mat.color = c;
             if (_mat.HasProperty("_BaseColor")) _mat.SetColor("_BaseColor", c);
         }

@@ -60,7 +60,7 @@ namespace FootballGame.Tests
                 Phase last = Phase.Final;
                 Flight seen = null; bool early = false, late = false; float earlyScale = 0f;
                 Player youAtSnap = null;
-                int throwsWithSettingOff = 0;
+                int throwsWithSettingOff = 0, flipFrame = -1;
                 while (Time.realtimeSinceStartup - t0 < 900f && (offShots < 3 || defShots < 3 || throwsWithSettingOff < 1))
                 {
                     yield return null;
@@ -96,12 +96,13 @@ namespace FootballGame.Tests
                         {
                             seen = f;
                             // after three of each, one throw with the setting off: no ring
-                            if (offShots >= 3 && defShots >= 3) PassTargetView.On = false;
+                            if (offShots >= 3 && defShots >= 3 && PassTargetView.On) { PassTargetView.On = false; flipFrame = Time.frameCount; }
                         }
                         double u = f.t / f.T;
                         if (!PassTargetView.On)
                         {
-                            offChecks++; if (!ring.Visible) offHidden++;
+                            // the frame the setting flipped on was already drawn with the ring; it goes on the next one
+                            if (Time.frameCount > flipFrame) { offChecks++; if (!ring.Visible) offHidden++; }
                             if (u > 0.5 && !late) { late = true; throwsWithSettingOff++; Shot("off_setting"); }
                             continue;
                         }
