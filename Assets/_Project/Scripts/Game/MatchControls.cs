@@ -119,6 +119,9 @@ namespace FootballGame.Game
         Image _turboRingImg; Text _turboTag;
         /// <summary>The controlled player's turbo bar, 0..1, pushed in each frame by the match.</summary>
         public float TurboEnergy = 1f;
+        /// <summary>Dec 21: what the sim did with the turbo ask this tick (on, or refused because the bar ran dry).
+        /// The TURBO! tag and orange rim follow this, not the button, so an empty bar no longer looks like turbo.</summary>
+        public bool TurboActive, TurboGassed;
         Image _baseImg, _knobImg, _rimImg, _aimImg;
         Text _tackleLabel;
         /// <summary>
@@ -759,19 +762,22 @@ namespace FootballGame.Game
             _knob.sizeDelta = Vector2.one * radiusPx * 0.88f; _knob.anchoredPosition = origin + (active ? _raw : Vector2.zero) * radiusPx;
             _baseImg.color = new Color(1, 1, 1, 0.16f * a);
             _knobImg.color = new Color(1, 1, 1, 0.55f * a);
-            _rimImg.color = Turbo ? new Color(1f, 0.55f, 0.1f, 0.95f) : new Color(1, 1, 1, 0.3f * a);
+            bool burning = Turbo && TurboActive, dry = Turbo && !TurboActive && (TurboGassed || TurboEnergy < 0.05f);
+            _rimImg.color = burning ? new Color(1f, 0.55f, 0.1f, 0.95f) : dry ? new Color(1f, 0.25f, 0.2f, 0.7f * a) : new Color(1, 1, 1, 0.3f * a);
             _turboRing.gameObject.SetActive(stickOn); _turboTag.transform.parent.gameObject.SetActive(stickOn);
             _turboRing.sizeDelta = _base.sizeDelta * 1.16f; _turboRing.anchoredPosition = origin;
             _turboRingImg.fillAmount = Mathf.Clamp01(TurboEnergy);
-            bool low = TurboEnergy < 0.2f;
-            float pulse = Turbo ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 18f) : 1f;
-            _turboRingImg.color = low ? new Color(1f, 0.25f, 0.2f, 0.8f * a) : new Color(1f, 0.55f, 0.1f, (Turbo ? 1f : 0.55f) * a * pulse);
+            bool low = TurboEnergy < 0.2f || TurboGassed;
+            float pulse = burning ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 18f) : 1f;
+            _turboRingImg.color = low ? new Color(1f, 0.25f, 0.2f, 0.8f * a) : new Color(1f, 0.55f, 0.1f, (burning ? 1f : 0.55f) * a * pulse);
             var tag = (RectTransform)_turboTag.transform.parent;
             tag.anchoredPosition = origin + new Vector2(0, -radiusPx * 1.16f - 16 * _pt);
-            tag.localScale = Vector3.one * (_pt * (Turbo ? 1.15f : 1f));
+            tag.localScale = Vector3.one * (_pt * (burning || dry ? 1.15f : 1f));
             bool arcade = ControlSettings.Scheme == ControlScheme.Arcade;
-            _turboTag.text = Turbo ? "TURBO!" : low ? "TURBO LOW" : "TURBO";   // the long "push to edge" line ran into the scoreboard; the coach tip teaches it
-            _turboTag.color = Turbo ? new Color(1f, 0.7f, 0.2f, 1f) : new Color(1, 1, 1, (arcade && !active ? 0.6f : 0.4f) * a);
+            // the long "push to edge" line ran into the scoreboard; the coach tip teaches it
+            _turboTag.text = burning ? "TURBO!" : dry ? "GASSED" : TurboGassed ? "RECOVERING" : low ? "TURBO LOW" : "TURBO";
+            _turboTag.color = burning ? new Color(1f, 0.7f, 0.2f, 1f) : dry ? new Color(1f, 0.35f, 0.3f, 1f)
+                : new Color(1, 1, 1, (arcade && !active ? 0.6f : 0.4f) * a);
 
             // kick meter
             bool meter = KickAiming && Mode == ControlMode.Kick;

@@ -144,9 +144,12 @@ namespace FootballGame.Sim.Movement
         public void UpdateTurbo(Body e, bool wants, bool human, double dt)
         {
             bool moving = e.Speed > 1;
-            bool on = wants && moving && !e.Down && (e.TurboOn || e.TurboEnergy > (human ? 0.02 : Turbo.MinStart));
-            e.TurboEnergy = TurboMath.Tick(e.TurboEnergy, on, dt, Turbo);
-            if (e.TurboEnergy <= 0) on = false;
+            double need = e.TurboGassed ? Turbo.GassedRestart : human ? 0.02 : Turbo.MinStart;
+            bool on = wants && moving && !e.Down && (e.TurboOn || e.TurboEnergy > need);
+            bool sprinting = !e.Down && e.Speed > e.Caps.Top * Turbo.SprintShare;
+            e.TurboEnergy = TurboMath.Tick(e.TurboEnergy, on, sprinting, dt, Turbo);
+            if (e.TurboEnergy <= 0) { on = false; e.TurboGassed = true; }
+            else if (e.TurboGassed && e.TurboEnergy >= Turbo.GassedRestart) e.TurboGassed = false;
             e.TurboOn = on;
             e.TurboRun = on ? e.TurboRun + dt : 0;
         }
@@ -156,6 +159,7 @@ namespace FootballGame.Sim.Movement
         {
             e.TurboEnergy = 1;
             e.TurboOn = false;
+            e.TurboGassed = false;
             e.TurboRun = 0;
             e.Breakaway = false;
             e.HipsOpen = false;
