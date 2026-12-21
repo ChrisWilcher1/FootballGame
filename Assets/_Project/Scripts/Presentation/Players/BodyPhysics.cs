@@ -36,6 +36,8 @@ namespace FootballGame.Presentation.Players
         public bool Ball;
         /// <summary>How much body tone he keeps (1 = braced, 0 = out cold).</summary>
         public float Tone = 1f;
+        /// <summary>0 as he hits the turf, 1 once he has been on it a moment: a man standing over the pile no longer props his legs up.</summary>
+        internal float Settled => 0.9f * Mathf.Clamp01((_down - 0.15f) / 0.3f);
         /// <summary>Hardest landing since last read, m/s (for the thud), and whether he has hit the turf yet.</summary>
         public float Landing; public bool Landed;
         /// <summary>The ball may not be seen to cross this line after he was ruled down short of it (world z; +1/-1 the way he was going, 0 = none).</summary>
@@ -353,7 +355,7 @@ namespace FootballGame.Presentation.Players
                 for (int i = 0; i < Falling.Count; i++)
                 {
                     for (int j = i + 1; j < Falling.Count; j++) Collide(Falling[i], Falling[j]);
-                    for (int j = 0; j < Standing.Count; j++) Collide(Falling[i], Standing[j]);
+                    for (int j = 0; j < Standing.Count; j++) Collide(Falling[i], Standing[j], Falling[i].Settled);
                 }
                 for (int i = 0; i < Falling.Count; i++) Falling[i].Ground(H);
             }
@@ -371,7 +373,7 @@ namespace FootballGame.Presentation.Players
             return true;
         }
 
-        static void Collide(FallingBody a, FallingBody b)
+        static void Collide(FallingBody a, FallingBody b, float give = 0f)
         {
             if ((a.P[FallingBody.Spine] - b.P[FallingBody.Spine]).sqrMagnitude > 4.4f) return;
             for (int i = 0; i < Caps.Length; i++)
@@ -384,7 +386,7 @@ namespace FootballGame.Presentation.Players
                     Closest(a0, a1, b0, b1, out float s, out float t);
                     Vector3 d = Vector3.LerpUnclamped(a0, a1, s) - Vector3.LerpUnclamped(b0, b1, t); float m2 = d.sqrMagnitude;
                     if (m2 >= r * r || m2 < 1e-10f) continue;
-                    float m = Mathf.Sqrt(m2), pen = Mathf.Min((r - m) * 0.35f, 0.012f); d /= m;
+                    float m = Mathf.Sqrt(m2), pen = Mathf.Min((r - m) * 0.35f, 0.012f) * (1f - give); d /= m;
                     float wa0 = a.W[ca.A] * (1 - s), wa1 = a.W[ca.B] * s, wb0 = b.W[cb.A] * (1 - t), wb1 = b.W[cb.B] * t;
                     float sum = wa0 * (1 - s) + wa1 * s + wb0 * (1 - t) + wb1 * t;
                     if (sum <= 1e-9f) continue;
