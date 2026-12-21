@@ -148,6 +148,7 @@ namespace FootballGame.Presentation.Players
             _lean = Damp(_lean, leanTarget, 6f, dt);
             float bankTarget = moving ? Mathf.Clamp(-ctx.TurnRate * 0.045f * gait, -16f, 16f) : 0f;
             _bank = Damp(_bank, bankTarget, 8f, dt);
+            if (pose != Pose.Spin) _spinYaw = Mathf.DeltaAngle(0f, _spinYaw);   // all the way round is facing forward again: carry on, don't unwind the whole turn
             _spinYaw = pose == Pose.Spin ? 360f * Ease(poseT) * (dir < 0 ? -1f : 1f) : Damp(_spinYaw, 0f, 20f, dt);
 
             // stride: about 1.6 steps a second at a walk up to 4.6 at full speed, a touch quicker for small men
