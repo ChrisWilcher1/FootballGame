@@ -279,6 +279,7 @@ namespace FootballGame.Game
             _tackleRing = MakeTackleRing();
             _coverage = new CoverageView(transform, RingMaterial, (x, z, y) => World(x, z, y), Y);
             _passTarget = new PassTargetView(transform, RingMaterial, (x, z, y) => World(x, z, y), Y);
+            _turboMeter = new TurboMeterView(transform, RingMaterial);
             _hud = gameObject.AddComponent<MatchHud>();
             _audio = gameObject.AddComponent<GameAudio>();
             _audio.SetVenue(_venue);
@@ -419,6 +420,7 @@ namespace FootballGame.Game
             BallInHands();
             UpdateHud();
             _passTarget?.Tick(_m, PassTargetView.On && !_attract && !CpuOnly && !Autoplay && !Replaying && !_cutting);
+            TickTurboMeter();
             if (_coachCam) { _ctl.VisibleButtonRects(_tagBlockers); _coverage?.Draw(_m, _camera, _views, _ctl.PointPx, _tagBlockers); }
             StarTag();
             if (_peer != null) WatchOnline();
@@ -471,6 +473,17 @@ namespace FootballGame.Game
         bool _coachCam;
         CoverageView _coverage;
         PassTargetView _passTarget;   // Dec 20: where a thrown ball will land
+        TurboMeterView _turboMeter;   // Dec 21: turbo left, on the grass around your man
+
+        void TickTurboMeter()
+        {
+            if (_turboMeter == null) return;
+            var c = _m.Ctrl;
+            int vi = c != null ? _m.All.IndexOf(c) : -1;
+            bool show = !_attract && !CpuOnly && !Autoplay && !Replaying && !_cutting && !_fastForward && _m.Phase == Phase.Live
+                && vi >= 0 && _views[vi] != null && IsRinged(c);
+            _turboMeter.Tick(show, show ? _views[vi].transform.position : Vector3.zero, c?.B, _camera, Time.deltaTime);
+        }
         bool CoachCamAllowed => !_attract && DefenseView && _m.Phase == Phase.PreSnap && !Replaying && !_cutting;
 
         void SetCoachCam(bool on)
@@ -1536,6 +1549,8 @@ namespace FootballGame.Game
                 }
             }
             _ctl.TurboEnergy = _m.Ctrl != null ? (float)_m.Ctrl.B.TurboEnergy : 1f;
+            _ctl.TurboActive = _m.Ctrl != null && _m.Ctrl.B.TurboOn;
+            _ctl.TurboGassed = _m.Ctrl != null && _m.Ctrl.B.TurboGassed;
             _ctl.SetBallInAir(_m.Phase == Phase.Live && _m.Ball.Fl != null);
             UpdateTackleRing();
         }
