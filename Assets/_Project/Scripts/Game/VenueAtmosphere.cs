@@ -117,6 +117,7 @@ namespace FootballGame.Game
             Color Out(Color c, float share) => weather.Kind == WeatherKind.Snow ? Color.Lerp(c, new Color(0.7f, 0.73f, 0.78f), share)
                                              : weather.Kind == WeatherKind.Rain ? c * 0.75f : c;
             if (v.Backdrop != Backdrop.Water) outer = Out(outer, 0.75f);
+            else if (weather.Falling) outer = Color.Lerp(outer, new Color(0.13f, 0.15f, 0.17f), 0.7f) * (v.Sky == SkyKind.Night ? 0.3f : 0.8f);   // no blue sky to reflect
             Disc(root, "Ground", SkyRadius * 1.02f, -0.3f, Mat(lit, outer, v.Backdrop == Backdrop.Water ? 0.85f : 0.05f, null));
             // the stadium's own grounds: asphalt plaza and parking with painted bays
             Disc(root, "Plaza", v.Backdrop == Backdrop.Water ? 125f : 150f, -0.15f, Mat(lit, Out(new Color(0.3f, 0.3f, 0.32f), 0.5f), weather.Kind == WeatherKind.Rain ? 0.55f : 0.1f, ParkingTexture()), 10f);

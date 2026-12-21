@@ -71,7 +71,7 @@ namespace FootballGame.Game.Art
             m.SetTexture("_BladeMap", TurfMaps.Blades);
             m.SetTexture("_NoiseMap", TurfMaps.Noise);
             m.SetMatrix("_WorldToField", Matrix4x4.Scale(Vector3.one / Y) * field.worldToLocalMatrix);
-            m.SetVector("_FieldHalf", new Vector4((float)Field.HalfWidth, (float)Field.HashHalf, StadiumBuilder.FieldShadeEdge(venue) ?? 1000f, 0f));
+            m.SetVector("_FieldHalf", new Vector4((float)Field.HalfWidth, (float)Field.HashHalf, StadiumBuilder.FieldShadeEdge(venue) ?? 1000f, Seed(venue)));
             // synthetic turf is even: faint stripes, short blades, no bare soil
             m.SetVector("_Mow", turf ? new Vector4(0.09f, 0f) : new Vector4(0.24f, 0.05f));
             m.SetFloat("_Blade", turf ? 0.55f : 0.8f);
@@ -79,8 +79,16 @@ namespace FootballGame.Game.Art
             m.SetFloat("_Wear", turf ? 0f : w.Kind == WeatherKind.Rain ? 0.85f : 0.6f);
             m.SetFloat("_Bump", turf ? 0.35f : 0.5f);
             m.SetFloat("_Wet", w.Kind == WeatherKind.Rain ? Mathf.Lerp(0.6f, 1f, w.Amount) : w.Kind == WeatherKind.Snow ? 0.25f : 0f);
-            m.SetFloat("_Snow", w.Kind == WeatherKind.Snow ? Mathf.Lerp(0.34f, 0.6f, w.Amount) : 0f);
+            m.SetFloat("_Snow", w.Kind == WeatherKind.Snow ? Mathf.Lerp(0.3f, 0.52f, w.Amount) : 0f);
             return m;
+        }
+
+        /// <summary>Moves the wear, wet and snow patches around, so no two stadiums share them.</summary>
+        static float Seed(VenueStyle v)
+        {
+            uint h = 2166136261u;
+            foreach (char c in v != null ? v.Name : "") h = unchecked((h ^ c) * 16777619u);
+            return (h >> 8 & 0xFFFF) / 65536f;
         }
 
         static Color BorderGrass(bool turf) => turf ? new Color(0.11f, 0.36f, 0.17f, 0f) : new Color(0.12f, 0.33f, 0.14f, 0f);

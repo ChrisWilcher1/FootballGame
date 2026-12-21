@@ -11,10 +11,10 @@ void TurfLook(float2 p, float2 uvField, float3 toCam, float texel, float yardsPx
 {
     float4 field = TURF_FIELD(uvField);
     // the same blades at two sizes, turned so the repeats never line up
-    float4 fine = TURF_BLADE(p * 0.71);
-    float4 tuft = TURF_BLADE(float2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 0.135 + 0.37);
-    float4 n = TURF_NOISE(p * 0.0165);
-    float4 n2 = TURF_NOISE(p.yx * 0.083 + 0.19);
+    float4 fine = TURF_BLADE(p * 1.25);
+    float4 tuft = TURF_BLADE(float2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 0.31 + 0.37);
+    float4 n = TURF_NOISE(p * 0.0165 + _FieldHalf.w);
+    float4 n2 = TURF_NOISE(p.yx * 0.083 + 0.19 + _FieldHalf.w * 1.7);
     float inside = step(abs(p.x), _FieldHalf.x) * step(-10.0, p.y) * step(p.y, 110.0);
     float play = inside * step(0.0, p.y) * step(p.y, 100.0);
 
@@ -61,20 +61,20 @@ void TurfLook(float2 p, float2 uvField, float3 toCam, float texel, float yardsPx
     smoothness = 0.06 + 0.04 * fine.r;
 
     // rain: wet grass is darker and shines; water stands where the ground is low, most of all where it is worn
-    float pool = _Wet * smoothstep(0.62, 0.84, n2.b + wear * 0.3 + (tuft.r - 0.5) * 0.1) * (1.0 - 0.6 * paint);
+    float pool = _Wet * smoothstep(0.6, 0.95, n2.b + wear * 0.3 + (tuft.r - 0.5) * 0.1) * (1.0 - 0.6 * paint);
     c *= 1.0 - _Wet * (0.26 - 0.12 * paint);
-    c = lerp(c, c * float3(0.62, 0.66, 0.7), pool);
+    c = lerp(c, c * float3(0.8, 0.82, 0.84), pool);
     smoothness = lerp(smoothness, 0.36 + 0.08 * fine.r, _Wet);
-    smoothness = lerp(smoothness, 0.72, pool);
+    smoothness = lerp(smoothness, 0.6, pool);
     bump *= (1.0 - 0.45 * _Wet) * (1.0 - 0.9 * pool);
 
     // snow: it lies in patches with grass showing through; the crew keeps the lines, hashes and numbers swept
     float d5 = abs(p.y - floor(p.y * 0.2 + 0.5) * 5.0);
-    float swept = max(play * (1.0 - smoothstep(0.3, 1.5, d5 + (n2.r - 0.5) * 0.9)), saturate(TURF_FIELD_LOD(uvField, 3.0).a * 2.5));
-    float lie = _Snow + (n.r - 0.5) * 0.9 + (n2.g - 0.5) * 0.9 + (tuft.r - 0.5) * 0.5 + (fine.r - 0.5) * 0.45;
-    lie -= swept * 0.55 + play * lane * 0.22;
-    float snow = smoothstep(0.3, 0.95, lie) * step(0.001, _Snow);
-    c = lerp(c, float3(0.60, 0.635, 0.69) * (1.0 + (tuft.r - 0.5) * 0.3 + (fine.r - 0.5) * 0.12), snow * 0.92);
+    float swept = max(play * (1.0 - smoothstep(0.1, 0.8, d5 + (n2.r - 0.5) * 0.7)), saturate(TURF_FIELD_LOD(uvField, 3.0).a * 2.5));
+    float lie = _Snow + (n.r - 0.5) * 0.9 + (n2.g - 0.5) * 0.9 + (tuft.r - 0.5) * 0.35 + (fine.r - 0.5) * 0.2;
+    lie -= swept * 0.45 + play * lane * 0.22;
+    float snow = smoothstep(0.3, 1.05, lie) * step(0.001, _Snow);
+    c = lerp(c, float3(0.41, 0.44, 0.49) * (1.0 + (tuft.r - 0.5) * 0.3 + (fine.r - 0.5) * 0.12), snow * 0.85);
     smoothness = lerp(smoothness, 0.22, snow);
     bump *= 1.0 - 0.6 * snow;
 

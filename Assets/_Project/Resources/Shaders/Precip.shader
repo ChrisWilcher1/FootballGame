@@ -55,6 +55,7 @@ Shader "FootballGame/Precip"
                 }
                 float3 w = _Center.xyz + (frac(at + (_Drift.xyz - _Center.xyz) / _Box.xyz) - 0.5) * _Box.xyz;
                 if (_Mode > 1.5) w.y = 0.015;
+                bool gone = seed > _Keep || w.y < 0.0;   // decided for the whole drop: hiding one corner would stretch it into a line
                 if (_Mode > 0.5 && _Mode < 1.5)
                     w += float3(sin(_Clock * (0.7 + seed) + seed2 * 40.0), 0.0, cos(_Clock * (0.6 + seed2) + seed * 40.0)) * _Size.w;
 
@@ -75,9 +76,8 @@ Shader "FootballGame/Precip"
 
                 // gone at the walls of the box and right in front of the lens
                 float3 e = abs(w - _Center.xyz) / (_Box.xyz * 0.5);
-                fade *= saturate((1.0 - max(e.x, e.z)) * 5.0) * saturate(dist * 0.6 - 0.7);
-                if (seed > _Keep || w.y < 0.0) fade = 0.0;
-                o.positionCS = fade > 0.0 ? TransformWorldToHClip(w) : float4(2, 2, 2, 1);
+                fade *= saturate((1.0 - max(e.x, e.z)) * 5.0) * saturate((dist - 3.0) * 0.3);
+                o.positionCS = gone ? float4(2, 2, 2, 1) : TransformWorldToHClip(w);
                 o.uv = float3(k, fade);
                 o.mode = _Mode;
                 return o;

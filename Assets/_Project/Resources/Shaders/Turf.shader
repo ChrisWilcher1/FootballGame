@@ -8,7 +8,7 @@ Shader "FootballGame/Turf"
         _BaseMap ("Painted field (a = white paint)", 2D) = "black" {}
         _BladeMap ("Blades", 2D) = "gray" {}
         _NoiseMap ("Noise", 2D) = "gray" {}
-        _FieldHalf ("Half width, hash, shade edge", Vector) = (26.665, 3.08, 1000, 0)
+        _FieldHalf ("Half width, hash, shade edge, venue seed", Vector) = (26.665, 3.08, 1000, 0)
         _Mow ("Mowing stripes, cross cut", Vector) = (0.16, 0.03, 0, 0)
         _Blade ("Blade contrast", Float) = 0.8
         _Patch ("Patchiness", Float) = 0.3
@@ -42,6 +42,9 @@ Shader "FootballGame/Turf"
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            // Forward+ hands reflection probes over in an atlas: without these the wet ground mirrors the default sky
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
