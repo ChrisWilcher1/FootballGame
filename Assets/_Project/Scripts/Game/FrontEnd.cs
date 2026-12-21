@@ -229,7 +229,13 @@ namespace FootballGame.Game
             _root.parent.gameObject.SetActive(false);
             var os = gameObject.AddComponent<OnlineScreen>();
             os.Home = _cards[0].Index; os.Away = _cards[1].Index;
-            os.OnClose = () => { if (_root != null) _root.parent.gameObject.SetActive(true); };
+            os.OnClose = () =>
+            {
+                if (_root == null) return;
+                _root.parent.gameObject.SetActive(true);
+                _cards[0].Index = os.Home;   // the team can be changed on the online screen too
+                if (_cards[1].Index == os.Home) Cycle(_cards[1], 1); else Refresh();
+            };
         }
 
         TeamCard MakeCard(Vector2 pos, string role, int index)

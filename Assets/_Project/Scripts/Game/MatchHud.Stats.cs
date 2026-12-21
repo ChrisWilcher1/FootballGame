@@ -22,7 +22,7 @@ namespace FootballGame.Game
         static readonly Color StatDim = new Color(0.66f, 0.73f, 0.86f);
         static readonly Color MercyRed = new Color(1f, 0.42f, 0.32f);
 
-        public void ShowGameStats(string header, string sub, Match m, IList<CardItem> buttons, Action<string> pick)
+        public void ShowGameStats(string header, string sub, Match m, IList<CardItem> buttons, Action<string> pick, string chip = null)
         {
             OpenMenu(header, sub, false);
             foreach (var c in _cards) Destroy(c);
@@ -43,7 +43,7 @@ namespace FootballGame.Game
             state.text = final ? (m.Ot.Active || at.Pts[2] + ht.Pts[2] > 0 ? "FINAL/OT" : "FINAL") : (m.Half >= 2 ? "2ND HALF" : "1ST HALF");
             state.color = Gold; state.resizeTextForBestFit = true; state.resizeTextMinSize = 24; state.resizeTextMaxSize = 44;
             var under = TextAt(mid, new Vector2(0.5f, 0.5f), new Vector2(0, -30), new Vector2(230, 40), 26, TextAnchor.MiddleCenter);
-            under.text = final ? "GAME STATS" : ClockText(m.Clock); under.color = StatDim;
+            under.text = final ? chip ?? "GAME STATS" : ClockText(m.Clock); under.color = chip != null ? Color.white : StatDim;
             // Dec 21 (Chris): a game the mercy rule ended says so right between the two scores
             if (final && m.WhyFinal == "mercy")
             {

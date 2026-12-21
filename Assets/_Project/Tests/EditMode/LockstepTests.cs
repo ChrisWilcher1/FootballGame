@@ -223,6 +223,47 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void TwoDifferentBuildsSaySoInsteadOfFallingOutOfSync()
+        {
+            int was = LanMatch.BuildId;
+            var (la, lb) = LoopbackLink.Pair(4);
+            try
+            {
+                var host = LanMatch.Pending(true, Setup(78), "");
+                var guest = LanMatch.Pending(false, default, "");
+                LanMatch.BuildId = 1; host.Attach(new OutsideLink(la));
+                LanMatch.BuildId = 2; guest.Attach(new OutsideLink(lb));
+                for (int i = 0; i < 100; i++)
+                {
+                    LanMatch.BuildId = 1; host.Poll();
+                    LanMatch.BuildId = 2; guest.Poll();
+                    la.Advance();
+                }
+                Assert.AreEqual(LanMatch.State.Failed, host.Now); Assert.AreEqual(LanMatch.State.Failed, guest.Now);
+                StringAssert.Contains("DIFFERENT VERSIONS", host.Status); StringAssert.Contains("DIFFERENT VERSIONS", guest.Status);
+                host.Dispose(); guest.Dispose();
+            }
+            finally { LanMatch.BuildId = was; }
+        }
+
+        [Test]
+        public void PastingAnInviteFindsItsCode()
+        {
+            foreach (var internet in new[] { true, false })
+            {
+                string code = internet ? "K3XQ7P" : "ABCD-EFG";
+                var text = FootballGame.Game.OnlineSession.InviteText(code, internet);
+                Assert.AreEqual(code.Replace("-", ""), InviteCode.Find(text), text);
+                Assert.AreEqual(code.Replace("-", ""), InviteCode.Find("Chris: " + text + "\nsee you there"));
+            }
+            Assert.AreEqual("K3XQ7P", InviteCode.Find(" k3xq7p\n"));
+            Assert.AreEqual("ABCDEFG", InviteCode.Find("abcd-efg"));
+            Assert.IsNull(InviteCode.Find("want to play some football tonight?"));
+            Assert.IsNull(InviteCode.Find("what's the code"));
+            Assert.IsNull(InviteCode.Find("")); Assert.IsNull(InviteCode.Find(null));
+        }
+
+        [Test]
         public void InternetAndWiFiCodesAreToldApart()
         {
             Assert.IsTrue(FootballGame.Game.OnlineSession.IsInternetCode("k3x q7p"));

@@ -75,6 +75,8 @@ namespace FootballGame.Online
             _d.ScheduleUpdate().Complete();
             if (_host && !_c.IsCreated)
             {
+                // nobody joined and the relay let the code go (the phone slept or the app was in the background)
+                if (_d.GetRelayConnectionStatus() == RelayConnectionStatus.AllocationInvalid) { Close(FootballGame.Game.OnlineSession.InviteExpired); return; }
                 var c = _d.Accept();
                 if (c.IsCreated) { _c = c; Connected = true; }
             }
@@ -93,9 +95,10 @@ namespace FootballGame.Online
                             bytes.Dispose();
                             break;
                         case NetworkEvent.Type.Disconnect:
-                            string why = reader.Length > 0 ? ((Unity.Networking.Transport.Error.DisconnectReason)reader.ReadByte()).ToString() : "?";
+                            var reason = reader.Length > 0 ? (Unity.Networking.Transport.Error.DisconnectReason)reader.ReadByte() : default;
+                            string why = reason.ToString();
                             Debug.LogWarning("Head-to-head (internet): relay disconnect, reason " + why);
-                            Close(Connected ? "the other phone left" : "no game found at that code");
+                            Close(!Connected ? "no game found at that code" : reason == Unity.Networking.Transport.Error.DisconnectReason.ClosedByRemote ? LanMatch.LeftError : "connection lost");
                             break;
                     }
                 }

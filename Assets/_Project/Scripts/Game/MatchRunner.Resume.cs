@@ -39,7 +39,11 @@ namespace FootballGame.Game
             ResumeStore.Save(MakeResumeInfo(), _tape);
         }
 
-        void OnApplicationPause(bool paused) { if (paused) SaveForResume(); }
+        void OnApplicationPause(bool paused)
+        {
+            if (paused) SaveForResume();
+            NoteAway(paused);
+        }
         void OnApplicationQuit() => SaveForResume();
 
         bool _leaving;

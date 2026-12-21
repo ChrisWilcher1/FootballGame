@@ -52,10 +52,10 @@ namespace FootballGame.Sim.Net
                 while (_s.DataAvailable)
                 {
                     int n = _s.Read(_chunk, 0, _chunk.Length);
-                    if (n <= 0) { Close("the other phone left"); break; }
+                    if (n <= 0) { Close(LanMatch.LeftError); break; }
                     for (int i = 0; i < n; i++) _buf.Add(_chunk[i]);
                 }
-                if (!Closed && _c.Client.Poll(0, SelectMode.SelectRead) && _c.Available == 0 && _buf.Count < 4) Close("the other phone left");
+                if (!Closed && _c.Client.Poll(0, SelectMode.SelectRead) && _c.Available == 0 && _buf.Count < 4) Close(LanMatch.LeftError);
             }
             catch (Exception e) { Close(e.Message); }
             if (_buf.Count < 4) return false;
@@ -106,6 +106,44 @@ namespace FootballGame.Sim.Net
             return true;
         }
 
+        /// <summary>
+        /// The code in whatever the player pasted: just the code, or the whole invite message (the code after the
+        /// word CODE). Six letters and digits for an internet game, seven for the same Wi-Fi; null when there's none.
+        /// </summary>
+        public static string Find(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            if (text.Length > 2000) text = text.Substring(0, 2000);
+            var t = text.ToUpperInvariant();
+            var whole = Bare(t.Trim());
+            if (whole != null) return whole;
+            for (int at = t.IndexOf("CODE", StringComparison.Ordinal); at >= 0; at = t.IndexOf("CODE", at + 4, StringComparison.Ordinal))
+            {
+                int i = at + 4;
+                while (i < t.Length && (t[i] == ':' || char.IsWhiteSpace(t[i]))) i++;
+                int j = i;
+                while (j < t.Length && (t[j] == '-' || IsCodeChar(t[j]))) j++;
+                var c = Bare(t.Substring(i, j - i));
+                if (c != null) return c;
+            }
+            return null;
+        }
+
+        static bool IsCodeChar(char c) => c >= 'A' && c <= 'Z' || c >= '0' && c <= '9';
+
+        /// <summary>The text with its dashes and spaces out, if what's left is exactly a code.</summary>
+        static string Bare(string s)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in s)
+            {
+                if (c == '-' || c == ' ') continue;
+                if (!IsCodeChar(c) || sb.Length == 7) return null;
+                sb.Append(c);
+            }
+            return sb.Length >= 6 ? sb.ToString() : null;
+        }
+
         /// <summary>This phone's address on the local network (the first private IPv4 address), or null.</summary>
         public static IPAddress LocalAddress()
         {
@@ -144,7 +182,14 @@ namespace FootballGame.Sim.Net
     public sealed class LanMatch : IDisposable
     {
         public const int Port = 47777;
-        public const int ProtocolVersion = 2;   // 2: the guest's team in Hello, rematches
+        public const int ProtocolVersion = 3;   // 2: the guest's team in Hello, rematches; 3: the build in Hello
+        /// <summary>
+        /// Which build this phone runs (set by the game from its build stamp; 0 = unknown). Two builds can play the
+        /// same inputs differently, so a game between them would fall out of sync: the handshake says so up front.
+        /// </summary>
+        public static int BuildId;
+        /// <summary><see cref="IMatchLink.Error"/> when the other phone closed the game itself (not a dropped connection).</summary>
+        public const string LeftError = "the other phone left";
         const byte PHello = (byte)'V', PPing = (byte)'P', PPong = (byte)'Q', PStart = (byte)'S';
         const int Pings = 6;
 
@@ -180,7 +225,7 @@ namespace FootballGame.Sim.Net
                 m._listener = new TcpListener(bindTo ?? IPAddress.Any, port);
                 m._listener.Start();
                 var me = bindTo != null && !bindTo.Equals(IPAddress.Any) ? bindTo : InviteCode.LocalAddress();
-                if (me == null) { m.Fail("Not on a Wi-Fi network"); return m; }
+                if (me == null) { m.Fail("This phone isn't on Wi-Fi"); return m; }
                 m.Code = InviteCode.FromAddress(me);
                 m.Now = State.Hosting; m.Status = "WAITING FOR YOUR OPPONENT";
             }
@@ -192,7 +237,7 @@ namespace FootballGame.Sim.Net
         public static LanMatch Join(string code, int port = Port)
         {
             var m = new LanMatch(false);
-            if (!InviteCode.TryParse(code, out var addr)) { m.Fail("That code doesn't look right"); return m; }
+            if (!InviteCode.TryParse(code, out var addr)) { m.Fail(string.IsNullOrWhiteSpace(code) ? "Type or paste your friend's code first" : "That code doesn't look right · Check it and try again"); return m; }
             try
             {
                 m._client = new TcpClient(AddressFamily.InterNetwork);
@@ -262,7 +307,13 @@ namespace FootballGame.Sim.Net
             }
         }
 
-        byte[] Hello() => new[] { PHello, (byte)ProtocolVersion, (byte)(MyTeam < 0 ? 255 : MyTeam) };
+        byte[] Hello()
+        {
+            var b = new byte[7];
+            b[0] = PHello; b[1] = ProtocolVersion; b[2] = (byte)(MyTeam < 0 ? 255 : MyTeam);
+            BitConverter.GetBytes(BuildId).CopyTo(b, 3);
+            return b;
+        }
 
         void SendPing() { _pingSent = _clock.ElapsedTicks; Send(new[] { PPing }); }
 
@@ -271,7 +322,12 @@ namespace FootballGame.Sim.Net
             switch (p[0])
             {
                 case PHello:
-                    if (p.Length < 2 || p[1] != ProtocolVersion) { Fail("The other phone runs a different version"); break; }
+                    if (p.Length < 7 || p[1] != ProtocolVersion || BitConverter.ToInt32(p, 3) != BuildId)
+                    {
+                        // stay on the line: the other phone reads this one's Hello and says the same thing
+                        Fail("The two phones have different versions of the game · Update both", false);
+                        break;
+                    }
                     // the guest plays the team they picked, unless it's the host's own
                     if (IsHost && p.Length >= 3 && p[2] < FootballGame.Sim.Teams.League.Teams.Length && p[2] != _setup.Home) _setup.Away = p[2];
                     break;
@@ -328,12 +384,12 @@ namespace FootballGame.Sim.Net
 
         void Send(byte[] p) => _link?.Send(p);
 
-        void Fail(string why)
+        void Fail(string why, bool hangUp = true)
         {
             if (Now == State.Failed) return;
             Now = State.Failed; Status = why.ToUpperInvariant();
             try { _listener?.Stop(); } catch { }
-            _link?.Dispose();
+            if (hangUp) _link?.Dispose();
         }
 
         /// <summary>The link, for a live game (closed means the other phone left).</summary>

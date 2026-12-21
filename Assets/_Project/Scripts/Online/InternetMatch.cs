@@ -18,6 +18,7 @@ namespace FootballGame.Online
     public static class InternetMatch
     {
         const float ConnectSeconds = 15f;
+        const string NoGame = "No game found at that code · Ask your friend for a new one";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Register()
@@ -49,7 +50,8 @@ namespace FootballGame.Online
                 await SignIn();
                 JoinAllocation j;
                 try { j = await RelayService.Instance.JoinAllocationAsync(code); }
-                catch (RelayServiceException e) { throw new Exception("No game found at that code (" + e.Reason + ")"); }
+                catch (RelayServiceException e) when (e.Reason == RelayExceptionReason.JoinCodeNotFound || e.Reason == RelayExceptionReason.InvalidRequest)
+                { throw new Exception(NoGame); }
                 return (new RelayLink(j.ToRelayServerData("dtls"), false), (string)null);
             }, "CONNECTING", true);
             return lan;
@@ -69,7 +71,7 @@ namespace FootballGame.Online
                 if (link.Closed) { lan.FailWith(link.Error); return; }
                 if (link.Connected) { lan.Attach(link); return; }
                 since += Time.unscaledDeltaTime;
-                if (timeout && since > ConnectSeconds) lan.FailWith("No game found at that code");
+                if (timeout && since > ConnectSeconds) lan.FailWith(NoGame);
             };
             Go();
 
@@ -93,14 +95,15 @@ namespace FootballGame.Online
 
         static string Friendly(Exception e)
         {
-            if (e.Message.StartsWith("No game found")) return e.Message;
+            if (e.Message == NoGame) return e.Message;
+            if (Application.internetReachability == NetworkReachability.NotReachable) return "This phone is offline · Check Wi-Fi or cellular and try again";
             if (e is InvalidOperationException && e.Message.Contains("set up")) return "Internet play isn't set up in this build yet. Use HOST ON THIS WI-FI for now";
             for (var x = e; x != null; x = x.InnerException)
                 if (x.GetType().Name == "UnityProjectNotLinkedException") return "Internet play isn't set up in this build yet. Use HOST ON THIS WI-FI for now";
             if (e is ServicesInitializationException || e.Message.IndexOf("project", StringComparison.OrdinalIgnoreCase) >= 0)
                 return "Internet play isn't set up in this build yet: " + e.Message;
-            if (e is RequestFailedException) return "Couldn't reach the game servers: " + e.Message;
-            return "Internet game failed: " + e.Message;
+            if (e is RequestFailedException) return "Couldn't reach the game servers · Try again";
+            return "Something went wrong · Try again";
         }
     }
 }

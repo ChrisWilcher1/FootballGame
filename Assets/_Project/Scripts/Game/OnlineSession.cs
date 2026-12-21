@@ -31,8 +31,48 @@ namespace FootballGame.Game
         }
         public static LockstepPeer Peer => Lan != null && Lan.Now == LanMatch.State.Ready ? Lan.Peer : null;
 
+        /// <summary>The failure status of a hosted game whose internet code ran out before anyone joined.</summary>
+        public const string InviteExpired = "THE INVITE EXPIRED";
+
+        /// <summary>Games won by the home and away side since these two phones connected (rematches keep the sides).</summary>
+        public static readonly int[] Series = new int[2];
+
+        /// <summary>
+        /// The text a host sends: what to tap, and the code after the word CODE, which PASTE CODE on the friend's
+        /// phone finds (<see cref="InviteCode.Find"/>).
+        /// </summary>
+        public static string InviteText(string code, bool internet) =>
+            "Play me head-to-head in 7 on 7 football! Open the game, tap HEAD-TO-HEAD, then PASTE CODE."
+            + (internet ? "" : " We both need to be on the same Wi-Fi.") + "\nCODE: " + code;
+
+        /// <summary>A connected game is about to start.</summary>
+        public static void Start(LanMatch lan)
+        {
+            Lan = lan;
+            Series[0] = Series[1] = 0;
+            KeepAwake(true);
+        }
+
+        /// <summary>
+        /// While a code is out or a game is on, the phone must not lock itself: that cuts the connection, and a
+        /// host waiting for a friend touches nothing.
+        /// </summary>
+        public static void KeepAwake(bool on) =>
+            UnityEngine.Screen.sleepTimeout = on ? UnityEngine.SleepTimeout.NeverSleep : UnityEngine.SleepTimeout.SystemSetting;
+
+        /// <summary>This build, for the handshake: the same on every phone it's installed on (FNV-1a of the build stamp).</summary>
+        public static int BuildId()
+        {
+            var stamp = UnityEngine.Resources.Load<UnityEngine.TextAsset>("build_stamp");
+            if (stamp == null) return 0;
+            uint h = 2166136261u;
+            foreach (char c in stamp.text.Trim()) h = (h ^ c) * 16777619u;
+            return (int)h;
+        }
+
         public static void End()
         {
+            KeepAwake(false);
             Lan?.Dispose();
             Lan = null;
             GameSetup.Online = false;
