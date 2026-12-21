@@ -251,8 +251,8 @@ namespace FootballGame.Game
                 if (f.Body.Landing > 1.5f) { if (f.T < 1.2f) OnLand?.Invoke(Mathf.Clamp01(f.Body.Landing / 6f)); f.Body.Landing = 0f; }
                 // up again: when the match has him up, or (a tackler, once it's over) when he has gathered himself
                 bool scorer = p == m.Ball.Holder && m.LastEnd == End.Touchdown || p == m.Ball.Holder && m.LastEnd == End.DefTouchdown;
-                bool stay = p.B.Down && !(m.Phase == Phase.Dead && f.T > (scorer ? 0.8f : p == m.Ball.Holder ? 0.95f + v.Variation * 0.25f : 0.8f + v.Variation * 0.4f))
-                    || f.Tackler && f.T < 0.8f + v.Variation * 0.4f && m.Phase == Phase.Dead || f.Dove && f.T < 0.8f;
+                bool stay = p.B.Down && !(m.Phase != Phase.Live && f.T > (scorer ? 0.8f : p == m.Ball.Holder ? 0.95f + v.Variation * 0.25f : 0.8f + v.Variation * 0.4f))
+                    || f.Tackler && f.T < 0.8f + v.Variation * 0.4f && m.Phase != Phase.Live || f.Dove && f.T < 0.8f;
                 if (v.Puppet) { Drop(f); v.ForceDown = false; continue; }
                 if (f.UpT < 0f && stay) { v.ForceDown = true; if (!Forced.Contains(v)) Forced.Add(v); Lay(f, v); continue; }
                 if (f.UpT < 0f)
@@ -260,12 +260,12 @@ namespace FootballGame.Game
                     float facing = v.transform.eulerAngles.y;
                     StartUp(f, v);
                     // the play is over: he gets up where he landed, not where the match last had him
-                    if (m.Phase == Phase.Dead && !v.Coasting) { v.Coast(Vector3.zero, f.Yaw + Mathf.Clamp(Mathf.DeltaAngle(f.Yaw, facing), -70f, 70f)); v.CoastPos = Ground(f.Body.Pelvis); _coasting.Add(v); }
+                    if (m.Phase != Phase.Live && !v.Coasting) { v.Coast(Vector3.zero, f.Yaw + Mathf.Clamp(Mathf.DeltaAngle(f.Yaw, facing), -70f, 70f)); v.CoastPos = Ground(f.Body.Pelvis); _coasting.Add(v); }
                 }
                 f.UpT += dt * (m.Phase == Phase.Live ? 1.6f : 0.85f);   // the play is on and he may be yours: up and after him
                 bool rising = Rise(f, v);
                 float left = Turnover(f.I, v, dt);
-                OnTop(v.Rig);
+                OnTop(v.Rig); Settle(v.Rig);
                 if (!rising && (left < 2f || f.UpT > 1.6f)) Drop(f);   // on his feet and all the way round
             }
         }
@@ -604,6 +604,13 @@ namespace FootballGame.Game
             if (aL.y < 0.08f || aR.y < 0.08f) { aL.y = Mathf.Max(aL.y, 0.08f); aR.y = Mathf.Max(aR.y, 0.08f); Feet(r, aL, aR, 1f); }
         }
 
+        /// <summary>Something always carries his weight as he gets up: if every part of him is clear of the turf, he comes down onto it.</summary>
+        static void Settle(PlayerRig r)
+        {
+            float gap = Mathf.Min(Mathf.Min(ContactIK.Ankle(r, true).y, ContactIK.Ankle(r, false).y) - 0.09f, Mathf.Min(Mathf.Min(r.ShinL.position.y, r.ShinR.position.y) - 0.09f, r.Pelvis.position.y - 0.14f));
+            if (gap > 0f) r.Pelvis.position += Vector3.down * gap;
+        }
+
         /// <summary>Feet to these spots with each knee bending the way it already does, so a leg never folds inside out while he turns over.</summary>
         static void Feet(PlayerRig r, Vector3 aL, Vector3 aR, float w)
         {
@@ -644,7 +651,7 @@ namespace FootballGame.Game
                         continue;
                     }
                 }
-                if (score || p.IsAct(Act.Slide) || p.IsAct(Act.Dive) || p.IsAct(Act.CarrierDive)) continue;
+                if (score && (h == null || p.Offense == h.Offense) || p.IsAct(Act.Slide) || p.IsAct(Act.Dive) || p.IsAct(Act.CarrierDive)) continue;
                 v.Coast(sp < 1f ? Vector3.zero : vel); _coasting.Add(v);   // (a man standing still only steps off the bodies)
             }
         }

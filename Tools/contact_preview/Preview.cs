@@ -18,7 +18,7 @@ public sealed class Stage
     const float Y = 0.9144f;
     public Match M; public MatchPlayerView[] Views; public Transform Ball = new GameObject("ball").transform;
     public ContactDirector Contacts = new ContactDirector();
-    int _poss = -1; Phase _last; readonly bool[] _lying = new bool[14]; readonly float[] _lieYaw = new float[14];
+    public int Linger; int _called; int _poss = -1; Phase _last; readonly bool[] _lying = new bool[14]; readonly float[] _lieYaw = new float[14];
     public List<(EvKind Kind, string Text, double Power)> Events = new List<(EvKind, string, double)>();
 
     public Stage(uint seed)
@@ -89,7 +89,9 @@ public sealed class Stage
     /// <summary>One 60 Hz tick of the match, then one drawn frame.</summary>
     public void Step(bool draw = true)
     {
-        M.Tick(default, 1.0 / 60);
+        // a person takes a moment to call a play; the CPU does it at once
+        if (M.Phase != Phase.PlayCall) _called = 0;
+        if (M.Phase != Phase.PlayCall || _called++ >= Linger) M.Tick(default, 1.0 / 60);
         Events.Clear(); foreach (var e in M.Events) Events.Add((e.Kind, e.Text, e.Power)); M.Events.Clear();
         Push(false);
         Time.time += Time.deltaTime;
@@ -118,7 +120,7 @@ public static class Preview
         // where the contact is, from the first pass; then play it again and film
         int who = s.M.Ball.Holder != null ? s.M.All.IndexOf(s.M.Ball.Holder) : 0; Vector3 c = s.Views[who].transform.position, fw = s.Views[who].Velocity; fw.y = 0;
         fw = fw.magnitude > 0.5f ? fw.normalized : Vector3.forward; Vector3 side = Vector3.Cross(Vector3.up, fw);
-        s = new Stage(seed);
+        s = new Stage(seed) { Linger = 90 };
         while (s.M.TickNo < at - pre * 60) s.Step(s.M.TickNo > at - 900);
         using var o = File.Create(a[3]);
         for (int i = 0; i < (pre + post) * 60; i++)

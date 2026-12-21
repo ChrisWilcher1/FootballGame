@@ -46,6 +46,16 @@ namespace FootballGame.Game
         public void Tick(Match m, MatchPlayerView[] views, Transform ball, float dt)
         {
             int n = m.All.Count;
+            if (Lingering(m, views))
+            {
+                // the play-call screen is up over the same field: nobody jumps to his next spot, they finish getting up where they are
+                _viewsNow = views;
+                NoJumps(views, dt); Bodies(m, views, dt); Record(views);
+                foreach (var v in views) if (v != null) v.ApplySkin();
+                LieFeet();
+                for (int i = 0; i < n; i++) _wasDown[i] = m.All[i].B.Down;
+                return;
+            }
             if (m.Phase != Phase.Live && m.Phase != Phase.Dead) { if (_pairs.Count > 0 || _forced.Count > 0 || BodiesActive) Reset(); _wasFlight = false; return; }
             if (_wasDown.Length != n) { _wasDown = new bool[n]; _wasEng = new Player[n]; }
             Detect(m, views, ball);
@@ -115,6 +125,19 @@ namespace FootballGame.Game
 
             for (int i = 0; i < n; i++) { _wasDown[i] = m.All[i].B.Down; _wasEng[i] = m.All[i].Eng; }
             _wasFlight = m.Ball.Fl != null;
+            if (_last.Length != n) _last = new MatchPlayerView[n];
+            for (int i = 0; i < n; i++) _last[i] = views[i];
+            _lastPoss = m.Poss;
+        }
+
+        MatchPlayerView[] _last = new MatchPlayerView[0]; int _lastPoss = -1;
+
+        /// <summary>Between the whistle and the next lineup, with the same men on the field and the same way up.</summary>
+        bool Lingering(Match m, MatchPlayerView[] views)
+        {
+            if (m.Phase == Phase.Live || m.Phase == Phase.Dead || m.Phase == Phase.PreSnap || !_whistled || m.Poss != _lastPoss || _last.Length != views.Length || _wasDown.Length != views.Length) return false;
+            for (int i = 0; i < views.Length; i++) if (views[i] != _last[i]) return false;
+            return true;
         }
 
         bool Busy(int idx) { foreach (var p in _pairs) if (p.A == idx || p.B == idx) return true; return false; }

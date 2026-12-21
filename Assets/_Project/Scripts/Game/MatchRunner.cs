@@ -609,7 +609,7 @@ namespace FootballGame.Game
             {
                 var p = _m.All[i];
                 bool holder = ballNow.Holder == p;
-                bool passer = holder && p == _m.QB && _m.Phase != Phase.Dead && !_m.Thrown && !_m.Handed && !_m.Scramble && _m.Play != null && _m.Play.Type == PlayType.Pass;
+                bool passer = holder && p == _m.QB && (live || _m.Phase == Phase.PreSnap) && !_m.Thrown && !_m.Handed && !_m.Scramble && _m.Play != null && _m.Play.Type == PlayType.Pass;
                 bool lookAtBall = !holder && (live || _m.Phase == Phase.PreSnap || _m.Phase == Phase.Dead && _m.PhaseT < 1.6 && _celeT <= 0) && !(p.Offense && _m.Phase == Phase.PreSnap);
                 _views[i].SetContext(holder, passer, lookAtBall ? lookPt : (Vector3?)null);
                 var b = p.B;
@@ -645,13 +645,17 @@ namespace FootballGame.Game
                 Vector3 now = new Vector3((float)bs.X, (float)bs.Y, (float)bs.Z);
                 _freeV = snap || possChanged ? Vector3.zero : Vector3.ClampMagnitude((now - _freeAt) * 60f, 45f); _freeAt = now;
             }
-            if (_m.Phase == Phase.Dead && bs.Holder == null && _looseLast)
+            if (_m.Phase != Phase.Live && _m.Phase != Phase.PreSnap && bs.Holder == null && _looseLast && !snap && !possChanged)
             {
                 const float dt = 1f / 60f;
                 if (!_dying) { _dying = true; _dieAt = new Vector3((float)bs.X, (float)bs.Y, (float)bs.Z); _dieV = _freeV; _dieTurn = 0f; }
                 _dieV.y -= 10.7f * dt; _dieAt += _dieV * dt;   // yards
-                if (_dieAt.y < 0.12f) { _dieAt.y = 0.12f; _dieV.y = _dieV.y < -0.9f ? _dieV.y * -0.45f : 0f; _dieV.x *= 0.72f; _dieV.z *= 0.72f; }
+                if (_dieAt.y < 0.12f) { _dieAt.y = 0.12f; _dieV.y = _dieV.y < -0.9f ? Mathf.Min(_dieV.y * -0.45f, 5f) : 0f; _dieV.x *= 0.72f; _dieV.z *= 0.72f; }
                 if (_dieAt.y <= 0.121f) { _dieV.x *= 0.95f; _dieV.z *= 0.95f; }
+                // it stops against the sideline wall (and well short of the seats behind the end zone)
+                float side = (float)(Sim.Core.Field.HalfWidth + Sim.Core.Field.SidelineRunoff) - 0.3f;
+                if (Mathf.Abs(_dieAt.x) > side) { _dieAt.x = Mathf.Sign(_dieAt.x) * side; _dieV.x *= -0.3f; _dieV.z *= 0.6f; }
+                if (_dieAt.z < -14f || _dieAt.z > 114f) { _dieAt.z = Mathf.Clamp(_dieAt.z, -14f, 114f); _dieV.z *= -0.3f; }
                 _dieTurn += dt * (_dieAt.y > 0.13f ? 240f : 0f) + dt * 170f * new Vector2(_dieV.x, _dieV.z).magnitude;
                 bp = World(_dieAt.x, _dieAt.z, _dieAt.y); rot = rot * Quaternion.Euler(_dieTurn, 0f, 0f);
             }
@@ -1498,7 +1502,7 @@ namespace FootballGame.Game
             bool passer = (h == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble) || h.IsAct(Act.Catch)   // a fresh catch: still in both hands
                           || (_m.Kick == KickKind.Punt && h == _m.Kicker && !_m.Kicked);                      // the punter holds it out in front
             // hit with the ball in both hands, he pulls it in under his right arm: held between the hands it would hang in the air as they fly apart
-            if (passer && (h.B.Down || _m.Phase == Phase.Dead || _contacts.OnTurf(i))) passer = false;
+            if (passer && (h.B.Down || h.WrapBy != null || _m.Phase != Phase.Live && _m.Phase != Phase.PreSnap || _contacts.OnTurf(i))) passer = false;
             if (_heldBy != i) { _heldBy = i; _tuck = passer ? 0f : 1f; }
             _tuck = Mathf.MoveTowards(_tuck, passer ? 0f : 1f, Time.deltaTime / 0.07f);
             Vector3 both = (handL + handR) * 0.5f + r.Torso.forward * 0.04f;
