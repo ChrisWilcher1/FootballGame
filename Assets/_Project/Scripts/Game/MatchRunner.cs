@@ -67,6 +67,9 @@ namespace FootballGame.Game
         NextGame _careerGame;
         RosterSpot _mySpot;
         DrillMode _drill;
+        // Dec 21: a tutorial lesson (a drill with no rep limit and the coach card), or null
+        TutorialCoach _tutorial;
+        int _tutLesson = -1;
         int _drillPts = -1;
         float _attractEnd;
         VenueStyle _venue;
@@ -88,6 +91,8 @@ namespace FootballGame.Game
         void Start()
         {
             uint seed = SeedOverride != 0 ? SeedOverride : Seed != 0 ? Seed : (uint)System.Environment.TickCount;
+            // a tutorial lesson is read once: RUN IT AGAIN and NEXT LESSON set it again (Leave), anything else starts clean
+            int tutorial = GameSetup.Tutorial; GameSetup.Tutorial = -1;
             // front end: until the player picks teams, a CPU-vs-CPU game plays behind the title screen
             _attract = !GameSetup.Started && !CpuOnly && !Autoplay;
             int n = League.Teams.Length;
@@ -136,11 +141,19 @@ namespace FootballGame.Game
                 home = mkHome(); away = mkAway();
                 _venue = Venues.ForTeam(hi);
                 // a practice drill picked on the title screen: ten reps, your team against the other as the scout team
-                if (!_attract && GameSetup.Started && GameSetup.Practice >= 0)
+                if (!_attract && GameSetup.Started && tutorial >= 0 && tutorial < Tutorial.Lessons.Length)
+                {
+                    // the tutorial: one lesson, its drill runs until every step is done
+                    var lesson = Tutorial.Lessons[tutorial];
+                    _tutLesson = tutorial;
+                    _drill = new DrillMode { Kind = lesson.Kind, Reps = DrillMode.NoLimit, Los = lesson.Los };
+                    GameSetup.Practice = -1;
+                }
+                else if (!_attract && GameSetup.Started && GameSetup.Practice >= 0)
                     _drill = new DrillMode { Kind = (DrillKind)GameSetup.Practice, Reps = PracticeScreen.Reps };
                 else GameSetup.Practice = -1;
             }
-            var difficulty = GameSetup.Started ? GameSetup.Difficulty : Difficulty;
+            var difficulty = _tutLesson >= 0 ? Difficulty.Rookie : GameSetup.Started ? GameSetup.Difficulty : Difficulty;   // the tutorial goes easy on you
             int human = CpuOnly || _attract || Autoplay ? -1 : humanSide;
             _m = _peer != null ? _peer.Match : _drill != null ? new Match(home, away, seed, _drill, difficulty, human) : new Match(home, away, seed, difficulty, human);
             if (_career != null && CareerRules.IsDefense(_career.Player.Pos)) _m.DefStartRole = CareerRules.Slot(_career.Player.Pos);
@@ -280,11 +293,25 @@ namespace FootballGame.Game
             else if (!CpuOnly && !_resumed)
             {
                 string diff = difficulty == Difficulty.AllPro ? "ALL-PRO" : difficulty.ToString().ToUpperInvariant();
-                if (_drill != null)
+                if (_tutLesson >= 0)
+                    _hud.ShowMatchup(home.Style, away.Style, $"TUTORIAL  ·  LESSON {_tutLesson + 1} OF {Tutorial.Lessons.Length}  ·  {Tutorial.Lessons[_tutLesson].Name}");
+                else if (_drill != null)
                     _hud.ShowMatchup(home.Style, away.Style, $"PRACTICE  ·  {_drill.Name} DRILL  ·  {_drill.Reps} REPS  ·  {_drill.Goal.ToUpperInvariant()}");
                 else
                     _hud.ShowMatchup(home.Style, away.Style, $"LIVE FROM {_venue.Name.ToUpperInvariant()}  ·  {home.Style.City.ToUpperInvariant()}  ·  {diff}");
                 _flyT = FlyDur; _flyCut = true;
+            }
+            Tips.Suppressed = _tutLesson >= 0;
+            if (_tutLesson >= 0)
+            {
+                _tutorial = gameObject.AddComponent<TutorialCoach>();
+                _tutorial.Hidden = () => _paused || _flyT > 0f || _hud.MenuOpen || _m.Phase == Phase.Final || _coachCam;
+                _tutorial.OnComplete = () =>
+                {
+                    _m.FinishDrill();
+                    if (_m.Phase == Phase.Final) { _menuShown = false; _hud.HideMenu(); }   // done between plays: the playbook gives way to the lesson cards
+                };
+                _tutorial.Init(_tutLesson, _m, _ctl);
             }
             PushAll(true);
             PauseAfterResume();
@@ -349,6 +376,7 @@ namespace FootballGame.Game
             int n = _clock.Accumulate(simDt);
             // presses wait for a frame that runs a tick (at 120 fps half the frames run none)
             var presses = n > 0 || _audibleOpen || coachHold ? _ctl.Consume() : default;
+            _tutorial?.Observe(presses);
             if (presses.Audible) OpenAudible();
             if (coachHold && n == 0)
             {
@@ -816,7 +844,7 @@ namespace FootballGame.Game
                 else if (_m.LooksLike == KickKind.Punt && !_m.HumanOnOffense) hint = "PUNT · YOUR MAN RETURNS IT · AUDIBLE: BLOCK OR SAFE";
                 else if (_m.LooksLike == KickKind.FieldGoal && !_m.HumanOnOffense) hint = "FIELD GOAL TRY · AUDIBLE: BLOCK OR SAFE";
                 else if (_m.LooksLike != KickKind.None) hint = "IT'S A FAKE · TAP SNAP";
-                else if (_drill != null) hint = _drill.Goal.ToUpperInvariant() + (_m.HumanOnOffense ? " · TAP SNAP" : "");
+                else if (_drill != null && _tutorial == null) hint = _drill.Goal.ToUpperInvariant() + (_m.HumanOnOffense ? " · TAP SNAP" : "");
                 else if (_m.Human < 0) hint = "";
                 else if (_coachCam) hint = _m.Call.Name + (_peer == null ? " · GAME WAITS" : "") + " · LET GO TO PLAY";
                 else hint = !_m.HumanOnOffense ? "TAP A DEFENDER TO PLAY HIM · HOLD ZOOM OUT TO SEE EVERY JOB" : _m.OffStartRole >= 0 ? "TAP SNAP · RUN YOUR ROUTE · TAP BALL! WHEN OPEN" : _m.Play != null && _m.Play.Type == PlayType.Run ? "TAP SNAP · TAKE THE HANDOFF AND HIT THE HOLE" : "TAP SNAP · THEN TAP A RECEIVER TO THROW";
@@ -846,7 +874,20 @@ namespace FootballGame.Game
                     // head-to-head: whoever sat idle too long forfeits, whatever the score
                     if (_m.ForfeitSide >= 0)
                         head = (_m.ForfeitSide == me ? "YOU FORFEIT  ·  NO MOVES FOR " : "YOU WIN BY FORFEIT  ·  NO MOVES FROM YOUR OPPONENT FOR ") + (int)Match.IdleLimit + " SECONDS";
-                    if (_drill != null && _career == null)
+                    if (_tutorial != null)
+                    {
+                        int next = _tutLesson + 1;
+                        bool last = next >= Tutorial.Lessons.Length;
+                        var items = new List<CardItem>();
+                        if (!last) items.Add(new CardItem("NEXT LESSON", $"Lesson {next + 1}: {Tutorial.Lessons[next].Name.ToLowerInvariant()}", "tnext", null, Tutorial.Lessons[next].Name));
+                        else items.Add(new CardItem("PLAY A GAME", "Pick your teams and kick it off", "menu", null, "READY"));
+                        items.Add(new CardItem("RUN IT AGAIN", $"The {Tutorial.Lessons[_tutLesson].Name.ToLowerInvariant()} lesson from the start", "tagain"));
+                        items.Add(new CardItem("ALL LESSONS", "Pick any lesson", "tmenu"));
+                        if (!last) items.Add(new CardItem("MAIN MENU", "Back to the title screen", "menu"));
+                        _hud.ShowCards(last ? "TUTORIAL COMPLETE  ·  YOU'RE READY TO PLAY" : $"LESSON {_tutLesson + 1} COMPLETE  ·  {Tutorial.Lessons[_tutLesson].Name}",
+                                       $"TUTORIAL  ·  {Tutorial.Lessons[_tutLesson].Steps.Length} MOVES LEARNED", items, Leave);
+                    }
+                    else if (_drill != null && _career == null)
                     {
                         bool best = PracticeScreen.Record(_drill.Kind, _drill.Good);
                         var items = new List<CardItem>
@@ -1031,8 +1072,18 @@ namespace FootballGame.Game
                 new CardItem(_career != null ? "QUIT TO CAREER" : "QUIT TO MAIN MENU", null, "quit"),
                 new CardItem("REPORT A PROBLEM", null, "~report"),
             };
-            _hud.ShowList("PAUSED", Situation(), items, id =>
+            if (_tutorial != null)
+                items = new List<CardItem>
+                {
+                    new CardItem("RESUME", null, "resume"),
+                    new CardItem("SETTINGS", null, "settings"),
+                    new CardItem("RESTART LESSON", null, "again"),
+                    new CardItem("ALL LESSONS", null, "tmenu"),
+                    new CardItem("QUIT TO MAIN MENU", null, "quit"),
+                };
+            _hud.ShowList("PAUSED", _tutorial != null ? $"TUTORIAL  ·  LESSON {_tutLesson + 1}  ·  {Tutorial.Lessons[_tutLesson].Name}" : Situation(), items, id =>
             {
+                if (id == "tmenu") { Leave("tmenu"); return; }
                 if (id == "resume") { _paused = false; Time.timeScale = 1f; _hud.HideMenu(); return; }
                 if (id == "settings") { ShowSettingsMenu(); return; }
                 if (id == "stats")
@@ -1043,6 +1094,7 @@ namespace FootballGame.Game
                 }
                 if (id == "report") { Report(); return; }
                 if (id == "ratings") { _rosterPage = (_m.Human >= 0 ? _m.Human : 0) * 2 + (_m.HumanOnDefense ? 1 : 0); ShowRatingsMenu(); return; }
+                if (id == "again" && _tutorial != null) { Leave("again"); return; }
                 if (id == "again") { ConfirmLeave("RESTART THIS GAME?", "From the opening kickoff, same teams", "again"); return; }
                 if (id == "quit") { ConfirmLeave("QUIT THIS GAME?", _career != null ? "It won't count in your career" : "Back to team select", _career != null ? "career" : "menu"); return; }
             }, primaryFirst: true);
@@ -1366,6 +1418,11 @@ namespace FootballGame.Game
             ResumeStore.Clear();   // quitting a game on purpose: nothing to resume
             if (GameSetup.Online) OnlineSession.End();
             if (id == "menu") { GameSetup.Started = false; GameSetup.Career = false; GameSetup.Practice = -1; }
+            // tutorial: the next lesson, this one again, or the lesson list on the title screen
+            if (id == "tnext" && _tutLesson >= 0) GameSetup.Tutorial = System.Math.Min(_tutLesson + 1, Tutorial.Lessons.Length - 1);
+            if ((id == "tagain" || id == "again") && _tutLesson >= 0) GameSetup.Tutorial = _tutLesson;   // the pause menu's RESTART too
+            if (id == "tmenu") { GameSetup.Started = false; GameSetup.OpenTutorial = true; }
+            Tips.Suppressed = false;
             if (id == "career") { GameSetup.Started = false; GameSetup.Drill = false; CareerSession.OpenHub = true; }
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }

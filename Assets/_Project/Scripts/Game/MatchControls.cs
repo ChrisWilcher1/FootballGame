@@ -135,6 +135,9 @@ namespace FootballGame.Game
         public bool ViewHeld => Mode == ControlMode.PreSnapDefense && ((_btn.TryGetValue("view", out var b) && b.Visible && b.Held) || _keyView || ViewHold);
         /// <summary>Capture tests: hold ZOOM OUT without a finger.</summary>
         public bool ViewHold;
+        /// <summary>Tests: the stick held at this value (with <see cref="TurboHold"/> for a sprint), and KICK held pulled back.</summary>
+        public Vector2? StickHold;
+        public bool TurboHold, KickAimHold;
         bool _keyView;
 
         void OnEnable() { EnhancedTouchSupport.Enable(); }
@@ -274,6 +277,9 @@ namespace FootballGame.Game
             if (edge) { if (_edgeT < 0) _edgeT = Time.unscaledTime; } else _edgeT = -1;
             bool edgeSprint = ControlSettings.Scheme == ControlScheme.Arcade && _edgeT >= 0 && Time.unscaledTime - _edgeT >= SprintDelay;
             Turbo = !hidden && (turboHeld || edgeSprint);
+            // tests: a thumb held on the stick / at its edge, or pulling back on KICK (the tutorial's capture test)
+            if (StickHold.HasValue && !hidden && stickOn) { Stick = StickHold.Value; Turbo = TurboHold; }
+            if (KickAimHold && Mode == ControlMode.Kick) KickAiming = true;
             Draw(radiusPx, stickOn);
         }
 
@@ -604,6 +610,16 @@ namespace FootballGame.Game
         }
 
         /// <summary>Screen rects (pixels) of the buttons showing now, so name tags can step out from under them.</summary>
+        /// <summary>A showing button's rect in screen pixels (the tutorial rings the one it's teaching).</summary>
+        public bool ButtonScreenRect(string key, out Rect r)
+        {
+            r = default;
+            if (!_btn.TryGetValue(key, out var b) || !b.Visible || b.Rt == null) return false;
+            var c = new Vector3[4]; b.Rt.GetWorldCorners(c);   // overlay canvas: world corners are screen pixels
+            r = Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y);
+            return true;
+        }
+
         public void VisibleButtonRects(List<Rect> into)
         {
             into.Clear();

@@ -35,7 +35,8 @@ namespace FootballGame.Game
             var tabs = new List<MatchHud.Tab>();
             var picks = new MatchHud.Tab { Name = "COACH'S PICKS" };
             // 4th down: the kicks come first
-            if (_m.CanFieldGoal && _drill == null)
+            bool kickDrill = _drill != null && _drill.Kind == DrillKind.Kick;   // the tutorial's kicking lesson: the field goal is the only card
+            if (_m.CanFieldGoal && (_drill == null || kickDrill))
             {
                 double d = ArcadeRules.FieldGoalDistance(_m.Los);
                 picks.Items.Add(new CardItem("FIELD GOAL", $"{System.Math.Round(d)} yards · {System.Math.Round(ArcadeRules.FieldGoalOdds(d) * 100)}% from here", "fg", null, "KICK"));
@@ -66,6 +67,7 @@ namespace FootballGame.Game
                 foreach (var p in Playbook.Plays)
                 {
                     if (p.Cat != c) continue;
+                    if (kickDrill) continue;
                     if (_drill != null && (p.Type == PlayType.Run) != (_drill.Kind == DrillKind.Run)) continue;   // a drill only offers its kind of play
                     t.Items.Add(why.TryGetValue(p.Id, out var w) ? PlayCard(p, w, "FEATURED") : PlayCard(p));
                 }

@@ -16,6 +16,10 @@ namespace FootballGame.Game
         public static bool Online;
         /// <summary>A practice drill from the title screen (a <see cref="FootballGame.Sim.Matches.DrillKind"/>), or -1.</summary>
         public static int Practice = -1;
+        /// <summary>A tutorial lesson (index into <see cref="Tutorial.Lessons"/>), or -1.</summary>
+        public static int Tutorial = -1;
+        /// <summary>The title screen opens the tutorial's lesson list (ALL LESSONS after a lesson).</summary>
+        public static bool OpenTutorial;
         /// <summary>Game clock seconds per half for quick games (O5): 120, 180 or 300.</summary>
         public static int HalfSec = 120;
         /// <summary>Pick up the saved game where it left off (O2); set with <see cref="MatchRunner.SeedOverride"/>.</summary>

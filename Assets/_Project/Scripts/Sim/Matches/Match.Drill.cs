@@ -5,7 +5,7 @@ using FootballGame.Sim.Teams;
 
 namespace FootballGame.Sim.Matches
 {
-    public enum DrillKind { Pass, Run, Tackle }
+    public enum DrillKind { Pass, Run, Tackle, Kick }
 
     /// <summary>
     /// A practice drill played on the real field with the real engine (career mode's weekly drill): a set number
@@ -17,13 +17,15 @@ namespace FootballGame.Sim.Matches
     {
         public DrillKind Kind;
         public int Reps = 5;
+        /// <summary>Reps for a drill that runs until it's told to stop (<see cref="Match.FinishDrill"/>): the tutorial.</summary>
+        public const int NoLimit = 100000;
         public double Los = 35;
         public int Rep, Good;
         public bool LastGood;
         public double LastGain;
 
-        public string Name => Kind == DrillKind.Pass ? "PASSING" : Kind == DrillKind.Run ? "RUNNING" : "TACKLING";
-        public string Goal => Kind == DrillKind.Pass ? "Complete it for 5+ yards" : Kind == DrillKind.Run ? "Gain 3+ yards" : "Hold them to 3 yards or less";
+        public string Name => Kind == DrillKind.Pass ? "PASSING" : Kind == DrillKind.Run ? "RUNNING" : Kind == DrillKind.Kick ? "KICKING" : "TACKLING";
+        public string Goal => Kind == DrillKind.Pass ? "Complete it for 5+ yards" : Kind == DrillKind.Run ? "Gain 3+ yards" : Kind == DrillKind.Kick ? "Make the field goal" : "Hold them to 3 yards or less";
         public bool Done => Rep >= Reps;
 
         /// <summary>Was this snap a good rep? Gains are from the line of scrimmage, in the offense's frame.</summary>
@@ -58,7 +60,28 @@ namespace FootballGame.Sim.Matches
         {
             Clock = ArcadeRules.PeriodSec; ClockRunning = false; _halfOver = false; _after = null;
             Half = 1; Ot = default;
+            if (Drill.Kind == DrillKind.Kick)
+            {
+                // the kicking drill (tutorial): 4th down in range, so the field goal is on the card
+                Poss = DrillOffense; Los = Drill.Los; Down = 4;
+                FirstDown = ArcadeRules.FirstDownLine(Los);
+                Conv = ConvType.None; ConvPending = false;
+                BeginPlayCall();
+                return;
+            }
             StartDrive(DrillOffense, Drill.Los);
+        }
+
+        /// <summary>
+        /// Ends a drill early (the tutorial's lesson is done): a play under way finishes first, between plays the
+        /// drill ends now.
+        /// </summary>
+        public void FinishDrill()
+        {
+            if (Drill == null || Phase == Phase.Final) return;
+            if (Phase == Phase.Live) Drill.Reps = Drill.Rep + 1;
+            else if (Phase == Phase.Dead) Drill.Reps = Drill.Rep;
+            else { Drill.Reps = Drill.Rep; Final("drill"); }
         }
 
         /// <summary>The CPU's call in a drill: only the drill's kind of play.</summary>
@@ -81,11 +104,12 @@ namespace FootballGame.Sim.Matches
             bool td = kind == End.Touchdown, turnover = kind == End.DefTouchdown || kind == End.DefDowned;
             bool inc = kind == End.Incomplete;
             double gain = inc || turnover ? 0 : (td ? 100 - Los : z - Los);
-            bool good = DrillMode.Judge(Drill.Kind, inc, td, turnover, gain);
+            bool good = Drill.Kind == DrillKind.Kick ? kind == End.FieldGoal && _fgGood : DrillMode.Judge(Drill.Kind, inc, td, turnover, gain);
             Drill.Rep++; if (good) Drill.Good++;
             Drill.LastGood = good; Drill.LastGain = gain;
-            string what = turnover ? "TURNOVER" : td ? "TOUCHDOWN" : inc ? "INCOMPLETE" : (gain >= 0 ? "GAIN OF " : "LOSS OF ") + Math.Abs(Math.Round(gain));
-            ResultText = $"REP {Drill.Rep} OF {Drill.Reps}  ·  {what}  ·  {(good ? "GOOD REP" : "MISSED")}";
+            string what = Drill.Kind == DrillKind.Kick ? (kind == End.FieldGoal ? (_fgGood ? "IT'S GOOD" : "NO GOOD") : "BLOCKED") : turnover ? "TURNOVER" : td ? "TOUCHDOWN" : inc ? "INCOMPLETE" : (gain >= 0 ? "GAIN OF " : "LOSS OF ") + Math.Abs(Math.Round(gain));
+            // the tutorial's drills have no rep limit: no "OF"
+            ResultText = (Drill.Reps >= DrillMode.NoLimit ? $"REP {Drill.Rep}" : $"REP {Drill.Rep} OF {Drill.Reps}") + $"  ·  {what}  ·  {(good ? "GOOD REP" : "MISSED")}";
             Emit(EvKind.Info, good ? "GOOD REP" : "MISSED REP");
             _turnover = PossEnd.None; _after = null; ClockRunning = false;
         }

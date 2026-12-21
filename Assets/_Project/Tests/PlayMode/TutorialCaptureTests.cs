@@ -1,0 +1,283 @@
+using System.Collections;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using FootballGame.Game;
+using FootballGame.Sim.Matches;
+using FootballGame.Sim.Teams;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace FootballGame.Tests
+{
+    /// <summary>
+    /// Dec 21, silent: the tutorial end to end. The first-launch offer and the lesson list on the title screen, then
+    /// each of the four lessons played through on the real field by a scripted thumb (presses go in where the touch
+    /// code puts them), filming the coach card and the ringed button at every step and the lesson's finish cards.
+    /// Checks every step is done without SKIP and each lesson ends and is kept as done. Writes Logs/tutorial/*.png
+    /// and report.txt. Puts back the player's own tutorial progress.
+    /// </summary>
+    public class TutorialCaptureTests
+    {
+        const string Dir = "Logs/tutorial";
+        static readonly BindingFlags NP = BindingFlags.NonPublic | BindingFlags.Instance;
+        static readonly FieldInfo PField = typeof(MatchControls).GetField("_p", NP);
+        static T Get<T>(object o, string f) => (T)o.GetType().GetField(f, NP).GetValue(o);
+        static object Call(object o, string m, params object[] a) => o.GetType().GetMethod(m, NP).Invoke(o, a);
+        static int W => Mathf.Max(64, Screen.width);
+        static int H => Mathf.Max(64, Screen.height);
+        readonly StringBuilder _log = new StringBuilder();
+
+        [UnityTest, Timeout(1800000)]
+        public IEnumerator PlayEveryLesson()
+        {
+            Directory.CreateDirectory(Dir);
+            foreach (var f in Directory.GetFiles(Dir)) File.Delete(f);
+            Time.timeScale = 1f;
+            float oldVolume = AudioListener.volume;
+            AudioListener.volume = 0f;
+            bool oldReplays = MatchRunner.ReplaysOn;
+            MatchRunner.ReplaysOn = false;
+            int n = Tutorial.Lessons.Length;
+            var saved = new int[n];
+            for (int i = 0; i < n; i++) { saved[i] = PlayerPrefs.GetInt("fg.tutorial.done." + i, 0); PlayerPrefs.DeleteKey("fg.tutorial.done." + i); }
+            int savedOffer = PlayerPrefs.GetInt("fg.tutorial.offered", 0);
+            PlayerPrefs.DeleteKey("fg.tutorial.offered");
+            float tAll = Time.realtimeSinceStartup;
+            try
+            {
+                // the title screen: the first-launch offer, then the TUTORIAL button and the lesson list
+                MatchRunner.Autoplay = false; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Practice = -1; GameSetup.Tutorial = -1;
+                MatchRunner.SeedOverride = 24680;
+                yield return SceneManager.LoadSceneAsync("Match");
+                yield return Wait(1.2f);
+                var fe = Object.FindFirstObjectByType<FrontEnd>();
+                Assert.IsNotNull(fe);
+                var offer = GameObject.Find("TutorialOffer");
+                Assert.IsNotNull(offer, "the first launch offers the tutorial");
+                Shot("0a_first_launch_offer");
+                Object.Destroy(offer);
+                yield return Wait(0.3f);
+                Shot("0b_title_with_tutorial_button");
+                Call(fe, "OpenTutorial");
+                yield return Wait(0.3f);
+                Assert.IsNotNull(Object.FindFirstObjectByType<TutorialScreen>(), "TUTORIAL opens the lesson list");
+                Shot("0c_lesson_list");
+
+                for (int k = 0; k < n; k++)
+                {
+                    yield return PlayLesson(k);
+                    Assert.IsTrue(Tutorial.IsDone(k), $"lesson {k + 1} is kept as done");
+                }
+
+                // back to the list: every lesson ticked
+                GameSetup.Started = false; GameSetup.OpenTutorial = true;
+                yield return SceneManager.LoadSceneAsync("Match");
+                yield return Wait(1.2f);
+                Shot("9_lesson_list_all_done");
+                _log.AppendLine($"all lessons in {Time.realtimeSinceStartup - tAll:0}s");
+            }
+            finally
+            {
+                Time.timeScale = 1f;
+                AudioListener.volume = oldVolume;
+                MatchRunner.ReplaysOn = oldReplays;
+                MatchRunner.Autoplay = false; MatchRunner.SeedOverride = 0;
+                GameSetup.Started = false; GameSetup.Tutorial = -1; GameSetup.OpenTutorial = false;
+                for (int i = 0; i < n; i++) { if (saved[i] == 1) PlayerPrefs.SetInt("fg.tutorial.done." + i, 1); else PlayerPrefs.DeleteKey("fg.tutorial.done." + i); }
+                if (savedOffer == 1) PlayerPrefs.SetInt("fg.tutorial.offered", 1); else PlayerPrefs.DeleteKey("fg.tutorial.offered");
+                PlayerPrefs.Save();
+                Tips.Suppressed = false;
+                ResumeStore.Clear();
+                File.WriteAllText(Dir + "/report.txt", _log.ToString());
+            }
+        }
+
+        IEnumerator PlayLesson(int k)
+        {
+            var lesson = Tutorial.Lessons[k];
+            string tag = $"{k + 1}_{lesson.Name.ToLowerInvariant()}";
+            GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Online = false; GameSetup.Practice = -1;
+            GameSetup.Tutorial = k;
+            MatchRunner.SeedOverride = (uint)(1357 + k * 11);
+            yield return SceneManager.LoadSceneAsync("Match");
+            yield return null; yield return null;
+            var runner = Object.FindFirstObjectByType<MatchRunner>();
+            var hud = Get<MatchHud>(runner, "_hud");
+            var ctl = Get<MatchControls>(runner, "_ctl");
+            var coach = Object.FindFirstObjectByType<TutorialCoach>();
+            Assert.IsNotNull(coach, $"lesson {k + 1} has the coach card");
+            var m = Get<Match>(runner, "_m");
+            Assert.IsNotNull(m.Drill);
+            Assert.AreEqual(lesson.Kind, m.Drill.Kind);
+
+            float t0 = Time.realtimeSinceStartup, liveT = 0f, wait = 0f, modeT = 0f, viewT = 0f;
+            Phase last = Phase.Final; ControlMode lastMode = ControlMode.Hidden;
+            int shotStep = -1, plays = 0; bool pressed = false, shotDone = false, viewShot = false;
+            float stepShotAt = -1f;
+            while (Time.realtimeSinceStartup - t0 < 300f)
+            {
+                yield return null;
+                if (m.Phase != last)
+                {
+                    if (last == Phase.Live) plays++;
+                    last = m.Phase; wait = 0f; liveT = 0f; pressed = false;
+                }
+                if (ctl.Mode != lastMode) { lastMode = ctl.Mode; modeT = 0f; } else modeT += Time.deltaTime;
+                if (m.Phase == Phase.Live) liveT += Time.deltaTime;
+
+                // film each step when its button is up (or soon after it begins)
+                if (coach.StepIndex != shotStep && !coach.Complete) { shotStep = coach.StepIndex; stepShotAt = Time.realtimeSinceStartup + 0.25f; shotDone = false; }
+                if (!shotDone && stepShotAt > 0 && Time.realtimeSinceStartup > stepShotAt && !hud.MenuOpen && StepButtonUp(ctl, coach))
+                {
+                    shotDone = true;
+                    Shot($"{tag}_step{shotStep + 1}_{Slug(coach.Current.Head)}");
+                }
+
+                if (m.Phase == Phase.Final)
+                {
+                    yield return Wait(1.6f);
+                    Shot($"{tag}_z_done");
+                    break;
+                }
+                if (m.NeedOffenseCall)
+                {
+                    if (!hud.MenuOpen || (wait += Time.unscaledDeltaTime) < 0.6f) continue;
+                    if (plays == 0 && wait < 0.7f) Shot($"{tag}_a_playbook");
+                    Call(runner, "OnOffensePick", lesson.Kind == DrillKind.Kick ? "fg" : lesson.Kind == DrillKind.Run ? Play(PlayType.Run) : Play(PlayType.Pass));
+                    continue;
+                }
+                if (m.NeedDefenseCall)
+                {
+                    if (!hud.MenuOpen || (wait += Time.unscaledDeltaTime) < 0.6f) continue;
+                    Call(runner, "CallDefense", "zone");
+                    typeof(MatchRunner).GetField("_menuShown", NP).SetValue(runner, false); hud.HideMenu();
+                    continue;
+                }
+
+                // the scripted thumb
+                var q = (ControlPresses)PField.GetValue(ctl);
+                int s = coach.Complete ? -1 : coach.StepIndex;
+                bool sprint = false, steer = false;
+                switch (ctl.Mode)
+                {
+                    case ControlMode.PreSnapOffense:
+                        if (m.PhaseT > 1.2) q.Snap = true;
+                        break;
+                    case ControlMode.Quarterback:
+                        if (liveT > 1.6f && !pressed)
+                        {
+                            pressed = true; q.Pass1 = true;
+                            if (k == 0 && s >= 4) { q.PassBullet = true; if (s == 5) { q.AimX = 3f; q.AimZ = 2f; } }
+                        }
+                        break;
+                    case ControlMode.Receiver: if (!pressed) { pressed = true; q.Catch = 3; } break;
+                    case ControlMode.Carrier:
+                    case ControlMode.QbRunner:
+                        steer = true;
+                        if (k == 0 && s == 3) sprint = true;
+                        if (k == 1)
+                        {
+                            if (s == 1) sprint = true;
+                            if (!pressed && modeT > 0.5f && s >= 2)
+                            {
+                                pressed = true;
+                                if (s == 2) { q.Action = true; q.JukeDir = 1f; }
+                                else if (s == 3) q.Spin = true;
+                                else if (s == 4) q.StiffArm = true;
+                                else if (s == 5) q.Dive = true;
+                            }
+                        }
+                        break;
+                    case ControlMode.PreSnapDefense:
+                        if (s == 0 && m.PhaseT > 0.6 && !pressed) { pressed = true; q.Select = (int)DefRole.S + 1; }
+                        if (s == 1) { ctl.ViewHold = true; viewT += Time.unscaledDeltaTime; if (viewT > 1.4f && !viewShot) { viewShot = true; Shot($"{tag}_step2_held_zoom_out"); } }
+                        break;
+                    case ControlMode.Defense:
+                        if (!pressed && liveT > 0.9f && s >= 2)
+                        {
+                            pressed = true;
+                            if (s == 2) q.Switch = true;
+                            else if (s == 3) q.Action = true;
+                            else if (s == 4) { q.Action = true; q.HitStick = true; }
+                            else if (s == 5) q.Dive = true;
+                        }
+                        break;
+                    case ControlMode.Kick:
+                        if (m.PhaseT > 1.0)
+                        {
+                            if (s == 0) ctl.KickAimHold = true;
+                            else if (!pressed && m.PhaseT > 1.6) { pressed = true; ctl.KickAimHold = false; q.KickGo = true; q.KickPower = 0.86f; q.KickAim = 0f; }
+                        }
+                        break;
+                }
+                if (ctl.ViewHold && s != 1) { ctl.ViewHold = false; viewT = 0f; }
+                ctl.StickHold = steer ? new Vector2(0f, 1f) : (Vector2?)null;
+                ctl.TurboHold = sprint;
+                PField.SetValue(ctl, q);
+            }
+            ctl.StickHold = null; ctl.TurboHold = false; ctl.KickAimHold = false; ctl.ViewHold = false;
+            _log.AppendLine($"lesson {k + 1} {lesson.Name}: complete {coach.Complete}, {coach.StepIndex + 1}/{lesson.Steps.Length} steps, {plays} plays, {m.Drill.Rep} reps, {Time.realtimeSinceStartup - t0:0}s, final {m.Phase == Phase.Final}, cards {hud.MenuOpen}");
+            Assert.IsTrue(coach.Complete, $"lesson {k + 1} ({lesson.Name}) gets through every step (stopped at step {coach.StepIndex + 1})");
+            Assert.AreEqual(Phase.Final, m.Phase, "the lesson ends");
+            Assert.IsTrue(hud.MenuOpen, "the finish cards show");
+        }
+
+        static bool StepButtonUp(MatchControls ctl, TutorialCoach coach)
+        {
+            var ring = coach.Current?.Ring;
+            if (ring == null) return true;
+            foreach (var key in ring) if (key != "turbo" && ctl.ButtonScreenRect(key, out _)) return true;
+            return ring.Length == 1 && ring[0] == "turbo" && (ctl.Mode == ControlMode.Carrier || ctl.Mode == ControlMode.QbRunner);
+        }
+
+        static string Slug(string s) => s.ToLowerInvariant().Replace(' ', '_');
+
+        static string Play(PlayType t)
+        {
+            foreach (var p in Playbook.Plays) if (p.Type == t && p.Fake == FakeKind.None) return p.Id;
+            return Playbook.Plays[0].Id;
+        }
+
+        static IEnumerator Wait(float seconds)
+        {
+            float t = 0f;
+            while (t < seconds) { yield return null; t += Time.unscaledDeltaTime; }
+        }
+
+        void Shot(string name)
+        {
+            var cam = Camera.main;
+            if (cam == null) { _log.AppendLine("no camera for " + name); return; }
+            var canvases = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+            var modes = new RenderMode[canvases.Length];
+            for (int i = 0; i < canvases.Length; i++)
+            {
+                modes[i] = canvases[i].renderMode;
+                if (!canvases[i].isRootCanvas || modes[i] != RenderMode.ScreenSpaceOverlay) continue;
+                canvases[i].renderMode = RenderMode.ScreenSpaceCamera;
+                canvases[i].worldCamera = cam;
+                canvases[i].planeDistance = cam.nearClipPlane + 0.1f;
+            }
+            var rt = RenderTexture.GetTemporary(W, H, 24);
+            var old = cam.targetTexture;
+            cam.targetTexture = rt; cam.aspect = W / (float)H;
+            Canvas.ForceUpdateCanvases();
+            cam.Render();
+            cam.targetTexture = old; cam.ResetAspect();
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); tex.Apply();
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+            for (int i = 0; i < canvases.Length; i++)
+                if (canvases[i].isRootCanvas && modes[i] == RenderMode.ScreenSpaceOverlay) { canvases[i].renderMode = modes[i]; canvases[i].worldCamera = null; }
+            File.WriteAllBytes($"{Dir}/{name}.png", tex.EncodeToPNG());
+            Object.Destroy(tex);
+            _log.AppendLine(name);
+        }
+    }
+}

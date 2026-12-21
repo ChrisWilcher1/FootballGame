@@ -1,0 +1,361 @@
+using System;
+using FootballGame.Sim.Matches;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace FootballGame.Game
+{
+    /// <summary>
+    /// The tutorial (Chris, Dec 21: "there needs to be a tutorial in the game"): four short lessons played on the real
+    /// field with the real controls, one move at a time. Each lesson is a practice drill with no rep limit; a coach card
+    /// says what to do next, rings the button that does it, and ticks the step off the moment you do it. When every
+    /// step is done the lesson ends. Lessons done are kept on the phone.
+    /// </summary>
+    public static class Tutorial
+    {
+        /// <summary>What the coach can see this frame.</summary>
+        public struct Probe
+        {
+            public Match M;
+            public ControlPresses Presses;
+            public ControlMode Mode;
+            public bool Turbo, ViewHeld, KickAiming;
+            /// <summary>Good reps since the step began (field goals made in the kicking lesson).</summary>
+            public int GoodSinceStep;
+            /// <summary>Seconds the current condition has held (sprinting, for the sprint steps).</summary>
+            public float Held;
+        }
+
+        public sealed class Step
+        {
+            public string Head, Text;
+            /// <summary>Buttons to ring while this step is up (MatchControls keys).</summary>
+            public string[] Ring;
+            /// <summary>True on the frame the step is done.</summary>
+            public Func<Probe, bool> Done;
+            /// <summary>A condition that has to hold for a moment (sprinting): seconds, with <see cref="Hold"/>.</summary>
+            public float HoldSecs;
+            public Func<Probe, bool> Hold;
+        }
+
+        public sealed class Lesson
+        {
+            public string Name, Blurb;
+            public DrillKind Kind;
+            public double Los;
+            public Step[] Steps;
+        }
+
+        static bool Carrying(Probe p) => p.Mode == ControlMode.Carrier || p.Mode == ControlMode.QbRunner;
+
+        public static readonly Lesson[] Lessons =
+        {
+            new Lesson
+            {
+                Name = "PASSING", Blurb = "SNAP IT, THROW IT,\nCATCH IT AND RUN", Kind = DrillKind.Pass, Los = 35,
+                Steps = new[]
+                {
+                    new Step { Head = "SNAP THE BALL", Text = "Pick any play from the playbook, then tap SNAP to start it.", Ring = new[] { "snap" },
+                               Done = p => p.M.Phase == Phase.Live },
+                    new Step { Head = "THROW IT", Text = "Tap a numbered button to throw a soft, lofted pass. Each button's shape matches the marker over a receiver.", Ring = new[] { "t1", "t2", "t3" },
+                               Done = p => p.Mode == ControlMode.Quarterback && (p.Presses.Pass1 || p.Presses.Pass2 || p.Presses.Pass3) && !p.Presses.PassBullet },
+                    new Step { Head = "MAKE THE CATCH", Text = "While the ball's in the air you're the receiver: tap HIGH POINT, SECURE or IN STRIDE to choose how to catch it.", Ring = new[] { "high", "secure", "stride" },
+                               Done = p => p.Mode == ControlMode.Receiver && p.Presses.Catch > 0 },
+                    new Step { Head = "RUN AFTER THE CATCH", Text = "Steer with your left thumb. Push the stick all the way to the edge to sprint (or hold TURBO with Classic controls).", Ring = new[] { "turbo" },
+                               HoldSecs = 0.5f, Hold = p => Carrying(p) && p.Turbo, Done = p => false },
+                    new Step { Head = "THROW A BULLET", Text = "Touch and hold a numbered button, then let go: a hard, flat throw that gets there before the defender.", Ring = new[] { "t1", "t2", "t3" },
+                               Done = p => p.Mode == ControlMode.Quarterback && p.Presses.PassBullet },
+                    new Step { Head = "PLACE THE PASS", Text = "Hold a numbered button and slide your thumb to lead the receiver away from the defender. The ring shows where it lands. Let go to throw.", Ring = new[] { "t1", "t2", "t3" },
+                               Done = p => p.Mode == ControlMode.Quarterback && p.Presses.PassBullet && Mathf.Abs(p.Presses.AimX) + Mathf.Abs(p.Presses.AimZ) > 0.6f },
+                }
+            },
+            new Lesson
+            {
+                Name = "RUNNING", Blurb = "HIT THE HOLE AND\nMAKE THEM MISS", Kind = DrillKind.Run, Los = 35,
+                Steps = new[]
+                {
+                    new Step { Head = "TAKE THE HANDOFF", Text = "Pick a run play and tap SNAP. The quarterback hands it to your back and you take over.", Ring = new[] { "snap" },
+                               Done = Carrying },
+                    new Step { Head = "SPRINT", Text = "Push the stick all the way to the edge to sprint (or hold TURBO with Classic controls). Sprinting tires him out, so pick your moment.", Ring = new[] { "turbo" },
+                               HoldSecs = 0.5f, Hold = p => Carrying(p) && p.Turbo, Done = p => false },
+                    new Step { Head = "JUKE", Text = "Tap JUKE, or swipe left or right on the right side, to cut past a tackler.", Ring = new[] { "juke" },
+                               Done = p => Carrying(p) && p.Presses.Action },
+                    new Step { Head = "SPIN", Text = "Tap SPIN to spin out of a tackler's arms.", Ring = new[] { "spin" },
+                               Done = p => p.Mode == ControlMode.Carrier && p.Presses.Spin },
+                    new Step { Head = "STIFF ARM", Text = "Tap STIFF ARM, or swipe up, to shove a tackler away.", Ring = new[] { "stiff" },
+                               Done = p => Carrying(p) && p.Presses.StiffArm },
+                    new Step { Head = "DIVE FOR IT", Text = "Tap DIVE to stretch for extra yards, the first down or the goal line. You go down where you land.", Ring = new[] { "dive" },
+                               Done = p => Carrying(p) && p.Presses.Dive },
+                }
+            },
+            new Lesson
+            {
+                Name = "DEFENSE", Blurb = "PICK YOUR MAN,\nREAD IT, BRING HIM DOWN", Kind = DrillKind.Tackle, Los = 35,
+                Steps = new[]
+                {
+                    new Step { Head = "PICK YOUR MAN", Text = "Pick any defense, then tap any defender on the field to play him (SWITCH works too). The ring shows who you are.", Ring = new[] { "switch" },
+                               Done = p => p.M.Phase == Phase.PreSnap && (p.Presses.Select > 0 || p.Presses.Switch) },
+                    new Step { Head = "READ THE OFFENSE", Text = "Hold ZOOM OUT to see the whole field and every defender's job. The game waits. Let go to get back to the play.", Ring = new[] { "view" },
+                               Done = p => p.ViewHeld },
+                    new Step { Head = "SWITCH ON THE RUN", Text = "Let the play start, then tap SWITCH to jump to the defender closest to the ball.", Ring = new[] { "switch" },
+                               Done = p => p.M.Phase == Phase.Live && p.Mode == ControlMode.Defense && p.Presses.Switch },
+                    new Step { Head = "MAKE THE TACKLE", Text = "Run at the ball carrier and tap TACKLE when you're close. Let go of the stick and he plays his assignment.", Ring = new[] { "tackle" },
+                               Done = p => p.Mode == ControlMode.Defense && p.Presses.Action && !p.Presses.HitStick },
+                    new Step { Head = "BIG HIT", Text = "Flick up off TACKLE (or swipe up) for a big hit. It can jar the ball loose, but you miss more often.", Ring = new[] { "tackle" },
+                               Done = p => p.Mode == ControlMode.Defense && p.Presses.HitStick },
+                    new Step { Head = "DIVE TACKLE", Text = "From a few yards away, tap DIVE to lay out at the runner. Miss and you're on the turf.", Ring = new[] { "dive" },
+                               Done = p => p.Mode == ControlMode.Defense && p.Presses.Dive },
+                }
+            },
+            new Lesson
+            {
+                Name = "KICKING", Blurb = "POWER, AIM AND\nSPLIT THE UPRIGHTS", Kind = DrillKind.Kick, Los = 82,
+                Steps = new[]
+                {
+                    new Step { Head = "SET THE POWER", Text = "Pick FIELD GOAL, then put your thumb on KICK and pull back the way the arrow points. The further you pull, the harder the kick.", Ring = new[] { "kick" },
+                               Done = p => p.KickAiming },
+                    new Step { Head = "AIM AND KICK", Text = "While you hold it, slide left or right to aim at the posts, then let go. (A quick tap kicks it for you.)", Ring = new[] { "kick" },
+                               Done = p => p.Presses.KickGo || (p.Mode == ControlMode.Kick && p.Presses.Snap) },
+                    new Step { Head = "SPLIT THE UPRIGHTS", Text = "Make one. A strong pull is best, not all the way back: watch where the marker says it will land.", Ring = new[] { "kick" },
+                               Done = p => p.GoodSinceStep > 0 },
+                }
+            },
+        };
+
+        const string DoneKey = "fg.tutorial.done.", OfferedKey = "fg.tutorial.offered";
+        public static bool IsDone(int lesson) => PlayerPrefs.GetInt(DoneKey + lesson, 0) == 1;
+        public static void MarkDone(int lesson) { PlayerPrefs.SetInt(DoneKey + lesson, 1); PlayerPrefs.Save(); }
+        public static bool AnyDone { get { for (int i = 0; i < Lessons.Length; i++) if (IsDone(i)) return true; return false; } }
+        /// <summary>The title screen offers the tutorial once, on the first launch.</summary>
+        public static bool Offered { get => PlayerPrefs.GetInt(OfferedKey, 0) == 1; set { PlayerPrefs.SetInt(OfferedKey, value ? 1 : 0); PlayerPrefs.Save(); } }
+
+        /// <summary>Starts a lesson: the scene reloads into it (MatchRunner reads <see cref="GameSetup.Tutorial"/>).</summary>
+        public static void Begin(int lesson, int home, int away)
+        {
+            GameSetup.Home = home; GameSetup.Away = away;
+            GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Online = false;
+            GameSetup.Practice = -1; GameSetup.Resume = false;
+            GameSetup.Tutorial = Mathf.Clamp(lesson, 0, Lessons.Length - 1);
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+        }
+    }
+
+    /// <summary>
+    /// The coach card on the field during a tutorial lesson: top left, the lesson and its step, what to do, a dot per
+    /// step, a ring pulsing around the button to use, and NICE! when a step is done.
+    /// </summary>
+    public sealed class TutorialCoach : MonoBehaviour
+    {
+        static readonly Color Gold = new Color(1f, 0.8f, 0.18f);
+        static readonly Color Green = new Color(0.3f, 0.9f, 0.45f);
+        static readonly Color Panel = new Color(0.035f, 0.05f, 0.09f, 0.94f);
+        static readonly Color Soft = new Color(0.78f, 0.84f, 0.95f);
+
+        public int LessonIndex;
+        public Tutorial.Lesson Lesson;
+        public int StepIndex { get; private set; }
+        public bool Complete { get; private set; }
+        /// <summary>True while something else has the screen (menus, the pause menu, the opening shot).</summary>
+        public Func<bool> Hidden;
+        /// <summary>Called once when the last step is done.</summary>
+        public Action OnComplete;
+
+        Match _m;
+        MatchControls _ctl;
+        Canvas _canvas;
+        RectTransform _root, _panel, _doneFlash;
+        readonly RectTransform[] _rings = new RectTransform[3];
+        Text _head, _text, _count;
+        Image[] _dots;
+        Image _edge;
+        int _goodAtStep;
+        float _held, _flashT, _t;
+        string _flashText;
+
+        public void Init(int lesson, Match m, MatchControls ctl)
+        {
+            LessonIndex = lesson; Lesson = Tutorial.Lessons[lesson]; _m = m; _ctl = ctl;
+            _goodAtStep = m.Drill != null ? m.Drill.Good : 0;
+            Build();
+            ShowStep();
+        }
+
+        public Tutorial.Step Current => Complete ? null : Lesson.Steps[StepIndex];
+
+        /// <summary>Feeds the coach what the player did since the last frame's read.</summary>
+        public void Observe(ControlPresses presses)
+        {
+            if (Complete || _m == null) return;
+            var s = Current;
+            var p = new Tutorial.Probe
+            {
+                M = _m, Presses = presses, Mode = _ctl.Mode, Turbo = _ctl.Turbo, ViewHeld = _ctl.ViewHeld, KickAiming = _ctl.KickAiming,
+                GoodSinceStep = _m.Drill != null ? _m.Drill.Good - _goodAtStep : 0,
+            };
+            bool done = s.Done(p);
+            if (!done && s.Hold != null)
+            {
+                _held = s.Hold(p) ? _held + Time.deltaTime : 0f;
+                done = _held >= s.HoldSecs;
+            }
+            if (done) Advance(false);
+        }
+
+        /// <summary>Moves on: the step is done (or skipped).</summary>
+        public void Advance(bool skipped)
+        {
+            if (Complete) return;
+            _flashText = skipped ? "SKIPPED" : StepIndex == Lesson.Steps.Length - 1 ? "LESSON COMPLETE!" : "NICE!";
+            _flashT = 1.3f;
+            Haptics.Light();
+            StepIndex++;
+            _held = 0f;
+            _goodAtStep = _m.Drill != null ? _m.Drill.Good : 0;
+            if (StepIndex >= Lesson.Steps.Length)
+            {
+                StepIndex = Lesson.Steps.Length - 1;
+                Complete = true;
+                Tutorial.MarkDone(LessonIndex);
+                OnComplete?.Invoke();
+            }
+            ShowStep();
+        }
+
+        // ------------------------------------------------------------ drawing
+
+        void Build()
+        {
+            var go = new GameObject("TutorialCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            go.transform.SetParent(transform, false);
+            _canvas = go.GetComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 92;   // over the touch controls (90), so the ring shows around a button
+            _root = go.GetComponent<RectTransform>();
+            var safe = UiKit.SetupCanvas(go);
+            var round = UiKit.RoundRect(64, 14);
+            var ring = RingSprite();
+            for (int i = 0; i < _rings.Length; i++)
+            {
+                _rings[i] = UiKit.Img(_root, "Ring" + i, ring, Gold);
+                _rings[i].GetComponent<Image>().raycastTarget = false;
+                _rings[i].gameObject.SetActive(false);
+            }
+
+            _panel = UiKit.Img(safe, "CoachCard", round, Panel);
+            _panel.GetComponent<Image>().type = Image.Type.Sliced;
+            UiKit.Place(_panel, new Vector2(0f, 1f), new Vector2(36, -30), new Vector2(640, 214), new Vector2(0f, 1f));
+            _edge = UiKit.Img(_panel, "Edge", round, Gold).GetComponent<Image>();
+            UiKit.Place(_edge.rectTransform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(10, 214), new Vector2(0f, 0.5f));
+            _count = Label(_panel, new Vector2(0f, 1f), new Vector2(30, -12), new Vector2(590, 30), 22, TextAnchor.UpperLeft, Soft, FontStyle.BoldAndItalic);
+            _head = Label(_panel, new Vector2(0f, 1f), new Vector2(30, -42), new Vector2(590, 44), 36, TextAnchor.UpperLeft, Gold, FontStyle.BoldAndItalic);
+            _text = Label(_panel, new Vector2(0f, 1f), new Vector2(30, -90), new Vector2(590, 92), 26, TextAnchor.UpperLeft, Color.white, FontStyle.Bold);
+            _text.resizeTextForBestFit = true; _text.resizeTextMinSize = 18; _text.resizeTextMaxSize = 26;
+            _dots = new Image[Lesson.Steps.Length];
+            var circle = UiKit.Circle(32);
+            for (int i = 0; i < _dots.Length; i++)
+            {
+                var d = UiKit.Img(_panel, "Dot" + i, circle, Soft);
+                UiKit.Place(d, new Vector2(1f, 1f), new Vector2(-22 - (_dots.Length - 1 - i) * 24, -26), new Vector2(16, 16));
+                _dots[i] = d.GetComponent<Image>();
+            }
+            // SKIP: a step you can't get to happen (or already know) shouldn't hold the lesson up
+            var skip = UiKit.Img(_panel, "Skip", round, new Color(1f, 1f, 1f, 0.12f));
+            skip.GetComponent<Image>().type = Image.Type.Sliced;
+            UiKit.Place(skip, new Vector2(1f, 0f), new Vector2(-14, 12), new Vector2(150, 44), new Vector2(1f, 0f));
+            skip.GetComponent<Image>().raycastTarget = true;
+            skip.gameObject.AddComponent<Button>().onClick.AddListener(() => Advance(true));
+            Label(skip, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(140, 40), 22, TextAnchor.MiddleCenter, Soft, FontStyle.BoldAndItalic).text = "SKIP STEP";
+            _text.rectTransform.sizeDelta = new Vector2(430, 92);   // clear of SKIP
+
+            _doneFlash = UiKit.Img(safe, "Nice", round, new Color(Green.r * 0.6f, Green.g * 0.6f, Green.b * 0.6f, 0.95f));
+            _doneFlash.GetComponent<Image>().type = Image.Type.Sliced;
+            UiKit.Place(_doneFlash, new Vector2(0f, 1f), new Vector2(36, -256), new Vector2(360, 60), new Vector2(0f, 1f));
+            Label(_doneFlash, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(340, 54), 32, TextAnchor.MiddleCenter, Color.white, FontStyle.BoldAndItalic).name = "NiceText";
+            _doneFlash.gameObject.SetActive(false);
+        }
+
+        void ShowStep()
+        {
+            var s = Lesson.Steps[StepIndex];
+            _count.text = $"TUTORIAL  ·  LESSON {LessonIndex + 1} OF {Tutorial.Lessons.Length}  ·  {Lesson.Name}";
+            if (Complete)
+            {
+                _head.text = "LESSON COMPLETE!"; _head.color = Green;
+                _text.text = "That's every move in this lesson. Finish the play.";
+            }
+            else
+            {
+                _head.text = $"{StepIndex + 1}. {s.Head}"; _head.color = Gold;
+                _text.text = s.Text;
+            }
+            for (int i = 0; i < _dots.Length; i++)
+                _dots[i].color = Complete || i < StepIndex ? Green : i == StepIndex ? Gold : new Color(Soft.r, Soft.g, Soft.b, 0.35f);
+        }
+
+        void LateUpdate()
+        {
+            _t += Time.unscaledDeltaTime;
+            bool hide = Hidden != null && Hidden();
+            if (_panel.gameObject.activeSelf == hide) _panel.gameObject.SetActive(!hide);
+            if (_flashT > 0f)
+            {
+                _flashT -= Time.unscaledDeltaTime;
+                bool on = !hide && _flashT > 0f;
+                if (_doneFlash.gameObject.activeSelf != on) _doneFlash.gameObject.SetActive(on);
+                if (on)
+                {
+                    _doneFlash.GetComponentInChildren<Text>().text = _flashText;
+                    _doneFlash.localScale = Vector3.one * (1f + Mathf.Max(0f, _flashT - 1.1f) * 1.2f);
+                }
+            }
+            else if (_doneFlash.gameObject.activeSelf) _doneFlash.gameObject.SetActive(false);
+            _edge.color = Color.Lerp(Gold, Green, _flashT > 0f ? 1f : 0f);
+
+            // ring the button(s) this step uses, when they're on screen
+            var keys = hide || Complete ? null : Current.Ring;
+            int shown = 0;
+            if (keys != null && _ctl != null)
+                foreach (var k in keys)
+                {
+                    if (shown >= _rings.Length || !_ctl.ButtonScreenRect(k, out var r)) continue;
+                    var ring = _rings[shown++];
+                    float scale = _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
+                    float pulse = 1.18f + 0.12f * Mathf.Sin(_t * 6f);
+                    float size = Mathf.Max(r.width, r.height) / scale * pulse;
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle(_root, r.center, null, out var local);
+                    UiKit.Place(ring, new Vector2(0.5f, 0.5f), local, new Vector2(size, size));
+                    var img = ring.GetComponent<Image>();
+                    img.color = new Color(Gold.r, Gold.g, Gold.b, 0.65f + 0.35f * Mathf.Sin(_t * 6f));
+                    if (!ring.gameObject.activeSelf) ring.gameObject.SetActive(true);
+                }
+            for (int i = shown; i < _rings.Length; i++) if (_rings[i].gameObject.activeSelf) _rings[i].gameObject.SetActive(false);
+        }
+
+        static Sprite _ring;
+        static Sprite RingSprite()
+        {
+            if (_ring != null) return _ring;
+            const int n = 128;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[n * n];
+            float c = (n - 1) * 0.5f, outer = n * 0.5f - 1.5f, inner = outer - 9f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
+                    float a = Mathf.Clamp01(outer - d) * Mathf.Clamp01(d - inner);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+            tex.SetPixels32(px); tex.Apply();
+            return _ring = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        static Text Label(RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, int fontSize, TextAnchor align, Color color, FontStyle style)
+        {
+            var holder = new GameObject("Text", typeof(RectTransform)).GetComponent<RectTransform>();
+            holder.SetParent(parent, false);
+            UiKit.Place(holder, anchor, pos, size, anchor);
+            return UiKit.Label(holder, "", fontSize, color, align, style);
+        }
+    }
+}

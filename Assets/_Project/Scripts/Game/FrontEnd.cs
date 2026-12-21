@@ -133,12 +133,17 @@ namespace FootballGame.Game
                 _account = Txt(acct, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(370, 60), 26, FontStyle.BoldAndItalic);
                 _account.text = "ACCOUNT";
             }
-            // practice drills: top left
+            // practice drills and the tutorial (Dec 21): top left, side by side (narrower so they clear the title on an iPad)
             var prac = Img(_root, "Practice", _slant, new Color(0.1f, 0.5f, 0.36f, 0.97f));   // green, so it stands out from the account pill
-            UiKit.Place(prac, new Vector2(0f, 1f), new Vector2(250, -70), new Vector2(400, 76));
+            UiKit.Place(prac, new Vector2(0f, 1f), new Vector2(190, -70), new Vector2(290, 76));
             prac.GetComponent<Image>().raycastTarget = true;
             prac.gameObject.AddComponent<Button>().onClick.AddListener(OpenPractice);
-            Txt(prac, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(370, 60), 30, FontStyle.BoldAndItalic).text = "PRACTICE";
+            Txt(prac, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(260, 60), 30, FontStyle.BoldAndItalic).text = "PRACTICE";
+            var tut = Img(_root, "Tutorial", _slant, new Color(0.85f, 0.55f, 0.08f, 0.97f));   // amber: the first stop for a new player
+            UiKit.Place(tut, new Vector2(0f, 1f), new Vector2(495, -70), new Vector2(290, 76));
+            tut.GetComponent<Image>().raycastTarget = true;
+            tut.gameObject.AddComponent<Button>().onClick.AddListener(OpenTutorial);
+            Txt(tut, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(260, 60), 30, FontStyle.BoldAndItalic).text = "TUTORIAL";
             // every team's roster and ratings (Dec 18): top left, under PRACTICE
             var rost = Img(_root, "Rosters", _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
             UiKit.Place(rost, new Vector2(0f, 1f), new Vector2(250, -160), new Vector2(400, 76));
@@ -151,6 +156,41 @@ namespace FootballGame.Game
             ver.color = new Color(1, 1, 1, 0.45f);
             Refresh();
             if (CareerSession.OpenHub) { CareerSession.OpenHub = false; OpenCareer(); }
+            else if (GameSetup.OpenTutorial) { GameSetup.OpenTutorial = false; OpenTutorial(); }
+            else if (!Tutorial.Offered && !Tutorial.AnyDone) OfferTutorial();
+        }
+
+        void OpenTutorial()
+        {
+            _root.parent.gameObject.SetActive(false);
+            var ts = gameObject.AddComponent<TutorialScreen>();
+            ts.Home = _cards[0].Index; ts.Away = _cards[1].Index;
+            ts.OnClose = () => { if (_root != null) _root.parent.gameObject.SetActive(true); };
+        }
+
+        /// <summary>First launch: a new player is offered the tutorial once (it stays on the title screen either way).</summary>
+        void OfferTutorial()
+        {
+            Tutorial.Offered = true;
+            var shade = Img(_root.parent, "TutorialOffer", null, new Color(0.01f, 0.02f, 0.04f, 0.82f)); UiKit.Bleed(shade);
+            shade.GetComponent<Image>().raycastTarget = true;   // the title underneath waits for an answer
+            var box = Img(shade, "Box", _round, new Color(0.06f, 0.075f, 0.12f, 0.98f));
+            UiKit.Place(box, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000, 470));
+            var edge = Img(box, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0.5f, 1f), new Vector2(0, -3), new Vector2(1000, 8));
+            var head = Txt(box, new Vector2(0.5f, 1f), new Vector2(0, -80), new Vector2(900, 90), 72, FontStyle.BoldAndItalic); head.text = "NEW HERE?";
+            var body = Txt(box, new Vector2(0.5f, 1f), new Vector2(0, -190), new Vector2(880, 110), 32, FontStyle.Bold);
+            body.text = "Learn to pass, run, tackle and kick in four quick lessons on the field.\nYou can find the tutorial on the title screen any time.";
+            body.color = new Color(0.82f, 0.88f, 1f);
+            void Close() => Destroy(shade.gameObject);
+            var go = Img(box, "Start", _slant, Gold); UiKit.Place(go, new Vector2(0.5f, 0f), new Vector2(-220, 85), new Vector2(400, 100));
+            go.GetComponent<Image>().raycastTarget = true;
+            go.gameObject.AddComponent<Button>().onClick.AddListener(() => Tutorial.Begin(0, _cards[0].Index, _cards[1].Index));
+            var gt = Txt(go, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(370, 86), 42, FontStyle.BoldAndItalic); gt.text = "START TUTORIAL"; gt.color = Ink;
+            gt.GetComponent<Shadow>().enabled = false;
+            var no = Img(box, "Later", _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f)); UiKit.Place(no, new Vector2(0.5f, 0f), new Vector2(220, 85), new Vector2(400, 100));
+            no.GetComponent<Image>().raycastTarget = true;
+            no.gameObject.AddComponent<Button>().onClick.AddListener(Close);
+            Txt(no, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(370, 86), 42, FontStyle.BoldAndItalic).text = "NOT NOW";
         }
 
         void OpenCareer()
@@ -264,7 +304,7 @@ namespace FootballGame.Game
             GameSetup.Away = _cards[1].Index;
             GameSetup.Started = true;
             GameSetup.Career = false;
-            GameSetup.Practice = -1;
+            GameSetup.Practice = -1; GameSetup.Tutorial = -1;
             ResumeStore.Clear();   // a new game replaces the one left unfinished
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
