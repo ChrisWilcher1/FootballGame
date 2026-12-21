@@ -17,7 +17,6 @@ namespace FootballGame.Game.Art
         static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
 
         // Photo portraits (Resources/Portraits/{set}_{skin}.bytes = round 256 px PNG): one face per role, gender and skin tone.
-        static readonly HashSet<string> Women = new HashSet<string> { "Dana", "Tasha", "Monique", "Jenna", "Priya", "Keisha", "Lena" };
         static readonly Dictionary<string, Sprite> Photos = new Dictionary<string, Sprite>();
 
         /// <summary>The portrait set for a cast member: role look plus gender ("player_m" for the rival and opposing stars, "player_b" for you).</summary>
@@ -33,7 +32,7 @@ namespace FootballGame.Game.Art
                 case "you": return "player_b";   // a second set, so you never share a face with the star you face
                 default: return "player_m";      // rival, opposing stars
             }
-            return role + (m.First != null && Women.Contains(m.First) ? "_f" : "_m");
+            return role + (m.Woman ? "_f" : "_m");
         }
 
         static Sprite Photo(CastMember m)

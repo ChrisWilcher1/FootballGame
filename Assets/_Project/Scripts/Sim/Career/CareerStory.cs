@@ -18,6 +18,8 @@ namespace FootballGame.Sim.Career
         public int Skin, Hair, Shirt; // portrait look (the game draws the face)
         public int Mood;             // how they feel about you, -10..10
         public string Key;           // tier/club they belong to (the cast changes when you move clubs)
+        public int Gender;           // 1 man, 2 woman; 0 = a save from before Dec 21 (the portrait goes by the first name)
+        public bool Woman => Gender == 2 || (Gender == 0 && Array.IndexOf(CareerStory.WomenFirsts, First) >= 0);
         public string Name => (First + " " + Last).Trim();
     }
 
@@ -81,8 +83,14 @@ namespace FootballGame.Sim.Career
 
         // ------------------------------------------------------------------ C1 cast
 
-        static readonly string[] Firsts = { "Ray", "Dwayne", "Lou", "Terrence", "Gus", "Hank", "Vince", "Curtis", "Earl", "Marv", "Sonny", "Walt",
-            "Dana", "Rico", "Tasha", "Monique", "Jenna", "Priya", "Keisha", "Lena", "Bo", "Quinn", "Reggie", "Skip", "Toby", "Omar", "Felix", "Nico" };
+        // Staff and media can be a man or a woman in every role, head coach and position coach included (Chris, Dec 21:
+        // "you can make a woman a reporter, but not a quarterback coach... that does not make sense"). Same odds in every role.
+        static readonly string[] MenFirsts = { "Ray", "Dwayne", "Lou", "Terrence", "Gus", "Hank", "Vince", "Curtis", "Earl", "Marv", "Sonny", "Walt",
+            "Rico", "Bo", "Quinn", "Reggie", "Skip", "Toby", "Omar", "Felix", "Nico" };
+        public static readonly string[] WomenFirsts = { "Dana", "Tasha", "Monique", "Jenna", "Priya", "Keisha", "Lena", "Carmen", "Renee", "Simone",
+            "Nadia", "Joanna", "Maya", "Kat" };
+        /// <summary>Chance in 100 that a coach, position coach, reporter or agent is a woman: the same for every role.</summary>
+        public const int WomanOdds = 40;
         static readonly string[] Lasts = { "Haskins", "Mabry", "Odom", "Pruitt", "Castellanos", "Whitfield", "Okafor", "Brannigan", "Delacroix", "Stokes",
             "Vang", "Kowalski", "Ferraro", "Ashby", "Pettigrew", "Lindqvist", "Mercer", "Oduya", "Rourke", "Sato", "Valdez", "Yancey", "Holloway", "Quarles" };
 
@@ -135,17 +143,23 @@ namespace FootballGame.Sim.Career
             var m = new CastMember
             {
                 Role = role, Key = key,
-                First = role == "rival" ? PlayerFirsts[h % (uint)PlayerFirsts.Length] : Firsts[h % (uint)Firsts.Length], Last = Lasts[(h >> 8) % (uint)Lasts.Length],
+                Last = Lasts[(h >> 8) % (uint)Lasts.Length],
                 Skin = (int)((h >> 16) % 4u), Hair = (int)((h >> 18) % 5u), Shirt = (int)((h >> 21) % 6u),
                 Mood = role == "rival" ? -2 : 0,
             };
+            // a separate hash for gender, so it does not line up with the name or the face
+            uint g = Hash(save.Seed + "|" + role + "|" + key + "|g");
+            bool woman = role != "rival" && g % 100u < (uint)WomanOdds;
+            string[] firsts = role == "rival" ? PlayerFirsts : woman ? WomenFirsts : MenFirsts;
+            m.Gender = woman ? 2 : 1;
+            m.First = firsts[h % (uint)firsts.Length];
             // nobody shares your last name, and the cast doesn't share names
             if (m.Last == save.Player.Last) m.Last = Lasts[((h >> 8) + 7) % (uint)Lasts.Length];
             foreach (var o in save.Cast) if (o.Last == m.Last) m.Last = Lasts[(Array.IndexOf(Lasts, m.Last) + 5) % Lasts.Length];
             // nor first names (the hash's low bits repeat for similar keys: one run had three "Bo"s on one staff)
             if (role != "rival")
-                for (int tries = 0; tries < Firsts.Length && save.Cast.Exists(o => o.First == m.First); tries++)
-                    m.First = Firsts[(Array.IndexOf(Firsts, m.First) + 11) % Firsts.Length];
+                for (int tries = 0; tries < firsts.Length && save.Cast.Exists(o => o.First == m.First); tries++)
+                    m.First = firsts[(Array.IndexOf(firsts, m.First) + 5) % firsts.Length];
             return m;
         }
 
@@ -348,7 +362,7 @@ namespace FootballGame.Sim.Career
             if (save.TierNo == 1 && RivalClub(save).id == opp && Get(save, "rival") != null)
                 return (N(save, "rival"), Matchup(save.Player.Pos), Math.Min(99, L.Teams[opp].Str + 10));
             uint h = Hash(save.Seed + "|star|" + L.Teams[opp].Name + "|" + save.Season);
-            string nm = Firsts[h % (uint)Firsts.Length] + " " + Lasts[(h >> 9) % (uint)Lasts.Length];
+            string nm = PlayerFirsts[h % (uint)PlayerFirsts.Length] + " " + Lasts[(h >> 9) % (uint)Lasts.Length];
             return (nm, Matchup(save.Player.Pos), Math.Min(99, L.Teams[opp].Str + 5 + (int)((h >> 20) % 5u)));
         }
 

@@ -33,6 +33,39 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void AnyStaffRoleCanBeAWoman()
+        {
+            // Chris, Dec 21: a woman could be the beat reporter but never showed up as a quarterbacks coach.
+            var women = new System.Collections.Generic.Dictionary<string, int>();
+            const int careers = 400;
+            for (uint seed = 1; seed <= careers; seed++)
+            {
+                var s = New(CareerPos.QB, seed);
+                s.TierNo = 2; s.League = CareerRules.NewLeague(2, s.Season, s.Seed);
+                foreach (var m in CareerStory.Cast(s))
+                {
+                    Assert.AreEqual(m.Woman, CareerStory.WomenFirsts.Contains(m.First), m.Role + " " + m.Name + ": the name matches the face");
+                    if (m.Role == "rival") { Assert.IsFalse(m.Woman, "the rival is a player"); continue; }
+                    women.TryGetValue(m.Role, out int n); women[m.Role] = n + (m.Woman ? 1 : 0);
+                }
+            }
+            foreach (var role in new[] { "coach", "poscoach", "reporter", "agent" })
+            {
+                women.TryGetValue(role, out int n);
+                TestContext.WriteLine($"{role}: {n * 100 / careers}% women");
+                Assert.That(n, Is.InRange(careers * (CareerStory.WomanOdds - 10) / 100, careers * (CareerStory.WomanOdds + 10) / 100), role + " has the same odds as every other role");
+            }
+        }
+
+        [Test]
+        public void OldSavesKeepTheirFaces()
+        {
+            Assert.IsTrue(new CastMember { Role = "poscoach", First = "Tasha" }.Woman, "a save from before Gender existed goes by the name");
+            Assert.IsFalse(new CastMember { Role = "poscoach", First = "Hank" }.Woman);
+            Assert.IsTrue(new CastMember { Role = "poscoach", First = "Hank", Gender = 2 }.Woman);
+        }
+
+        [Test]
         public void EachTierHasAnArcAndChoicesAreRemembered()
         {
             var s = New();
