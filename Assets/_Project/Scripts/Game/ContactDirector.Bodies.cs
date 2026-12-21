@@ -43,7 +43,7 @@ namespace FootballGame.Game
         {
             for (int i = 0; i < _drawn.Length; i++) _drawn[i] = false;
             foreach (var f in _falls) _pool.Push(f.Body);
-            _falls.Clear(); _world.Clear(); _whistled = false;
+            _falls.Clear(); _world.Clear(); _blow.On = false; _whistled = false;
             for (int i = 0; i < _rawOn.Length; i++) { _rawOn[i] = false; _absorb[i] = Vector3.zero; }
             for (int i = 0; i < _lean.Length; i++) { _lean[i] = _leanV[i] = Vector3.zero; _lift[i] = 0f; }
             foreach (var v in _coasting) if (v != null) v.StopCoast();
@@ -133,8 +133,8 @@ namespace FootballGame.Game
                         float shove = Vector3.Dot(dv, from.normalized);
                         if (shove > 0.5f)
                         {
-                            _leanV[i] += from.normalized * Mathf.Min(shove * 1.5f, 5.5f);
-                            if (shove > 1.2f) GameplayLog.Note("bump", v.transform);
+                            _leanV[i] += from.normalized * Mathf.Min(shove * 2.2f, 7.5f);
+                            if (shove > 2f) GameplayLog.Note("bump", v.transform);
                         }
                     }
                 }
@@ -148,8 +148,8 @@ namespace FootballGame.Game
                     var r = v.Rig; float a = _lean[i].magnitude; Vector3 axis = Vector3.Cross(Vector3.up, _lean[i] / a);
                     Vector3 aL = ContactIK.Ankle(r, true), aR = ContactIK.Ankle(r, false);
                     r.Pelvis.position += _lean[i] * 0.16f + Vector3.down * (a * 0.12f);
-                    r.Pelvis.rotation = Quaternion.AngleAxis(a * 22f, axis) * r.Pelvis.rotation;
-                    r.Torso.rotation = Quaternion.AngleAxis(a * 38f, axis) * r.Torso.rotation;
+                    r.Pelvis.rotation = Quaternion.AngleAxis(a * 26f, axis) * r.Pelvis.rotation;
+                    r.Torso.rotation = Quaternion.AngleAxis(a * 46f, axis) * r.Torso.rotation;
                     r.Head.rotation = Quaternion.AngleAxis(-a * 30f, axis) * r.Head.rotation;   // the eyes stay level; the head lags the blow
                     ContactIK.Plant(r, aL, aR, 0.7f);
                 }
@@ -227,6 +227,7 @@ namespace FootballGame.Game
                 _world.Standing.Add(_stand[i]);
             }
             foreach (var f in _falls) { Vector3 h = Ground(views[f.I].transform.position); f.Body.Home = h; }
+            Land(dt);
             _world.Step(dt);
 
             for (int k = _falls.Count - 1; k >= 0; k--)
@@ -256,7 +257,7 @@ namespace FootballGame.Game
 
         static Vector3 Ground(Vector3 v) { v.y = 0f; return v; }
 
-        void Drop(Fall f) { _falls.Remove(f); _world.Remove(f.Body); _pool.Push(f.Body); }
+        void Drop(Fall f) { if (_blow.Runner == f || _blow.Tackler == f) _blow.On = false; _falls.Remove(f); _world.Remove(f.Body); _pool.Push(f.Body); }
 
         Fall Begin(MatchPlayerView[] views, int i, Vector3 vel, bool ball, bool tackler)
         {
@@ -323,7 +324,9 @@ namespace FootballGame.Game
                     Vector3 d = Ground(v.transform.position - views[hi].transform.position); float dist = d.magnitude;
                     d = dist > 1e-3f ? d / dist : v.transform.forward * -1f;
                     bool run = h.IsAct(Act.StiffArm);
-                    Vector3 shove = d * (run ? 2.6f : 1.3f) + views[hi].Velocity * 0.35f;
+                    Vector3 path = Ground(views[hi].Velocity), aside = path.magnitude > 1f ? Vector3.Cross(Vector3.up, path.normalized) : Vector3.zero;
+                    if (Vector3.Dot(aside, d) < 0f) aside = -aside;      // off to the side he's already on, not under the runner's feet
+                    Vector3 shove = d * (run ? 2.6f : 1.3f) + path * 0.2f + aside * 2f;
                     fall.Body.Hit(mine * 0.3f + shove, 0.6f, run ? 0.95f : 0.7f, 0.25f, 0.5f);
                     if (!run && dist < 1.5f)
                     {
@@ -395,7 +398,10 @@ namespace FootballGame.Game
             tv.ForceDown = true; if (!Forced.Contains(tv)) Forced.Add(tv);
             Vector3 n = Ground(cf.Body.Pelvis - tf.Body.Pelvis); float dist = n.magnitude;
             n = dist > 1e-3f ? n / dist : tv.transform.forward;          // tackler -> carrier
-            float closing = Vector3.Dot(vt - vc, n);
+            // at speed the blow goes the way he was coming, however the two happened to overlap on this frame
+            Vector3 rel = Ground(vt - vc);
+            if (rel.magnitude > 2.5f && Vector3.Dot(rel, n) > -0.3f * rel.magnitude) n = (n * 0.5f + rel.normalized).normalized;
+            float closing = Vector3.Dot(rel, n);
             Vector3 common = (vc * mc + vt * mt) / (mc + mt);
             // the match's own rule for a big hit (front on, at speed), so the picture and the call agree
             bool big = first && Vector3.Dot(views[cf.I].transform.forward, -n) > 0.25f && vt.magnitude > 5.6f * (float)Sim.Rules.ArcadeRules.SpeedScale * 0.9144f && closing > 3.5f;
@@ -406,22 +412,21 @@ namespace FootballGame.Game
                 if (push < 1.0f && common.magnitude < 2.4f) common += n * (1.0f - Mathf.Max(push, 0f)) + n * 0.6f;
                 if (big)
                 {
-                    // caught high and stopped cold: the chest goes back, the feet keep running out from under him
-                    float pop = Mathf.Clamp(closing / 8f, 0.6f, 1.3f);
-                    cf.Body.Hit(n * (3.2f * pop) + Vector3.up * 1.3f, 1f, 0f, 0f, 0f);
-                    cf.Body.Hit(n * (5.2f * pop) + Vector3.up * 1.1f, 0f, 1f, 0f, 0.6f);
-                    cf.Body.Hit(n * 0.4f + Vector3.up * 2.4f, 0f, 0f, 1f, 0f);
-                    tf.Body.Hit(n * (2.2f * pop), 0.9f, 0.9f, 0.6f, 0.9f);
+                    // the match calls it a stride early: they close that last stride at full speed, and then it lands
+                    _blow = new Blow { Runner = cf, Tackler = tf, Pop = Mathf.Clamp(closing / 8f, 0.7f, 1.3f), Dir = n, On = true };
+                    tf.Body.Hit(vt.normalized * Mathf.Max(vt.magnitude, 6f) + Vector3.up * 0.8f, 1f, 1f, 0.6f, 1f);
                     GameplayLog.Note("tackle_big", views[cf.I].transform);
                 }
                 else
                 {
+                    // a man standing still (a passer hit from behind) goes over the way he was driven, chest first
+                    if (vc.magnitude < 2.5f) cf.Body.Hit(common * 1.25f + n * 0.8f, 0.6f, 0.95f, 0.15f, 0.7f);
                     // taken around the waist and thighs: hips stop, legs are swept, the shoulders keep going
-                    cf.Body.Hit(common, 0.85f, 0.4f, 0.75f, 0.3f);
+                    else cf.Body.Hit(common, 0.85f, 0.4f, 0.75f, 0.3f);
                 }
             }
             else cf.Body.Hit(common, 0.35f, 0.35f, 0.2f, 0.1f);
-            if (big) return;     // no arms round him: he ran through him
+            if (big) return;
             tf.Body.Hit(common + n * 0.4f, 0.6f, 0.85f, 0.25f, 0.9f);
             // arms round him: far hip and near thigh, whichever hand is nearer to each; a shoulder in his side
             bool lh = (tf.Body.P[FallingBody.HaL] - cf.Body.P[FallingBody.HipL]).sqrMagnitude < (tf.Body.P[FallingBody.HaL] - cf.Body.P[FallingBody.HipR]).sqrMagnitude;
@@ -432,6 +437,34 @@ namespace FootballGame.Game
                 bool nearL = (tf.Body.P[FallingBody.ShL] - cf.Body.P[FallingBody.Spine]).sqrMagnitude < (tf.Body.P[FallingBody.ShR] - cf.Body.P[FallingBody.Spine]).sqrMagnitude;
                 _world.Grips.Add(new BodyWorld.Grip { A = tf.Body, JointA = nearL ? FallingBody.ShL : FallingBody.ShR, B = cf.Body, JointB = FallingBody.Spine, Until = 0.45f, Reach = 0.27f, Strength = 0.8f });
             }
+        }
+
+        struct Blow { public Fall Runner, Tackler; public float Pop, T; public Vector3 Dir; public bool On; }
+        Blow _blow;
+
+        /// <summary>A big hit lands the moment they meet: caught high and stopped cold, the runner's chest goes back and his feet leave the turf.</summary>
+        void Land(float dt)
+        {
+            if (!_blow.On) return;
+            _blow.T += dt;
+            var c = _blow.Runner.Body; var t = _blow.Tackler.Body;
+            Vector3 gap = Ground(c.P[FallingBody.Spine] - t.P[FallingBody.Neck]);
+            if (Vector3.Dot(gap, _blow.Dir) > 0.34f && _blow.T < 0.14f) return;
+            _blow.On = false;
+            Vector3 n = _blow.Dir; float pop = _blow.Pop;
+            c.Hit(n * (3.4f * pop) + Vector3.up * 1.5f, 1f, 0f, 0f, 0f);
+            c.Hit(n * (5.6f * pop) + Vector3.up * 1.0f, 0f, 1f, 0f, 0.4f);
+            c.Hit(n * 1.0f + Vector3.up * 2.2f, 0f, 0f, 0.9f, 0f);
+            t.Hit(n * (3.0f * pop) + Vector3.up * 0.3f, 0.9f, 0.9f, 0.6f, 0.6f);
+            Clasp(t, c);
+        }
+
+        /// <summary>A big hit: both arms thrown around his ribs, letting go as they land.</summary>
+        void Clasp(FallingBody t, FallingBody c)
+        {
+            bool cross = (t.P[FallingBody.ShL] - c.P[FallingBody.ShL]).sqrMagnitude > (t.P[FallingBody.ShL] - c.P[FallingBody.ShR]).sqrMagnitude;
+            _world.Grips.Add(new BodyWorld.Grip { A = t, JointA = FallingBody.HaL, B = c, JointB = cross ? FallingBody.ShR : FallingBody.ShL, Offset = Vector3.down * 0.22f, Until = 0.4f, Reach = 0.2f, Strength = 0.35f, Within = 0.6f });
+            _world.Grips.Add(new BodyWorld.Grip { A = t, JointA = FallingBody.HaR, B = c, JointB = cross ? FallingBody.ShL : FallingBody.ShR, Offset = Vector3.down * 0.22f, Until = 0.4f, Reach = 0.2f, Strength = 0.35f, Within = 0.6f });
         }
 
         void Grab(FallingBody a, int hand, FallingBody b, int joint, float until) =>
@@ -564,8 +597,8 @@ namespace FootballGame.Game
                         continue;
                     }
                 }
-                if (score || sp < 1f || p.IsAct(Act.Slide) || p.IsAct(Act.Dive) || p.IsAct(Act.CarrierDive)) continue;
-                v.Coast(vel); _coasting.Add(v);
+                if (score || p.IsAct(Act.Slide) || p.IsAct(Act.Dive) || p.IsAct(Act.CarrierDive)) continue;
+                v.Coast(sp < 1f ? Vector3.zero : vel); _coasting.Add(v);   // (a man standing still only steps off the bodies)
             }
         }
 

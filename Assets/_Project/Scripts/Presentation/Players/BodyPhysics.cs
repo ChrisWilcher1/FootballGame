@@ -95,7 +95,7 @@ namespace FootballGame.Presentation.Players
         }
 
         /// <summary>A man on his feet, for the falling ones to hit.</summary>
-        internal void Stand(PlayerRig r, float dt)
+        public void Stand(PlayerRig r, float dt)
         {
             _rig = r;
             for (int i = 0; i < N; i++) { Prev[i] = P[i]; W[i] = 0f; }
@@ -160,13 +160,20 @@ namespace FootballGame.Presentation.Players
             T += h;
             // the turf and the pads soak up the energy: once he has landed he rolls to a stop, he doesn't tumble on
             if (Landed) _down += h;
-            float low = 1f - (Landed ? Mathf.Lerp(1.5f, 10f, _down / 0.75f) : 0.35f) * h, high = 1f - (Landed ? 0.8f : 0.35f) * h, max = 11f * h;
+            float low = 1f - (Landed ? Mathf.Lerp(1.5f, 10f, _down / 0.75f) : 0.35f) * h, high = 1f - (Landed ? 0.8f : 0.35f) * h, max = 11f * h, neck = Mathf.Max(P[Neck].y, 0.3f);
             for (int i = 0; i < N; i++)
             {
                 Vector3 v = Vector3.ClampMagnitude(P[i] - Prev[i], max);
                 // only what lies on the turf is held by it: legs still in the air must be free to swing down
                 float drag = Mathf.Lerp(low, high, (P[i].y - 0.22f) / 0.25f);
                 v.x *= drag; v.z *= drag; v.y *= v.y > 0f ? low : high;
+                // men don't somersault: legs swinging up past the shoulders are heavy and lose their swing
+                if ((i <= HipR || i >= KnL) && P[i].y > neck)
+                {
+                    float past = Mathf.Clamp01((P[i].y - neck) * 5f);
+                    if (v.y > 0f) v.y *= 1f - 60f * past * h;
+                    v.y -= 20f * past * h * h;
+                }
                 Prev[i] = P[i];
                 P[i] += v + Vector3.down * (9.81f * h * h);
             }
@@ -322,7 +329,7 @@ namespace FootballGame.Presentation.Players
     public sealed class BodyWorld
     {
         public const float H = 1f / 240f;
-        struct Cap { public int A, B; public float R; public Cap(int a, int b, float r) { A = a; B = b; R = r; } }
+        struct Cap { public int A, B; public float R, Half; public Cap(int a, int b, float r) { A = a; B = b; R = r; Half = a == FallingBody.Spine ? 0.24f : a == FallingBody.Neck ? 0.12f : 0.25f; } }
         static readonly Cap[] Caps =
         {
             new Cap(FallingBody.HipL, FallingBody.HipR, 0.13f), new Cap(FallingBody.Spine, FallingBody.Neck, 0.15f), new Cap(FallingBody.ShL, FallingBody.ShR, 0.12f),
@@ -334,7 +341,7 @@ namespace FootballGame.Presentation.Players
         public readonly List<FallingBody> Falling = new List<FallingBody>();
         public readonly List<FallingBody> Standing = new List<FallingBody>();
         /// <summary>A hand (or shoulder) holding on to a point of another man: joint of A held near joint of B.</summary>
-        public sealed class Grip { public FallingBody A, B; public int JointA, JointB; public Vector3 Offset; public float Until, Reach = 0.14f, Strength = 1f; }
+        public sealed class Grip { public FallingBody A, B; public int JointA, JointB; public Vector3 Offset; public float Until, Reach = 0.14f, Strength = 1f, Within = 9f; }
         public readonly List<Grip> Grips = new List<Grip>();
         float _acc;
 
@@ -366,7 +373,7 @@ namespace FootballGame.Presentation.Players
             if (g.A.T > g.Until) return false;
             Vector3 d = g.B.P[g.JointB] + g.Offset - g.A.P[g.JointA]; float m = d.magnitude;
             if (m > 1.2f) return false;   // torn loose
-            if (m <= g.Reach) return true;
+            if (m <= g.Reach || m > g.Within) return true;   // holding, or not there yet
             float wa = g.A.W[g.JointA], wb = g.B.W[g.JointB] * 0.6f;
             Vector3 c = d * (Mathf.Min((m - g.Reach) * 0.2f, 0.012f) * g.Strength / (m * (wa + wb)));
             g.A.P[g.JointA] += c * wa; g.B.P[g.JointB] -= c * wb;
@@ -381,8 +388,9 @@ namespace FootballGame.Presentation.Players
                 {
                     var ca = Caps[i]; var cb = Caps[j]; float r = ca.R + cb.R;
                     Vector3 a0 = a.P[ca.A], a1 = a.P[ca.B], b0 = b.P[cb.A], b1 = b.P[cb.B];
-                    // quick reject on height and distance before the exact test
-                    if (Mathf.Abs((a0.y + a1.y - b0.y - b1.y) * 0.5f) > r + 0.45f) continue;
+                    // quick reject before the exact test
+                    float reach = r + ca.Half + cb.Half; Vector3 mid = (a0 + a1 - b0 - b1) * 0.5f;
+                    if (mid.sqrMagnitude > reach * reach) continue;
                     Closest(a0, a1, b0, b1, out float s, out float t);
                     Vector3 d = Vector3.LerpUnclamped(a0, a1, s) - Vector3.LerpUnclamped(b0, b1, t); float m2 = d.sqrMagnitude;
                     if (m2 >= r * r || m2 < 1e-10f) continue;
