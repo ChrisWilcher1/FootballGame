@@ -207,6 +207,7 @@ namespace FootballGame.Game
                 if (old != null) { if (old.UpT < 0f) continue; Drop(old); }   // knocked down again while getting up
                 GoDown(m, views, i, p == carrier || p.B.Carrying);
             }
+            for (int i = 0; i < n; i++) if (views[i] != null && views[i].Rig != null && !views[i].Puppet && !m.All[i].B.Down && views[i].CurrentPose == Pose.Dive && FallOf(i) == null) { Turnover(i, views[i], dt); OnTop(views[i].Rig); }
             Whistle(m, views);
             RunOut(m, views, dt);
             StepOver(m, views, dt);
@@ -246,7 +247,10 @@ namespace FootballGame.Game
                     if (m.Phase == Phase.Dead && !v.Coasting) { v.Coast(Vector3.zero); v.CoastPos = Ground(f.Body.Pelvis); _coasting.Add(v); }
                 }
                 f.UpT += dt;
-                if (!Rise(f, v)) Drop(f);
+                bool rising = Rise(f, v);
+                Turnover(f.I, v, dt);
+                OnTop(v.Rig);
+                if (!rising) Drop(f);
             }
         }
 
@@ -279,6 +283,14 @@ namespace FootballGame.Game
                 Joints(v.Rig, _j); _hipWas[i] = v.Rig.Pelvis.position;
                 for (int k = 0; k < 11; k++) _rotWas[i * 11 + k] = _j[k].rotation;
             }
+        }
+
+        /// <summary>Getting up and laying out turn the whole body over: no part of him may spin faster than a body can.</summary>
+        void Turnover(int i, MatchPlayerView v, float dt)
+        {
+            if (i >= _drawn.Length || !_drawn[i]) return;
+            Joints(v.Rig, _j);
+            for (int k = 0; k < 11; k++) _j[k].rotation = Quaternion.RotateTowards(_rotWas[i * 11 + k], _j[k].rotation, (k < 3 ? 620f : 1000f) * dt);
         }
 
         /// <summary>A fall starts from what was on screen a frame ago, never from the lying pose the animator has already gone to.</summary>
@@ -509,13 +521,15 @@ namespace FootballGame.Game
             Vector3 hip = v.Rig.Pelvis.position;
             v.Rig.Pelvis.position = Vector3.Lerp(hip, f.Pelvis, lie);
             for (int i = 0; i < _j.Length; i++) _j[i].rotation = Quaternion.Slerp(_target[i], f.Rot[i], lie);
-            // the two poses can meet with a leg through the turf: knees and feet stay on top of it
-            var r = v.Rig;
+            return true;
+        }
+        /// <summary>The two poses can meet with a leg through the turf: knees and feet stay on top of it.</summary>
+        static void OnTop(PlayerRig r)
+        {
             float deep = 0.07f - Mathf.Min(r.ShinL.position.y, Mathf.Min(r.ShinR.position.y, Mathf.Min(r.Pelvis.position.y - 0.05f, r.Head.position.y - 0.05f)));
             if (deep > 0f) r.Pelvis.position += Vector3.up * deep;
             Vector3 aL = ContactIK.Ankle(r, true), aR = ContactIK.Ankle(r, false);
             if (aL.y < 0.08f || aR.y < 0.08f) { aL.y = Mathf.Max(aL.y, 0.08f); aR.y = Mathf.Max(aR.y, 0.08f); ContactIK.Plant(r, aL, aR, 1f); }
-            return true;
         }
         static readonly Quaternion[] _target = new Quaternion[11];
 

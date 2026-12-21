@@ -155,7 +155,7 @@ namespace UnityEngine
     public enum SkinQuality { Bone4 }
     public enum TextureFormat { RGBA32 }
 
-    public class Object { public string name; public static void Destroy(object o) { } public static implicit operator bool(Object o) => o != null; }
+    public class Object { public string name; public static void Destroy(object o) { } public static void DestroyImmediate(object o) { } public static implicit operator bool(Object o) => o != null; }
     public class Material : Object { }
     public class Texture2D : Object { public Texture2D(int a, int b, TextureFormat f, bool m, bool l) { } public byte[] Png; public void LoadImage(byte[] b, bool r) { Png = b; } }
     public class TextAsset : Object { public byte[] bytes; }
@@ -202,7 +202,7 @@ namespace UnityEngine
         public Vector3 TransformDirection(Vector3 v) => rotation * v;
         public Vector3 InverseTransformDirection(Vector3 v) => Quaternion.Inverse(rotation) * v;
     }
-    public static class Time { public static float deltaTime = 1f / 60f, time, unscaledDeltaTime = 1f / 60f; }
+    public static class Time { static readonly System.Diagnostics.Stopwatch _sw = System.Diagnostics.Stopwatch.StartNew(); public static double realtimeSinceStartupAsDouble => _sw.Elapsed.TotalSeconds; public static float deltaTime = 1f / 60f, time, unscaledDeltaTime = 1f / 60f; }
     public static class Debug { public static void Log(object o) => Console.WriteLine(o); public static void LogWarning(object o) => Console.WriteLine(o); }
 }
 namespace UnityEngine.Rendering { public enum IndexFormat { UInt16, UInt32 } }
