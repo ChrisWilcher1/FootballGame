@@ -20,6 +20,11 @@ namespace FootballGame.Game
     {
         static readonly Color StatRow = new Color(0.1f, 0.13f, 0.2f, 0.98f);
         static readonly Color StatDim = new Color(0.66f, 0.73f, 0.86f);
+        static readonly Color MercyRed = new Color(1f, 0.42f, 0.32f);
+
+        /// <summary>The line under the final score when the mercy rule ended the game (null otherwise).</summary>
+        public static string MercyLine(Match m) =>
+            m.Phase == Phase.Final && m.WhyFinal == "mercy" ? $"MERCY RULE  ·  {FootballGame.Sim.Rules.ArcadeRules.Mercy}-POINT LEAD ENDS THE GAME" : null;
 
         public void ShowGameStats(string header, string sub, Match m, IList<CardItem> buttons, Action<string> pick)
         {
@@ -43,6 +48,12 @@ namespace FootballGame.Game
             state.color = Gold; state.resizeTextForBestFit = true; state.resizeTextMinSize = 24; state.resizeTextMaxSize = 44;
             var under = TextAt(mid, new Vector2(0.5f, 0.5f), new Vector2(0, -30), new Vector2(230, 40), 26, TextAnchor.MiddleCenter);
             under.text = final ? "GAME STATS" : ClockText(m.Clock); under.color = StatDim;
+            // Dec 21 (Chris): a game the mercy rule ended says so right between the two scores
+            if (final && m.WhyFinal == "mercy")
+            {
+                under.text = "MERCY RULE"; under.color = MercyRed; under.fontStyle = FontStyle.BoldAndItalic;
+                under.resizeTextForBestFit = true; under.resizeTextMinSize = 18; under.resizeTextMaxSize = 30;
+            }
 
             // ---- team stats, home on the left, away on the right
             int hy = hb.PassYd + hb.RushYd, ay = ab.PassYd + ab.RushYd;

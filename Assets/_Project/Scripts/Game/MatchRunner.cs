@@ -883,7 +883,7 @@ namespace FootballGame.Game
                             new CardItem("CONTINUE", "Back to your career", "career"),
                         };
                         if (o.GoalMet && o.Goal != null) items.Insert(items.Count - 2, new CardItem("STATEMENT MADE", (o.Goal.Text + "  ·  " + o.GoalReward).ToUpperInvariant(), "career", null, "STORY"));
-                        string sub = CareerTeams.Tag(_career.Player) + (o.Challenge != null ? "  ·  COACH'S ASK " + (o.Met ? "DELIVERED" : "MISSED") : "") + (o.GoalMet ? "  ·  STATEMENT MADE" : "");
+                        string sub = (MatchHud.MercyLine(_m) != null ? "MERCY RULE  ·  " : "") + CareerTeams.Tag(_career.Player) + (o.Challenge != null ? "  ·  COACH'S ASK " + (o.Met ? "DELIVERED" : "MISSED") : "") + (o.GoalMet ? "  ·  STATEMENT MADE" : "");
                         void Cards() => _hud.ShowCards(head, sub, items, id =>
                         {
                             if (id != "stats") { Leave(id); return; }
@@ -895,7 +895,7 @@ namespace FootballGame.Game
                     else if (_peer != null)
                     {
                         _finalHead = head;
-                        ShowOnlineFinal("HEAD-TO-HEAD");
+                        ShowOnlineFinal(MatchHud.MercyLine(_m) != null ? "HEAD-TO-HEAD  ·  MERCY RULE" : "HEAD-TO-HEAD");
                     }
                     else
                     {
@@ -905,7 +905,7 @@ namespace FootballGame.Game
                             new CardItem("REMATCH", "Same teams, new game", "again"),
                             new CardItem("MAIN MENU", "Pick new teams", "menu"),
                         };
-                        _hud.ShowGameStats(head, null, _m, items, Leave);
+                        _hud.ShowGameStats(head, MatchHud.MercyLine(_m), _m, items, Leave);
                     }
                 }
                 return;
