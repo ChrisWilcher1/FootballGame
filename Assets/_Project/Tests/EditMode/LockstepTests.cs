@@ -223,6 +223,29 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void AFriendWhoAsksForARematchThenLeavesIsNoticed()
+        {
+            const int port = 47791;
+            using (var host = LanMatch.Host(Setup(79), port, IPAddress.Loopback))
+            using (var guest = LanMatch.Join(host.Code, port))
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                while ((host.Now != LanMatch.State.Ready || guest.Now != LanMatch.State.Ready) && sw.ElapsedMilliseconds < 8000) { host.Poll(); guest.Poll(); System.Threading.Thread.Sleep(1); }
+                Assert.AreEqual(LanMatch.State.Ready, host.Now, host.Status); Assert.AreEqual(LanMatch.State.Ready, guest.Now, guest.Status);
+                guest.Peer.AskRematch();
+                sw.Restart();
+                while (!host.Peer.TheyWantRematch && sw.ElapsedMilliseconds < 5000) { host.Peer.Pump(0); System.Threading.Thread.Sleep(1); }
+                Assert.IsTrue(host.Peer.TheyWantRematch);
+                Assert.IsFalse(host.LinkClosed, "still on the line");
+                guest.Dispose();
+                sw.Restart();
+                while (!host.LinkClosed && sw.ElapsedMilliseconds < 5000) { host.Peer.Pump(0); System.Threading.Thread.Sleep(1); }
+                Assert.IsTrue(host.LinkClosed, "the host notices");
+                Assert.AreEqual(LanMatch.LeftError, host.Link.Error);
+            }
+        }
+
+        [Test]
         public void TwoDifferentBuildsSaySoInsteadOfFallingOutOfSync()
         {
             int was = LanMatch.BuildId;

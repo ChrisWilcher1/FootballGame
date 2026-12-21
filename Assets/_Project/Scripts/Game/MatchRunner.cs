@@ -1247,9 +1247,9 @@ namespace FootballGame.Game
         void WatchFinal()
         {
             _peer.Pump(0);   // read only: the other phone's rematch request
-            if (_peer.RematchReady) { StartRematch(); return; }
-            var link = OnlineSession.Lan?.Link;
-            if ((link == null || link.Closed) && _rematchSeen < 2)
+            bool left = OnlineSession.Lan == null || OnlineSession.Lan.LinkClosed;
+            if (!left && _peer.RematchReady) { StartRematch(); return; }
+            if (left && _rematchSeen < 2)
             {
                 _rematchSeen = 2;
                 _hud.HideMenu();

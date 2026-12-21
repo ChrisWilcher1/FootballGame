@@ -43,10 +43,10 @@ namespace FootballGame.Sim.Net
             catch (Exception e) { Close(e.Message); }
         }
 
-        public bool TryReceive(out byte[] packet)
+        /// <summary>Takes in what has arrived, without handing any of it out: this is where a closed line shows up.</summary>
+        public void Fill()
         {
-            packet = null;
-            if (Closed) return false;
+            if (Closed) return;
             try
             {
                 while (_s.DataAvailable)
@@ -58,6 +58,13 @@ namespace FootballGame.Sim.Net
                 if (!Closed && _c.Client.Poll(0, SelectMode.SelectRead) && _c.Available == 0 && _buf.Count < 4) Close(LanMatch.LeftError);
             }
             catch (Exception e) { Close(e.Message); }
+        }
+
+        public bool TryReceive(out byte[] packet)
+        {
+            packet = null;
+            if (Closed) return false;
+            Fill();
             if (_buf.Count < 4) return false;
             int len = BitConverter.ToInt32(new[] { _buf[0], _buf[1], _buf[2], _buf[3] }, 0);
             if (len < 0 || len > 1 << 20) { Close("bad packet"); return false; }
@@ -394,6 +401,12 @@ namespace FootballGame.Sim.Net
 
         /// <summary>The link, for a live game (closed means the other phone left).</summary>
         public IMatchLink Link => _link;
+
+        /// <summary>
+        /// Has the other phone gone? Works even when nothing reads the link (after a rematch request this game stops
+        /// reading, so the next game's packets wait their turn).
+        /// </summary>
+        public bool LinkClosed { get { (_link as TcpLink)?.Fill(); return _link == null || _link.Closed; } }
 
         /// <summary>Both phones asked for a rematch: the next game over the same connection.</summary>
         public void Rematch() { if (Peer != null && Peer.RematchReady) Peer = Peer.Rematch(); }
