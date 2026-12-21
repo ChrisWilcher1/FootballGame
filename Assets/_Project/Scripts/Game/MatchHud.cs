@@ -213,7 +213,26 @@ namespace FootballGame.Game
             _toastRt.gameObject.SetActive(true);
         }
 
-        public void Result(string text) { _result.text = text; }
+        Image _resultPlate;
+        /// <summary>
+        /// The play's result (TOUCHDOWN RIV, GAIN OF 7, ...) up top. Dec 21: on a dark plate like the coach's tip;
+        /// bare white text floated over the light banks and the crowd.
+        /// </summary>
+        public void Result(string text)
+        {
+            if (_result.text == text && _resultPlate != null) return;
+            _result.text = text;
+            if (_resultPlate == null)
+            {
+                var holder = (RectTransform)_result.transform.parent;
+                var plate = Img(holder, "Plate", _round, new Color(0.03f, 0.04f, 0.08f, 0.82f));
+                plate.SetAsFirstSibling();
+                _resultPlate = plate.GetComponent<Image>();
+            }
+            bool on = !string.IsNullOrEmpty(text);
+            _resultPlate.gameObject.SetActive(on);
+            if (on) UiKit.Place(_resultPlate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(Mathf.Min(1300, _result.preferredWidth + 56), 54));
+        }
         Image _hintPlate;
         /// <summary>The coach's one-line tip, on a dark plate so it reads over yard numbers and name tags.</summary>
         public void Hint(string text)

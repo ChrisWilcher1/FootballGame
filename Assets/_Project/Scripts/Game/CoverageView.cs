@@ -64,6 +64,10 @@ namespace FootballGame.Game
                 var t = UiKit.Label(lab, txt, 20, Color.white, TextAnchor.MiddleLeft);
                 _legendRows.Add((dot, t));
             }
+            // Dec 21: _shown starts false, so a plain Show(false) returned early and left everything up: seven unscaled
+            // blue zone cylinders stacked on the goal line (Chris saw it in career games) and an empty tag plate in the
+            // bottom-left corner, until the first ZOOM OUT. Hide it for real.
+            _shown = true;
             Show(false);
         }
 
