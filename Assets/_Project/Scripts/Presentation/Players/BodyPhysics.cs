@@ -298,6 +298,9 @@ namespace FootballGame.Presentation.Players
             if (vy < want) Prev[i].y -= Mathf.Min((want - vy) * k, 14f * BodyWorld.H * BodyWorld.H * k);
         }
 
+        /// <summary>Shift all of him over the ground without giving him speed.</summary>
+        public void Slide(Vector3 d) { for (int i = 0; i < N; i++) Nudge(i, d); }
+
         /// <summary>Move a joint without giving it speed: muscles place limbs, they never throw the body.</summary>
         void Nudge(int i, Vector3 d) { P[i] += d; Prev[i] += d; }
 

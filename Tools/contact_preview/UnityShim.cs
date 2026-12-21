@@ -36,7 +36,7 @@ namespace UnityEngine
         public static float SmoothStep(float a, float b, float t) { t = Clamp01(t); t = t * t * (3 - 2 * t); return a + (b - a) * t; }
         public static float InverseLerp(float a, float b, float v) => a == b ? 0 : Clamp01((v - a) / (b - a));
         public static float Repeat(float t, float l) => Clamp(t - Floor(t / l) * l, 0, l);
-        public static float DeltaAngle(float a, float b) { float d = Repeat(b - a, 360f); return d > 180f ? d - 360f : d; }
+        public static float Round(float a) => (float)System.Math.Round(a); public static float DeltaAngle(float a, float b) { float d = Repeat(b - a, 360f); return d > 180f ? d - 360f : d; }
         public static float LerpAngle(float a, float b, float t) => a + DeltaAngle(a, b) * Clamp01(t);
         public static float MoveTowards(float a, float b, float d) => Abs(b - a) <= d ? b : a + Sign(b - a) * d;
         public static float MoveTowardsAngle(float a, float b, float d) { float x = DeltaAngle(a, b); return Abs(x) <= d ? b : MoveTowards(a, a + x, d); }

@@ -10,7 +10,7 @@ public static class Stats
 {
     public static void Run(uint seed, int games)
     {
-        var stop = new List<float>(); var carry = new List<float>(); var peak = new List<float>(); var low = new List<float>(); var spread = new List<Vector3>(); var jumps = new List<(float, string)>(); int falls = 0, over = 0; var seen = new HashSet<(int, int, int)>(); var legs = new List<float>(); var odd = new List<string>(); var deep = new List<(float, string)>(); var settle = new List<float>(); var length = new List<float>(); var alive = new List<float>(); var bent = new List<float>(); var still = new float[14]; int inside = 0, frames = 0; float pop = 0;
+        var stop = new List<float>(); var carry = new List<float>(); var peak = new List<float>(); var low = new List<float>(); var spread = new List<Vector3>(); var jumps = new List<(float, string)>(); int falls = 0, over = 0; var seen = new HashSet<(int, int, int)>(); var legs = new List<float>(); var odd = new List<string>(); var deep = new List<(float, string)>(); var settle = new List<float>(); var length = new List<float>(); var alive = new List<float>(); int nearF = 0, thru = 0; var trod = new List<string>(); int lastTrod = -99; var bent = new List<float>(); var still = new float[14]; int inside = 0, frames = 0; float pop = 0;
         for (int g = 0; g < games; g++)
         {
             var s = new Stage(seed + (uint)g * 101); int who = -1, t = 0; var dn = new int[14]; Vector3 p0 = default, last = default; float v0 = 0, stopT = -1; bool was = false; var prevPos = new Vector3[14]; var J0 = new Vector3[14][]; var J1 = new Vector3[14][]; for (int k = 0; k < 14; k++) { J0[k] = new Vector3[15]; J1[k] = new Vector3[15]; } int poss = -1;
@@ -35,6 +35,24 @@ public static class Stats
                     if (act && was && poss == s.M.Poss) { int at = 0; float mv = 0; for (int q = 0; q < 15; q++) { float d = (J1[k][q] - J0[k][q]).magnitude; if (d > mv) { mv = d; at = q; } } jumps.Add((mv, $"seed {seed + (uint)g * 101} tick {s.M.TickNo} man {k} joint {at} down={s.M.All[k].B.Down} act={s.M.All[k].Act} {s.M.Phase}")); }
                     var tmp = J0[k]; J0[k] = J1[k]; J1[k] = tmp;
                 }
+                // the runner's shins and feet against every man on the turf: does he wade through them?
+                if (h != null && !h.B.Down && s.M.Phase == Phase.Live)
+                {
+                    int c = s.M.All.IndexOf(h); var a = J0[c];
+                    for (int k = 0; k < 14; k++)
+                    {
+                        if (k == c || !s.M.All[k].B.Down) continue;
+                        var b = J0[k]; if ((s.Views[k].transform.position - s.Views[c].transform.position).magnitude > 2f) continue;
+                        nearF++; float gap = 9f;
+                        for (int L = 0; L < 2; L++) for (int u = 0; u <= 4; u++)
+                        {
+                            var q = Vector3.Lerp(a[11 + L], a[13 + L], u / 4f);
+                            void Seg(int x, int y, float rad) { for (int w = 0; w <= 6; w++) gap = Math.Min(gap, (Vector3.Lerp(b[x], b[y], w / 6f) - q).magnitude - rad - 0.05f); }
+                            Seg(2, 5, 0.13f); Seg(0, 1, 0.11f); Seg(0, 11, 0.07f); Seg(1, 12, 0.07f); Seg(5, 6, 0.11f); Seg(11, 13, 0.05f); Seg(12, 14, 0.05f);
+                        }
+                        if (gap < -0.03f) { thru++; if (s.M.TickNo - lastTrod > 60) trod.Add($"{seed + (uint)g * 101}:{s.M.TickNo}"); lastTrod = s.M.TickNo; }
+                    }
+                }
                 poss = s.M.Poss;
                 was = act;
                 if (up && h.B.Down && who < 0) { who = s.M.All.IndexOf(h); t = 0; v0 = v; p0 = last = s.Views[who].Rig.Pelvis.position; stopT = -1; }
@@ -57,6 +75,7 @@ public static class Stats
         Console.WriteLine($"tackles at speed {stop.Count}\nseconds until his body stops: {F(stop)}\nmeters carried after contact: {F(carry)}\nfall variety (0 all alike .. 1 every way): {1 - mean.magnitude:0.00}\nother chest inside his: {inside * 100.0 / Math.Max(1, frames):0.00}% of frames\nlowest joint: min {low.Min():0.00} p0.1% {low.OrderBy(x => x).ElementAt(low.Count / 1000):0.00}\nbiggest one-frame jump {pop:0.00} m");
         Console.WriteLine($"falling bodies: average {FootballGame.Game.ContactDirector.TotalMs / Math.Max(1, FootballGame.Game.ContactDirector.Frames):0.000} ms a frame, worst {FootballGame.Game.ContactDirector.WorstMs:0.00} ms, {FootballGame.Game.ContactDirector.Slow} frames over 2 ms");
         Console.WriteLine($"speed 1.1 s after going down (m/s): {F(settle)}\nneck to ankles then (standing 1.4 m): {F(length)}");
+        Console.WriteLine($"runner legs through a man on the turf: {thru} of {nearF} close frames, {trod.Count} times: {string.Join(" ", trod)}");
         Console.WriteLine($"neck bent from the chest while down (degrees): {F(bent)}, over 50: {bent.Count(x => x > 50f) * 100f / Math.Max(1, bent.Count):0.0}% of frames");
         Console.WriteLine($"feet and head move on the turf, 0.6 to 1.2 s after going down (m): {F(alive)}");
         Console.WriteLine($"upside down: {seen.Count} of {falls} falls, {over / 60f / Math.Max(1, seen.Count):0.00} s each: {string.Join(" ", seen.Take(12))}");

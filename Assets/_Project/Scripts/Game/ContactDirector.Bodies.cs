@@ -19,7 +19,7 @@ namespace FootballGame.Game
         {
             public int I; public FallingBody Body; public float T, UpT = -1f; public bool Tackler, Dove, OnBack;
             // getting up: from the body's last pose into the animator's
-            public Vector3 Offset; public float Yaw;
+            public Vector3 Offset; public float Yaw, Turn;
             public Vector3 Pelvis; public readonly Quaternion[] Rot = new Quaternion[11];
         }
 
@@ -88,24 +88,36 @@ namespace FootballGame.Game
             }
         }
 
-        Quaternion[] _limbWas = new Quaternion[0];
+        Quaternion[] _limbWas = new Quaternion[0], _hipsWas = new Quaternion[0], _chestWas = new Quaternion[0]; float[] _hipYWas = new float[0];
 
         /// <summary>An arm or a leg takes a moment to get anywhere: poses that switch hands from one job to another sweep instead of snapping.</summary>
         void Limbs(MatchPlayerView[] views, float dt)
         {
-            if (_limbWas.Length != views.Length * 8) { _limbWas = new Quaternion[views.Length * 8]; for (int i = 0; i < _limbWas.Length; i++) _limbWas[i] = Quaternion.identity; }
+            if (_limbWas.Length != views.Length * 8) { _hipsWas = new Quaternion[views.Length]; _chestWas = new Quaternion[views.Length]; _hipYWas = new float[views.Length]; _limbWas = new Quaternion[views.Length * 8]; for (int i = 0; i < _limbWas.Length; i++) _limbWas[i] = Quaternion.identity; }
             for (int i = 0; i < views.Length; i++)
             {
                 var v = views[i];
                 if (v == null || v.Rig == null) continue;
                 bool on = i < _rawOn.Length && _rawOn[i] && !v.Puppet;
                 Joints(v.Rig, _j);
+                // nor does he face about in one frame (his spin move, the quickest turn he has, peaks near 1200 a second)
+                if (on) _j[0].rotation = Quaternion.RotateTowards(_hipsWas[i], _j[0].rotation, 1400f * dt);
+                _hipsWas[i] = _j[0].rotation;
+                // letting go of a block, a man straightens up over a few frames, he doesn't spring upright in one
+                bool held = false;
+                if (on)
+                {
+                    Vector3 hip = _j[0].position; float wantY = hip.y; hip.y = Mathf.MoveTowards(_hipYWas[i], hip.y, 2.6f * dt); _j[0].position = hip; held = wantY - hip.y > 0.01f;
+                    _j[1].localRotation = Quaternion.RotateTowards(_chestWas[i], _j[1].localRotation, 420f * dt);
+                }
+                _hipYWas[i] = _j[0].position.y; _chestWas[i] = _j[1].localRotation;
                 for (int k = 0; k < 8; k++)
                 {
                     var t = _j[k + 3];   // arms, then legs (a full sprint swings a leg at about 900 a second)
                     if (on) t.localRotation = Quaternion.RotateTowards(_limbWas[i * 8 + k], t.localRotation, (k < 4 ? 1300f : 1700f) * dt);
                     _limbWas[i * 8 + k] = t.localRotation;
                 }
+                if (held) OnTop(v.Rig);   // his legs are already straight and his hips are still coming up: feet on the grass, not in it
             }
         }
 
@@ -208,6 +220,7 @@ namespace FootballGame.Game
                 GoDown(m, views, i, p == carrier || p.B.Carrying);
             }
             for (int i = 0; i < n; i++) if (views[i] != null && views[i].Rig != null && !views[i].Puppet && !m.All[i].B.Down && views[i].CurrentPose == Pose.Dive && FallOf(i) == null) { Turnover(i, views[i], dt); OnTop(views[i].Rig); }
+                else if (views[i] != null && views[i].Rig != null && !views[i].Puppet && views[i].CurrentPose == Pose.Slide && FallOf(i) == null) OnTop(views[i].Rig);   // a feet-first slide skims the grass
             Whistle(m, views);
             RunOut(m, views, dt);
             StepOver(m, views, dt);
@@ -228,6 +241,7 @@ namespace FootballGame.Game
             }
             foreach (var f in _falls) { Vector3 h = Ground(views[f.I].transform.position); f.Body.Home = h; }
             Land(dt);
+            OutOfHisWay(m, views, dt);
             _world.Step(dt);
 
             for (int k = _falls.Count - 1; k >= 0; k--)
@@ -249,9 +263,9 @@ namespace FootballGame.Game
                 }
                 f.UpT += dt * (m.Phase == Phase.Live ? 1.6f : 1f);   // the play is on and he may be yours: up and after him
                 bool rising = Rise(f, v);
-                Turnover(f.I, v, dt);
+                float left = Turnover(f.I, v, dt);
                 OnTop(v.Rig);
-                if (!rising) Drop(f);
+                if (!rising && (left < 2f || f.UpT > 1.6f)) Drop(f);   // on his feet and all the way round
             }
         }
 
@@ -287,11 +301,13 @@ namespace FootballGame.Game
         }
 
         /// <summary>Getting up and laying out turn the whole body over: no part of him may spin faster than a body can.</summary>
-        void Turnover(int i, MatchPlayerView v, float dt)
+        float Turnover(int i, MatchPlayerView v, float dt)
         {
-            if (i >= _drawn.Length || !_drawn[i]) return;
+            if (i >= _drawn.Length || !_drawn[i]) return 0f;
             Joints(v.Rig, _j);
+            float left = Quaternion.Angle(_rotWas[i * 11], _j[0].rotation);
             for (int k = 0; k < 11; k++) _j[k].rotation = Quaternion.RotateTowards(_rotWas[i * 11 + k], _j[k].rotation, (k < 3 ? 620f : 1000f) * dt);
+            return left - 620f * dt;
         }
 
         /// <summary>A fall starts from what was on screen a frame ago, never from the lying pose the animator has already gone to.</summary>
@@ -523,7 +539,7 @@ namespace FootballGame.Game
 
         void StartUp(Fall f, MatchPlayerView v)
         {
-            f.UpT = 0f;
+            f.UpT = 0f; f.Turn = 0f;
             _world.Remove(f.Body);
             bool faceDown = f.Body.ChestUp < 0f;
             f.OnBack = !faceDown;
@@ -549,7 +565,10 @@ namespace FootballGame.Game
             var tr = v.transform;
             Vector3 home = tr.position; float yaw = tr.eulerAngles.y;
             tr.position = Vector3.Lerp(f.Offset, home, go);
-            tr.rotation = Quaternion.Euler(0f, Mathf.LerpAngle(f.Yaw, yaw, turn), 0f);
+            // once he has started turning one way he keeps turning that way, even if the play swings round behind him
+            float by = Mathf.DeltaAngle(f.Yaw, yaw); if (turn > 0f) by += 360f * Mathf.Round((f.Turn - by) / 360f);
+            f.Turn = by;
+            tr.rotation = Quaternion.Euler(0f, f.Yaw + by * turn, 0f);
             if (lie <= 0f) { SitUp(f, v.Rig, t); return true; }
             Joints(v.Rig, _j);
             // parents first, each blended in the world so the body rolls up off the turf as one piece
@@ -573,7 +592,7 @@ namespace FootballGame.Game
             r.Pelvis.rotation = Quaternion.AngleAxis(30f * w, right) * r.Pelvis.rotation;
             r.Torso.rotation = Quaternion.AngleAxis(38f * w, right) * r.Torso.rotation;
             aL.y = Mathf.Lerp(aL.y, 0.09f, w); aR.y = Mathf.Lerp(aR.y, 0.09f, w);
-            ContactIK.Plant(r, aL, aR, w);
+            Feet(r, aL, aR, w);
         }
         /// <summary>The two poses can meet with a leg through the turf: knees and feet stay on top of it.</summary>
         static void OnTop(PlayerRig r)
@@ -581,7 +600,15 @@ namespace FootballGame.Game
             float deep = 0.07f - Mathf.Min(r.ShinL.position.y, Mathf.Min(r.ShinR.position.y, Mathf.Min(r.Pelvis.position.y - 0.05f, r.Head.position.y - 0.05f)));
             if (deep > 0f) r.Pelvis.position += Vector3.up * deep;
             Vector3 aL = ContactIK.Ankle(r, true), aR = ContactIK.Ankle(r, false);
-            if (aL.y < 0.08f || aR.y < 0.08f) { aL.y = Mathf.Max(aL.y, 0.08f); aR.y = Mathf.Max(aR.y, 0.08f); ContactIK.Plant(r, aL, aR, 1f); }
+            if (aL.y < 0.08f || aR.y < 0.08f) { aL.y = Mathf.Max(aL.y, 0.08f); aR.y = Mathf.Max(aR.y, 0.08f); Feet(r, aL, aR, 1f); }
+        }
+
+        /// <summary>Feet to these spots with each knee bending the way it already does, so a leg never folds inside out while he turns over.</summary>
+        static void Feet(PlayerRig r, Vector3 aL, Vector3 aR, float w)
+        {
+            Vector3 f = r.Pelvis.forward * 0.12f;
+            Vector3 bL = r.ShinL.position - (r.ThighL.position + ContactIK.Ankle(r, true)) * 0.5f, bR = r.ShinR.position - (r.ThighR.position + ContactIK.Ankle(r, false)) * 0.5f;
+            ContactIK.Leg(r, true, aL, f + bL, w); ContactIK.Leg(r, false, aR, f + bR, w);
         }
         static readonly Quaternion[] _target = new Quaternion[11];
 
@@ -655,6 +682,36 @@ namespace FootballGame.Game
             }
         }
 
+        /// <summary>A runner who has just broken a tackle is running over the spot where the tackler is falling: the tackler
+        /// goes down beside his path, never under his feet.</summary>
+        void OutOfHisWay(Match m, MatchPlayerView[] views, float dt)
+        {
+            var h = m.Ball.Holder;
+            if (m.Phase != Phase.Live || h == null || h.B.Down) return;
+            var hv = views[m.All.IndexOf(h)];
+            if (hv == null || hv.Rig == null) return;
+            Vector3 vel = Ground(hv.Velocity); float sp = vel.magnitude;
+            if (sp < 1.5f) return;
+            Vector3 dir = vel / sp, right = Vector3.Cross(Vector3.up, dir), at = Ground(hv.Rig.Pelvis.position);
+            foreach (var f in _falls)
+            {
+                if (f.UpT >= 0f || m.All[f.I] == h) continue;
+                float mean = 0f, lo = 9f, hi = -9f; bool ahead = false;
+                for (int k = 0; k < FallingBody.N; k++)
+                {
+                    Vector3 d = Ground(f.Body.P[k]) - at; float s = Vector3.Dot(d, right), a = Vector3.Dot(d, dir);
+                    mean += s / FallingBody.N; lo = Mathf.Min(lo, s); hi = Mathf.Max(hi, s);
+                    if (a > -0.35f && a < 0.5f + sp * 0.2f) ahead = true;
+                }
+                if (!ahead) continue;
+                float need = mean >= 0f ? 0.32f - lo : 0.32f + hi;
+                if (need <= 0f || need > 1.4f) continue;   // (lying right across his path: he hurdles that one)
+                f.Body.Slide(right * (Mathf.Sign(mean) * Mathf.Min(need, 3.2f * dt)));
+            }
+        }
+
+        readonly Vector3[] _body = new Vector3[FallingBody.N];
+
         /// <summary>A man on his feet whose path crosses a body on the turf picks his feet up over it instead of wading through.</summary>
         void StepOver(Match m, MatchPlayerView[] views, float dt)
         {
@@ -665,19 +722,27 @@ namespace FootballGame.Game
                 float want = 0f;
                 if (!m.All[i].B.Down && FallOf(i) == null && !v.Puppet)
                 {
-                    Vector3 vel = v.Coasting ? v.CoastVel : v.Velocity, at = v.transform.position + vel * 0.1f;
-                    foreach (var f in _falls)
+                    // his feet have to be up before he gets there: look a stride ahead, and at every man on the turf
+                    Vector3 vel = v.Coasting ? v.CoastVel : v.Velocity, from = v.transform.position; float sp = vel.magnitude;
+                    for (int j = 0; j < m.All.Count; j++)
                     {
-                        if (f.UpT >= 0f || (f.Body.Pelvis - at).sqrMagnitude > 2.6f) continue;
+                        var o = views[j];
+                        if (j == i || o == null || o.Rig == null || o.Puppet || !m.All[j].B.Down && FallOf(j) == null) continue;
+                        var f = FallOf(j);
+                        if (f != null && f.UpT > 0.3f || (o.Rig.Pelvis.position - from).sqrMagnitude > 9f) continue;
+                        FallingBody.Read(o.Rig, _body);
                         for (int k = 0; k < FallingBody.N; k++)
                         {
-                            Vector3 q = f.Body.P[k]; float dx = q.x - at.x, dz = q.z - at.z, d2 = dx * dx + dz * dz;
-                            if (d2 < 0.2f && q.y < 0.6f) want = Mathf.Max(want, (q.y + 0.1f) * (1f - d2 / 0.2f));
+                            Vector3 q = _body[k]; if (q.y > 0.6f) continue;
+                            // nearest his feet come to it between now and a fifth of a second on
+                            Vector3 d = Ground(q - from); float along = sp > 0.1f ? Mathf.Clamp(Vector3.Dot(d, vel) / (sp * sp), 0f, 0.18f) : 0f;
+                            float d2 = (d - Ground(vel) * along).sqrMagnitude;
+                            if (d2 < 0.2f) want = Mathf.Max(want, (q.y + 0.14f) * Mathf.Min(1f, 1.6f * (1f - d2 / 0.2f)));
                         }
                     }
                     if (vel.magnitude < 1.2f) want *= 0.3f;
                 }
-                _lift[i] = Mathf.Lerp(_lift[i], want, 1f - Mathf.Exp(-(want > _lift[i] ? 16f : 9f) * dt));
+                _lift[i] = Mathf.Lerp(_lift[i], want, 1f - Mathf.Exp(-(want > _lift[i] ? 26f : 9f) * dt));
                 if (_lift[i] < 0.01f) continue;
                 var r = v.Rig;
                 Vector3 aL = ContactIK.Ankle(r, true), aR = ContactIK.Ankle(r, false);

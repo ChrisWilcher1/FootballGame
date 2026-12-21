@@ -637,6 +637,19 @@ namespace FootballGame.Game
                 rot = Quaternion.Euler(-20f, Yaw(h.Face), 0f);
             }
             else bp = World(bs.X, bs.Z, bs.Y);
+            // the whistle freezes the match's ball where it was, often in mid-air (an incompletion): here it finishes its bounce and dies
+            if (_m.Phase == Phase.Live) _looseLast = bs.Loose;   // (the whistle clears the match's own flag)
+            if (_m.Phase == Phase.Dead && bs.Holder == null && _looseLast)
+            {
+                const float dt = 1f / 60f;
+                if (!_dying) { _dying = true; _dieAt = new Vector3((float)bs.X, (float)bs.Y, (float)bs.Z); _dieV = new Vector3((float)bs.Vx, (float)bs.Vy, (float)bs.Vz); _dieTurn = 0f; }
+                _dieV.y -= 10.7f * dt; _dieAt += _dieV * dt;   // yards
+                if (_dieAt.y < 0.12f) { _dieAt.y = 0.12f; _dieV.y = _dieV.y < -0.9f ? _dieV.y * -0.45f : 0f; _dieV.x *= 0.72f; _dieV.z *= 0.72f; }
+                if (_dieAt.y <= 0.121f) { _dieV.x *= 0.95f; _dieV.z *= 0.95f; }
+                _dieTurn += dt * (_dieAt.y > 0.13f ? 240f : 0f) + dt * 170f * new Vector2(_dieV.x, _dieV.z).magnitude;
+                bp = World(_dieAt.x, _dieAt.z, _dieAt.y); rot = rot * Quaternion.Euler(_dieTurn, 0f, 0f);
+            }
+            else _dying = false;
             // a pitch in the air: arc from the QB's hands to the back's
             double pu = _m.PitchU;
             if (pu >= 0)
@@ -1478,24 +1491,22 @@ namespace FootballGame.Game
             Vector3 handL = r.ForearmL.position + r.ForearmL.rotation * new Vector3(0f, -0.27f, 0f);
             bool passer = (h == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble) || h.IsAct(Act.Catch)   // a fresh catch: still in both hands
                           || (_m.Kick == KickKind.Punt && h == _m.Kicker && !_m.Kicked);                      // the punter holds it out in front
-            Vector3 pos; Quaternion rot;
-            if (passer)
-            {
-                pos = (handL + handR) * 0.5f + r.Torso.forward * 0.04f;
-                rot = Quaternion.LookRotation(r.Torso.forward, r.Torso.up) * Quaternion.Euler(-20f, 0f, 0f);
-            }
-            else
-            {
-                // tucked: nose in the palm, the back point in the crook of the elbow, against the ribs
-                Vector3 elbow = r.ForearmR.position;
-                pos = Vector3.Lerp(elbow, handR, 0.62f) - r.Torso.right * 0.03f;
-                Vector3 along = handR - elbow;
-                rot = along.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(along.normalized, r.Torso.up) : r.Torso.rotation;
-            }
+            // hit with the ball in both hands, he pulls it in under his right arm: held between the hands it would hang in the air as they fly apart
+            if (passer && (h.B.Down || _contacts.OnTurf(i))) passer = false;
+            if (_heldBy != i) { _heldBy = i; _tuck = passer ? 0f : 1f; }
+            _tuck = Mathf.MoveTowards(_tuck, passer ? 0f : 1f, Time.deltaTime / 0.12f);
+            Vector3 both = (handL + handR) * 0.5f + r.Torso.forward * 0.04f;
+            Quaternion bothRot = Quaternion.LookRotation(r.Torso.forward, r.Torso.up) * Quaternion.Euler(-20f, 0f, 0f);
+            // tucked: nose in the palm, the back point in the crook of the elbow, against the ribs
+            Vector3 elbow = r.ForearmR.position, along = handR - elbow;
+            Vector3 pos = Vector3.Lerp(both, Vector3.Lerp(elbow, handR, 0.62f) - r.Torso.right * 0.03f, _tuck);
+            Quaternion rot = Quaternion.Slerp(bothRot, along.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(along.normalized, r.Torso.up) : r.Torso.rotation, _tuck);
             _ball.Attach(pos, rot, 1f);
         }
 
         Sim.Matches.Player _xferHolder; Vector3 _xferFrom, _lastBp; float _xferT = 9f;
+        bool _dying, _looseLast; Vector3 _dieAt, _dieV; float _dieTurn;
+        int _heldBy = -1; float _tuck;
 
         /// <summary>Footsteps from the run animation: the ball carrier and the nearest man chasing him only.</summary>
         void Footsteps()
