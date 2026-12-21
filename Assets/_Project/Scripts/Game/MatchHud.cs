@@ -280,6 +280,7 @@ namespace FootballGame.Game
 
         RectTransform _ltg, _ltgUp, _ltgDown;
         Text _ltgText;
+        readonly List<Rect> _ltgBlock = new List<Rect>();
 
         /// <summary>
         /// A yellow "1ST DOWN" chip that rides the yellow line on the field. When the line is off the top or bottom
@@ -287,7 +288,7 @@ namespace FootballGame.Game
         /// edge with an arrow and the yards to go, so you always know where the line to gain is.
         /// leftEnd/rightEnd: the line's ends on the two sidelines (world). pinOk: allow the pinned version.
         /// </summary>
-        public void LineToGain(Camera cam, Vector3 leftEnd, Vector3 rightEnd, string spot, int yards, bool show, bool pinOk)
+        public void LineToGain(Camera cam, Vector3 leftEnd, Vector3 rightEnd, string spot, int yards, bool show, bool pinOk, List<Rect> buttonScreenRects = null)
         {
             if (_ltg == null)
             {
@@ -320,10 +321,27 @@ namespace FootballGame.Game
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(crt, a, uiCam, out var la);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(crt, b, uiCam, out var lb);
                 if (la.x > lb.x) { var t = la; la = lb; lb = t; }
-                // ride the line near the right edge of the screen (the line itself runs across the middle of the play)
-                float xs = Mathf.Clamp(half.x - 190f, la.x, lb.x);
-                float u = lb.x - la.x > 1f ? (xs - la.x) / (lb.x - la.x) : 0.5f;
-                at = new Vector2(xs, Mathf.Lerp(la.y, lb.y, u));
+                // ride the line near the right edge of the screen (the line itself runs across the middle of the play);
+                // where the touch buttons would cover it, try the left edge, then further in
+                _ltgBlock.Clear();
+                if (buttonScreenRects != null)
+                    foreach (var r in buttonScreenRects)
+                        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(crt, r.min, uiCam, out var r0) &&
+                            RectTransformUtility.ScreenPointToLocalPointInRectangle(crt, r.max, uiCam, out var r1))
+                            _ltgBlock.Add(Rect.MinMaxRect(Mathf.Min(r0.x, r1.x) - 8f, Mathf.Min(r0.y, r1.y) - 8f, Mathf.Max(r0.x, r1.x) + 8f, Mathf.Max(r0.y, r1.y) + 8f));
+                float[] xsTry = { half.x - 190f, -half.x + 190f, half.x * 0.45f, -half.x * 0.45f, 0f };
+                at = Vector2.zero;
+                for (int k = 0; k < xsTry.Length; k++)
+                {
+                    float xs = Mathf.Clamp(xsTry[k], la.x, lb.x);
+                    float u = lb.x - la.x > 1f ? (xs - la.x) / (lb.x - la.x) : 0.5f;
+                    var p = new Vector2(xs, Mathf.Lerp(la.y, lb.y, u));
+                    if (k == 0) at = p;
+                    var box = new Rect(p.x - _ltg.sizeDelta.x * 0.5f, p.y + 30f - 20f, _ltg.sizeDelta.x, 40f);
+                    bool clear = true;
+                    foreach (var q in _ltgBlock) if (q.Overlaps(box)) { clear = false; break; }
+                    if (clear) { at = p; break; }
+                }
                 if (at.y > topY) { pin = 1; at = new Vector2(Mathf.Clamp((la.x + lb.x) * 0.5f, -half.x + 200f, half.x - 200f), topY); }
                 else if (at.y < botY) { pin = -1; at = new Vector2(Mathf.Clamp((la.x + lb.x) * 0.5f, -half.x + 200f, half.x - 200f), botY); }
                 else at.y += 30f;   // sit just above the yellow stripe

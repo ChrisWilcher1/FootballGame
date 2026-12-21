@@ -14,9 +14,9 @@ namespace FootballGame.Tests
 {
     /// <summary>
     /// Dec 21 (Chris: nothing showed that the 50 is the first down): in a real quick game, silent, films the line to
-    /// gain. 1st and 30 from your own 20 (the yellow line is far out of the pre-snap shot: the "1ST DOWN AT THE 50 · 30
-    /// YDS" chip pins to the top), 3rd and 6 from the 44 (line in shot: the chip rides the yellow line, the sideline
-    /// sticks), a run play live, and the same pre-snap on defense. Writes Logs/line_to_gain/*.png and report.txt.
+    /// gain. 1st and 38 from your own 12 (line far away: the chip rides it or pins to the top with the yards to go),
+    /// 3rd and 6 from the 44 and 2nd and 20 from the 30 on run plays (the chip must step out from under the touch
+    /// buttons), and 1st and goal (no line, no chip). Writes Logs/line_to_gain/*.png and report.txt.
     /// </summary>
     public class LineToGainCaptureTests
     {
@@ -41,8 +41,8 @@ namespace FootballGame.Tests
             bool oldReplays = MatchRunner.ReplaysOn;
             MatchRunner.ReplaysOn = false;
             // offense situations: (down, los, first down, play)
-            var off = new (int d, double los, double fd, string play)[] { (1, 20, 50, "pass"), (3, 44, 50, "run"), (1, 62, 100, "pass") };
-            int offDone = 0, defDone = 0;
+            var off = new (int d, double los, double fd, string play)[] { (1, 12, 50, "pass"), (3, 44, 50, "run"), (2, 30, 50, "run"), (1, 62, 100, "pass") };
+            int offDone = 0;
             try
             {
                 MatchRunner.Autoplay = false;
@@ -58,7 +58,7 @@ namespace FootballGame.Tests
                 Phase last = Phase.Final;
                 bool preShot = true, filming = false; int frame = 0;
                 string tag = "";
-                while (Time.realtimeSinceStartup - t0 < 700f && (offDone < off.Length || defDone < 1))
+                while (Time.realtimeSinceStartup - t0 < 700f && offDone < off.Length)
                 {
                     yield return null;
                     var m = Get<Match>(runner, "_m");
@@ -87,12 +87,7 @@ namespace FootballGame.Tests
                     if (m.NeedDefenseCall)
                     {
                         if (!hud.MenuOpen || (wait += Time.unscaledDeltaTime) < 0.5f) continue;
-                        if (defDone < 1 && m.Kick == KickKind.None)
-                        {
-                            m.SetSituation(1, 20, 50, 0);
-                            tag = "d1_1and30_at20"; defDone++; preShot = false;
-                        }
-                        else preShot = true;
+                        preShot = true;
                         Call(runner, "CallDefense", DefenseCalls.Calls[0].Id);
                         typeof(MatchRunner).GetField("_menuShown", NP).SetValue(runner, false); hud.HideMenu();
                         continue;
@@ -122,7 +117,7 @@ namespace FootballGame.Tests
                     PField.SetValue(ctl, q);
                 }
                 _log.AppendLine($"{Time.realtimeSinceStartup - t0:0}s");
-                Assert.GreaterOrEqual(offDone, 2, "offense line-to-gain situations were filmed");
+                Assert.GreaterOrEqual(offDone, 3, "offense line-to-gain situations were filmed");
             }
             finally
             {

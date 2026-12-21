@@ -437,6 +437,7 @@ namespace FootballGame.Game
         public float CoachZoom = 2.15f, CoachLift = 1.45f;
         bool _coachCam;
         CoverageView _coverage;
+        readonly List<Rect> _ltgBlockers = new List<Rect>();
         PassTargetView _passTarget;   // Dec 20: where a thrown ball will land
         bool CoachCamAllowed => !_attract && DefenseView && _m.Phase == Phase.PreSnap && !Replaying && !_cutting;
 
@@ -759,11 +760,12 @@ namespace FootballGame.Game
             {
                 bool ltg = _fd.gameObject.activeSelf && _drill == null && !_attract && !Replaying && !_cutting && _m.Kick != KickKind.Kickoff
                     && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.Live);
+                if (ltg) _ctl.VisibleButtonRects(_ltgBlockers);
                 double fdl = System.Math.Round(_m.FirstDown);
                 string fdSpot = fdl == 50 ? "AT THE 50" : fdl < 50 ? "AT OWN " + fdl : "AT OPP " + (100 - fdl);
                 double from = _m.Phase == Phase.PreSnap ? _m.Los : _m.Ball.Z;
                 int togo = (int)System.Math.Max(0, System.Math.Round(_m.FirstDown - from));
-                _hud.LineToGain(_camera, World(-Field.HalfWidth, _m.FirstDown), World(Field.HalfWidth, _m.FirstDown), fdSpot, togo, ltg, _m.Phase == Phase.PreSnap);
+                _hud.LineToGain(_camera, World(-Field.HalfWidth, _m.FirstDown), World(Field.HalfWidth, _m.FirstDown), fdSpot, togo, ltg, _m.Phase == Phase.PreSnap, _ltgBlockers);
             }
             _dressing.UpdateState(_los.position, _fd.position, _fd.gameObject.activeSelf, _m.Down, _m.Score.H, _m.Score.A, _m.Poss, half + "  " + time, _m.DownText().ToUpperInvariant());
             bool showResult = _m.Phase == Phase.Dead || _m.Phase == Phase.PlayCall;
