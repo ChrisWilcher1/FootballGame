@@ -355,7 +355,8 @@ namespace FootballGame.Game
                 new Color(0.16f, 0.3f, 0.6f, 0.9f), ShowAbilities);
             int cap = CareerRules.Cap(save), left = save.Dev.Bank - PendingTotal();
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -74), new Vector2(580, 30), 24,
-                $"SKILL POINTS LEFT {left}  ·  1 POINT = +1  ·  MAX {cap}", left > 0 ? Color.white : Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+                left > 0 && PendingTotal() == 0 && !CareerRules.CanSpendAny(save) ? $"ALL RATINGS AT MAX {cap}  ·  {left} SAVED FOR LATER" : $"SKILL POINTS LEFT {left}  ·  1 POINT = +1  ·  MAX {cap}",
+                left > 0 && PendingTotal() == 0 && !CareerRules.CanSpendAny(save) ? Gold : left > 0 ? Color.white : Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -104), new Vector2(580, 24), 18,
                 CareerRise.RoleIndex(save.Trust) >= 3 ? "CAPTAIN: MAX RATING +" + CareerRules.CaptainBonus : save.TierNo < 3 ? "BECOME CAPTAIN FOR +" + CareerRules.CaptainBonus + " MAX RATING" : "", Soft);
             var keys = CareerRules.KeyRatings(save.Player.Pos);
@@ -394,7 +395,18 @@ namespace FootballGame.Game
             }
             else if (_noAbilityStrip)
                 Label(box, new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(580, 60), 20,
+                    save.Dev.Bank > 0 && !CareerRules.CanSpendAny(save) ? MaxedLine(save) :
                     save.Dev.Bank > 0 ? "TAP + TO PLAN WHERE YOUR POINTS GO, THEN CONFIRM" : "WIN, PLAY WELL AND PRACTICE TO EARN SKILL POINTS", Soft);
+        }
+
+        /// <summary>Dec 21: every rating is at the max: say why the points wait and when they open up.</summary>
+        static string MaxedLine(CareerSave save)
+        {
+            int next = CareerRules.NextCap(save);
+            string pts = save.Dev.Bank + (save.Dev.Bank == 1 ? " POINT" : " POINTS");
+            return next > 0
+                ? "ALL RATINGS AT MAX " + CareerRules.Cap(save) + "  ·  " + pts + " SAVED\nMOVE UP TO THE " + CareerRules.Tiers[save.TierNo + 1].Name.ToUpperInvariant() + " AND THE MAX RISES TO " + next
+                : "ALL RATINGS AT MAX " + CareerRules.Cap(save) + "  ·  " + pts + " SAVED";
         }
 
         /// <summary>Spends the planned points, stays on MY PLAYER, and shows any ability it unlocked.</summary>

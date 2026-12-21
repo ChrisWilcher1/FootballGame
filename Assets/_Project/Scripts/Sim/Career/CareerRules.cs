@@ -321,6 +321,19 @@ namespace FootballGame.Sim.Career
         public static int Cap(CareerSave save) => Math.Min(99, Tiers[save.TierNo].Cap + (CareerRise.RoleIndex(save.Trust) >= 3 ? CaptainBonus : 0));
         public const int CaptainBonus = 3;
 
+        /// <summary>Dec 21: can any banked point be spent now (false when every rating is at the cap)?</summary>
+        public static bool CanSpendAny(CareerSave save)
+        {
+            if (save.Dev.Bank <= 0) return false;
+            int cap = Cap(save);
+            foreach (var p in save.Pts) if (70 + p.Pts < cap) return true;
+            return false;
+        }
+
+        /// <summary>The cap after the next promotion (same captain bonus), or 0 at the top tier.</summary>
+        public static int NextCap(CareerSave save) =>
+            save.TierNo + 1 >= Tiers.Length ? 0 : Math.Min(99, Tiers[save.TierNo + 1].Cap + (CareerRise.RoleIndex(save.Trust) >= 3 ? CaptainBonus : 0));
+
         static RatingPoints Find(CareerSave save, Rating k)
         {
             foreach (var p in save.Pts) if (p.Rating == k) return p;

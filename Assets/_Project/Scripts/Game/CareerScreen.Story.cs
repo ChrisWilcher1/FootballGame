@@ -489,7 +489,7 @@ namespace FootballGame.Game
             }
 
             var next = CareerStory.NextUnlock(save);
-            if (save.Dev.Bank > 0)
+            if (save.Dev.Bank > 0 && CareerRules.CanSpendAny(save))
                 Label(box, new Vector2(0.5f, 0f), new Vector2(0, 160), new Vector2(1600, 30), 22,
                     save.Dev.Bank + " READY TO SPEND  ·  TAP + ON A RATING TO SPEND THEM" + (next != null ? "  ·  NEXT UP: " + next.Name + " AT " + RatingName(next.Needs) + " " + next.At : ""), Soft);
             Button(box, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(460, 100), "CONTINUE", 44, Gold, () => { if (shade != null) Destroy(shade.gameObject); }, Ink);
