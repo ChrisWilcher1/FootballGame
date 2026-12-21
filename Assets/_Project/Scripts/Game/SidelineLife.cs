@@ -43,6 +43,7 @@ namespace FootballGame.Game
         Mesh _blobs; Vector3[] _blobPos; int _propBlobs;
         System.Func<float, float, float> _shade; Vector3 _sunDir; float _sunLen, _t; uint _rng = 90210;
         Transform _root;
+        readonly Person[] _head = new Person[2];
 
         /// <summary>How many people stand around the field (for the capture test's report).</summary>
         public int Count => _people.Count;
@@ -101,13 +102,14 @@ namespace FootballGame.Game
                 Add(s, Job.Sit, k, sx * (Hw + 8.86f), z + k * 0.35f, face + Rnd(-6f, 6f), 0f, 1f);
             }
             // the head coach walks the line with the ball; his assistants keep near him
-            Add("coach_head", Job.HeadCoach, k, sx * (Hw + 4.35f), 50f, face, 0f, 1.02f);
-            var c1 = Add("coach_cross", Job.Coach, k, sx * (Hw + 4.5f), 45f, face, 0f, 1f); if (c1 != null) c1.Lag = -4.6f;
-            var c2 = Add("coach_clip", Job.Coach, k, sx * (Hw + 4.4f), 54f, face, 0f, 1f); if (c2 != null) c2.Lag = 3.6f;
+            _head[k] = Add("coach_head", Job.HeadCoach, k, sx * (Hw + 4.35f), 50f, face, 0f, 1.02f);
+            var c1 = Add("coach_cross", Job.Coach, k, sx * (Hw + 4.5f), 45f, face, 0f, 1f); if (c1 != null) c1.Lag = -5f;
+            var c2 = Add("coach_clip", Job.Coach, k, sx * (Hw + 4.4f), 54f, face, 0f, 1f); if (c2 != null) c2.Lag = 4.2f;
             if (!small)
             {
-                Add("coach_point", Job.Stand, k, sx * (Hw + 4.5f), 36.5f, face, 0f, 1f);
-                Add("coach_knees", Job.Stand, k, sx * (Hw + 4.4f), 64.2f, face, 0f, 1f);
+                // these two stay put, beyond the ends of the assistants' walk
+                Add("coach_point", Job.Stand, k, sx * (Hw + 4.5f), 31.5f, face, 0f, 1f);
+                Add("coach_knees", Job.Stand, k, sx * (Hw + 4.4f), 67.6f, face, 0f, 1f);
                 Add("staff_tablet", Job.Stand, k, sx * (Hw + 7.6f), 50.3f, face + 150f, 0f, 0.99f);
             }
             Add("trainer", Job.Stand, k, sx * (Hw + 7.3f), 39.6f, face, 0f, 1f);
@@ -370,8 +372,8 @@ namespace FootballGame.Game
                 // where he belongs
                 switch (p.Job)
                 {
-                    case Job.HeadCoach: p.Home.z = Mathf.Clamp(los.z / Y, 38f, 62f) * Y; break;
-                    case Job.Coach: p.Home.z = Mathf.Clamp(los.z / Y, 38f, 62f) * Y + p.Lag * Y; break;
+                    case Job.HeadCoach: p.Home.z = Mathf.Clamp(los.z / Y, 39.5f, 60.5f) * Y; break;
+                    case Job.Coach: if (_head[p.Team] != null) p.Home.z = _head[p.Team].Pos.z + p.Lag * Y; break;   // keeps his distance from the head coach himself
                     case Job.Official: p.Home.z = Mathf.Clamp((live ? Mathf.Lerp(los.z, ball.z, p.Lag > 0f ? 0.8f : 0.9f) : los.z) / Y + p.Lag * attackDir, -9f, 109f) * Y; break;
                     case Job.BoxMan: Hold(p, box); break;
                     case Job.RodBack: Hold(p, back); break;
@@ -379,7 +381,8 @@ namespace FootballGame.Game
                 }
                 // out of the way of anyone who comes over the sideline
                 Vector2 push = Vector2.zero;
-                if (p.Job != Job.Sit && p.Job != Job.Guard && views != null)
+                bool held = p.Job == Job.BoxMan || p.Job == Job.RodBack || p.Job == Job.RodFront;   // he stays with his pole
+                if (!held && p.Job != Job.Sit && p.Job != Job.Guard && views != null)
                     foreach (var v in views)
                     {
                         if (v == null) continue;
@@ -402,9 +405,8 @@ namespace FootballGame.Game
                 if (dist > 32f) { p.Pos = want; p.Vel = Vector3.zero; }   // a change of possession or a cut: he is already there
                 else if (dist > 0.001f)
                 {
-                    bool held = p.Job == Job.BoxMan || p.Job == Job.RodBack || p.Job == Job.RodFront;
                     float top = held ? 40f : p.Job == Job.Official ? 7.5f : p.Dodge.sqrMagnitude > 0.01f ? 6f : 1.7f;
-                    float slack = held || p.Job == Job.Official || p.Dodge.sqrMagnitude > 0.01f ? 0f : p.Vel.sqrMagnitude > 0.01f ? 0.05f : 1.2f;   // coaches don't twitch with every yard
+                    float slack = held || p.Job == Job.Official || p.Dodge.sqrMagnitude > 0.01f ? 0f : p.Vel.sqrMagnitude > 0.01f ? 0.05f : p.Job == Job.Coach ? 0.5f : 1.2f;   // coaches don't twitch with every yard
                     Vector3 vel = dist > slack ? to / dist * Mathf.Min(top, held ? dist / Mathf.Max(dt, 1e-3f) : dist * 3f) : Vector3.zero;
                     p.Vel = held ? vel : Vector3.MoveTowards(p.Vel, vel, 14f * dt);
                     p.Pos += Vector3.ClampMagnitude(p.Vel * dt, dist);
@@ -429,7 +431,7 @@ namespace FootballGame.Game
                     Vector3 d = ball - p.Pos;
                     if (d.x * d.x + d.z * d.z > 1f) yaw = p.Yaw0 + Mathf.Clamp(Mathf.DeltaAngle(p.Yaw0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg), -p.Turn, p.Turn);
                 }
-                if (speed > 1.2f && p.WalkA >= 0) yaw = Mathf.LerpAngle(yaw, Mathf.Atan2(p.Vel.x, p.Vel.z) * Mathf.Rad2Deg, Mathf.Clamp01((speed - 1.2f) / 1.5f) * 0.85f);
+                if (speed > 1.2f && p.WalkA >= 0 && !held) yaw = Mathf.LerpAngle(yaw, Mathf.Atan2(p.Vel.x, p.Vel.z) * Mathf.Rad2Deg, Mathf.Clamp01((speed - 1.2f) / 1.5f) * 0.85f);   // a pole man keeps facing the field: turning swings his hand off the pole
                 p.Yaw = Mathf.LerpAngle(p.Yaw, yaw, 1f - Mathf.Exp(-(speed > 1f ? 8f : 2.4f) * dt));
 
                 // pose weights
@@ -441,7 +443,7 @@ namespace FootballGame.Game
                 p.WSlump = Mathf.MoveTowards(p.WSlump, slump, 1.8f * dt);
                 p.WMove = Mathf.MoveTowards(p.WMove, move, 6f * dt);
                 float sway = Mathf.Sin(_t * p.Rate + p.Phase) + 0.45f * Mathf.Sin(_t * p.Rate * 2.7f + p.Phase * 1.7f);
-                p.WIdle = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(0.5f + sway * 0.6f)) * (1f - p.WCheer) * (1f - p.WSlump) * (1f - p.WMove);
+                p.WIdle = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(0.5f + sway * 0.6f)) * (1f - p.WCheer) * (1f - p.WSlump) * (1f - p.WMove) * (held ? 0.25f : 1f);
                 float hop = 0f;
                 if (p.WCheer > 0f && p.Job != Job.Official && p.Job != Job.Sit && p.WalkA >= 0) hop = Mathf.Abs(Mathf.Sin((_t + p.Phase) * (6f + p.Keen * 2f))) * 0.13f * p.WCheer * (1f - p.WMove);
 
