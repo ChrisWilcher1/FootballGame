@@ -247,7 +247,7 @@ namespace FootballGame.Game
                     // the play is over: he gets up where he landed, not where the match last had him
                     if (m.Phase == Phase.Dead && !v.Coasting) { v.Coast(Vector3.zero); v.CoastPos = Ground(f.Body.Pelvis); _coasting.Add(v); }
                 }
-                f.UpT += dt;
+                f.UpT += dt * (m.Phase == Phase.Live ? 1.6f : 1f);   // the play is on and he may be yours: up and after him
                 bool rising = Rise(f, v);
                 Turnover(f.I, v, dt);
                 OnTop(v.Rig);
