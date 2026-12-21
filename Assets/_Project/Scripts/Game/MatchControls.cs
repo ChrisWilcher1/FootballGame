@@ -620,6 +620,16 @@ namespace FootballGame.Game
             return true;
         }
 
+        /// <summary>The floating stick's base in screen pixels, when it is showing (the tutorial rings it for a sprint).</summary>
+        public bool StickScreenRect(out Rect r)
+        {
+            r = default;
+            if (_base == null || !_base.gameObject.activeInHierarchy) return false;
+            var c = new Vector3[4]; _base.GetWorldCorners(c);
+            r = Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y);
+            return r.width > 1f;
+        }
+
         public void VisibleButtonRects(List<Rect> into)
         {
             into.Clear();

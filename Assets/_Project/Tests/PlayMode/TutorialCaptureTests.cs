@@ -29,6 +29,23 @@ namespace FootballGame.Tests
         static int W => Mathf.Max(64, Screen.width);
         static int H => Mathf.Max(64, Screen.height);
         readonly StringBuilder _log = new StringBuilder();
+        string _fail;
+
+        /// <summary>Batchmode renders 640x480: ask the game view for an iPhone-shaped 1560x720 (editor only, by name).</summary>
+        static void PhoneSize()
+        {
+#if UNITY_EDITOR
+            var t = System.Type.GetType("UnityEditor.PlayModeWindow, UnityEditor");
+            var mi = t?.GetMethod("SetCustomRenderingResolution", BindingFlags.Public | BindingFlags.Static);
+            if (mi == null) return;
+            var ps = mi.GetParameters();
+            var args = new object[ps.Length];
+            for (int i = 0; i < ps.Length; i++)
+                args[i] = i == 0 ? System.Convert.ChangeType(1560, ps[i].ParameterType) : i == 1 ? System.Convert.ChangeType(720, ps[i].ParameterType)
+                        : ps[i].ParameterType == typeof(string) ? "Tutorial 1560x720" : ps[i].HasDefaultValue ? ps[i].DefaultValue : null;
+            try { mi.Invoke(null, args); } catch (System.Exception e) { Debug.Log("PhoneSize: " + e.Message); }
+#endif
+        }
 
         [UnityTest, Timeout(1800000)]
         public IEnumerator PlayEveryLesson()
@@ -48,11 +65,13 @@ namespace FootballGame.Tests
             float tAll = Time.realtimeSinceStartup;
             try
             {
+                PhoneSize();
                 // the title screen: the first-launch offer, then the TUTORIAL button and the lesson list
                 MatchRunner.Autoplay = false; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Practice = -1; GameSetup.Tutorial = -1;
                 MatchRunner.SeedOverride = 24680;
                 yield return SceneManager.LoadSceneAsync("Match");
                 yield return Wait(1.2f);
+                _log.AppendLine($"screen {Screen.width}x{Screen.height}");
                 var fe = Object.FindFirstObjectByType<FrontEnd>();
                 Assert.IsNotNull(fe);
                 var offer = GameObject.Find("TutorialOffer");
@@ -68,7 +87,9 @@ namespace FootballGame.Tests
 
                 for (int k = 0; k < n; k++)
                 {
-                    yield return PlayLesson(k);
+                    _fail = null;
+                    yield return PlayLesson(k);   // no asserts inside (a throw there would skip this test's cleanup)
+                    Assert.IsNull(_fail, _fail);
                     Assert.IsTrue(Tutorial.IsDone(k), $"lesson {k + 1} is kept as done");
                 }
 
@@ -108,15 +129,13 @@ namespace FootballGame.Tests
             var hud = Get<MatchHud>(runner, "_hud");
             var ctl = Get<MatchControls>(runner, "_ctl");
             var coach = Object.FindFirstObjectByType<TutorialCoach>();
-            Assert.IsNotNull(coach, $"lesson {k + 1} has the coach card");
             var m = Get<Match>(runner, "_m");
-            Assert.IsNotNull(m.Drill);
-            Assert.AreEqual(lesson.Kind, m.Drill.Kind);
+            if (coach == null || m.Drill == null || m.Drill.Kind != lesson.Kind) { _fail = $"lesson {k + 1} didn't start as a tutorial drill"; yield break; }
 
             float t0 = Time.realtimeSinceStartup, liveT = 0f, wait = 0f, modeT = 0f, viewT = 0f;
             Phase last = Phase.Final; ControlMode lastMode = ControlMode.Hidden;
             int shotStep = -1, plays = 0; bool pressed = false, shotDone = false, viewShot = false;
-            float stepShotAt = -1f;
+            float stepShotAt = -1f, upT = 0f, stepT = 0f;
             while (Time.realtimeSinceStartup - t0 < 300f)
             {
                 yield return null;
@@ -125,12 +144,15 @@ namespace FootballGame.Tests
                     if (last == Phase.Live) plays++;
                     last = m.Phase; wait = 0f; liveT = 0f; pressed = false;
                 }
-                if (ctl.Mode != lastMode) { lastMode = ctl.Mode; modeT = 0f; } else modeT += Time.deltaTime;
+                if (ctl.Mode != lastMode) { lastMode = ctl.Mode; modeT = 0f; pressed = false; } else modeT += Time.deltaTime;   // one press per mode (a throw, then the catch)
                 if (m.Phase == Phase.Live) liveT += Time.deltaTime;
 
                 // film each step when its button is up (or soon after it begins)
-                if (coach.StepIndex != shotStep && !coach.Complete) { shotStep = coach.StepIndex; stepShotAt = Time.realtimeSinceStartup + 0.25f; shotDone = false; }
-                if (!shotDone && stepShotAt > 0 && Time.realtimeSinceStartup > stepShotAt && !hud.MenuOpen && StepButtonUp(ctl, coach))
+                if (coach.StepIndex != shotStep && !coach.Complete) { shotStep = coach.StepIndex; stepShotAt = Time.realtimeSinceStartup + 0.25f; shotDone = false; stepT = 0f; }
+                stepT += Time.unscaledDeltaTime;
+                // the button has to be up a moment, so its ring has faded in
+                upT = !coach.Complete && !hud.MenuOpen && StepButtonUp(ctl, coach) ? upT + Time.unscaledDeltaTime : 0f;
+                if (!shotDone && stepShotAt > 0 && Time.realtimeSinceStartup > stepShotAt && upT > 0.35f && coach.Current != null)
                 {
                     shotDone = true;
                     Shot($"{tag}_step{shotStep + 1}_{Slug(coach.Current.Head)}");
@@ -174,8 +196,10 @@ namespace FootballGame.Tests
                         }
                         break;
                     case ControlMode.Receiver: if (!pressed) { pressed = true; q.Catch = 3; } break;
-                    case ControlMode.Carrier:
                     case ControlMode.QbRunner:
+                        steer = true;   // the QB before the handoff: just run, the moves wait for the back
+                        break;
+                    case ControlMode.Carrier:
                         steer = true;
                         if (k == 0 && s == 3) sprint = true;
                         if (k == 1)
@@ -193,7 +217,7 @@ namespace FootballGame.Tests
                         break;
                     case ControlMode.PreSnapDefense:
                         if (s == 0 && m.PhaseT > 0.6 && !pressed) { pressed = true; q.Select = (int)DefRole.S + 1; }
-                        if (s == 1) { ctl.ViewHold = true; viewT += Time.unscaledDeltaTime; if (viewT > 1.4f && !viewShot) { viewShot = true; Shot($"{tag}_step2_held_zoom_out"); } }
+                        if (s == 1 && (shotDone || stepT > 2f)) { ctl.ViewHold = true; viewT += Time.unscaledDeltaTime; if (viewT > 1.4f && !viewShot) { viewShot = true; Shot($"{tag}_step2_held_zoom_out"); } }
                         break;
                     case ControlMode.Defense:
                         if (!pressed && liveT > 0.9f && s >= 2)
@@ -219,18 +243,19 @@ namespace FootballGame.Tests
                 PField.SetValue(ctl, q);
             }
             ctl.StickHold = null; ctl.TurboHold = false; ctl.KickAimHold = false; ctl.ViewHold = false;
+            if (!coach.Complete) _fail = $"lesson {k + 1} ({lesson.Name}) gets through every step (stopped at step {coach.StepIndex + 1})";
+            else if (m.Phase != Phase.Final) _fail = $"lesson {k + 1} ends";
+            else if (!hud.MenuOpen) _fail = $"lesson {k + 1}: the finish cards show";
             _log.AppendLine($"lesson {k + 1} {lesson.Name}: complete {coach.Complete}, {coach.StepIndex + 1}/{lesson.Steps.Length} steps, {plays} plays, {m.Drill.Rep} reps, {Time.realtimeSinceStartup - t0:0}s, final {m.Phase == Phase.Final}, cards {hud.MenuOpen}");
-            Assert.IsTrue(coach.Complete, $"lesson {k + 1} ({lesson.Name}) gets through every step (stopped at step {coach.StepIndex + 1})");
-            Assert.AreEqual(Phase.Final, m.Phase, "the lesson ends");
-            Assert.IsTrue(hud.MenuOpen, "the finish cards show");
         }
 
         static bool StepButtonUp(MatchControls ctl, TutorialCoach coach)
         {
             var ring = coach.Current?.Ring;
             if (ring == null) return true;
-            foreach (var key in ring) if (key != "turbo" && ctl.ButtonScreenRect(key, out _)) return true;
-            return ring.Length == 1 && ring[0] == "turbo" && (ctl.Mode == ControlMode.Carrier || ctl.Mode == ControlMode.QbRunner);
+            foreach (var key in ring)
+                if (key == "stick" ? ctl.StickScreenRect(out _) : ctl.ButtonScreenRect(key, out _)) return true;
+            return false;
         }
 
         static string Slug(string s) => s.ToLowerInvariant().Replace(' ', '_');

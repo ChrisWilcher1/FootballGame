@@ -784,7 +784,8 @@ namespace FootballGame.Game
             {
                 // practice: the bug shows the drill, the rep and the good reps instead of downs and the game clock
                 int rep = System.Math.Min(_drill.Rep + (_m.Phase == Phase.Dead || _m.Phase == Phase.Final ? 0 : 1), _drill.Reps);
-                _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, $"REP {rep}/{_drill.Reps}  ·  {_drill.Good} GOOD", "", _drill.Name, false);   // the drill's name in the big clock slot
+                string reps = _drill.Reps >= DrillMode.NoLimit ? $"REP {rep}" : $"REP {rep}/{_drill.Reps}";   // the tutorial has no rep limit
+                _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, $"{reps}  ·  {_drill.Good} GOOD", "", _tutorial != null ? "TUTORIAL" : _drill.Name, false);   // the drill's name in the big clock slot
             }
             else
                 _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, _m.DownText() + "  ·  " + _m.SpotText(), half, time, red);
@@ -855,6 +856,7 @@ namespace FootballGame.Game
                 hint = _m.KneelProgress > 0.05 ? "TAKING A KNEE..." : "RUN IT OUT · OR STAND STILL TO TAKE A KNEE";
             if (_fastForward) hint = _m.HumanUnit == 0 ? "YOUR DEFENSE IS ON THE FIELD" : "YOUR OFFENSE HAS THE BALL";
             if (Replaying || _cutting) hint = "";   // the replay and the drive tracker have the screen
+            if (_tutorial != null) hint = "";   // the tutorial's coach card says what to do (the hint line ran under it)
             _hud.Hint(hint);
         }
 

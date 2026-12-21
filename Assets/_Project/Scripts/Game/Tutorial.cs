@@ -46,7 +46,8 @@ namespace FootballGame.Game
             public Step[] Steps;
         }
 
-        static bool Carrying(Probe p) => p.Mode == ControlMode.Carrier || p.Mode == ControlMode.QbRunner;
+        // the back (or the receiver after the catch) with the ball: not the quarterback before the handoff
+        static bool Carrying(Probe p) => p.Mode == ControlMode.Carrier;
 
         public static readonly Lesson[] Lessons =
         {
@@ -61,7 +62,7 @@ namespace FootballGame.Game
                                Done = p => p.Mode == ControlMode.Quarterback && (p.Presses.Pass1 || p.Presses.Pass2 || p.Presses.Pass3) && !p.Presses.PassBullet },
                     new Step { Head = "MAKE THE CATCH", Text = "While the ball's in the air you're the receiver: tap HIGH POINT, SECURE or IN STRIDE to choose how to catch it.", Ring = new[] { "high", "secure", "stride" },
                                Done = p => p.Mode == ControlMode.Receiver && p.Presses.Catch > 0 },
-                    new Step { Head = "RUN AFTER THE CATCH", Text = "Steer with your left thumb. Push the stick all the way to the edge to sprint (or hold TURBO with Classic controls).", Ring = new[] { "turbo" },
+                    new Step { Head = "RUN AFTER THE CATCH", Text = "Steer with your left thumb. Push the stick all the way to the edge to sprint (or hold TURBO with Classic controls).", Ring = new[] { "turbo", "stick" },
                                HoldSecs = 0.5f, Hold = p => Carrying(p) && p.Turbo, Done = p => false },
                     new Step { Head = "THROW A BULLET", Text = "Touch and hold a numbered button, then let go: a hard, flat throw that gets there before the defender.", Ring = new[] { "t1", "t2", "t3" },
                                Done = p => p.Mode == ControlMode.Quarterback && p.Presses.PassBullet },
@@ -76,12 +77,12 @@ namespace FootballGame.Game
                 {
                     new Step { Head = "TAKE THE HANDOFF", Text = "Pick a run play and tap SNAP. The quarterback hands it to your back and you take over.", Ring = new[] { "snap" },
                                Done = Carrying },
-                    new Step { Head = "SPRINT", Text = "Push the stick all the way to the edge to sprint (or hold TURBO with Classic controls). Sprinting tires him out, so pick your moment.", Ring = new[] { "turbo" },
+                    new Step { Head = "SPRINT", Text = "Push the stick all the way to the edge to sprint (or hold TURBO with Classic controls). Sprinting tires him out, so pick your moment.", Ring = new[] { "turbo", "stick" },
                                HoldSecs = 0.5f, Hold = p => Carrying(p) && p.Turbo, Done = p => false },
                     new Step { Head = "JUKE", Text = "Tap JUKE, or swipe left or right on the right side, to cut past a tackler.", Ring = new[] { "juke" },
                                Done = p => Carrying(p) && p.Presses.Action },
                     new Step { Head = "SPIN", Text = "Tap SPIN to spin out of a tackler's arms.", Ring = new[] { "spin" },
-                               Done = p => p.Mode == ControlMode.Carrier && p.Presses.Spin },
+                               Done = p => Carrying(p) && p.Presses.Spin },
                     new Step { Head = "STIFF ARM", Text = "Tap STIFF ARM, or swipe up, to shove a tackler away.", Ring = new[] { "stiff" },
                                Done = p => Carrying(p) && p.Presses.StiffArm },
                     new Step { Head = "DIVE FOR IT", Text = "Tap DIVE to stretch for extra yards, the first down or the goal line. You go down where you land.", Ring = new[] { "dive" },
@@ -169,6 +170,7 @@ namespace FootballGame.Game
         Image[] _dots;
         Image _edge;
         int _goodAtStep;
+        bool _rebase;
         float _held, _flashT, _t;
         string _flashText;
 
@@ -186,6 +188,7 @@ namespace FootballGame.Game
         public void Observe(ControlPresses presses)
         {
             if (Complete || _m == null) return;
+            if (_rebase && _m.Phase != Phase.Live) { _rebase = false; if (_m.Drill != null) _goodAtStep = _m.Drill.Good; }
             var s = Current;
             var p = new Tutorial.Probe
             {
@@ -211,6 +214,7 @@ namespace FootballGame.Game
             StepIndex++;
             _held = 0f;
             _goodAtStep = _m.Drill != null ? _m.Drill.Good : 0;
+            _rebase = _m.Phase == Phase.Live;   // a play under way (the kick that finished AIM AND KICK) counts for nothing in the next step
             if (StepIndex >= Lesson.Steps.Length)
             {
                 StepIndex = Lesson.Steps.Length - 1;
@@ -265,7 +269,7 @@ namespace FootballGame.Game
             skip.GetComponent<Image>().raycastTarget = true;
             skip.gameObject.AddComponent<Button>().onClick.AddListener(() => Advance(true));
             Label(skip, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(140, 40), 22, TextAnchor.MiddleCenter, Soft, FontStyle.BoldAndItalic).text = "SKIP STEP";
-            _text.rectTransform.sizeDelta = new Vector2(430, 92);   // clear of SKIP
+            ((RectTransform)_text.rectTransform.parent).sizeDelta = new Vector2(430, 92);   // clear of SKIP (the label fills its holder)
 
             _doneFlash = UiKit.Img(safe, "Nice", round, new Color(Green.r * 0.6f, Green.g * 0.6f, Green.b * 0.6f, 0.95f));
             _doneFlash.GetComponent<Image>().type = Image.Type.Sliced;
@@ -317,7 +321,8 @@ namespace FootballGame.Game
             if (keys != null && _ctl != null)
                 foreach (var k in keys)
                 {
-                    if (shown >= _rings.Length || !_ctl.ButtonScreenRect(k, out var r)) continue;
+                    Rect r;
+                    if (shown >= _rings.Length || !(k == "stick" ? _ctl.StickScreenRect(out r) : _ctl.ButtonScreenRect(k, out r))) continue;
                     var ring = _rings[shown++];
                     float scale = _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
                     float pulse = 1.18f + 0.12f * Mathf.Sin(_t * 6f);
