@@ -33,7 +33,7 @@ namespace FootballGame.Game.Art
         }
 
         /// <summary>Coverage (0..1) of a number string at (u,v) inside its box, with 4x supersampling.</summary>
-        public static float Coverage(string text, float u, float v, float du, float dv)
+        public static float Coverage(string text, float u, float v, float du, float dv, float stroke = 0.24f)
         {
             int n = text.Length;
             float gap = 0.14f, cw = (1f - gap * (n - 1)) / n;
@@ -45,7 +45,7 @@ namespace FootballGame.Game.Art
                     for (int i = 0; i < n; i++)
                     {
                         float x0 = i * (cw + gap);
-                        if (uu >= x0 && uu <= x0 + cw && Inside(text[i] - '0', (uu - x0) / cw, vv)) { hit += 0.25f; break; }
+                        if (uu >= x0 && uu <= x0 + cw && Inside(text[i] - '0', (uu - x0) / cw, vv, stroke)) { hit += 0.25f; break; }
                     }
                 }
             return hit;
@@ -63,7 +63,7 @@ namespace FootballGame.Game.Art
                 for (int x = 0; x < size; x++)
                 {
                     float u = ((x + 0.5f) / size - margin) / (1 - 2 * margin), v = ((y + 0.5f) / size - margin) / (1 - 2 * margin);
-                    float c = Coverage(text, u, v, 1f / size / (1 - 2 * margin), 1f / size / (1 - 2 * margin));
+                    float c = Coverage(text, u, v, 1f / size / (1 - 2 * margin), 1f / size / (1 - 2 * margin), cutout ? 0.2f : 0.24f);   // jersey digits a bit thinner so their holes stay open at a distance
                     var col = Color.Lerp(bg, fg, c);
                     if (cutout) { col = fg; col.a = c; }
                     px[y * size + x] = col;

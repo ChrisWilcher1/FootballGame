@@ -37,9 +37,9 @@ part[far]=1
 rneck=np.hypot(x,z)
 part[cov&(part==4)&(y<1.66)&(z>0.05)&(rneck<0.12)]=5
 # the face mask: the source painted most of its bars like the shell; everything in front of the face opening is mask
-part[cov&(part==4)&(np.abs(x)<0.115)&(y>1.57)&(y<1.755)&(z>0.095)]=5
+part[cov&(part==4)&(np.abs(x)<0.115)&(y>1.57)&(y<1.755)&(z>0.095)&(nrm[...,2]>-0.3)&(nrm[...,1]>-0.5)]=5   # not the brow inside the shell (faces down/back)
 # helmet paint on the jaw and the sides of the neck (inside the shell's opening) is skin
-part[cov&(part==4)&(y<1.64)&(rneck<0.09)]=0
+part[cov&(part==4)&(y<1.64)&(y>1.555)&(rneck<0.09)]=0
 # upward-facing 'helmet' texels under the shell are the tops of the pads around the neck (glossy ragged ring)
 part[cov&(part==4)&(y<1.6)&(nrm[...,1]>0.45)]=1          # stray face-mask flecks on the shell -> helmet
 trim=np.zeros((S,S),np.int32)
