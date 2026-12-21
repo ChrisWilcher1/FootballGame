@@ -179,11 +179,6 @@ namespace FootballGame.Tests
             foreach (var cam in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) cam.targetTexture = null;
         }
 
-        static void Unrig()
-        {
-            foreach (var cam in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) cam.targetTexture = null;
-        }
-
         IEnumerator Frame() { Rig(); yield return null; Rig(); }
 
         IEnumerator Wait(float seconds)
