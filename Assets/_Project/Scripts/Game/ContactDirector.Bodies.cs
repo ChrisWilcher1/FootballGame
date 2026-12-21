@@ -17,7 +17,7 @@ namespace FootballGame.Game
     {
         sealed class Fall
         {
-            public int I; public FallingBody Body; public float T, UpT = -1f; public bool Tackler, Dove;
+            public int I; public FallingBody Body; public float T, UpT = -1f; public bool Tackler, Dove, OnBack;
             // getting up: from the body's last pose into the animator's
             public Vector3 Offset; public float Yaw;
             public Vector3 Pelvis; public readonly Quaternion[] Rot = new Quaternion[11];
@@ -237,8 +237,8 @@ namespace FootballGame.Game
                 if (f.Body.Landing > 1.5f) { if (f.T < 1.2f) OnLand?.Invoke(Mathf.Clamp01(f.Body.Landing / 6f)); f.Body.Landing = 0f; }
                 // up again: when the match has him up, or (a tackler, once it's over) when he has gathered himself
                 bool scorer = p == m.Ball.Holder && m.LastEnd == End.Touchdown || p == m.Ball.Holder && m.LastEnd == End.DefTouchdown;
-                bool stay = p.B.Down && !(m.Phase == Phase.Dead && (p != m.Ball.Holder || scorer) && f.T > (scorer ? 0.8f : 1.15f + v.Variation * 0.5f))
-                    || f.Tackler && f.T < 1.0f + v.Variation * 0.5f && m.Phase == Phase.Dead || f.Dove && f.T < 0.8f;
+                bool stay = p.B.Down && !(m.Phase == Phase.Dead && f.T > (scorer ? 0.8f : p == m.Ball.Holder ? 1.05f + v.Variation * 0.3f : 0.8f + v.Variation * 0.4f))
+                    || f.Tackler && f.T < 0.8f + v.Variation * 0.4f && m.Phase == Phase.Dead || f.Dove && f.T < 0.8f;
                 if (v.Puppet) { Drop(f); v.ForceDown = false; continue; }
                 if (f.UpT < 0f && stay) { v.ForceDown = true; if (!Forced.Contains(v)) Forced.Add(v); Lay(f, v); continue; }
                 if (f.UpT < 0f)
@@ -430,7 +430,7 @@ namespace FootballGame.Game
             tf.Body.Hit(common + n * 0.4f, 0.6f, 0.85f, 0.25f, 0.9f);
             // arms round him: far hip and near thigh, whichever hand is nearer to each; a shoulder in his side
             bool lh = (tf.Body.P[FallingBody.HaL] - cf.Body.P[FallingBody.HipL]).sqrMagnitude < (tf.Body.P[FallingBody.HaL] - cf.Body.P[FallingBody.HipR]).sqrMagnitude;
-            const float hold = 0.75f;
+            const float hold = 0.9f;
             Grab(tf.Body, FallingBody.HaL, cf.Body, !first ? FallingBody.Spine : lh ? FallingBody.HipL : FallingBody.HipR, hold);
             Grab(tf.Body, FallingBody.HaR, cf.Body, lh ? FallingBody.HipR : FallingBody.HipL, hold);
             {
@@ -455,7 +455,9 @@ namespace FootballGame.Game
             c.Hit(n * (3.4f * pop) + Vector3.up * 1.5f, 1f, 0f, 0f, 0f);
             c.Hit(n * (5.6f * pop) + Vector3.up * 1.0f, 0f, 1f, 0f, 0.4f);
             c.Hit(n * 1.0f + Vector3.up * 2.2f, 0f, 0f, 0.9f, 0f);
-            t.Hit(n * (3.0f * pop) + Vector3.up * 0.3f, 0.9f, 0.9f, 0.6f, 0.6f);
+            // the tackler's hips and shoulders run on through him, so he comes down on top instead of being left standing there
+            t.Hit(n * (3.3f * pop), 0.9f, 0f, 0.5f, 0f);
+            t.Hit(n * (4.6f * pop) + Vector3.down * 0.5f, 0f, 0.95f, 0f, 0.7f);
             Clasp(t, c);
         }
 
@@ -463,8 +465,8 @@ namespace FootballGame.Game
         void Clasp(FallingBody t, FallingBody c)
         {
             bool cross = (t.P[FallingBody.ShL] - c.P[FallingBody.ShL]).sqrMagnitude > (t.P[FallingBody.ShL] - c.P[FallingBody.ShR]).sqrMagnitude;
-            _world.Grips.Add(new BodyWorld.Grip { A = t, JointA = FallingBody.HaL, B = c, JointB = cross ? FallingBody.ShR : FallingBody.ShL, Offset = Vector3.down * 0.22f, Until = 0.4f, Reach = 0.2f, Strength = 0.35f, Within = 0.6f });
-            _world.Grips.Add(new BodyWorld.Grip { A = t, JointA = FallingBody.HaR, B = c, JointB = cross ? FallingBody.ShL : FallingBody.ShR, Offset = Vector3.down * 0.22f, Until = 0.4f, Reach = 0.2f, Strength = 0.35f, Within = 0.6f });
+            _world.Grips.Add(new BodyWorld.Grip { A = t, JointA = FallingBody.HaL, B = c, JointB = cross ? FallingBody.ShR : FallingBody.ShL, Offset = Vector3.down * 0.22f, Until = 0.65f, Reach = 0.2f, Strength = 0.6f, Within = 0.6f });
+            _world.Grips.Add(new BodyWorld.Grip { A = t, JointA = FallingBody.HaR, B = c, JointB = cross ? FallingBody.ShL : FallingBody.ShR, Offset = Vector3.down * 0.22f, Until = 0.65f, Reach = 0.2f, Strength = 0.6f, Within = 0.6f });
         }
 
         void Grab(FallingBody a, int hand, FallingBody b, int joint, float until) =>
@@ -524,6 +526,7 @@ namespace FootballGame.Game
             f.UpT = 0f;
             _world.Remove(f.Body);
             bool faceDown = f.Body.ChestUp < 0f;
+            f.OnBack = !faceDown;
             Vector3 along = f.Body.Along * (faceDown ? 1f : -1f);
             f.Yaw = Mathf.Atan2(along.x, along.z) * Mathf.Rad2Deg;
             v.LieAs(faceDown);
@@ -547,14 +550,30 @@ namespace FootballGame.Game
             Vector3 home = tr.position; float yaw = tr.eulerAngles.y;
             tr.position = Vector3.Lerp(f.Offset, home, go);
             tr.rotation = Quaternion.Euler(0f, Mathf.LerpAngle(f.Yaw, yaw, turn), 0f);
-            if (lie <= 0f) return true;
+            if (lie <= 0f) { SitUp(f, v.Rig, t); return true; }
             Joints(v.Rig, _j);
             // parents first, each blended in the world so the body rolls up off the turf as one piece
             for (int i = 0; i < _j.Length; i++) _target[i] = _j[i].rotation;
             Vector3 hip = v.Rig.Pelvis.position;
             v.Rig.Pelvis.position = Vector3.Lerp(hip, f.Pelvis, lie);
             for (int i = 0; i < _j.Length; i++) _j[i].rotation = Quaternion.Slerp(_target[i], f.Rot[i], lie);
+            SitUp(f, v.Rig, t);
             return true;
+        }
+
+        /// <summary>Off his back a man sits up, gets his feet under him and rises out of a squat; he doesn't swing up like a plank.</summary>
+        static void SitUp(Fall f, PlayerRig r, float t)
+        {
+            float w = f.OnBack ? Seg(t, 0.05f, 0.35f) * (1f - Seg(t, 0.5f, 0.95f)) : 0f;
+            if (w <= 0.001f) return;
+            Vector3 aL = ContactIK.Ankle(r, true), aR = ContactIK.Ankle(r, false), right = r.Pelvis.right;
+            // hips stay low and come in toward the feet, chest curls forward over the knees
+            Vector3 feet = Ground((aL + aR) * 0.5f), hip = r.Pelvis.position, low = Vector3.Lerp(Ground(hip), feet, 0.45f); low.y = Mathf.Min(hip.y, 0.42f);
+            r.Pelvis.position = Vector3.Lerp(hip, low, w);
+            r.Pelvis.rotation = Quaternion.AngleAxis(30f * w, right) * r.Pelvis.rotation;
+            r.Torso.rotation = Quaternion.AngleAxis(38f * w, right) * r.Torso.rotation;
+            aL.y = Mathf.Lerp(aL.y, 0.09f, w); aR.y = Mathf.Lerp(aR.y, 0.09f, w);
+            ContactIK.Plant(r, aL, aR, w);
         }
         /// <summary>The two poses can meet with a leg through the turf: knees and feet stay on top of it.</summary>
         static void OnTop(PlayerRig r)

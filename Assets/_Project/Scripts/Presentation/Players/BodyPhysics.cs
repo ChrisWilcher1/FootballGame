@@ -24,13 +24,13 @@ namespace FootballGame.Presentation.Players
 
         struct Link { public int A, B; public float Min, Max; }
         readonly List<Link> _links = new List<Link>();
-        struct Muscle { public int Joint; public bool Chest; public Vector3 Local, Loose; }
+        struct Muscle { public int Joint; public bool Chest; public Vector3 Local; }
         readonly Muscle[] _muscles = new Muscle[8];
         readonly float[] _torso = new float[4];   // shoulder to hip lengths standing straight: same side L, R, crossed L, R
 
         PlayerRig _rig;
         Vector3 _spineLocal;
-        float _headUp = 0.18f, _var, _down, _long;
+        float _headUp = 0.18f, _var, _down, _long, _stride, _run;
         public float T { get; private set; }
         /// <summary>He has the ball: that arm stays locked over it all the way down.</summary>
         public bool Ball;
@@ -79,18 +79,15 @@ namespace FootballGame.Presentation.Players
             Lim(ElL, Spine, 0.24f, 9f); Lim(ElR, Spine, 0.24f, 9f); Lim(HaL, Spine, 0.2f, 9f); Lim(HaR, Spine, 0.2f, 9f); Lim(KnL, Spine, 0.4f, 9f); Lim(KnR, Spine, 0.4f, 9f);
 
             Frames(out var hipQ, out var chestQ, out var hipO, out var chestO);
-            void Mus(int k, int joint, bool chest, Vector3 loose) => _muscles[k] = new Muscle { Joint = joint, Chest = chest, Local = Quaternion.Inverse(chest ? chestQ : hipQ) * (P[joint] - (chest ? chestO : hipO)), Loose = loose };
-            // how the limbs lie once he's down: a little bent, no two men the same
-            float a = _var, b = Mathf.Repeat(_var * 7.3f, 1f), c = Mathf.Repeat(_var * 13.7f, 1f);
-            Mus(0, ElL, true, new Vector3(-0.36f - 0.08f * a, 0.1f + 0.25f * b, 0.08f)); Mus(1, HaL, true, new Vector3(-0.4f - 0.1f * b, 0.2f + 0.3f * a, 0.26f));
-            Mus(2, ElR, true, new Vector3(0.36f + 0.08f * b, 0.1f + 0.25f * c, 0.08f)); Mus(3, HaR, true, new Vector3(0.4f + 0.1f * c, 0.2f + 0.3f * b, 0.26f));
-            Mus(4, KnL, false, new Vector3(-0.15f - 0.08f * a, -0.40f, 0.04f + 0.2f * b)); Mus(5, AnL, false, new Vector3(-0.2f - 0.1f * a, -0.76f, -0.05f + 0.05f * c));
-            Mus(6, KnR, false, new Vector3(0.15f + 0.08f * c, -0.40f, 0.04f + 0.2f * a)); Mus(7, AnR, false, new Vector3(0.2f + 0.1f * b, -0.76f, -0.05f + 0.05f * a));
+            void Mus(int k, int joint, bool chest) => _muscles[k] = new Muscle { Joint = joint, Chest = chest, Local = Quaternion.Inverse(chest ? chestQ : hipQ) * (P[joint] - (chest ? chestO : hipO)) };
+            Mus(0, ElL, true); Mus(1, HaL, true); Mus(2, ElR, true); Mus(3, HaR, true); Mus(4, KnL, false); Mus(5, AnL, false); Mus(6, KnR, false); Mus(7, AnR, false);
+            _stride = _muscles[4].Local.z >= _muscles[6].Local.z ? 1f : -1f;   // the leg in front stays the leg in front
+            _run = Mathf.Clamp01((new Vector2(vel.x, vel.z).magnitude - 1.5f) / 4f);
             if (ball)
             {
                 // tucked: elbow back at the ribs, fist up at the front of the pads, the ball clamped between
-                _muscles[2].Local = _muscles[2].Loose = new Vector3(0.27f, 0.12f, -0.03f);
-                _muscles[3].Local = _muscles[3].Loose = new Vector3(0.18f, 0.2f, 0.24f);
+                _muscles[2].Local = new Vector3(0.27f, 0.12f, -0.03f);
+                _muscles[3].Local = new Vector3(0.18f, 0.2f, 0.24f);
             }
         }
 
@@ -160,7 +157,7 @@ namespace FootballGame.Presentation.Players
             T += h;
             // the turf and the pads soak up the energy: once he has landed he rolls to a stop, he doesn't tumble on
             if (Landed) _down += h;
-            float low = 1f - (Landed ? Mathf.Lerp(1.5f, 10f, _down / 0.75f) : 0.35f) * h, high = 1f - (Landed ? 0.8f : 0.35f) * h, max = 11f * h, neck = Mathf.Max(P[Neck].y, 0.3f);
+            float low = 1f - (Landed ? Mathf.Lerp(1.5f, 10f, _down / 0.75f) : 0.35f) * h, high = 1f - (Landed ? 0.8f : 0.35f) * h, max = (Landed ? Mathf.Lerp(11f, 1.8f, (_down - 0.15f) / 0.6f) : 11f) * h, neck = Mathf.Max(P[Neck].y, 0.3f);
             for (int i = 0; i < N; i++)
             {
                 Vector3 v = Vector3.ClampMagnitude(P[i] - Prev[i], max);
@@ -171,8 +168,8 @@ namespace FootballGame.Presentation.Players
                 if ((i <= HipR || i >= KnL) && P[i].y > neck)
                 {
                     float past = Mathf.Clamp01((P[i].y - neck) * 5f);
-                    if (v.y > 0f) v.y *= 1f - 60f * past * h;
-                    v.y -= 20f * past * h * h;
+                    if (v.y > 0f) v.y *= 1f - 90f * past * h;
+                    v.y -= 38f * past * h * h;
                 }
                 Prev[i] = P[i];
                 P[i] += v + Vector3.down * (9.81f * h * h);
@@ -186,19 +183,21 @@ namespace FootballGame.Presentation.Players
         void Muscles(float h)
         {
             Frames(out var hipQ, out var chestQ, out var hipO, out var chestO);
-            // braced through the hit and the fall, loose once he's down
-            float tone = Mathf.Lerp(24f, 5f, Mathf.Clamp01((T - 0.12f) / 0.55f)) * Tone * (1f - 0.9f * Mathf.Clamp01((_down - 0.35f) / 0.5f)), relax = Mathf.SmoothStep(0f, 1f, (T - 0.15f) / 0.6f);
+            // Dec 21 (Chris: "sometimes it looks like the player just goes limp"): he is awake the whole way. Hard through the
+            // hit, working through the fall, and once he's down he covers up, draws a knee under him and gets his head up.
+            float tone = Mathf.Lerp(26f, 15f, (T - 0.12f) / 0.5f) * Tone * Mathf.Lerp(1f, 0.55f, (_down - 0.2f) / 0.6f), relax = Mathf.SmoothStep(0f, 1f, (T - 0.08f) / 0.3f);
+            float back = Mathf.Clamp01(ChestUp * 2.5f + 0.2f), lying = Mathf.SmoothStep(0f, 1f, _down / 0.35f) * (1f - Mathf.Clamp01((hipO.y - 0.4f) * 4f)), stir = Mathf.SmoothStep(0f, 1f, (_down - 0.12f - 0.15f * _var) / 0.45f);
             float k = 1f - Mathf.Exp(-tone * h);
             // the free hands go out toward the turf to break the fall
             float brace = Landed ? 0f : Mathf.Clamp01((T - 0.06f) / 0.12f) * Mathf.Clamp01((0.75f - P[Neck].y / 1.45f) * 4f) * Tone;
             for (int i = 0; i < _muscles.Length; i++)
             {
                 var m = _muscles[i];
-                Vector3 local = Vector3.Lerp(m.Local, m.Loose, relax);
+                Vector3 local = Vector3.Lerp(m.Local, Goal(i, back, lying, stir), relax);
                 Vector3 want = m.Chest ? chestO + chestQ * local : hipO + hipQ * local;
                 float kk = k;
                 bool ballArm = Ball && (i == 2 || i == 3);
-                if (ballArm) kk = 1f - Mathf.Exp(-60f * h);
+                if (ballArm) kk = 1f - Mathf.Exp(-Mathf.Lerp(60f, 20f, _down * 3f) * h);
                 else if (m.Chest && brace > 0f)
                 {
                     Vector3 fall = Along; int sh = i < 2 ? ShL : ShR;
@@ -207,23 +206,34 @@ namespace FootballGame.Presentation.Players
                     if (want.y < 0.06f) want.y = 0.06f;      // to the turf, never pushing himself up off it
                     kk = 1f - Mathf.Exp(-Mathf.Lerp(tone, 26f, brace) * h);
                 }
+                if (!ballArm) want.y = Mathf.Max(want.y, Radius[m.Joint]);   // nobody pushes a hand or a knee into the turf
                 Vector3 d = (want - P[m.Joint]) * kk;
                 Nudge(m.Joint, d);
                 // the pull is felt by the trunk too, or he would swim
                 float share = W[ShL] > 0f ? 1f / (W[m.Joint] * 36f) : 0f;
-                Vector3 back = d * -share;
-                if (m.Chest) { Nudge(Spine, back); Nudge(ShL, back); Nudge(ShR, back); Nudge(Neck, back); }
-                else { Nudge(HipL, back); Nudge(HipR, back); Nudge(Spine, back); }
+                Vector3 react = d * -share;
+                if (m.Chest) { Nudge(Spine, react); Nudge(ShL, react); Nudge(ShR, react); Nudge(Neck, react); }
+                else { Nudge(HipL, react); Nudge(HipR, react); Nudge(Spine, react); }
             }
             // back and belly: a trunk, not a hinge
             float s = 1f - Mathf.Exp(-(tone + 22f * Tone) * h);
             Spring(ShL, HipL, _torso[0], s); Spring(ShR, HipR, _torso[1], s); Spring(ShL, HipR, _torso[2], s); Spring(ShR, HipL, _torso[3], s);
             // down and done: he straightens out instead of lying balled up with his hips in the air
             float ease = 1f - Mathf.Exp(-6f * Mathf.Clamp01((_down - 0.1f) / 0.3f) * h);
-            if (ease > 0f) { Unfold(ShL, KnL, _long * 0.86f, ease); Unfold(ShR, KnR, _long * 0.86f, ease); Unfold(HipL, AnL, 0.62f, ease); Unfold(HipR, AnR, 0.62f, ease); }
-            // neck: the head stays roughly over the shoulders
-            Vector3 hw = P[Neck] + chestQ * new Vector3(0f, _headUp * 0.97f, 0.03f);
-            Nudge(Head, (hw - P[Head]) * (1f - Mathf.Exp(-14f * h)));
+            if (ease > 0f)
+            {
+                float eL = _var > 0.5f ? ease : ease * (1f - stir), eR = _var > 0.5f ? ease * (1f - stir) : ease;   // (not the knee he is drawing up)
+                Unfold(ShL, KnL, _long * 0.86f, eL); Unfold(ShR, KnR, _long * 0.86f, eR); Unfold(HipL, AnL, 0.62f, eL); Unfold(HipR, AnR, 0.62f, eR);
+            }
+            // neck: going down on his chest he keeps his eyes up, going over on his back he tucks his chin
+            Vector3 hw = P[Neck] + chestQ * (new Vector3(0f, 0.93f, Mathf.Lerp(-0.3f, 0.42f, back) * relax).normalized * _headUp);
+            Nudge(Head, (hw - P[Head]) * (1f - Mathf.Exp(-24f * Tone * h)));
+            // up on his elbows (or his head and shoulders off the turf) as he gathers himself; anybody lying on him holds him down
+            if (stir > 0f)
+            {
+                float up = stir * Tone * (Ball ? 0.7f : 1f);
+                Lift(ShL, Mathf.Lerp(0.27f, 0.15f, back), up); Lift(ShR, Mathf.Lerp(0.27f, 0.15f, back), up); Lift(Neck, Mathf.Lerp(0.33f, 0.2f, back), up);
+            }
             // joints that only bend one way
             Vector3 hf = hipQ * Vector3.forward, cf = chestQ * Vector3.forward;
             Hinge(HipL, KnL, AnL, hf); Hinge(HipR, KnR, AnR, hf);
@@ -239,6 +249,53 @@ namespace FootballGame.Presentation.Players
                 Nudge(Neck, j * -W[Neck] * 0.34f); Nudge(ShL, j * -W[ShL] * 0.33f); Nudge(ShR, j * -W[ShR] * 0.33f);
                 Nudge(HipL, hips * -W[HipL] * 0.5f); Nudge(HipR, hips * -W[HipR] * 0.5f); Nudge(Spine, (j + hips) * W[Spine]);
             }
+        }
+
+        /// <summary>Where a man who is awake wants this joint: running on through the hit, feet out in front of him going over backward, and on
+        /// the turf the runner wraps up the ball while the others get their hands and a knee under them.</summary>
+        Vector3 Goal(int i, float back, float lying, float stir)
+        {
+            float side = i < 2 || i == 4 || i == 5 ? -1f : 1f;
+            if (i >= 4)
+            {
+                bool knee = i == 4 || i == 6;
+                // still running: each leg swings through, folding at the knee as it comes forward
+                float ph = T * 11f, lead = -side * _stride, work = Mathf.Lerp(0.35f, 1f, _run);
+                float hip = 0.25f + 0.7f * work * lead * Mathf.Cos(ph), bend = 0.45f + 0.75f * work * Mathf.Clamp01(lead * Mathf.Sin(ph));
+                hip = Mathf.Lerp(hip, 0.75f + 0.2f * lead, back); bend = Mathf.Lerp(bend, 0.85f - 0.25f * lead, back);
+                // hips over his head: the legs drop to the turf under him, they don't follow the trunk up into the air
+                float over = Mathf.Clamp01((Pelvis.y - P[Neck].y - 0.02f) * 6f) * (1f - back);
+                hip = Mathf.Lerp(hip, 1.35f + 0.15f * lead, over); bend = Mathf.Lerp(bend, 0.7f, over);
+                Vector3 kn = new Vector3(side * 0.13f, -0.03f - 0.4f * Mathf.Cos(hip), 0.4f * Mathf.Sin(hip));
+                Vector3 air = knee ? kn : kn + new Vector3(side * 0.02f, -0.4f * Mathf.Cos(hip - bend), 0.4f * Mathf.Sin(hip - bend));
+                bool draws = (_var > 0.5f) == (side > 0f);   // one knee comes up, the other leg stays long
+                float dr = draws ? stir : 0.15f * stir;
+                Vector3 prone = knee ? Vector3.Lerp(new Vector3(side * 0.13f, -0.42f, 0.03f), new Vector3(side * 0.36f, -0.24f, 0.1f), dr)
+                                     : Vector3.Lerp(new Vector3(side * 0.16f, -0.8f, -0.05f), new Vector3(side * 0.33f, -0.6f, -0.05f), dr);
+                Vector3 supine = knee ? Vector3.Lerp(new Vector3(side * 0.14f, -0.4f, 0.1f), new Vector3(side * 0.15f, -0.29f, 0.29f), dr)
+                                      : Vector3.Lerp(new Vector3(side * 0.17f, -0.78f, 0.02f), new Vector3(side * 0.17f, -0.61f, 0.06f), dr);
+                return Vector3.Lerp(air, Vector3.Lerp(prone, supine, back), lying * (1f - over));
+            }
+            bool elbow = i == 0 || i == 2;
+            if (Ball)
+            {
+                if (i >= 2) return _muscles[i].Local;
+                // the free arm: out for balance on the way down, then over the ball
+                return Vector3.Lerp(elbow ? new Vector3(-0.42f, 0.2f, 0.02f) : new Vector3(-0.5f, 0.24f, 0.24f), elbow ? new Vector3(-0.25f, 0.1f, 0.15f) : new Vector3(Mathf.Lerp(-0.2f, -0.02f, back), Mathf.Lerp(0.24f, 0.14f, back), Mathf.Lerp(0.16f, 0.27f, back)), lying);
+            }
+            Vector3 reach = elbow ? new Vector3(side * 0.33f, 0.2f, 0.16f) : new Vector3(side * 0.26f, 0.24f, 0.4f);
+            Vector3 plant = elbow ? new Vector3(side * 0.37f, 0.2f, 0.1f) : new Vector3(side * 0.3f, 0.4f, 0.24f);      // on his chest: hands down beside his helmet
+            Vector3 prop = elbow ? new Vector3(side * 0.34f, 0.12f, -0.06f) : new Vector3(side * 0.3f, -0.08f, 0.06f);   // on his back: elbows under him
+            return Vector3.Lerp(reach, Vector3.Lerp(plant, prop, back), lying);
+        }
+
+        /// <summary>Raise a joint gently toward a height: too weak to lift a man lying on top of him.</summary>
+        void Lift(int i, float y, float k)
+        {
+            float gap = y - P[i].y;
+            if (gap <= 0f) return;
+            float vy = P[i].y - Prev[i].y, want = Mathf.Min(gap * 5f, 0.6f) * BodyWorld.H;
+            if (vy < want) Prev[i].y -= Mathf.Min((want - vy) * k, 14f * BodyWorld.H * BodyWorld.H * k);
         }
 
         /// <summary>Move a joint without giving it speed: muscles place limbs, they never throw the body.</summary>
