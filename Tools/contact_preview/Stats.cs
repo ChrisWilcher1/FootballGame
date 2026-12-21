@@ -10,10 +10,10 @@ public static class Stats
 {
     public static void Run(uint seed, int games)
     {
-        var stop = new List<float>(); var carry = new List<float>(); var peak = new List<float>(); var low = new List<float>(); var spread = new List<Vector3>(); var jumps = new List<(float, string)>(); var deep = new List<(float, string)>(); var settle = new List<float>(); var length = new List<float>(); int inside = 0, frames = 0; float pop = 0;
+        var stop = new List<float>(); var carry = new List<float>(); var peak = new List<float>(); var low = new List<float>(); var spread = new List<Vector3>(); var jumps = new List<(float, string)>(); var legs = new List<float>(); var odd = new List<string>(); var deep = new List<(float, string)>(); var settle = new List<float>(); var length = new List<float>(); int inside = 0, frames = 0; float pop = 0;
         for (int g = 0; g < games; g++)
         {
-            var s = new Stage(seed + (uint)g * 101); int who = -1, t = 0; Vector3 p0 = default, last = default; float v0 = 0, stopT = -1; bool was = false; var prevPos = new Vector3[14]; var J0 = new Vector3[14][]; var J1 = new Vector3[14][]; for (int k = 0; k < 14; k++) { J0[k] = new Vector3[15]; J1[k] = new Vector3[15]; } int poss = -1;
+            var s = new Stage(seed + (uint)g * 101); int who = -1, t = 0; var dn = new int[14]; Vector3 p0 = default, last = default; float v0 = 0, stopT = -1; bool was = false; var prevPos = new Vector3[14]; var J0 = new Vector3[14][]; var J1 = new Vector3[14][]; for (int k = 0; k < 14; k++) { J0[k] = new Vector3[15]; J1[k] = new Vector3[15]; } int poss = -1;
             for (int i = 0; i < 60 * 1500 && s.M.Phase != Phase.Final; i++)
             {
                 var h = s.M.Ball.Holder; bool up = h != null && !h.B.Down; float v = 0; if (up && s.M.Phase == Phase.Live) v = s.Views[s.M.All.IndexOf(h)].Velocity.magnitude;
@@ -24,6 +24,10 @@ public static class Stats
                     var q = s.Views[k].Rig.Pelvis.position; if (act && was) pop = Math.Max(pop, (q - prevPos[k]).magnitude); prevPos[k] = q;
                     if (!act) continue;
                     var r = s.Views[k].Rig; low.Add(Math.Min(r.Head.position.y, Math.Min(r.Pelvis.position.y, ContactIK_Ankle(r))));
+                    if (low[low.Count - 1] < -0.15f) deep.Add((low[low.Count - 1], $"seed {seed + (uint)g * 101} tick {s.M.TickNo} man {k} head {r.Head.position.y:0.00} hip {r.Pelvis.position.y:0.00} down={s.M.All[k].B.Down} act={s.M.All[k].Act} pose={s.Views[k].CurrentPose} {s.M.Phase}"));
+                    // every man on the turf: 1 s after going down, is he lying there or still doing gymnastics?
+                    dn[k] = s.M.All[k].B.Down ? dn[k] + 1 : 0;
+                    if (dn[k] == 60) { float hi = Math.Max(ContactIK.Ankle(r, true).y, ContactIK.Ankle(r, false).y), nk = r.Torso.position.y + r.Torso.up.y * 0.5f; legs.Add(hi); if (hi > 0.45f || nk > 0.6f) odd.Add($"{seed + (uint)g * 101}:{s.M.TickNo - 60} man {k} ankle {hi:0.00} neck {nk:0.00} act={s.M.All[k].Act}"); }
                 }
                 for (int k = 0; k < 14; k++)
                 {
@@ -52,6 +56,7 @@ public static class Stats
         var mean = spread.Aggregate(Vector3.zero, (x, y) => x + y) / Math.Max(1, spread.Count);
         Console.WriteLine($"tackles at speed {stop.Count}\nseconds until his body stops: {F(stop)}\nmeters carried after contact: {F(carry)}\nfall variety (0 all alike .. 1 every way): {1 - mean.magnitude:0.00}\nother chest inside his: {inside * 100.0 / Math.Max(1, frames):0.00}% of frames\nlowest joint: min {low.Min():0.00} p0.1% {low.OrderBy(x => x).ElementAt(low.Count / 1000):0.00}\nbiggest one-frame jump {pop:0.00} m");
         Console.WriteLine($"speed 1.1 s after going down (m/s): {F(settle)}\nneck to ankles then (standing 1.4 m): {F(length)}");
+        Console.WriteLine($"highest ankle 1 s after going down: {F(legs)}; odd ones {odd.Count} of {legs.Count}"); foreach (var o in odd.Take(14)) Console.WriteLine("  odd " + o);
         foreach (var j in deep.OrderBy(x => x.Item1).Take(5)) Console.WriteLine($"  under the turf {j.Item1:0.00}: {j.Item2}"); Console.WriteLine($"  frames under -0.15: {deep.Count} of {low.Count}");
         foreach (var j in jumps.OrderByDescending(x => x.Item1).Take(12)) Console.WriteLine($"  jump {j.Item1:0.00} m: {j.Item2}");
     }

@@ -120,7 +120,7 @@ namespace FootballGame.Presentation.Players
                 Carrying = _carrying, Passer = _passer, Stance = StanceKind, TurnRate = _turn, Accel = _accel,
                 Look = _hasLook ? inv * (_lookWorld - transform.position) : Vector3.zero, Variation = Variation
             };
-            _anim.Tick(Time.deltaTime, local, ForceDown ? Pose.Down : ForceUp && _pose == Pose.Down ? Pose.Normal : _pose, _poseT, _dir, ctx);
+            _anim.Tick(Time.deltaTime, local, ForceDown ? Pose.Down : ForceUp && (_pose == Pose.Down || _pose == Pose.Dive) ? Pose.Normal : _pose, _poseT, _dir, ctx);
         }
 
         void DrawPuppet()

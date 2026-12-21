@@ -55,7 +55,7 @@ namespace FootballGame.Game
         int _drawnPoss = -1;
         Phase _lastPhase = Phase.Final;
         bool _menuShown, _attract, _paused;
-        float _celeT, _hitStop;
+        float _celeT, _hitStop, _bodyDt;
         BroadcastDirector _director;
         readonly ContactDirector _contacts = new ContactDirector();
         readonly System.Collections.Generic.List<Rect> _tagBlockers = new System.Collections.Generic.List<Rect>();
@@ -283,6 +283,7 @@ namespace FootballGame.Game
             _turboMeter = new TurboMeterView(transform, RingMaterial);
             _hud = gameObject.AddComponent<MatchHud>();
             _audio = gameObject.AddComponent<GameAudio>();
+            _contacts.OnLand = p => _audio.PlayLanding(p);
             _audio.SetVenue(_venue);
             if (!_attract && !CpuOnly) _director = new BroadcastDirector(_audio);
             _hud.SetTeams(home.Style, away.Style);
@@ -354,7 +355,8 @@ namespace FootballGame.Game
                 if (_attractEnd > 4f) UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
             }
             // replays, the drive tracker and instant replays have the screen first
-            if (UpdateBroadcast()) { DrawFrame(); return; }
+            _bodyDt = Time.deltaTime;
+            if (UpdateBroadcast()) { if (_rep == Rep.Playing) _bodyDt *= _repSpeed; DrawFrame(); return; }
             // menus first: play calling pauses nothing in the sim (the play clock is not running)
             UpdateMenus();
 
@@ -365,6 +367,7 @@ namespace FootballGame.Game
             float simDt = Time.deltaTime;
             // hit-stop: a big hit freezes the action for a few frames so the impact lands
             if (_hitStop > 0f) { _hitStop -= Time.unscaledDeltaTime; simDt *= 0.08f; }
+            _bodyDt = simDt;                      // falling bodies hang in the hit-stop with everything else ...
             if (_td.Holding(_m)) simDt = 0f;   // the dead-ball pause waits for the scorer's dance
             if (_flyT > 0f) { _flyT -= Time.deltaTime; simDt = 0f; Flyover(); }
             // an audible: the game waits while you pick (online it can't: the menu closes at the snap)
@@ -375,6 +378,7 @@ namespace FootballGame.Game
             if (wantCoach != _coachCam) SetCoachCam(wantCoach);
             bool coachHold = _coachCam && _peer == null;
             if (coachHold) simDt = 0f;
+            if (coachHold || _audibleOpen && _peer == null) _bodyDt = 0f;   // ... and wait when the game waits, but not for a dance
             int n = _clock.Accumulate(simDt);
             // presses wait for a frame that runs a tick (at 120 fps half the frames run none)
             var presses = n > 0 || _audibleOpen || coachHold ? _ctl.Consume() : default;
@@ -415,8 +419,8 @@ namespace FootballGame.Game
             foreach (var v in _views) v.Draw(a);
             Footsteps();
             _ball.Draw(a);
-            _contacts.Tick(_m, _views, _ball.transform, Time.deltaTime);
-            if (!Replaying) _td.Tick(_m, _views, _cam, Time.deltaTime);
+            _contacts.Tick(_m, _views, _ball.transform, _bodyDt);
+            if (!Replaying) _td.Tick(_m, _views, _cam, Time.deltaTime, _contacts.OnTurf);
             if (_td.Active) _celeT = Mathf.Max(_celeT, _td.Remaining);
             BallInHands();
             UpdateHud();
@@ -606,7 +610,7 @@ namespace FootballGame.Game
                 var p = _m.All[i];
                 bool holder = ballNow.Holder == p;
                 bool passer = holder && p == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble && _m.Play != null && _m.Play.Type == PlayType.Pass;
-                bool lookAtBall = !holder && (live || _m.Phase == Phase.PreSnap) && !(p.Offense && _m.Phase == Phase.PreSnap);
+                bool lookAtBall = !holder && (live || _m.Phase == Phase.PreSnap || _m.Phase == Phase.Dead && _m.PhaseT < 1.6 && _celeT <= 0) && !(p.Offense && _m.Phase == Phase.PreSnap);
                 _views[i].SetContext(holder, passer, lookAtBall ? lookPt : (Vector3?)null);
                 var b = p.B;
                 Vector3 vel = new Vector3((float)(mirror ? -b.Vx : b.Vx), 0f, (float)(mirror ? -b.Vz : b.Vz)) * Y;

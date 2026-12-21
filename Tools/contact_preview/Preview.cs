@@ -109,7 +109,8 @@ public static class Preview
         Resources.Dir = Path.Combine(d.FullName, "Assets/_Project/Resources");
         uint seed = uint.Parse(a[1]);
         if (a[0] == "list") { List(seed); return 0; }
-        if (a[0] == "man") { Debug1.Run(seed, int.Parse(a[2]), int.Parse(a[3])); return 0; }
+        if (a[0] == "drop") { DropTest.Run((int)seed); return 0; }
+        if (a[0] == "trace") { Trace.Run(seed, int.Parse(a[2]), int.Parse(a[3])); return 0; }
         if (a[0] == "stats") { Stats.Run(seed, int.Parse(a[2])); return 0; }
         int at = int.Parse(a[2]); float pre = Arg(a, 4, 0.5f), post = Arg(a, 5, 1.8f); int w = (int)Arg(a, 6, 640), h = (int)Arg(a, 7, 360), cam = (int)Arg(a, 8, 0);
         var s = new Stage(seed); var r = new Raster(w, h, "/tmp/contact_preview/parts.raw");

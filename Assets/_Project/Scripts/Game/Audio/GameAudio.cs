@@ -86,6 +86,14 @@ namespace FootballGame.Game
             if (Key(k, 0.8f * Mathf.Lerp(0.8f, 1f, power) * Vary(), 0.06f) || Key("hit_tackle", 0.7f * Vary(), 0.06f)) return;
             _sfx.PlayOneShot(power > 0.9f ? _bigHit : _hit, Mathf.Lerp(0.5f, 1f, Mathf.Clamp01(power)));
         }
+        /// <summary>Bodies landing on the turf after a tackle: quiet, under the hit itself, and never a drum roll.</summary>
+        public void PlayLanding(float power)
+        {
+            if (power < 0.35f || Time.unscaledTime - _landed < 0.35f) return;
+            _landed = Time.unscaledTime;
+            Key("tackle_light", 0.3f * Mathf.Lerp(0.6f, 1f, power) * Vary(), 0.06f);
+        }
+        float _landed = -9f;
         public void PlayCatch(bool hard = false)
         {
             string k = hard || Rnd() > 0.4f ? "catch" : "catch_soft";

@@ -103,7 +103,7 @@ namespace FootballGame.Game
             _viewsNow = views;
             NoJumps(views, dt);
             Bodies(m, views, dt);
-            RememberPoses(views);
+            RememberPoses(views); Record(views);
             foreach (var v in views) if (v != null) v.ApplySkin();
             LieFeet();
 

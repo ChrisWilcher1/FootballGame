@@ -30,7 +30,7 @@ namespace FootballGame.Presentation.Players
 
         PlayerRig _rig;
         Vector3 _spineLocal;
-        float _headUp = 0.18f, _var, _down;
+        float _headUp = 0.18f, _var, _down, _long;
         public float T { get; private set; }
         /// <summary>He has the ball: that arm stays locked over it all the way down.</summary>
         public bool Ball;
@@ -67,7 +67,7 @@ namespace FootballGame.Presentation.Players
             Fix(HipL, HipR); Fix(HipL, Spine); Fix(HipR, Spine);
             Fix(Spine, ShL); Fix(Spine, ShR); Fix(Spine, Neck); Fix(ShL, ShR); Fix(ShL, Neck); Fix(ShR, Neck); Fix(Neck, Head);
             Fix(ShL, ElL); Fix(ShR, ElR); Fix(ElL, HaL); Fix(ElR, HaR); Fix(HipL, KnL); Fix(HipR, KnR); Fix(KnL, AnL); Fix(KnR, AnR);
-            float sd = Rest(ShL, HipL), cr = Rest(ShL, HipR);
+            _long = Rest(ShL, KnL); float sd = Rest(ShL, HipL), cr = Rest(ShL, HipR);
             _torso[0] = _torso[1] = sd; _torso[2] = _torso[3] = cr;
             Lim(ShL, HipL, sd * 0.78f, sd * 1.05f); Lim(ShR, HipR, sd * 0.78f, sd * 1.05f); Lim(ShL, HipR, cr * 0.8f, cr * 1.05f); Lim(ShR, HipL, cr * 0.8f, cr * 1.05f);
             float hs = Rest(Head, ShL); Lim(Head, ShL, hs * 0.8f, hs * 1.22f); Lim(Head, ShR, hs * 0.8f, hs * 1.22f);
@@ -158,11 +158,13 @@ namespace FootballGame.Presentation.Players
             T += h;
             // the turf and the pads soak up the energy: once he has landed he rolls to a stop, he doesn't tumble on
             if (Landed) _down += h;
-            float drag = 1f - (Landed ? Mathf.Lerp(1.5f, 14f, _down / 0.75f) : 0.35f) * h, sink = 1f - (Landed ? 2.5f : 0.35f) * h, max = 11f * h;
+            float low = 1f - (Landed ? Mathf.Lerp(1.5f, 10f, _down / 0.75f) : 0.35f) * h, high = 1f - (Landed ? 0.8f : 0.35f) * h, max = 11f * h;
             for (int i = 0; i < N; i++)
             {
                 Vector3 v = Vector3.ClampMagnitude(P[i] - Prev[i], max);
-                v.x *= drag; v.z *= drag; v.y *= v.y > 0f ? drag : sink;
+                // only what lies on the turf is held by it: legs still in the air must be free to swing down
+                float drag = Mathf.Lerp(low, high, (P[i].y - 0.22f) / 0.25f);
+                v.x *= drag; v.z *= drag; v.y *= v.y > 0f ? low : high;
                 Prev[i] = P[i];
                 P[i] += v + Vector3.down * (9.81f * h * h);
             }
@@ -207,6 +209,9 @@ namespace FootballGame.Presentation.Players
             // back and belly: a trunk, not a hinge
             float s = 1f - Mathf.Exp(-(tone + 22f * Tone) * h);
             Spring(ShL, HipL, _torso[0], s); Spring(ShR, HipR, _torso[1], s); Spring(ShL, HipR, _torso[2], s); Spring(ShR, HipL, _torso[3], s);
+            // down and done: he straightens out instead of lying balled up with his hips in the air
+            float ease = 1f - Mathf.Exp(-6f * Mathf.Clamp01((_down - 0.1f) / 0.3f) * h);
+            if (ease > 0f) { Unfold(ShL, KnL, _long * 0.86f, ease); Unfold(ShR, KnR, _long * 0.86f, ease); Unfold(HipL, AnL, 0.62f, ease); Unfold(HipR, AnR, 0.62f, ease); }
             // neck: the head stays roughly over the shoulders
             Vector3 hw = P[Neck] + chestQ * new Vector3(0f, _headUp * 0.97f, 0.03f);
             Nudge(Head, (hw - P[Head]) * (1f - Mathf.Exp(-14f * h)));
@@ -217,7 +222,14 @@ namespace FootballGame.Presentation.Players
             // a spine folds forward a long way and back only a little
             float lean = Vector3.Dot(P[Neck] - P[Spine], hf), len = (P[Neck] - P[Spine]).magnitude;
             float over = lean < -0.3f * len ? lean + 0.3f * len : lean > 0.6f * len ? lean - 0.6f * len : 0f;
-            if (over != 0f) { Vector3 c = hf * (over * 0.1f); Nudge(Neck, -c); Nudge(ShL, -c); Nudge(ShR, -c); Nudge(HipL, c); Nudge(HipR, c); }
+            if (over != 0f)
+            {
+                // three-point bend: shoulders and hips one way, the small of the back the other, so it bends him without throwing him
+                float down = (P[Spine] - hipO).magnitude; Vector3 j = hf * (over * 0.35f * 9f);
+                Vector3 hips = j * (len / Mathf.Max(0.05f, down));
+                Nudge(Neck, j * -W[Neck] * 0.34f); Nudge(ShL, j * -W[ShL] * 0.33f); Nudge(ShR, j * -W[ShR] * 0.33f);
+                Nudge(HipL, hips * -W[HipL] * 0.5f); Nudge(HipR, hips * -W[HipR] * 0.5f); Nudge(Spine, (j + hips) * W[Spine]);
+            }
         }
 
         /// <summary>Move a joint without giving it speed: muscles place limbs, they never throw the body.</summary>
@@ -231,6 +243,8 @@ namespace FootballGame.Presentation.Players
             Nudge(a, d * W[a]); Nudge(b, d * -W[b]);
         }
 
+        void Unfold(int a, int b, float len, float k) { if ((P[b] - P[a]).sqrMagnitude < len * len) Spring(a, b, len, k); }
+
         void Pull(int a, int b, float len, float k)
         {
             Vector3 d = P[b] - P[a]; float m = d.magnitude, w = W[a] + W[b];
@@ -243,8 +257,8 @@ namespace FootballGame.Presentation.Players
         {
             Vector3 mid = (P[a] + P[b]) * 0.5f; float s = Vector3.Dot(P[j] - mid, outward);
             if (s >= 0.01f) return;
-            Vector3 c = outward * ((0.01f - s) * 0.25f);
-            Nudge(j, c); Nudge(a, c * -0.5f); Nudge(b, c * -0.5f);
+            Vector3 c = outward * ((0.01f - s) * 0.5f / (W[j] + 0.25f * (W[a] + W[b])));
+            Nudge(j, c * W[j]); Nudge(a, c * (-0.5f * W[a])); Nudge(b, c * (-0.5f * W[b]));
         }
 
         internal void Solve()
@@ -272,11 +286,16 @@ namespace FootballGame.Presentation.Players
                 if (m > 1e-7f) { float grip = Mathf.Min(1f, (0.55f * pen + 0.012f * h) / m); Prev[i] += d * grip; }
             }
             if (PlaneDir != 0)
-                for (int i = 0; i < N; i++)
+            {
+                // the whole body is held up at the line, as one: stopping joints one by one would stand him on his head against it
+                float over = 0f, go = 0f;
+                for (int i = 0; i < N; i++) { over = Mathf.Max(over, (P[i].z - PlaneZ) * PlaneDir); go += (P[i].z - Prev[i].z) * PlaneDir / N; }
+                if (over > 0f)
                 {
-                    float over = (P[i].z - PlaneZ) * PlaneDir;
-                    if (over > 0f) { P[i].z -= over * PlaneDir; Prev[i].z = P[i].z; }
+                    float back = Mathf.Min(over * 0.2f, 0.01f) * PlaneDir, brake = Mathf.Max(0f, go) * 0.25f * PlaneDir;
+                    for (int i = 0; i < N; i++) { P[i].z -= back; Prev[i].z -= back - brake; }
                 }
+            }
         }
 
         // ------------------------------------------------------------------ back onto the player
