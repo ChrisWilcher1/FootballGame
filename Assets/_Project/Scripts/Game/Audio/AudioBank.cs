@@ -29,6 +29,7 @@ namespace FootballGame.Game
             bank.Add("Audio/bank");
             bank.Add("Audio/players");     // players' touchdown lines (voice player_<name>, event = celebration)
             bank.Add("Audio/kicks");       // kickoff, punt, field goal and return calls
+            bank.Add("Audio/mercy");       // Dec 21: the mercy rule ends the game (pbp, color, PA)
             Debug.Log($"[FootballGame] audio bank: {bank._sfx.Count} sound groups, {bank._lines.Count} commentary events");
             return bank;
         }

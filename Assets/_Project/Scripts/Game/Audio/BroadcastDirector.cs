@@ -105,7 +105,11 @@ namespace FootballGame.Game
                         case "BROKEN UP": _spoke = true; _booth.Call("BROKEN UP", 2, 0.4f); _audio.Crowd("ooh", 0.5f); break;
                         case "DROPPED!": _spoke = true; _booth.Call("DROPPED!", 2, 0.5f); _audio.Crowd("ooh", 0.5f); break;
                         case "HALFTIME": _booth.Call("HALFTIME", 4, 0.9f); _booth.PA("HALFTIME"); break;
-                        case "FINAL": _booth.Call("FINAL", 5, 0.9f); _booth.PA("FINAL"); break;
+                        case "FINAL":
+                            // Dec 21 (Chris): a mercy-rule finish gets its own call, not the routine final whistle
+                            if (m.WhyFinal == "mercy" && _booth.Has("pbp", "MERCY")) { _booth.Call("MERCY", 5, 0.9f); _booth.PA("MERCY"); }
+                            else { _booth.Call("FINAL", 5, 0.9f); _booth.PA("FINAL"); }
+                            break;
                         case "IT'S GOOD!": _booth.Call("FG_GOOD", 4, 0.45f); break;
                         case "WIDE LEFT!": case "WIDE RIGHT!": _booth.Call("FG_MISS", 4, 0.5f); _audio.Crowd(homeBall ? "groan" : "int", 0.7f); break;
                         case "SWATTED!": _spoke = true; _booth.Call("SWATTED!", 2, 0.3f); _audio.Crowd("ooh", 0.5f); break;
