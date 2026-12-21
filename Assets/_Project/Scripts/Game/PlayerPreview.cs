@@ -25,7 +25,7 @@ namespace FootballGame.Game
         PlayerRig _rig;
         PlayerAnimator _anim;
         Light _key, _rim;
-        float _yaw = 200f, _spin = 14f, _dragHold;
+        float _yaw = 20f, _spin = 12f, _dragHold;
         string _built;
 
         public static PlayerPreview Create(Transform parent)

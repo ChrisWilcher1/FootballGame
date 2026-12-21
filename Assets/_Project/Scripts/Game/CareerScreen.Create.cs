@@ -34,7 +34,8 @@ namespace FootballGame.Game
         PlayerPreview _preview;
         readonly Dictionary<Rating, int> _spend = new Dictionary<Rating, int>();
         Text _cardName, _cardNumber;
-        Sprite _fadeDown;
+        Sprite _fadeDown, _fadeUp;
+        Sprite FadeUp => _fadeUp != null ? _fadeUp : (_fadeUp = UiKit.Fade(64, true));
         Sprite FadeDown => _fadeDown != null ? _fadeDown : (_fadeDown = UiKit.Fade(64, false));
 
         int Spent() { int n = 0; foreach (var v in _spend.Values) n += v; return n; }
@@ -135,7 +136,7 @@ namespace FootballGame.Game
                 d => { CareerBody.SetWeight(_draft, _draft.Weight + d * 5); ShowBody(); }, 420);
 
             var fx = Img(p, "Effects", _round, Panel);
-            UiKit.Place(fx, new Vector2(0.5f, 1f), new Vector2(700, -700), new Vector2(420, 300));
+            UiKit.Place(fx, new Vector2(0.5f, 1f), new Vector2(700, -715), new Vector2(420, 330));
             Label(fx, new Vector2(0.5f, 1f), new Vector2(0, -32), new Vector2(380, 32), 24, "WHAT YOUR BODY DOES", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             var mods = CareerBody.Mods(_draft);
             int row = 0;
@@ -148,7 +149,7 @@ namespace FootballGame.Game
                 Label(fx, new Vector2(1f, 1f), new Vector2(-30 - 50, y), new Vector2(100, 32), 26, (v > 0 ? "+" : "") + v, v > 0 ? Up : Down, TextAnchor.MiddleRight, FontStyle.BoldAndItalic);
             }
             if (row == 0) Label(fx, new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(380, 60), 22, "NO CHANGE: AN EVEN BUILD", Soft);
-            Label(fx, new Vector2(0.5f, 0f), new Vector2(0, 22), new Vector2(400, 26), 16, "HEAVIER: STRONGER, SLOWER  ·  TALLER: HIGHER, LESS AGILE", Soft);
+            Label(fx, new Vector2(0.5f, 0f), new Vector2(0, 36), new Vector2(380, 56), 20, "HEAVIER: STRONGER BUT SLOWER\nTALLER: JUMPS HIGHER, LESS AGILE", Soft);
 
             NavButtons(p, ShowCreate, "NEXT: SKILLS", ShowSkills);
         }
@@ -190,14 +191,14 @@ namespace FootballGame.Game
             UiKit.Place(box, new Vector2(0.5f, 1f), new Vector2(250, -575), new Vector2(1100, 650));
             // points left, big, and the overall it makes
             var chip = Img(box, "Left", _slant, left > 0 ? Gold : new Color(0.2f, 0.26f, 0.36f, 0.95f));
-            UiKit.Place(chip, new Vector2(0f, 1f), new Vector2(200, -52), new Vector2(330, 70));
-            Label(chip, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(300, 60), 34, left + (left == 1 ? " POINT LEFT" : " POINTS LEFT"), left > 0 ? Ink : Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic)
+            UiKit.Place(chip, new Vector2(0f, 1f), new Vector2(190, -52), new Vector2(300, 70));
+            Label(chip, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(270, 60), 32, left + (left == 1 ? " POINT LEFT" : " POINTS LEFT"), left > 0 ? Ink : Soft, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic)
                 .GetComponent<Shadow>().enabled = left <= 0;
             int ovr = CareerBody.Overall(_draft, _spend);
             Label(box, new Vector2(1f, 1f), new Vector2(-150, -52), new Vector2(240, 64), 50, ovr.ToString(), Color.white, TextAnchor.MiddleRight, FontStyle.BoldAndItalic);
-            Label(box, new Vector2(1f, 1f), new Vector2(-330, -52), new Vector2(160, 30), 22, "OVERALL", Gold, TextAnchor.MiddleRight);
-            Button(box, new Vector2(0.5f, 1f), new Vector2(-10, -52), new Vector2(180, 60), "AUTO", 26, Sel, () => { _spend.Clear(); foreach (var kv in CareerBody.AutoSpend(_draft)) _spend[kv.Key] = kv.Value; ShowSkills(); });
-            Button(box, new Vector2(0.5f, 1f), new Vector2(180, -52), new Vector2(180, 60), "RESET", 26, Btn, () => { _spend.Clear(); ShowSkills(); });
+            Label(box, new Vector2(1f, 1f), new Vector2(-300, -52), new Vector2(140, 30), 22, "OVERALL", Gold, TextAnchor.MiddleRight);
+            Button(box, new Vector2(0.5f, 1f), new Vector2(-110, -52), new Vector2(160, 60), "AUTO", 26, Sel, () => { _spend.Clear(); foreach (var kv in CareerBody.AutoSpend(_draft)) _spend[kv.Key] = kv.Value; ShowSkills(); });
+            Button(box, new Vector2(0.5f, 1f), new Vector2(60, -52), new Vector2(160, 60), "RESET", 26, Btn, () => { _spend.Clear(); ShowSkills(); });
 
             var keys = CareerRules.KeyRatings(_draft.Pos);
             var mods = CareerBody.Mods(_draft);
@@ -344,10 +345,10 @@ namespace FootballGame.Game
             {
                 int k = i;
                 bool on = i == step, done = i < step;
-                var chip = Img(p, "Step" + i, _slant, on ? Gold : done ? new Color(0.14f, 0.24f, 0.45f, 0.95f) : new Color(Btn.r, Btn.g, Btn.b, 0.55f));
+                var chip = Img(p, "Step" + i, _slant, on ? Gold : done ? new Color(0.14f, 0.24f, 0.45f, 0.95f) : new Color(0.06f, 0.075f, 0.12f, 0.95f));
                 UiKit.Place(chip, new Vector2(0.5f, 1f), new Vector2(-560 + i * 280, -46), new Vector2(270, 48));
                 var t = Label(chip, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(250, 40), 22, (i + 1) + "  " + StepNames[i],
-                    on ? Ink : done ? Gold : new Color(Soft.r, Soft.g, Soft.b, 0.55f), TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+                    on ? Ink : done ? Gold : new Color(Soft.r, Soft.g, Soft.b, 0.6f), TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
                 if (on) t.GetComponent<Shadow>().enabled = false;
                 if (done) Clickable(chip, () => GoStep(k));
             }
@@ -383,11 +384,13 @@ namespace FootballGame.Game
             var line = Img(box, "Underline", _round, new Color(Gold.r, Gold.g, Gold.b, 0.85f)); UiKit.Place(line, new Vector2(0.5f, 0f), new Vector2(0, 4), new Vector2(w - 40, 4));
             var textGo = new GameObject("Text", typeof(RectTransform));
             textGo.transform.SetParent(box, false);
+            UiKit.Fill(textGo.GetComponent<RectTransform>(), 20, 6, 20, 6);   // the holder fills the box (UiKit.Label fills its holder)
             var text = UiKit.Label(textGo.GetComponent<RectTransform>(), "", 40, Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             text.resizeTextForBestFit = false; text.supportRichText = false;
-            var tr = text.rectTransform; tr.anchorMin = Vector2.zero; tr.anchorMax = Vector2.one; tr.offsetMin = new Vector2(20, 6); tr.offsetMax = new Vector2(-20, -6);
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
             var phGo = new GameObject("Placeholder", typeof(RectTransform));
             phGo.transform.SetParent(box, false);
+            UiKit.Fill(phGo.GetComponent<RectTransform>(), 20, 6, 20, 6);
             var ph = UiKit.Label(phGo.GetComponent<RectTransform>(), "TAP TO TYPE", 30, new Color(Soft.r, Soft.g, Soft.b, 0.45f), TextAnchor.MiddleCenter, FontStyle.Italic);
             var input = box.gameObject.AddComponent<InputField>();
             input.textComponent = text; input.placeholder = ph;
@@ -417,7 +420,7 @@ namespace FootballGame.Game
             var frame = Img(p, "CardFrame", _round, Gold); UiKit.Place(frame, new Vector2(0.5f, 1f), pos, size + new Vector2(10, 10));
             var card = Img(frame, "Card", _round, Color.Lerp(prim, Color.black, 0.45f)); UiKit.Place(card, new Vector2(0.5f, 0.5f), Vector2.zero, size);
             // a light from above and the team's second color low down
-            var glow = Img(card, "Glow", _fade, new Color(1f, 1f, 1f, 0.16f)); UiKit.Place(glow, new Vector2(0.5f, 1f), new Vector2(0, -size.y * 0.25f), new Vector2(size.x - 16, size.y * 0.5f));
+            var glow = Img(card, "Glow", FadeUp, new Color(1f, 1f, 1f, 0.16f)); UiKit.Place(glow, new Vector2(0.5f, 1f), new Vector2(0, -size.y * 0.25f), new Vector2(size.x - 16, size.y * 0.5f));
             var low = Img(card, "Low", FadeDown, new Color(sec.r, sec.g, sec.b, 0.28f)); UiKit.Place(low, new Vector2(0.5f, 0f), new Vector2(0, size.y * 0.22f), new Vector2(size.x - 16, size.y * 0.44f));
             var mark = Img(card, "Logo", LogoPainter.Sprite(s, 256), new Color(1, 1, 1, 0.14f)); UiKit.Place(mark, new Vector2(0.5f, 1f), new Vector2(0, -size.y * 0.36f), new Vector2(size.x * 0.86f, size.x * 0.86f));
             mark.GetComponent<Image>().preserveAspect = true;
