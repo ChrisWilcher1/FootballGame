@@ -148,11 +148,11 @@ namespace FootballGame.Tests
                 if (m.Phase == Phase.Live) liveT += Time.deltaTime;
 
                 // film each step when its button is up (or soon after it begins)
-                if (coach.StepIndex != shotStep && !coach.Complete) { shotStep = coach.StepIndex; stepShotAt = Time.realtimeSinceStartup + 0.25f; shotDone = false; stepT = 0f; }
+                if (coach.StepIndex != shotStep && !coach.Complete) { shotStep = coach.StepIndex; stepShotAt = Time.realtimeSinceStartup + 0.1f; shotDone = false; stepT = 0f; }
                 stepT += Time.unscaledDeltaTime;
                 // the button has to be up a moment, so its ring has faded in
                 upT = !coach.Complete && !hud.MenuOpen && StepButtonUp(ctl, coach) ? upT + Time.unscaledDeltaTime : 0f;
-                if (!shotDone && stepShotAt > 0 && Time.realtimeSinceStartup > stepShotAt && upT > 0.35f && coach.Current != null)
+                if (!shotDone && stepShotAt > 0 && Time.realtimeSinceStartup > stepShotAt && upT > (ctl.Mode == ControlMode.Receiver ? 0.15f : 0.35f) && coach.Current != null)
                 {
                     shotDone = true;
                     Shot($"{tag}_step{shotStep + 1}_{Slug(coach.Current.Head)}");
@@ -246,6 +246,7 @@ namespace FootballGame.Tests
             if (!coach.Complete) _fail = $"lesson {k + 1} ({lesson.Name}) gets through every step (stopped at step {coach.StepIndex + 1})";
             else if (m.Phase != Phase.Final) _fail = $"lesson {k + 1} ends";
             else if (!hud.MenuOpen) _fail = $"lesson {k + 1}: the finish cards show";
+            else if (lesson.Kind == DrillKind.Kick && plays < 2) _fail = "kicking: SPLIT THE UPRIGHTS needs its own kick (the AIM AND KICK kick counted for it)";
             _log.AppendLine($"lesson {k + 1} {lesson.Name}: complete {coach.Complete}, {coach.StepIndex + 1}/{lesson.Steps.Length} steps, {plays} plays, {m.Drill.Rep} reps, {Time.realtimeSinceStartup - t0:0}s, final {m.Phase == Phase.Final}, cards {hud.MenuOpen}");
         }
 

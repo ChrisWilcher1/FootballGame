@@ -188,7 +188,7 @@ namespace FootballGame.Game
         public void Observe(ControlPresses presses)
         {
             if (Complete || _m == null) return;
-            if (_rebase && _m.Phase != Phase.Live) { _rebase = false; if (_m.Drill != null) _goodAtStep = _m.Drill.Good; }
+            if (_rebase && _m.Phase != Phase.Live && _m.Phase != Phase.PreSnap) { _rebase = false; if (_m.Drill != null) _goodAtStep = _m.Drill.Good; }
             var s = Current;
             var p = new Tutorial.Probe
             {
@@ -214,7 +214,9 @@ namespace FootballGame.Game
             StepIndex++;
             _held = 0f;
             _goodAtStep = _m.Drill != null ? _m.Drill.Good : 0;
-            _rebase = _m.Phase == Phase.Live;   // a play under way (the kick that finished AIM AND KICK) counts for nothing in the next step
+            // a play under way counts for nothing in the next step: the kick that finished AIM AND KICK is pressed before
+            // the snap, so a step that changes pre-snap waits for that play too
+            _rebase = _m.Phase == Phase.Live || _m.Phase == Phase.PreSnap;
             if (StepIndex >= Lesson.Steps.Length)
             {
                 StepIndex = Lesson.Steps.Length - 1;
