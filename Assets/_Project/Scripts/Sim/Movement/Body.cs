@@ -38,6 +38,7 @@ namespace FootballGame.Sim.Movement
         // ---- arcade feel ----
         public double TurboEnergy = 1;  // 1 = full bar
         public bool TurboOn;
+        public bool TurboGassed;        // Dec 21: emptied the bar; no turbo until it refills to TurboTuning.GassedRestart
         public double TurboRun;         // seconds of the current burst
         public bool Breakaway;          // carrier in the open field with every opponent behind him
 
