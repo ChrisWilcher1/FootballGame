@@ -79,7 +79,7 @@ namespace FootballGame.Game.Art
             m.SetFloat("_Wear", turf ? 0f : w.Kind == WeatherKind.Rain ? 0.85f : 0.6f);
             m.SetFloat("_Bump", turf ? 0.35f : 0.5f);
             m.SetFloat("_Wet", w.Kind == WeatherKind.Rain ? Mathf.Lerp(0.6f, 1f, w.Amount) : w.Kind == WeatherKind.Snow ? 0.25f : 0f);
-            m.SetFloat("_Snow", w.Kind == WeatherKind.Snow ? Mathf.Lerp(0.3f, 0.52f, w.Amount) : 0f);
+            m.SetFloat("_Snow", w.Kind == WeatherKind.Snow ? Mathf.Lerp(0.3f, 0.48f, w.Amount) : 0f);
             return m;
         }
 

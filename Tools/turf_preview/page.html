@@ -47,7 +47,7 @@ const SKY={day:{sun:[50,-35,1.6],col:[1,.9,.72],sky:[.27,.35,.52],eq:[.12,.13,.1
  gray:{sun:[60,-30,1.2],col:[.87,.9,.96],sky:[.34,.37,.42],eq:[.17,.18,.2],lo:[.48,.51,.54],hi:[.21,.24,.3],sh:.45}};
 const G={_Mow:[.24,.05,0,0],_Blade:.8,_Patch:.34,_Wear:.6,_Bump:.5,_Wet:0,_Snow:0,tex:'field_grass'},TF={...G,_Mow:[.09,0,0,0],_Blade:.55,_Patch:.08,_Wear:0,_Bump:.35,tex:'field_turf'};
 const cast=(z)=>({cam:[0,9,(z-13/Y)*Y+0],at:[0,1,(z+6)*Y],fov:45}),near={cam:[-7,1.3,32*Y],at:[-8.5,.2,38*Y],fov:45},numb={cam:[-12*Y,4,33*Y],at:[-16*Y,0,40*Y],fov:50};
-const rain={_Wet:.9,_Wear:.85},snow={_Wet:.25,_Snow:.49};
+const rain={_Wet:.9,_Wear:.85},snow={_Wet:.25,_Snow:.455};
 const SHOTS={day:{sky:'day',...cast(42)},near:{sky:'day',...near},side:{sky:'day',cam:[-30,9,50*Y],at:[0,0,50*Y],fov:45},numbers:{sky:'day',...numb},turf:{sky:'night',...cast(42),m:TF},night:{sky:'night',...cast(42)},
  rain:{sky:'night',...cast(42),m:{...G,...rain},fx:'rain'},raingray:{sky:'gray',dim:.75,...cast(30),m:{...G,...rain},fx:'rain'},rainnear:{sky:'night',...near,m:{...G,...rain},fx:'rain'},
  snow:{sky:'night',...cast(42),m:{...G,...snow},fx:'snow'},snowgray:{sky:'gray',dim:.85,...cast(30),m:{...G,...snow},fx:'snow'},snownear:{sky:'gray',dim:.85,...near,m:{...G,...snow},fx:'snow'}};
