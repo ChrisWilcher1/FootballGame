@@ -18,7 +18,7 @@ namespace FootballGame.Tests
     /// Dec 21 (Chris: when the mercy rule ends the game, the final screen should say so, not just that I won):
     /// starts a silent quick game, puts the home side up 35-7 and ends it the way the rules do (Final("mercy")),
     /// then films the final stats screen at iPhone and iPad sizes and checks that MERCY RULE is on it, between
-    /// the scores and under the header. Logs/mercy/*.png + report.txt.
+    /// the scores and in the header (YOU WIN/LOSE BY MERCY RULE). Logs/mercy/*.png + report.txt.
     /// </summary>
     public class MercyRuleCaptureTests
     {
@@ -81,18 +81,18 @@ namespace FootballGame.Tests
             while (!hud.MenuOpen && Time.realtimeSinceStartup - t0 < 10f) yield return Frame();
             yield return Wait(1.2f);
             Shot("final_stats");
-            int hits = 0; string header = null, sub = null;
+            int hits = 0; string header = null;
             foreach (var t in Object.FindObjectsByType<Text>(FindObjectsSortMode.None))
             {
                 if (!t.isActiveAndEnabled || t.text == null) continue;
                 if (t.text.Contains("MERCY RULE")) hits++;
                 if (t.text.StartsWith("YOU ")) header = t.text;
-                if (t.text.StartsWith("MERCY RULE  ·")) sub = t.text;
             }
-            _log.AppendLine($"{_dev}: score {m.Score.H}-{m.Score.A} why {m.WhyFinal} menu {hud.MenuOpen} header '{header}' sub '{sub}' mercy texts {hits}");
+            _log.AppendLine($"{_dev}: score {m.Score.H}-{m.Score.A} why {m.WhyFinal} menu {hud.MenuOpen} header '{header}' mercy texts {hits}");
             Assert.AreEqual("mercy", m.WhyFinal);
             Assert.IsTrue(hud.MenuOpen, _dev + ": the final screen opened");
-            Assert.GreaterOrEqual(hits, 2, _dev + ": MERCY RULE between the scores and in the line under the header");
+            Assert.GreaterOrEqual(hits, 2, _dev + ": MERCY RULE between the scores and in the header");
+            Assert.IsTrue(header != null && header.StartsWith(sh > sa ? "YOU WIN BY MERCY RULE" : "YOU LOSE BY MERCY RULE"), _dev + ": header " + header);
         }
 
         // ------------------------------------------------------------ device rig (as GameStatsCaptureTests)

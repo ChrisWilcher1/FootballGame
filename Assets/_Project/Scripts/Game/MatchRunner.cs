@@ -842,7 +842,9 @@ namespace FootballGame.Game
                     var hs = _m.Teams[0].Style; var aws = _m.Teams[1].Style;
                     int me = _career != null ? (_careerGame.Home ? 0 : 1) : _m.Human >= 0 ? _m.Human : 0;
                     int us = me == 0 ? _m.Score.H : _m.Score.A, them = me == 0 ? _m.Score.A : _m.Score.H;
-                    string head = (us > them ? "YOU WIN  " : us < them ? "YOU LOSE  " : "FINAL  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
+                    // Dec 21 (Chris): a mercy-rule finish gives the reason with the result; a second line under the header ran into the score band on iPhone
+                    bool mercy = _m.WhyFinal == "mercy";
+                    string head = (us > them ? (mercy ? "YOU WIN BY MERCY RULE  " : "YOU WIN  ") : us < them ? (mercy ? "YOU LOSE BY MERCY RULE  " : "YOU LOSE  ") : "FINAL  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
                     // head-to-head: whoever sat idle too long forfeits, whatever the score
                     if (_m.ForfeitSide >= 0)
                         head = (_m.ForfeitSide == me ? "YOU FORFEIT  ·  NO MOVES FOR " : "YOU WIN BY FORFEIT  ·  NO MOVES FROM YOUR OPPONENT FOR ") + (int)Match.IdleLimit + " SECONDS";
@@ -883,7 +885,7 @@ namespace FootballGame.Game
                             new CardItem("CONTINUE", "Back to your career", "career"),
                         };
                         if (o.GoalMet && o.Goal != null) items.Insert(items.Count - 2, new CardItem("STATEMENT MADE", (o.Goal.Text + "  ·  " + o.GoalReward).ToUpperInvariant(), "career", null, "STORY"));
-                        string sub = (MatchHud.MercyLine(_m) != null ? "MERCY RULE  ·  " : "") + CareerTeams.Tag(_career.Player) + (o.Challenge != null ? "  ·  COACH'S ASK " + (o.Met ? "DELIVERED" : "MISSED") : "") + (o.GoalMet ? "  ·  STATEMENT MADE" : "");
+                        string sub = CareerTeams.Tag(_career.Player) + (o.Challenge != null ? "  ·  COACH'S ASK " + (o.Met ? "DELIVERED" : "MISSED") : "") + (o.GoalMet ? "  ·  STATEMENT MADE" : "");
                         void Cards() => _hud.ShowCards(head, sub, items, id =>
                         {
                             if (id != "stats") { Leave(id); return; }
@@ -895,7 +897,7 @@ namespace FootballGame.Game
                     else if (_peer != null)
                     {
                         _finalHead = head;
-                        ShowOnlineFinal(MatchHud.MercyLine(_m) != null ? "HEAD-TO-HEAD  ·  MERCY RULE" : "HEAD-TO-HEAD");
+                        ShowOnlineFinal("HEAD-TO-HEAD");
                     }
                     else
                     {
@@ -905,7 +907,7 @@ namespace FootballGame.Game
                             new CardItem("REMATCH", "Same teams, new game", "again"),
                             new CardItem("MAIN MENU", "Pick new teams", "menu"),
                         };
-                        _hud.ShowGameStats(head, MatchHud.MercyLine(_m), _m, items, Leave);
+                        _hud.ShowGameStats(head, null, _m, items, Leave);
                     }
                 }
                 return;

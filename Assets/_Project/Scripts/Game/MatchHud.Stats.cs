@@ -22,10 +22,6 @@ namespace FootballGame.Game
         static readonly Color StatDim = new Color(0.66f, 0.73f, 0.86f);
         static readonly Color MercyRed = new Color(1f, 0.42f, 0.32f);
 
-        /// <summary>The line under the final score when the mercy rule ended the game (null otherwise).</summary>
-        public static string MercyLine(Match m) =>
-            m.Phase == Phase.Final && m.WhyFinal == "mercy" ? $"MERCY RULE  ·  {FootballGame.Sim.Rules.ArcadeRules.Mercy}-POINT LEAD ENDS THE GAME" : null;
-
         public void ShowGameStats(string header, string sub, Match m, IList<CardItem> buttons, Action<string> pick)
         {
             OpenMenu(header, sub, false);

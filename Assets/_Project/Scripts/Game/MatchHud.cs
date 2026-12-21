@@ -644,6 +644,7 @@ namespace FootballGame.Game
                 UiKit.Place(head, new Vector2(0.5f, 1f), new Vector2(0, -78), new Vector2(1400, 92));
                 var headEdge = Img(head, "Edge", _slant, Gold); UiKit.Place(headEdge, new Vector2(0.5f, 0f), new Vector2(0, 0), new Vector2(1330, 6), new Vector2(0.5f, 0f));
                 _menuHeader = TextAt(head, new Vector2(0.5f, 0.5f), new Vector2(0, 8), new Vector2(1200, 56), 46, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
+                _menuHeader.resizeTextForBestFit = true; _menuHeader.resizeTextMinSize = 30; _menuHeader.resizeTextMaxSize = 46;   // long finals ("YOU LOSE BY MERCY RULE ...") shrink, never spill
                 // the second line sits over the stadium (end-zone wordmarks, the midfield logo): a dark plate keeps it readable
                 _menuSubPlate = Img(_menu, "SubPlate", _round, new Color(0.03f, 0.04f, 0.08f, 0.88f));
                 UiKit.Place(_menuSubPlate, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(700, 42));
