@@ -59,6 +59,12 @@ namespace FootballGame.Presentation.Players
             _fallPitchDir = localDir.y; _fallRollDir = -localDir.x;
         }
 
+        /// <summary>He is lying flat now, face down or on his back (a falling body has come to rest): getting up starts from there.</summary>
+        public void LieAs(bool faceDown)
+        {
+            _wasDown = true; _fallT = 2f; _fallPitchDir = faceDown ? 1f : -1f; _fallRollDir = 0f; _diveLanded = false; _dive = 0f; _diveZ = 0f; _lunge = 0f; _jolt = 0f;
+        }
+
         /// <summary>Foot plants since the last read (each half cycle of the run is one step); read and cleared by the view.</summary>
         public int Steps;
 

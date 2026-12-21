@@ -81,6 +81,32 @@ namespace FootballGame.Presentation.Players
             shin.localRotation = Quaternion.Slerp(shin.localRotation, Quaternion.Inverse(tW) * sW, weight);
         }
 
+        /// <summary>Turn an arm so its elbow and wrist lie along two given points (a falling body's joints).</summary>
+        public static void ArmTo(PlayerRig r, bool left, Vector3 elbow, Vector3 wrist)
+        {
+            Transform arm = left ? r.ArmL : r.ArmR, fore = left ? r.ForearmL : r.ForearmR;
+            Vector3 d1 = elbow - arm.position, d2 = wrist - elbow;
+            if (d1.sqrMagnitude < 1e-6f || d2.sqrMagnitude < 1e-6f) return;
+            d1.Normalize(); d2.Normalize();
+            // nearly straight there is no bend to read the twist from: lean on the chest's forward so it never flips
+            Vector3 zp = d2 - d1 * Vector3.Dot(d2, d1) + (r.Torso.forward - d1 * Vector3.Dot(r.Torso.forward, d1)) * 0.12f;
+            Vector3 rest = Quaternion.Euler(0f, 0f, left ? -9f : 9f) * Vector3.down;
+            arm.rotation = Basis(-d1, zp) * Quaternion.Inverse(Basis(-rest, Vector3.forward));
+            fore.localRotation = Quaternion.Euler(-Vector3.Angle(d1, d2), 0f, 0f);
+        }
+
+        /// <summary>Turn a leg so its knee and ankle lie along two given points.</summary>
+        public static void LegTo(PlayerRig r, bool left, Vector3 knee, Vector3 ankle, Vector3 hipsFwd)
+        {
+            Transform thigh = left ? r.ThighL : r.ThighR, shin = left ? r.ShinL : r.ShinR;
+            Vector3 d1 = knee - thigh.position, d2 = ankle - knee;
+            if (d1.sqrMagnitude < 1e-6f || d2.sqrMagnitude < 1e-6f) return;
+            d1.Normalize(); d2.Normalize();
+            Vector3 f = d1 * Vector3.Dot(d2, d1) - d2 + (hipsFwd - d1 * Vector3.Dot(hipsFwd, d1)) * 0.25f;   // the knee points away from the bend
+            if (f.sqrMagnitude < 1e-6f) f = hipsFwd;
+            thigh.rotation = Basis(-d1, f); shin.rotation = Basis(-d2, f);
+        }
+
         /// <summary>Re-plant both feet where they were before the body above them was moved.</summary>
         public static void Plant(PlayerRig r, Vector3 ankleL, Vector3 ankleR, float weight)
         {

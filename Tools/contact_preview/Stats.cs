@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using FootballGame.Sim.Matches;
+using FootballGame.Presentation.Players;
+using UnityEngine;
+
+/// <summary>What the eye sees when a runner is tackled: how fast his body stops, how far it carries, how alike the falls are.</summary>
+public static class Stats
+{
+    public static void Run(uint seed, int games)
+    {
+        var stop = new List<float>(); var carry = new List<float>(); var peak = new List<float>(); var low = new List<float>(); var spread = new List<Vector3>(); var jumps = new List<(float, string)>(); var deep = new List<(float, string)>(); var settle = new List<float>(); var length = new List<float>(); int inside = 0, frames = 0; float pop = 0;
+        for (int g = 0; g < games; g++)
+        {
+            var s = new Stage(seed + (uint)g * 101); int who = -1, t = 0; Vector3 p0 = default, last = default; float v0 = 0, stopT = -1; bool was = false; var prevPos = new Vector3[14]; var J0 = new Vector3[14][]; var J1 = new Vector3[14][]; for (int k = 0; k < 14; k++) { J0[k] = new Vector3[15]; J1[k] = new Vector3[15]; } int poss = -1;
+            for (int i = 0; i < 60 * 1500 && s.M.Phase != Phase.Final; i++)
+            {
+                var h = s.M.Ball.Holder; bool up = h != null && !h.B.Down; float v = 0; if (up && s.M.Phase == Phase.Live) v = s.Views[s.M.All.IndexOf(h)].Velocity.magnitude;
+                s.Step();
+                bool act = s.M.Phase == Phase.Live || s.M.Phase == Phase.Dead;
+                for (int k = 0; k < 14; k++)
+                {
+                    var q = s.Views[k].Rig.Pelvis.position; if (act && was) pop = Math.Max(pop, (q - prevPos[k]).magnitude); prevPos[k] = q;
+                    if (!act) continue;
+                    var r = s.Views[k].Rig; low.Add(Math.Min(r.Head.position.y, Math.Min(r.Pelvis.position.y, ContactIK_Ankle(r))));
+                }
+                for (int k = 0; k < 14; k++)
+                {
+                    FootballGame.Presentation.Players.FallingBody.Read(s.Views[k].Rig, J1[k]);
+                    if (act && was && poss == s.M.Poss) { int at = 0; float mv = 0; for (int q = 0; q < 15; q++) { float d = (J1[k][q] - J0[k][q]).magnitude; if (d > mv) { mv = d; at = q; } } jumps.Add((mv, $"seed {seed + (uint)g * 101} tick {s.M.TickNo} man {k} joint {at} down={s.M.All[k].B.Down} act={s.M.All[k].Act} {s.M.Phase}")); }
+                    var tmp = J0[k]; J0[k] = J1[k]; J1[k] = tmp;
+                }
+                poss = s.M.Poss;
+                was = act;
+                if (up && h.B.Down && who < 0) { who = s.M.All.IndexOf(h); t = 0; v0 = v; p0 = last = s.Views[who].Rig.Pelvis.position; stopT = -1; }
+                else if (who >= 0)
+                {
+                    t++; var p = s.Views[who].Rig.Pelvis.position; var d = p - last; d.y = 0; last = p;
+                    if (t == 66 && act) { var r = s.Views[who].Rig; settle.Add(d.magnitude * 60); length.Add((r.Head.position - (ContactIK.Ankle(r, true) + ContactIK.Ankle(r, false)) * 0.5f).magnitude); }
+                    if (stopT < 0 && d.magnitude * 60 < 0.4f) stopT = t / 60f;
+                    for (int k = 0; k < 14; k++) if (k != who) { frames++; if ((s.Views[k].Rig.Torso.position - s.Views[who].Rig.Torso.position).magnitude < 0.2f) inside++; }
+                    if (t == 67 || !act)
+                    {
+                        if (v0 > 3f) { var c = p - p0; c.y = 0; carry.Add(c.magnitude); stop.Add(stopT < 0 ? 1 : stopT); var hd = s.Views[who].Rig.Head.position - p; spread.Add(Quaternion.Inverse(s.Views[who].transform.rotation) * hd.normalized); }
+                        who = -1;
+                    }
+                }
+            }
+        }
+        string F(List<float> l) { l.Sort(); return l.Count == 0 ? "-" : $"p10 {l[l.Count / 10]:0.00} median {l[l.Count / 2]:0.00} p90 {l[l.Count * 9 / 10]:0.00} max {l[l.Count - 1]:0.00}"; }
+        var mean = spread.Aggregate(Vector3.zero, (x, y) => x + y) / Math.Max(1, spread.Count);
+        Console.WriteLine($"tackles at speed {stop.Count}\nseconds until his body stops: {F(stop)}\nmeters carried after contact: {F(carry)}\nfall variety (0 all alike .. 1 every way): {1 - mean.magnitude:0.00}\nother chest inside his: {inside * 100.0 / Math.Max(1, frames):0.00}% of frames\nlowest joint: min {low.Min():0.00} p0.1% {low.OrderBy(x => x).ElementAt(low.Count / 1000):0.00}\nbiggest one-frame jump {pop:0.00} m");
+        Console.WriteLine($"speed 1.1 s after going down (m/s): {F(settle)}\nneck to ankles then (standing 1.4 m): {F(length)}");
+        foreach (var j in deep.OrderBy(x => x.Item1).Take(5)) Console.WriteLine($"  under the turf {j.Item1:0.00}: {j.Item2}"); Console.WriteLine($"  frames under -0.15: {deep.Count} of {low.Count}");
+        foreach (var j in jumps.OrderByDescending(x => x.Item1).Take(12)) Console.WriteLine($"  jump {j.Item1:0.00} m: {j.Item2}");
+    }
+    static float ContactIK_Ankle(FootballGame.Presentation.Players.PlayerRig r) => Math.Min(FootballGame.Presentation.Players.ContactIK.Ankle(r, true).y, FootballGame.Presentation.Players.ContactIK.Ankle(r, false).y);
+}

@@ -1,0 +1,154 @@
+// Plays a CPU game with the real simulation and the real presentation code and films contact.
+//   dotnet run -- list  <seed>                      the tackles in a game (tick, who, text)
+//   dotnet run -- film  <seed> <tick> <out.rgb> [secs before] [secs after] [w] [h] [cam 0 side,1 broadcast,2 end]
+//   dotnet run -- stats <seed> <games>              how bodies move through contact, in numbers
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using FootballGame.Game;
+using FootballGame.Presentation.Players;
+using FootballGame.Sim.Matches;
+using FootballGame.Sim.Teams;
+using UnityEngine;
+using Pose = FootballGame.Presentation.Players.Pose;
+
+public sealed class Stage
+{
+    const float Y = 0.9144f;
+    public Match M; public MatchPlayerView[] Views; public Transform Ball = new GameObject("ball").transform;
+    public ContactDirector Contacts = new ContactDirector();
+    int _poss = -1; Phase _last; readonly bool[] _lying = new bool[14]; readonly float[] _lieYaw = new float[14];
+    public List<(EvKind Kind, string Text, double Power)> Events = new List<(EvKind, string, double)>();
+
+    public Stage(uint seed)
+    {
+        M = new Match(League.Build(0, seed), League.Build((int)(seed % 7) + 1, seed + 5), seed, human: -1);
+        Views = Enumerable.Range(0, 14).Select(i => Make(i)).ToArray();
+        Push(true);
+    }
+
+    static MatchPlayerView Make(int i)
+    {
+        var a = PlayerMeshAsset.Get(); Vector3 J(string n) => a.Rest[a.Index(n)];
+        Transform P(string n, Transform p, Vector3 at) { var t = new GameObject(n).transform; t.SetParent(p, false); t.localPosition = at; return t; }
+        var go = new GameObject("p" + i); var r = go.AddComponent<PlayerRig>();
+        Vector3 hips = J("Hips"), spine = J("Spine02"), neck = J("neck");
+        r.HipHeight = hips.y; r.Root = P("Root", go.transform, Vector3.zero); r.Pelvis = P("Pelvis", r.Root, new Vector3(0, hips.y, 0)); r.Torso = P("Torso", r.Pelvis, new Vector3(0, spine.y - hips.y, 0));
+        foreach (int s in new[] { -1, 1 })
+        {
+            string d = s < 0 ? "Left" : "Right"; Vector3 up = J(d + "UpLeg"), knee = J(d + "Leg"), arm = J(d + "Arm"), elbow = J(d + "ForeArm");
+            var th = P("Thigh", r.Pelvis, new Vector3(up.x, up.y - hips.y, 0)); var sh = P("Shin", th, new Vector3(0, -(knee - up).magnitude, 0));
+            var ar = P("Arm", r.Torso, new Vector3(arm.x, arm.y - spine.y, 0)); var fo = P("Fore", ar, new Vector3(0, -(elbow - arm).magnitude, 0));
+            if (s < 0) { r.ThighL = th; r.ShinL = sh; r.ArmL = ar; r.ForearmL = fo; } else { r.ThighR = th; r.ShinR = sh; r.ArmR = ar; r.ForearmR = fo; }
+        }
+        r.Head = P("Head", r.Torso, new Vector3(0, neck.y - spine.y, 0));
+        PlayerSkin.Build(go, r, a, new Material());
+        var v = go.AddComponent<MatchPlayerView>(); v.Rig = r; v.Variation = (i * 0.37f) % 1f; v.StanceKind = i % 7 >= 4 && i < 7 || i >= 7 && i < 10 ? 0 : 1;
+        return v;
+    }
+
+    bool Mir => M.Poss == 1;
+    Vector3 World(double x, double z, double y = 0) => new Vector3((float)(Mir ? -x : x) * Y, (float)y * Y, (float)(Mir ? 100 - z : z) * Y);
+    float Yaw(double f) => (float)(f * Mathf.Rad2Deg) + (Mir ? 180f : 0f);
+
+    static Pose PoseOf(Match m, Player p, out float t, out int dir)
+    {
+        t = p.ActDur > 0 ? Mathf.Clamp01(1f - (float)(p.ActT / p.ActDur)) : 0f; dir = p.ActDir;
+        if (p.B.Down) return Pose.Down;
+        if (m.Phase == Phase.PreSnap) return Pose.Stance;
+        if (p.ActT > 0) switch (p.Act)
+        {
+            case Act.Throw: return Pose.Throw; case Act.Catch: return Pose.Catch; case Act.Tackle: return Pose.Lunge; case Act.Dive: return Pose.Dive; case Act.Juke: return Pose.Juke;
+            case Act.Spin: return Pose.Spin; case Act.Fake: return Pose.Fake; case Act.Pitch: return Pose.Pitch; case Act.Kick: return Pose.Kick; case Act.Slide: return Pose.Slide;
+            case Act.CarrierDive: return Pose.Dive; case Act.Wrap: if (p.Wrapping != null) return Pose.Block; break;
+        }
+        if (p.Eng != null) return Pose.Block;
+        var f = m.Ball.Fl;
+        if (f != null && f.T - f.t < 0.4 && (p == f.Tgt || (p.B.X - f.Ex) * (p.B.X - f.Ex) + (p.B.Z - f.Ez) * (p.B.Z - f.Ez) < 4)) return Pose.Catch;
+        return Pose.Normal;
+    }
+
+    void Push(bool snap)
+    {
+        if (_poss != M.Poss) { _poss = M.Poss; snap = true; }
+        bool reset = M.Phase != _last && M.Phase != Phase.Live && M.Phase != Phase.Dead; _last = M.Phase;
+        var h = M.Ball.Holder; Vector3 look = h != null ? World(h.B.X, h.B.Z, 1.2) : World(M.Ball.X, M.Ball.Z, M.Ball.Y);
+        for (int i = 0; i < 14; i++)
+        {
+            var p = M.All[i]; var b = p.B; var pose = PoseOf(M, p, out float pt, out int dir);
+            bool passer = h == p && p == M.QB && !M.Thrown && !M.Handed && !M.Scramble && M.Play != null && M.Play.Type == PlayType.Pass;
+            Views[i].SetContext(h == p, passer, h != p && M.Phase == Phase.Live ? look : (Vector3?)null);
+            float yaw = Yaw(b.Face); if (b.Down) { if (!_lying[i]) { _lying[i] = true; _lieYaw[i] = yaw; } else yaw = _lieYaw[i]; } else _lying[i] = false;
+            Views[i].Push(World(b.X, b.Z), yaw, new Vector3((float)(Mir ? -b.Vx : b.Vx), 0, (float)(Mir ? -b.Vz : b.Vz)) * Y, pose, pt, dir);
+            if (snap || reset) Views[i].Snap();
+        }
+        Ball.position = h != null ? World(h.B.X, h.B.Z, 1.1) : World(M.Ball.X, M.Ball.Z, M.Ball.Y);
+    }
+
+    /// <summary>One 60 Hz tick of the match, then one drawn frame.</summary>
+    public void Step(bool draw = true)
+    {
+        M.Tick(default, 1.0 / 60);
+        Events.Clear(); foreach (var e in M.Events) Events.Add((e.Kind, e.Text, e.Power)); M.Events.Clear();
+        Push(false);
+        Time.time += Time.deltaTime;
+        if (!draw) return;
+        foreach (var v in Views) v.Draw(1f);
+        Contacts.Tick(M, Views, Ball, Time.deltaTime);
+        if (M.Ball.Holder != null) { var r = Views[M.All.IndexOf(M.Ball.Holder)].Rig; Ball.position = r.ForearmR.position + r.ForearmR.rotation * new Vector3(-0.03f, -0.17f, 0.02f); }
+    }
+}
+
+public static class Preview
+{
+    public static int Main(string[] a)
+    {
+        string root = AppContext.BaseDirectory; var d = new DirectoryInfo(Directory.GetCurrentDirectory());
+        while (d != null && !Directory.Exists(Path.Combine(d.FullName, "Assets/_Project"))) d = d.Parent;
+        Resources.Dir = Path.Combine(d.FullName, "Assets/_Project/Resources");
+        uint seed = uint.Parse(a[1]);
+        if (a[0] == "list") { List(seed); return 0; }
+        if (a[0] == "man") { Debug1.Run(seed, int.Parse(a[2]), int.Parse(a[3])); return 0; }
+        if (a[0] == "stats") { Stats.Run(seed, int.Parse(a[2])); return 0; }
+        int at = int.Parse(a[2]); float pre = Arg(a, 4, 0.5f), post = Arg(a, 5, 1.8f); int w = (int)Arg(a, 6, 640), h = (int)Arg(a, 7, 360), cam = (int)Arg(a, 8, 0);
+        var s = new Stage(seed); var r = new Raster(w, h, "/tmp/contact_preview/parts.raw");
+        while (s.M.TickNo < at) { s.Step(s.M.TickNo > at - 900); }
+        // where the contact is, from the first pass; then play it again and film
+        int who = s.M.Ball.Holder != null ? s.M.All.IndexOf(s.M.Ball.Holder) : 0; Vector3 c = s.Views[who].transform.position, fw = s.Views[who].Velocity; fw.y = 0;
+        fw = fw.magnitude > 0.5f ? fw.normalized : Vector3.forward; Vector3 side = Vector3.Cross(Vector3.up, fw);
+        s = new Stage(seed);
+        while (s.M.TickNo < at - pre * 60) s.Step(s.M.TickNo > at - 900);
+        using var o = File.Create(a[3]);
+        for (int i = 0; i < (pre + post) * 60; i++)
+        {
+            s.Step();
+            Vector3 f = s.Views[who].transform.position; f = c + Vector3.ClampMagnitude(f - c, 2.5f); f.y = 0;
+            if (cam == 1) r.Begin(f + new Vector3(0, 9f, s.M.Poss == 1 ? 13f : -13f) * 0.75f, f + Vector3.up, 45f);
+            else r.Begin(f + (cam == 2 ? fw * 5f + side * 1.2f : side * 5.2f + fw * 1.2f) + Vector3.up * 1.9f, f + Vector3.up * 0.75f + fw * 0.3f, 38f);
+            for (int k = 0; k < 14; k++) if ((s.Views[k].transform.position - f).magnitude < (cam == 1 ? 14f : 4.2f)) r.Body(s.Views[k].Rig.gameObject.GetComponent<PlayerSkin>().Renderer(), s.M.All[k].TeamIdx == 0, false);
+            r.Ball(s.Ball.position); r.Write(o);
+        }
+        return 0;
+    }
+    static float Arg(string[] a, int i, float d) => a.Length > i ? float.Parse(a[i], System.Globalization.CultureInfo.InvariantCulture) : d;
+
+    static void List(uint seed)
+    {
+        var s = new Stage(seed); var toasts = "";
+        for (int i = 0; i < 60 * 1500 && s.M.Phase != Phase.Final; i++)
+        {
+            s.Step(false);
+            toasts = string.Join(" | ", s.Events.Where(e => e.Text != "").Select(e => e.Text));
+            foreach (var e in s.Events) if (e.Kind == EvKind.Hit) { var h = s.M.Ball.Holder; Console.WriteLine($"{s.M.TickNo} hit {e.Power:0.00} {(h == null ? "-" : h.Label)} {s.M.Phase} wrap={h?.WrapBy != null} {toasts}"); }
+        }
+    }
+}
+
+public static class SkinExt
+{
+    /// <summary>The skinned body under a player (the shim has no child search).</summary>
+    public static SkinnedMeshRenderer Renderer(this PlayerSkin s) => _all[s.gameObject];
+    static readonly Dictionary<GameObject, SkinnedMeshRenderer> _all = new Dictionary<GameObject, SkinnedMeshRenderer>();
+    public static void Register(GameObject body, SkinnedMeshRenderer r) => _all[body] = r;
+}
