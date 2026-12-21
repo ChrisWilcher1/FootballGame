@@ -17,7 +17,10 @@ def normals(P,T,inv):
 def tweak(m, pads=0.035, helmet=1.06, smooth=6):
     P=m['pos'].astype(np.float64).copy(); N=m['nrm'].astype(np.float64); T=m['tri']
     part=vertex_parts(m); inv=weld(P)
-    jersey=(part==1)
+    # masks are per welded vertex: a UV seam's copies must all move together, or the seam opens (Dec 21 gaps)
+    def wmask(mk):
+        w_=np.zeros(inv.max()+1,bool); np.logical_or.at(w_,inv,mk); return w_[inv]
+    jersey=wmask(part==1)
     # 1) chest/back smoothing (pads under the jersey hide the muscle bumps)
     torso=jersey&(P[:,1]>1.12)&(P[:,1]<1.52)&(np.abs(P[:,0])<0.24)
     # adjacency on welded ids
@@ -38,7 +41,7 @@ def tweak(m, pads=0.035, helmet=1.06, smooth=6):
         w*=jersey
         P+=wN*(pads*w)[:,None]+np.array([0.012*sx,0.006,0])*w[:,None]
     # 3) helmet a little bigger (real helmets dwarf the head)
-    hm=((part==4)|(part==5))&(P[:,1]>1.5)
+    hm=wmask(((part==4)|(part==5))&(P[:,1]>1.5))
     c=np.array([0.0,1.70,0.01]); P[hm]=c+(P[hm]-c)*helmet
     Nn=normals(P,T,inv)
     changed=torso|hm|(np.linalg.norm(P-m['pos'],axis=1)>1e-5)
