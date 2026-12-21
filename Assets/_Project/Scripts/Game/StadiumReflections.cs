@@ -71,7 +71,7 @@ namespace FootballGame.Game
             l.shadows = LightShadows.None;
             bool roofed = v.Roof == Sim.Teams.RoofKind.Dome || v.Roof == Sim.Teams.RoofKind.Translucent;
             l.intensity = v.Sky == Sim.Teams.SkyKind.Night || v.Roof == Sim.Teams.RoofKind.Dome ? 0.5f
-                        : roofed ? 0.38f : v.Sky == Sim.Teams.SkyKind.Dusk ? 0.32f : v.Sky == Sim.Teams.SkyKind.Overcast ? 0.25f : 0.18f;
+                        : roofed ? 0.5f : v.Sky == Sim.Teams.SkyKind.Dusk ? 0.32f : v.Sky == Sim.Teams.SkyKind.Overcast ? 0.25f : 0.18f;
             l.color = v.Sky == Sim.Teams.SkyKind.Night ? new Color(0.9f, 0.94f, 1f) : new Color(1f, 0.98f, 0.95f);
             var f = go.AddComponent<BroadcastFill>();
             f._light = l; f._cam = cam;

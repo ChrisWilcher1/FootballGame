@@ -14,8 +14,36 @@ namespace FootballGame.EditorTools
     {
         public const string Path = "Assets/_Project/Resources/PlayerBody.mat";
 
+        public const string NumberPath = "Assets/_Project/Resources/JerseyNumber.mat";
+
         [InitializeOnLoadMethod]
-        static void OnLoad() => EditorApplication.delayCall += () => Ensure();
+        static void OnLoad() => EditorApplication.delayCall += () => { Ensure(); EnsureNumber(); };
+
+        /// <summary>
+        /// Jersey numbers as alpha-clipped digits (only the digits draw, no colored patch around them). _ALPHATEST_ON is
+        /// a shader_feature too, so it needs this saved material to survive the phone build.
+        /// </summary>
+        public static Material EnsureNumber()
+        {
+            var m = AssetDatabase.LoadAssetAtPath<Material>(NumberPath);
+            if (m != null) return m;
+            var sh = Shader.Find("Universal Render Pipeline/Lit");
+            if (sh == null) return null;
+            System.IO.Directory.CreateDirectory("Assets/_Project/Resources");
+            m = new Material(sh) { name = "JerseyNumber" };
+            m.SetFloat("_AlphaClip", 1f);
+            m.SetFloat("_Cutoff", 0.45f);
+            m.EnableKeyword("_ALPHATEST_ON");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+            m.SetOverrideTag("RenderType", "TransparentCutout");
+            m.SetFloat("_Smoothness", 0.08f);
+            m.SetFloat("_Metallic", 0f);
+            m.SetColor("_BaseColor", Color.white);
+            AssetDatabase.CreateAsset(m, NumberPath);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[FootballGame] made " + NumberPath);
+            return m;
+        }
 
         public static Material Ensure()
         {

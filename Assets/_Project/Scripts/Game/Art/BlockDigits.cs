@@ -51,8 +51,10 @@ namespace FootballGame.Game.Art
             return hit;
         }
 
-        /// <summary>A square texture of a number on a background (opaque: no alpha shader variants needed).</summary>
-        public static Texture2D NumberTexture(string text, Color fg, Color bg, int size = 128)
+        /// <summary>A square texture of a number on a background (opaque: no alpha shader variants needed). With
+        /// <paramref name="cutout"/> the background is transparent (alpha = coverage) for the saved alpha-clip
+        /// JerseyNumber material, so no patch shows around the number.</summary>
+        public static Texture2D NumberTexture(string text, Color fg, Color bg, int size = 128, bool cutout = false)
         {
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
             var px = new Color32[size * size];
@@ -62,7 +64,9 @@ namespace FootballGame.Game.Art
                 {
                     float u = ((x + 0.5f) / size - margin) / (1 - 2 * margin), v = ((y + 0.5f) / size - margin) / (1 - 2 * margin);
                     float c = Coverage(text, u, v, 1f / size / (1 - 2 * margin), 1f / size / (1 - 2 * margin));
-                    px[y * size + x] = Color.Lerp(bg, fg, c);
+                    var col = Color.Lerp(bg, fg, c);
+                    if (cutout) { col = fg; col.a = c; }
+                    px[y * size + x] = col;
                 }
             tex.SetPixels32(px);
             tex.Apply(true);

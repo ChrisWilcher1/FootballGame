@@ -32,10 +32,14 @@ part[head&(part==5)&(y>1.56)&((z<0.07)|(y>1.79)|(nrm[...,1]>0.6))]=4
 # the generated texture painted the shoulder pads like the helmet: on white away jerseys they came out team-colored
 # and glossy. Anything labeled helmet that isn't on the head is jersey.
 far=cov&(part==4)&((np.linalg.norm(pos-np.array([0.0,1.70,0.01]),axis=2)>0.2)|(y<1.53))
-part[far]=1          # stray face-mask flecks on the shell -> helmet
+part[far]=1
+# the chin cup: helmet paint on the chin read as paint on the face; it takes the face-mask color
+part[cov&(part==4)&(y<1.6)&(z>0.06)]=5
+# upward-facing 'helmet' texels under the shell are the tops of the pads around the neck (glossy ragged ring)
+part[cov&(part==4)&(y<1.6)&(nrm[...,1]>0.45)]=1          # stray face-mask flecks on the shell -> helmet
 trim=np.zeros((S,S),np.int32)
 collar=cov&(part==5)&(y<=1.56)
-part[collar]=1; trim[collar]=3                     # V-neck collar: jersey with trim A
+part[collar]=1                                     # V-neck: plain jersey (a trim collar came out ragged)
 # --- jersey: smooth the baked shading on the torso (no muscle/nipple bumps through the pads)
 from PIL import ImageFilter
 def blur(a,r):
