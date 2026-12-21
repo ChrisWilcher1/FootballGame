@@ -11,7 +11,7 @@ namespace FootballGame.Game
     /// </summary>
     public sealed class BroadcastLook : MonoBehaviour
     {
-        public static void Apply(Transform parent, Camera cam)
+        public static void Apply(Transform parent, Camera cam, Sim.Teams.Weather weather = default)
         {
             var go = new GameObject("BroadcastLook");
             go.transform.SetParent(parent, false);
@@ -26,8 +26,9 @@ namespace FootballGame.Game
             bloom.intensity.Override(0.55f);
             bloom.scatter.Override(0.6f);
             var color = profile.Add<ColorAdjustments>(true);
-            color.contrast.Override(14f);
-            color.saturation.Override(12f);
+            // a gray day: less color and less punch
+            color.contrast.Override(weather.Falling ? 9f : 14f);
+            color.saturation.Override(weather.Falling ? 2f : 12f);
             color.postExposure.Override(0.15f);
             var vig = profile.Add<Vignette>(true);
             vig.intensity.Override(0.2f);

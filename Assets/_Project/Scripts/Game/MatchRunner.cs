@@ -74,6 +74,12 @@ namespace FootballGame.Game
         int _drillPts = -1;
         float _attractEnd;
         VenueStyle _venue;
+        /// <summary>The weather this game is played in, and the venue as it looks in it. Only for show: the match never reads it.</summary>
+        Weather _weather;
+        VenueStyle _sky;
+        public Weather Weather => _weather;
+        /// <summary>Tests only: play in this weather instead of the game's own.</summary>
+        public static Weather? WeatherOverride;
         StadiumInfo _stadium;
         // establishing shot before the opening kickoff: the camera sweeps in over the venue while the matchup card shows
         const float FlyDur = 4.2f;
@@ -198,10 +204,13 @@ namespace FootballGame.Game
             GameSetup.Resume = false;
             _clock = new SimClock();
 
+            // online the seed is the one both phones agreed on, so they show the same weather; practice and lessons are dry
+            _weather = WeatherOverride ?? (_drill != null ? Weather.Clear : Weather.For(_venue, _peer != null ? _peer.Session.Log.Setup.Seed : seed));
+            _sky = _weather.Dress(_venue);
             Color hc = ToColor(home.Primary), ac = ToColor(away.Primary);
             var glowMat = GlowMaterial != null ? GlowMaterial : LineMaterial;
-            Art.FieldPainter.Build(transform, FieldMaterial, PostMaterial != null ? PostMaterial : LineMaterial, home.Style, away.Style, _venue.Turf, shade: StadiumBuilder.FieldShade(_venue));
-            _stadium = StadiumBuilder.Build(transform, StandsMaterial, WallMaterial, glowMat, _venue, hc, ac);
+            Art.FieldPainter.Build(transform, FieldMaterial, PostMaterial != null ? PostMaterial : LineMaterial, home.Style, away.Style, _sky.Turf, venue: _sky, weather: _weather);
+            _stadium = StadiumBuilder.Build(transform, StandsMaterial, WallMaterial, glowMat, _sky, hc, ac);
             var dressGo = new GameObject("StadiumDressing");
             dressGo.transform.SetParent(transform, false);
             _dressing = dressGo.AddComponent<StadiumDressing>();
@@ -226,7 +235,7 @@ namespace FootballGame.Game
             var lifeGo = new GameObject("SidelineLife");
             lifeGo.transform.SetParent(transform, false);
             _sideline = lifeGo.AddComponent<SidelineLife>();
-            _sideline.Build(HomeMaterial, uniforms[0], uniforms[1], home.Style, away.Style, _venue);
+            _sideline.Build(HomeMaterial, uniforms[0], uniforms[1], home.Style, away.Style, _sky);
             for (int t = 0; t < 2; t++)
                 for (int unit = 0; unit < 2; unit++)
                     for (int slot = 0; slot < Roles.Count; slot++)
@@ -272,13 +281,15 @@ namespace FootballGame.Game
                 if (_cam == null) _cam = _camera.gameObject.AddComponent<BroadcastCamera>();
                 _cam.Target = _focus;
             }
-            BroadcastLook.Apply(transform, _camera);
-            VenueAtmosphere.Apply(transform, _venue, _camera, glowMat, StandsMaterial);
+            BroadcastLook.Apply(transform, _camera, _weather);
+            VenueAtmosphere.Apply(transform, _sky, _camera, glowMat, StandsMaterial, _weather);
+            var falling = WeatherFx.Add(transform, _camera, _weather, _sky.Sky);
+            if (falling != null) falling.Frozen = () => _paused;
             // Dec 21 graphics pass: full resolution with MSAA (stepped down if the phone can't keep up) and the venue
             // rendered once into a reflection probe for helmets, masks and the ball
             RenderQuality.Apply(_camera);
             gameObject.AddComponent<RenderQuality.Governor>().Cam = _camera;
-            BroadcastFill.Add(transform, _camera, _venue);
+            BroadcastFill.Add(transform, _camera, _sky);
             StadiumReflections.Add(transform, transform.TransformPoint(new Vector3(0f, 0f, 50f * Y)), _camera != null ? _camera.backgroundColor : Color.black);
             _ctl = gameObject.AddComponent<MatchControls>();
             _ctl.PickAt = DefenderAt;
@@ -289,6 +300,7 @@ namespace FootballGame.Game
             _hud = gameObject.AddComponent<MatchHud>();
             _audio = gameObject.AddComponent<GameAudio>();
             _audio.SetVenue(_venue);
+            _audio.SetWeather(_weather);
             if (!_attract && !CpuOnly) _director = new BroadcastDirector(_audio);
             _hud.SetTeams(home.Style, away.Style);
             _hud.OnPause = Pause;
@@ -305,7 +317,7 @@ namespace FootballGame.Game
                 else if (_drill != null)
                     _hud.ShowMatchup(home.Style, away.Style, $"PRACTICE  ·  {_drill.Name} DRILL  ·  {_drill.Reps} REPS  ·  {_drill.Goal.ToUpperInvariant()}");
                 else
-                    _hud.ShowMatchup(home.Style, away.Style, $"LIVE FROM {_venue.Name.ToUpperInvariant()}  ·  {home.Style.City.ToUpperInvariant()}  ·  {diff}");
+                    _hud.ShowMatchup(home.Style, away.Style, $"LIVE FROM {_venue.Name.ToUpperInvariant()}  ·  {home.Style.City.ToUpperInvariant()}  ·  {diff}{(_weather.Falling ? "  ·  " + _weather.Label : "")}");
                 _flyT = FlyDur; _flyCut = true;
             }
             Tips.Suppressed = _tutLesson >= 0;

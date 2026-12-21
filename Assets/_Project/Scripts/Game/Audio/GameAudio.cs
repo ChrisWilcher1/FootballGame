@@ -75,6 +75,17 @@ namespace FootballGame.Game
             _crowd.Play();
         }
 
+        /// <summary>Rain on the stadium: a soft steady hiss under the crowd. Snow is quiet.</summary>
+        public void SetWeather(FootballGame.Sim.Teams.Weather w)
+        {
+            if (w.Kind != FootballGame.Sim.Teams.WeatherKind.Rain) return;
+            var src = gameObject.AddComponent<AudioSource>();
+            src.clip = Bank != null && Bank.HasSfx("rain_bed") ? Bank.Sfx("rain_bed") : Rain();
+            src.loop = true;
+            src.volume = 0.1f + 0.08f * w.Amount;
+            src.Play();
+        }
+
         public void Roar(float amount) { _excite = Mathf.Max(_excite, Mathf.Clamp01(amount)); }
         public void PlayWhistle() { if (!Key("whistle", 0.8f, 0.03f)) _sfx.PlayOneShot(_whistle, 0.55f); }
         public void PlayHit(float power, bool gang = false)
@@ -136,6 +147,25 @@ namespace FootballGame.Game
         }
 
         // ------------------------------------------------------------ synthesis
+
+        AudioClip Rain()
+        {
+            int n = Rate * 5, fade = Rate / 2;
+            var d = new float[n + fade];
+            float low = 0f, soft = 0f;
+            for (int i = 0; i < d.Length; i++)
+            {
+                float w = Rnd();
+                low = 0.97f * low + w * 0.03f; soft = 0.55f * soft + w * 0.45f;
+                d[i] = (soft - low) * 0.32f + low * 0.9f;
+            }
+            // the tail is blended into the start so the loop has no seam
+            for (int i = 0; i < fade; i++) { float k = i / (float)fade; d[i] = d[i] * Mathf.Sqrt(k) + d[n + i] * Mathf.Sqrt(1f - k); }
+            System.Array.Resize(ref d, n);
+            var c = AudioClip.Create("rain", n, 1, Rate, false);
+            c.SetData(d, 0);
+            return c;
+        }
 
         AudioClip Crowd()
         {

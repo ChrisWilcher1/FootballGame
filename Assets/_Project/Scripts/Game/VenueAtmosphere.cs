@@ -27,7 +27,7 @@ namespace FootballGame.Game
             else if (v.Roof == RoofKind.Translucent) pitch = 70f;
         }
 
-        public static void Apply(Transform parent, VenueStyle v, Camera cam, Material glow, Material lit)
+        public static void Apply(Transform parent, VenueStyle v, Camera cam, Material glow, Material lit, Weather weather = default)
         {
             bool roofed = v.Roof == RoofKind.Dome || v.Roof == RoofKind.Translucent;
             var look = LookFor(v.Sky);
@@ -43,6 +43,8 @@ namespace FootballGame.Game
                 look.Sun = new Color(1f, 0.97f, 0.92f); look.SunPitch = 70f; look.SunI = 1.3f; look.Shadow = 0.4f;
                 look.AmbSky = new Color(0.66f, 0.68f, 0.72f); look.AmbEq = new Color(0.46f, 0.47f, 0.5f);
             }
+
+            if (weather.Falling) Foul(ref look, v.Sky == SkyKind.Night, weather);
 
             Light key = null;
             foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
@@ -65,8 +67,31 @@ namespace FootballGame.Game
                 cam.backgroundColor = roofed ? new Color(0.04f, 0.045f, 0.06f) : look.Horizon;
                 cam.farClipPlane = Mathf.Max(cam.farClipPlane, SkyRadius * 1.9f);
             }
-            if (!roofed) Sky(parent, v, look, glow);
-            if (lit != null) Surroundings(parent, v, look, glow, lit);
+            if (!roofed) Sky(parent, v, look, glow, weather);
+            if (lit != null) Surroundings(parent, v, look, glow, lit, weather);
+        }
+
+        /// <summary>Rain and snow: a low flat sky, softer shadows, and light that comes from all around instead of one side.</summary>
+        static void Foul(ref Look look, bool night, Weather w)
+        {
+            bool snow = w.Kind == WeatherKind.Snow;
+            float a = w.Amount;
+            if (night)
+            {
+                // the stadium's light caught in what is falling: the sky glows instead of going black
+                look.Horizon = snow ? new Color(0.2f, 0.21f, 0.25f) : new Color(0.12f, 0.135f, 0.17f);
+                look.Zenith = snow ? new Color(0.075f, 0.08f, 0.1f) : new Color(0.03f, 0.035f, 0.05f);
+                look.SunI *= 0.92f;
+                look.Shadow *= 0.8f;
+                look.AmbSky *= 1.1f; look.AmbEq *= 1.12f;
+                return;
+            }
+            float dark = snow ? 0.98f : Mathf.Lerp(0.82f, 0.66f, a);
+            look.Zenith *= dark; look.Horizon *= snow ? 1.04f : Mathf.Lerp(0.9f, 0.74f, a); look.Ground *= dark;
+            look.SunI *= snow ? 0.8f : Mathf.Lerp(0.82f, 0.68f, a);
+            look.Shadow *= 0.55f;
+            look.AmbSky *= snow ? 1.08f : 0.94f; look.AmbEq *= snow ? 1.08f : 0.94f;
+            if (snow) look.AmbGround = new Color(0.32f, 0.33f, 0.36f);   // light thrown back up by the white ground
         }
 
         // ------------------------------------------------------------------ the ground and what stands on it
@@ -76,7 +101,7 @@ namespace FootballGame.Game
         /// parking right around the stadium, then water, desert, grass or city), and the backdrop in 3D: a
         /// downtown of towers with windows, red flat-topped mesas, or rolling hills. Lit by the venue's light.
         /// </summary>
-        static void Surroundings(Transform parent, VenueStyle v, Look look, Material glow, Material lit)
+        static void Surroundings(Transform parent, VenueStyle v, Look look, Material glow, Material lit, Weather weather)
         {
             var root = new GameObject("Surroundings").transform;
             root.SetParent(parent, false);
@@ -89,9 +114,12 @@ namespace FootballGame.Game
                         : v.Backdrop == Backdrop.Hills ? new Color(0.2f, 0.3f, 0.15f)
                         : v.Backdrop == Backdrop.Skyline ? new Color(0.36f, 0.36f, 0.37f)
                         : new Color(0.26f, 0.34f, 0.22f);
+            Color Out(Color c, float share) => weather.Kind == WeatherKind.Snow ? Color.Lerp(c, new Color(0.7f, 0.73f, 0.78f), share)
+                                             : weather.Kind == WeatherKind.Rain ? c * 0.75f : c;
+            if (v.Backdrop != Backdrop.Water) outer = Out(outer, 0.75f);
             Disc(root, "Ground", SkyRadius * 1.02f, -0.3f, Mat(lit, outer, v.Backdrop == Backdrop.Water ? 0.85f : 0.05f, null));
             // the stadium's own grounds: asphalt plaza and parking with painted bays
-            Disc(root, "Plaza", v.Backdrop == Backdrop.Water ? 125f : 150f, -0.15f, Mat(lit, new Color(0.3f, 0.3f, 0.32f), 0.1f, ParkingTexture()), 10f);
+            Disc(root, "Plaza", v.Backdrop == Backdrop.Water ? 125f : 150f, -0.15f, Mat(lit, Out(new Color(0.3f, 0.3f, 0.32f), 0.5f), weather.Kind == WeatherKind.Rain ? 0.55f : 0.1f, ParkingTexture()), 10f);
 
             switch (v.Backdrop)
             {
@@ -162,7 +190,7 @@ namespace FootballGame.Game
                 }
                 case Backdrop.Hills:
                 {
-                    var grass = Mat(lit, new Color(0.17f, 0.27f, 0.13f), 0.05f, null);
+                    var grass = Mat(lit, Out(new Color(0.17f, 0.27f, 0.13f), 0.65f), 0.05f, null);
                     for (int i = 0; i < 10; i++)
                     {
                         float a = (i / 10f * 360f + R() * 20f) * Mathf.Deg2Rad, r = 235f + R() * 40f;
@@ -347,7 +375,7 @@ namespace FootballGame.Game
 
         const float ElevMin = -12f, ElevMax = 90f;   // degrees covered by the texture's v
 
-        static void Sky(Transform parent, VenueStyle v, Look look, Material glow)
+        static void Sky(Transform parent, VenueStyle v, Look look, Material glow, Weather weather)
         {
             const int Seg = 64, Rings = 24;
             var verts = new Vector3[(Seg + 1) * (Rings + 1)];
@@ -380,7 +408,7 @@ namespace FootballGame.Game
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
             var m = new Material(glow);
-            var tex = Panorama(v, look);
+            var tex = Panorama(v, look, weather);
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
@@ -392,7 +420,7 @@ namespace FootballGame.Game
 
         /// <summary>The sky texture: u runs around the stadium (u = 0 behind the far end zone), v from below the
         /// horizon to straight up. Backdrop silhouettes are painted in at the horizon.</summary>
-        static Texture2D Panorama(VenueStyle v, Look look)
+        static Texture2D Panorama(VenueStyle v, Look look, Weather weather)
         {
             const int W = 2048, H = 512;
             var px = new Color32[W * H];
@@ -459,16 +487,16 @@ namespace FootballGame.Game
                         c = Color.Lerp(look.Horizon, look.Zenith, t);
                         // clouds: soft streaks by day, faint by night
                         float cl = Mathf.PerlinNoise(x * 0.006f, y * 0.03f) * Mathf.PerlinNoise(x * 0.017f + 3f, y * 0.05f);
-                        float cloudAmt = v.Sky == SkyKind.Overcast ? 0.55f : night ? 0.08f : 0.35f;
+                        float cloudAmt = v.Sky == SkyKind.Overcast ? (weather.Falling ? 0.3f : 0.55f) : night ? (weather.Falling ? 0.3f : 0.08f) : 0.35f;
                         Color cloudCol = night ? new Color(0.12f, 0.13f, 0.18f) : dusk ? new Color(1f, 0.7f, 0.55f) : new Color(0.97f, 0.97f, 0.98f);
                         c = Color.Lerp(c, cloudCol, Mathf.Clamp01((cl - 0.25f) * 3f) * cloudAmt * Mathf.Clamp01(elev / 4f));
-                        if (night && R() < 0.0009f && elev > 15f) c = new Color(0.8f, 0.82f, 0.9f);   // a few stars
+                        if (night && !weather.Falling && R() < 0.0009f && elev > 15f) c = new Color(0.8f, 0.82f, 0.9f);   // a few stars
                         // the stadium's own light hanging in the night air: a warm haze low over the rim
-                        if (night) c += new Color(0.11f, 0.09f, 0.06f) * Mathf.Pow(Mathf.Clamp01(1f - elev / 22f), 2f);
+                        if (night) c += (weather.Falling ? new Color(0.17f, 0.16f, 0.15f) : new Color(0.11f, 0.09f, 0.06f)) * Mathf.Pow(Mathf.Clamp01(1f - elev / 22f), 2f);
                         // the backdrop
                         if (kind[x] != 0 && elev < land[x])
                         {
-                            c = landCol;
+                            c = weather.Falling ? Color.Lerp(landCol, look.Horizon, 0.35f + 0.3f * weather.Amount) : landCol;   // half lost in the murk
                             if (kind[x] == 1)
                             {
                                 // building faces: lit windows at night and dusk, glints by day
