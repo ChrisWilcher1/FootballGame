@@ -33,7 +33,7 @@ namespace FootballGame.Tests
         {
             Directory.CreateDirectory("Logs/hits");
             GameplayLog.Clear(); GameplayLog.OnEvent += OnEvent;
-            MatchRunner.Autoplay = true; ContactDirector.WorstMs = 0f; ContactDirector.TotalMs = 0f; ContactDirector.Frames = 0;
+            MatchRunner.Autoplay = true; ContactDirector.WorstMs = 0f; ContactDirector.TotalMs = 0f; ContactDirector.Frames = ContactDirector.Slow = 0;
             float volume = AudioListener.volume, wall = Time.realtimeSinceStartup; AudioListener.volume = 0f;
             int capture = Time.captureFramerate; Time.captureFramerate = 60;
             var report = new StringBuilder();
@@ -62,7 +62,7 @@ namespace FootballGame.Tests
                 GameplayLog.OnEvent -= OnEvent; MatchRunner.Autoplay = false; MatchRunner.SeedOverride = 0;
                 AudioListener.volume = volume; Time.captureFramerate = capture;
             }
-            report.AppendLine($"contact cost per frame: average {ContactDirector.TotalMs / Mathf.Max(1, ContactDirector.Frames):0.000} ms, worst {ContactDirector.WorstMs:0.00} ms over {ContactDirector.Frames} frames");
+            report.AppendLine($"contact cost per frame: average {ContactDirector.TotalMs / Mathf.Max(1, ContactDirector.Frames):0.000} ms, worst {ContactDirector.WorstMs:0.00} ms, {ContactDirector.Slow} frames over 2 ms, of {ContactDirector.Frames}");
             foreach (var k in GameplayLog.Counts.OrderBy(k => k.Key)) if (!k.Key.StartsWith("say:")) report.AppendLine($"{k.Key}: {k.Value}");
             File.WriteAllText("Logs/hits_report.txt", report.ToString());
             Assert.Greater(GameplayLog.Counts.TryGetValue("tackle_fall", out int falls) ? falls : 0, 0, "no tackle ever became a falling body");

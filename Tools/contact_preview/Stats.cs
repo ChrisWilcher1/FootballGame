@@ -55,7 +55,7 @@ public static class Stats
         string F(List<float> l) { l.Sort(); return l.Count == 0 ? "-" : $"p10 {l[l.Count / 10]:0.00} median {l[l.Count / 2]:0.00} p90 {l[l.Count * 9 / 10]:0.00} max {l[l.Count - 1]:0.00}"; }
         var mean = spread.Aggregate(Vector3.zero, (x, y) => x + y) / Math.Max(1, spread.Count);
         Console.WriteLine($"tackles at speed {stop.Count}\nseconds until his body stops: {F(stop)}\nmeters carried after contact: {F(carry)}\nfall variety (0 all alike .. 1 every way): {1 - mean.magnitude:0.00}\nother chest inside his: {inside * 100.0 / Math.Max(1, frames):0.00}% of frames\nlowest joint: min {low.Min():0.00} p0.1% {low.OrderBy(x => x).ElementAt(low.Count / 1000):0.00}\nbiggest one-frame jump {pop:0.00} m");
-        Console.WriteLine($"falling bodies: average {FootballGame.Game.ContactDirector.TotalMs / Math.Max(1, FootballGame.Game.ContactDirector.Frames):0.000} ms a frame, worst {FootballGame.Game.ContactDirector.WorstMs:0.00} ms");
+        Console.WriteLine($"falling bodies: average {FootballGame.Game.ContactDirector.TotalMs / Math.Max(1, FootballGame.Game.ContactDirector.Frames):0.000} ms a frame, worst {FootballGame.Game.ContactDirector.WorstMs:0.00} ms, {FootballGame.Game.ContactDirector.Slow} frames over 2 ms");
         Console.WriteLine($"speed 1.1 s after going down (m/s): {F(settle)}\nneck to ankles then (standing 1.4 m): {F(length)}");
         Console.WriteLine($"upside down: {seen.Count} of {falls} falls, {over / 60f / Math.Max(1, seen.Count):0.00} s each: {string.Join(" ", seen.Take(12))}");
         Console.WriteLine($"highest ankle 1 s after going down: {F(legs)}; odd ones {odd.Count} of {legs.Count}"); foreach (var o in odd.Take(14)) Console.WriteLine("  odd " + o);

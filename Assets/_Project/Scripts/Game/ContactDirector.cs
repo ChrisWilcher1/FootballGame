@@ -31,7 +31,7 @@ namespace FootballGame.Game
         static long Key(int a, int b) => ((long)a << 32) | (uint)b;
 
         /// <summary>What the falling bodies cost, in milliseconds (for the capture test's report).</summary>
-        public static float WorstMs, TotalMs; public static int Frames;
+        public static float WorstMs, TotalMs; public static int Frames, Slow;
 
         /// <summary>A new play (or a change of possession): drop every contact in progress.</summary>
         public void Reset()
@@ -108,7 +108,7 @@ namespace FootballGame.Game
             double began = Time.realtimeSinceStartupAsDouble;
             Bodies(m, views, dt);
             float cost = (float)(Time.realtimeSinceStartupAsDouble - began) * 1000f;
-            TotalMs += cost; Frames++; if (cost > WorstMs) WorstMs = cost;
+            TotalMs += cost; Frames++; if (cost > 2f) Slow++; if (cost > WorstMs) WorstMs = cost;
             RememberPoses(views); Record(views);
             foreach (var v in views) if (v != null) v.ApplySkin();
             LieFeet();
