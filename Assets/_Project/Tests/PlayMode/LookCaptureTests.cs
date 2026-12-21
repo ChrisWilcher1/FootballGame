@@ -116,7 +116,7 @@ namespace FootballGame.Tests
 
         static Texture2D Render(Camera cam)
         {
-            var rt = RenderTexture.GetTemporary(W, H, 24);
+            var rt = RenderTexture.GetTemporary(W, H, 24, RenderTextureFormat.Default, RenderTextureReadWrite.Default, 4);   // 4x MSAA like the game
             var old = cam.targetTexture;
             cam.targetTexture = rt; cam.aspect = W / (float)H;
             cam.Render();

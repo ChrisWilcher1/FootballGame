@@ -28,8 +28,9 @@ namespace FootballGame.Game
             var tex = BlockDigits.NumberTexture(n.ToString(), NumberColor, JerseyColor);
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.25f);
+            // a touch darker and as matte as the jersey around it, so the number's patch doesn't show as a box
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.95f, 0.95f, 0.95f));
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.08f);
             _numbers[n] = m;
             return m;
         }
@@ -136,7 +137,7 @@ namespace FootballGame.Game
             Color[] pal = { Color.white, BodyJersey, BodyPants, BodySocks, BodyHelmet, BodyMask, BodyGloves, BodyShoes };
             // trim id -> color (0: none; 7 unused; 8/9 the helmet logo, painted over the shell)
             Color[] trims = { Color.clear, BodyStripe, BodyStripeEdge, BodyTrimA, BodyTrimB, BodyTrimA, BodyTrimB, Color.clear, BodyHelmet, BodyHelmet };
-            float[] smooth = { 0.36f, 0.2f, 0.34f, 0.14f, 0.86f, 0.62f, 0.24f, 0.45f };
+            float[] smooth = { 0.36f, 0.08f, 0.22f, 0.08f, 0.86f, 0.62f, 0.2f, 0.4f };   // jersey and socks matte (Dec 21 review: plastic-looking shoulders)
             bool logo = det != null && Style != null;
             var logoPal = logo ? LogoPainter.Colors(Style) : default;
             float logoPx = 2f / 64f;   // the decal spans about 64 texels of the half-size bake
@@ -174,7 +175,7 @@ namespace FootballGame.Game
                                 }
                                 // baked ambient occlusion: creases under the pads, inside the helmet, between the legs
                                 float ao = d.r / 255f;
-                                float k = 1f - 0.8f * (1f - (0.25f + 0.75f * Mathf.Pow(ao, 0.8f)));
+                                float k = 1f - 0.55f * (1f - (0.25f + 0.75f * Mathf.Pow(ao, 0.8f)));
                                 cr *= k; cg *= k; cb *= k;
                                 s *= 0.5f + 0.5f * ao;   // no shine in the creases
                             }

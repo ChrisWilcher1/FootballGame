@@ -28,7 +28,11 @@ part=np.minimum(parts_img[...,0]//32,7).astype(np.int32); shade=parts_img[...,1]
 x,y,z=pos[...,0],pos[...,1],pos[...,2]
 # --- clean the part map
 head=cov&(y>1.5)
-part[head&(part==5)&(y>1.56)&((z<0.07)|(y>1.79)|(nrm[...,1]>0.6))]=4          # stray face-mask flecks on the shell -> helmet
+part[head&(part==5)&(y>1.56)&((z<0.07)|(y>1.79)|(nrm[...,1]>0.6))]=4
+# the generated texture painted the shoulder pads like the helmet: on white away jerseys they came out team-colored
+# and glossy. Anything labeled helmet that isn't on the head is jersey.
+far=cov&(part==4)&((np.linalg.norm(pos-np.array([0.0,1.70,0.01]),axis=2)>0.2)|(y<1.53))
+part[far]=1          # stray face-mask flecks on the shell -> helmet
 trim=np.zeros((S,S),np.int32)
 collar=cov&(part==5)&(y<=1.56)
 part[collar]=1; trim[collar]=3                     # V-neck collar: jersey with trim A
@@ -47,7 +51,7 @@ top=hel&(y>1.69)
 trim[top&(np.abs(x)<0.036)]=2
 trim[top&(np.abs(x)<0.021)]=1
 # --- helmet side logos (decal coords in -1..1; both sides face forward)
-LC=np.array([1.71,-0.012]); LR=0.07
+LC=np.array([1.728,-0.03]); LR=0.066
 dec=np.zeros((S,S,2))
 side=hel&(np.abs(nrm[...,0])>0.45)&(np.abs(x)>0.06)
 du=(z-LC[1])/LR; dv=(y-LC[0])/LR
@@ -66,18 +70,20 @@ for side_,sx in (('Left',-1),('Right',1)):
     print(side_,'sleeve end t',round(tend,3),'of',round(L,3))
     trim[arm&(t>tend-0.085)&(t<tend-0.06)]=3
     trim[arm&(t>tend-0.055)&(t<tend-0.04)]=4
-# --- pants: side stripe down the outer thigh
+# --- pants: side stripe down the outer thigh, measured as arc length around the thigh's axis
 pm=cov&(part==2)
-for sx in (-1,1):
-    leg=pm&(x*sx>0)
-    # leg center z per height
-    ys=np.linspace(0.45,1.05,25); zc=np.zeros_like(y)
-    for i in range(len(ys)-1):
-        sl=leg&(y>=ys[i])&(y<ys[i+1])
-        if sl.any(): zc[leg&(y>=ys[i])&(y<ys[i+1]+0.001)]=np.median(z[sl])
-    outer=leg&(nrm[...,0]*sx>0.35)&(y<1.0)
-    trim[outer&(np.abs(z-zc)<0.02)]=6
-    trim[outer&(np.abs(z-zc)<0.009)]=5
+for side_,sx in (('Left',-1),('Right',1)):
+    h0=J[nm.index(side_+'UpLeg')]; k0=J[nm.index(side_+'Leg')]
+    ax=k0-h0; Lg=np.linalg.norm(ax); ax/=Lg
+    t=(pos-h0)@ax
+    rv=(pos-h0)-t[...,None]*ax
+    rad=np.linalg.norm(rv,axis=2)+1e-9
+    out=np.array([sx,0.0,0.0]); out=out-(out@ax)*ax; out/=np.linalg.norm(out)
+    ang=np.arccos(np.clip((rv@out)/rad,-1,1))
+    arc=ang*rad
+    leg=pm&(x*sx>0)&(t>0.03)&(t<Lg+0.06)&(rad<0.16)
+    trim[leg&(arc<0.02)]=6
+    trim[leg&(arc<0.009)]=5
 # --- socks: two bands under the knee
 sk=cov&(part==3)&(y>0.15)
 trim[sk&(y>0.395)&(y<0.425)]=3

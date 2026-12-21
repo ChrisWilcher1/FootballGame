@@ -34,7 +34,7 @@ namespace FootballGame.Game
             if (v.Roof == RoofKind.Dome)
             {
                 // indoors: even, slightly cool light from the roof rigs, straight down
-                look.Sun = new Color(1f, 0.98f, 0.95f); look.SunPitch = 78f; look.SunYaw = -20f; look.SunI = 1.35f; look.Shadow = 0.55f;
+                look.Sun = new Color(1f, 0.98f, 0.95f); look.SunPitch = 78f; look.SunYaw = -20f; look.SunI = 1.35f; look.Shadow = 0.72f;   // Dec 21: deeper shadows indoors so players aren't flat
                 look.AmbSky = new Color(0.5f, 0.52f, 0.58f); look.AmbEq = new Color(0.36f, 0.37f, 0.4f); look.AmbGround = new Color(0.12f, 0.15f, 0.12f);
             }
             else if (v.Roof == RoofKind.Translucent)
@@ -53,6 +53,7 @@ namespace FootballGame.Game
                 key.intensity = look.SunI;
                 key.shadowStrength = look.Shadow;
                 key.transform.rotation = Quaternion.Euler(look.SunPitch, look.SunYaw, 0f);
+                RenderSettings.sun = key;   // the main (shadowed) light, not the broadcast fill
             }
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = look.AmbSky;
@@ -329,7 +330,7 @@ namespace FootballGame.Game
                     return new Look
                     {
                         Zenith = new Color(0.5f, 0.53f, 0.58f), Horizon = new Color(0.72f, 0.74f, 0.76f), Ground = new Color(0.3f, 0.31f, 0.32f),
-                        Sun = new Color(0.92f, 0.94f, 0.98f), SunPitch = 60f, SunYaw = -30f, SunI = 1.05f, Shadow = 0.3f,
+                        Sun = new Color(0.94f, 0.95f, 0.98f), SunPitch = 60f, SunYaw = -30f, SunI = 1.2f, Shadow = 0.45f,   // Dec 21: a bit more sun through the clouds
                         AmbSky = new Color(0.62f, 0.64f, 0.68f), AmbEq = new Color(0.45f, 0.46f, 0.48f), AmbGround = new Color(0.14f, 0.16f, 0.13f),
                     };
                 default:

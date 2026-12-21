@@ -259,6 +259,7 @@ namespace FootballGame.Game
             // rendered once into a reflection probe for helmets, masks and the ball
             RenderQuality.Apply(_camera);
             gameObject.AddComponent<RenderQuality.Governor>().Cam = _camera;
+            BroadcastFill.Add(transform, _camera, _venue);
             StadiumReflections.Add(transform, transform.TransformPoint(new Vector3(0f, 0f, 50f * Y)), _camera != null ? _camera.backgroundColor : Color.black);
             _ctl = gameObject.AddComponent<MatchControls>();
             _ctl.PickAt = DefenderAt;
