@@ -113,7 +113,9 @@ namespace FootballGame.Presentation.Players
         PlayerRig _rig;
         Transform _hips;
         Vector3 _hipsRest, _pelvisRest;
-        Transform _footL, _footR;
+        Transform _footL, _footR, _toeL, _toeR;
+        /// <summary>Knee to ankle on this body, meters.</summary>
+        public float ShinLength { get; private set; }
         readonly List<Link> _links = new List<Link>();
 
         public static PlayerSkin Build(GameObject go, PlayerRig rig, PlayerMeshAsset a, Material mat)
@@ -171,6 +173,9 @@ namespace FootballGame.Presentation.Players
             L("LeftUpLeg", rig.ThighL, null, 0, tL); L("LeftLeg", rig.ShinL, null, 0, sL); L("LeftFoot", rig.ShinL);
             L("RightUpLeg", rig.ThighR, null, 0, tR); L("RightLeg", rig.ShinR, null, 0, sR); L("RightFoot", rig.ShinR);
             s._footL = bones[a.Index("LeftFoot")]; s._footR = bones[a.Index("RightFoot")];
+            int tl = a.Index("LeftToeBase"), tr = a.Index("RightToeBase");
+            if (tl >= 0 && tr >= 0) { s._toeL = bones[tl]; s._toeR = bones[tr]; }
+            s.ShinLength = (R("LeftFoot") - R("LeftLeg")).magnitude;
             rig.Skin = s;
             s.Apply();
             return s;
@@ -190,6 +195,13 @@ namespace FootballGame.Presentation.Players
                 if (k.B != null) q = Quaternion.Slerp(q, inv * k.B.rotation, k.Blend);
                 k.Bone.rotation = root.rotation * q * k.Align;
             }
+            Ankle(_footL, _toeL, _rig.AnkleL, _rig.ToeL); Ankle(_footR, _toeR, _rig.AnkleR, _rig.ToeR);
+        }
+
+        static void Ankle(Transform foot, Transform toe, float ankle, float bend)
+        {
+            foot.localRotation = foot.localRotation * Quaternion.Euler(ankle, 0f, 0f);
+            if (toe != null) toe.localRotation = Quaternion.Euler(-bend, 0f, 0f);
         }
 
         /// <summary>A man on the turf: a foot whose toes would dig into the ground lies out flat instead. After <see cref="Apply"/>.</summary>
