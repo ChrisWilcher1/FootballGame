@@ -40,12 +40,27 @@ namespace FootballGame.Tests
                 Assert.IsNotNull(screen, "the career screen opens from the title");
                 Shot("0_position");
                 screen.PickPosition(FootballGame.Sim.Career.CareerPos.QB);
-                yield return Wait(0.3f);
+                screen.SetName("Marcus", "Holloway");
+                screen.ShowCreate_ForTests();
+                yield return Wait(0.6f);
                 Shot("1_create");
+                // Dec 21: body type, starting skills, then the rookie card (the 3D model turns on each card)
+                screen.PickBody(0);
+                yield return Wait(0.6f);
+                Shot("1b_body");
+                screen.ShowSkills();
+                yield return Wait(0.4f);
+                Shot("1c_skills");
+                screen.ShowCard();
+                yield return Wait(0.8f);
+                Shot("1d_rookie_card");
 
                 // 2. start the career → the season hub
                 screen.StartCareer();
                 Assert.IsNotNull(CareerSession.Save);
+                Assert.AreEqual("Holloway", CareerSession.Save.Player.Last);
+                Assert.AreEqual("POCKET", CareerSession.Save.Player.Build);
+                Assert.AreEqual(73, FootballGame.Sim.Career.CareerRules.RatingOf(CareerSession.Save, FootballGame.Sim.Players.Rating.PWR) ?? 0, 3, "body +3 and some starting points");
                 Assert.IsTrue(File.Exists(CareerSession.PathOverride), "a new career is saved straight away");
                 yield return Wait(0.3f);
                 Shot("2_hub");

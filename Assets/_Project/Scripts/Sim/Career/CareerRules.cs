@@ -29,7 +29,14 @@ namespace FootballGame.Sim.Career
         public string[] Clubs; // eight club names (slot 0 is the one you join); null = the League teams
     }
 
-    [Serializable] public sealed class CreatedPlayer { public string First = "Player", Last = ""; public int Number = 12; public CareerPos Pos; public int Skin = 1; public string Build = "STD"; }
+    [Serializable]
+    public sealed class CreatedPlayer
+    {
+        public string First = "Player", Last = ""; public int Number = 12; public CareerPos Pos; public int Skin = 1;
+        public string Build = "STD";                  // body type id (CareerBody); "STD" in saves from before body types
+        public int Height, Weight;                    // inches, pounds (0 in older saves: the position's usual build)
+        public string Hometown = "";
+    }
     [Serializable] public sealed class RatingPoints { public Rating Rating; public int Pts; }
     [Serializable] public sealed class Club { public int Id; public string Name, Abbr; public int Str; public bool Me; public int LeagueTeam = -1; }
     [Serializable] public sealed class Pairing { public int A, B; }

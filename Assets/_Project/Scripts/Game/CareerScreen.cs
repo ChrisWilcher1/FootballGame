@@ -10,8 +10,9 @@ using UnityEngine.UI;
 namespace FootballGame.Game
 {
     /// <summary>
-    /// Career mode's screens, drawn over the attract game like the title: create your player (position, name,
-    /// number, skin tone, the pro team you hope to join), then the season hub (your club, the standings, your
+    /// Career mode's screens, drawn over the attract game like the title: create your player (position; then name,
+    /// number, hometown, skin tone and the pro team you hope to join; body type; starting stats; the player card,
+    /// see CareerScreen.Create.cs), then the season hub (your club, the standings, your
     /// ratings with development points to spend, the next game and its challenge). PLAY GAME reloads into the
     /// real game as your club with you in the lineup; the result comes back here (<see cref="CareerSession"/>).
     /// </summary>
@@ -86,8 +87,9 @@ namespace FootballGame.Game
         {
             if (_draft != null) return;
             _firstI = UnityEngine.Random.Range(0, Firsts.Length); _lastI = UnityEngine.Random.Range(0, Lasts.Length);
-            _draft = new CreatedPlayer { First = Firsts[_firstI], Last = Lasts[_lastI], Number = 12, Pos = CareerPos.QB, Skin = 1 };
-            _posChosen = false; _posPick = -1;
+            _townI = UnityEngine.Random.Range(0, Towns.Length);
+            _draft = new CreatedPlayer { First = Firsts[_firstI], Last = Lasts[_lastI], Number = 12, Pos = CareerPos.QB, Skin = 1, Hometown = Towns[_townI] };
+            _posChosen = false; _posPick = -1; _bodyFor = -1; _spend.Clear();
         }
 
         int _posPick = -1;
@@ -99,7 +101,7 @@ namespace FootballGame.Game
         {
             EnsureDraft();
             var p = NewPage();
-            Title(p, "CHOOSE YOUR POSITION", "IT SHAPES YOUR WHOLE CAREER");
+            CreateHead(p, 0, "CHOOSE YOUR POSITION", "IT SHAPES YOUR WHOLE CAREER");
             var all = (CareerPos[])Enum.GetValues(typeof(CareerPos));
             Label(p, new Vector2(0.5f, 1f), new Vector2(-660, -250), new Vector2(400, 34), 26, "OFFENSE", Gold, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
             Label(p, new Vector2(0.5f, 1f), new Vector2(-660, -540), new Vector2(400, 34), 26, "DEFENSE", Gold, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
@@ -137,50 +139,6 @@ namespace FootballGame.Game
                 Label(off, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(480, 80), 40, "PICK A POSITION", new Color(Soft.r, Soft.g, Soft.b, 0.5f), TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             }
             Button(p, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "BACK", 38, Btn, Close);
-        }
-
-        void ShowCreate()
-        {
-            EnsureDraft();
-            if (!_posChosen) { ShowPosition(); return; }
-            var p = NewPage();
-            Title(p, "BUILD YOUR PLAYER", _draft.Pos + "  ·  " + PosNames[(int)_draft.Pos]);
-
-            // name, number
-            Stepper(p, new Vector2(-470, -470), "FIRST NAME", _draft.First, d => { _firstI = (_firstI + d + Firsts.Length) % Firsts.Length; _draft.First = Firsts[_firstI]; ShowCreate(); });
-            Stepper(p, new Vector2(0, -470), "LAST NAME", _draft.Last, d => { _lastI = (_lastI + d + Lasts.Length) % Lasts.Length; _draft.Last = Lasts[_lastI]; ShowCreate(); });
-            Stepper(p, new Vector2(470, -470), "NUMBER", "#" + _draft.Number, d => { _draft.Number = (_draft.Number - 1 + d + 99) % 99 + 1; ShowCreate(); });
-
-            // skin tone
-            Label(p, new Vector2(0.5f, 1f), new Vector2(-470, -580), new Vector2(400, 32), 24, "SKIN TONE", Gold);
-            int n = PlayerModelBuilder_ToneCount();
-            for (int i = 0; i < n; i++)
-            {
-                int k = i;
-                var ring = Img(p, "Tone" + i, _circle, _draft.Skin == i ? Gold : new Color(1, 1, 1, 0.15f));
-                UiKit.Place(ring, new Vector2(0.5f, 1f), new Vector2(-470 + (i - (n - 1) * 0.5f) * 62, -635), new Vector2(56, 56));
-                var sw = Img(ring, "Swatch", _circle, Uniform.ToneColor(i)); UiKit.Place(sw, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(44, 44));
-                Clickable(ring, () => { _draft.Skin = k; ShowCreate(); });
-            }
-
-            // dream pro team
-            var s = League.Teams[_proTeam];
-            Stepper(p, new Vector2(300, -620), "PRO TEAM YOU'RE AIMING FOR", (s.City + " " + s.Name).ToUpperInvariant(),
-                d => { _proTeam = (_proTeam + d + League.Teams.Length) % League.Teams.Length; ShowCreate(); }, 620);
-
-            Button(p, new Vector2(0.5f, 0f), new Vector2(-300, 120), new Vector2(380, 96), "BACK", 44, Btn, () => { _posChosen = false; ShowPosition(); });
-            Button(p, new Vector2(0.5f, 0f), new Vector2(160, 120), new Vector2(520, 110), "START CAREER", 56, Gold, StartCareer, Ink);
-        }
-
-        static int PlayerModelBuilder_ToneCount() => Uniform.ToneCount;
-
-        public void StartCareer()
-        {
-            var save = CareerRules.NewCareer(_draft, null, (uint)Environment.TickCount | 1u, _proTeam);
-            CareerSession.Save = save;
-            CareerSession.LastOutcome = null; CareerSession.LastScore = null;
-            CareerSession.Write();
-            ShowHub();
         }
 
         // ------------------------------------------------------------------ season hub
@@ -597,6 +555,7 @@ namespace FootballGame.Game
         void Close()
         {
             _confirmDelete = false;
+            DropPreview();
             OnClose?.Invoke();
             Destroy(_canvas.gameObject);
             Destroy(this);

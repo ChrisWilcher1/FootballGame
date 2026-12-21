@@ -120,6 +120,7 @@ namespace FootballGame.Sim.Career
             var spot = MySpot(save, t);
             spot.Name = (p.First + " " + p.Last).Trim();
             spot.Number = p.Number;
+            if (p.Weight > 0) spot.Athlete.Weight = CareerBody.Mass(p);   // Dec 21: your build (older saves keep the slot's usual weight)
             foreach (var k in CareerRules.KeyRatings(p.Pos))
             {
                 int? v = CareerRules.RatingOf(save, k);

@@ -116,8 +116,12 @@ namespace FootballGame.Game
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(520, 40), 30, "MY PLAYER", Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -84), new Vector2(520, 36), 30, (save.Player.First + " " + save.Player.Last).ToUpperInvariant(), Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
             Label(box, new Vector2(0.5f, 1f), new Vector2(0, -118), new Vector2(520, 28), 22, "#" + save.Player.Number + "  ·  " + PosNames[(int)save.Player.Pos] + "  ·  " + CareerRise.Role(save.Trust), Soft);
-            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -205), new Vector2(300, 110), 110, MyOvr(save).ToString(), Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
-            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -275), new Vector2(300, 28), 22, "OVERALL", Soft);
+            var pl = save.Player;
+            if (pl.Height > 0)   // Dec 21: the body you built and where you're from
+                Label(box, new Vector2(0.5f, 1f), new Vector2(0, -148), new Vector2(520, 26), 19,
+                    CareerBody.HeightText(pl.Height) + "  ·  " + pl.Weight + " LB  ·  " + CareerBody.TypeOf(pl).Name + (string.IsNullOrEmpty(pl.Hometown) ? "" : "  ·  " + pl.Hometown.ToUpperInvariant()), Soft);
+            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -215), new Vector2(300, 110), 110, MyOvr(save).ToString(), Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            Label(box, new Vector2(0.5f, 1f), new Vector2(0, -283), new Vector2(300, 28), 22, "OVERALL", Soft);
             var keys = CareerRules.KeyRatings(save.Player.Pos);
             for (int i = 0; i < 3 && i < keys.Length; i++)
             {

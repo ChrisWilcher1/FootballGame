@@ -218,6 +218,12 @@ namespace FootballGame.Game
                         int tone = _career != null && spot == _mySpot ? _career.Player.Skin : -1;
                         var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk, t * 97 + unit * 13 + slot, tone);
                         go.transform.SetParent(transform, false);
+                        if (tone >= 0 && _career.Player.Height > 0)
+                        {
+                            // Dec 21: your created build, drawn a little taller or bigger than the usual player
+                            var (tall, wide) = FootballGame.Sim.Career.CareerBody.Scale(_career.Player);
+                            go.transform.localScale = new Vector3((float)wide, (float)tall, (float)wide);
+                        }
                         var v = go.AddComponent<MatchPlayerView>();
                         if (unit == 0) v.StanceKind = slot <= (int)OffRole.RG ? 0 : slot == (int)OffRole.QB ? 2 : 1;
                         else v.StanceKind = slot <= (int)DefRole.OLBL ? 0 : 1;
