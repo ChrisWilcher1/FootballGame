@@ -408,9 +408,9 @@ namespace FootballGame.Game
                 {
                     // caught high and stopped cold: the chest goes back, the feet keep running out from under him
                     float pop = Mathf.Clamp(closing / 8f, 0.6f, 1.3f);
-                    cf.Body.Hit(n * (1.8f * pop) + Vector3.up * 0.5f, 1f, 0f, 0f, 0f);
-                    cf.Body.Hit(n * (3.6f * pop) + Vector3.up * 0.6f, 0f, 1f, 0f, 0.6f);
-                    cf.Body.Hit(-n * 1.2f + Vector3.up * 0.8f, 0f, 0f, 1f, 0f);
+                    cf.Body.Hit(n * (3.2f * pop) + Vector3.up * 1.3f, 1f, 0f, 0f, 0f);
+                    cf.Body.Hit(n * (5.2f * pop) + Vector3.up * 1.1f, 0f, 1f, 0f, 0.6f);
+                    cf.Body.Hit(n * 0.4f + Vector3.up * 2.4f, 0f, 0f, 1f, 0f);
                     tf.Body.Hit(n * (2.2f * pop), 0.9f, 0.9f, 0.6f, 0.9f);
                     GameplayLog.Note("tackle_big", views[cf.I].transform);
                 }
