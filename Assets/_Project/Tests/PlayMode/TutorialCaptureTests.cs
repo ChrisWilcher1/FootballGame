@@ -195,7 +195,7 @@ namespace FootballGame.Tests
                             if (k == 0 && s >= 4) { q.PassBullet = true; if (s == 5) { q.AimX = 3f; q.AimZ = 2f; } }
                         }
                         break;
-                    case ControlMode.Receiver: if (!pressed) { pressed = true; q.Catch = 3; } break;
+                    case ControlMode.Receiver: if (!pressed && (k != 0 || s != 2 || shotDone)) { pressed = true; q.Catch = 3; } break;   // the catch step is filmed first
                     case ControlMode.QbRunner:
                         steer = true;   // the QB before the handoff: just run, the moves wait for the back
                         break;
