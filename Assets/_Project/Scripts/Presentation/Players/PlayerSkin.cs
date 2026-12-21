@@ -18,6 +18,12 @@ namespace FootballGame.Presentation.Players
         public Vector3[] Rest;
         public Mesh Mesh;
         public Texture2D Parts, Skin;   // part map (R = part * 32, G = cloth shade) and skin texels
+        /// <summary>
+        /// Dec 21 detail map (same UV layout, baked offline by Tools/player_detail): R = ambient occlusion, G = trim id * 16
+        /// (1 helmet stripe, 2 stripe edge, 3 trim A band/collar, 4 trim B band, 5 pants stripe, 6 pants stripe edge,
+        /// 8/9 helmet logo right/left), B,A = the logo decal's x,y (-1..1) on the helmet sides. Null on old data.
+        /// </summary>
+        public Texture2D Detail;
 
         static PlayerMeshAsset _cached;
         static bool _tried;
@@ -35,6 +41,8 @@ namespace FootballGame.Presentation.Players
             catch (System.Exception e) { Debug.LogWarning("Player model failed to load: " + e.Message); return null; }
             _cached.Parts = LoadTex(parts.bytes, false);
             _cached.Skin = LoadTex(skin.bytes, true);
+            var detail = Resources.Load<TextAsset>("Players/player_detail");
+            if (detail != null) _cached.Detail = LoadTex(detail.bytes, false);
             return _cached;
         }
 

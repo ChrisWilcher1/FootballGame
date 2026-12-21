@@ -15,6 +15,9 @@ namespace FootballGame.Game
         public Material Template;
         // flat colors for the rigged model's baked body texture
         public Color BodyJersey, BodyPants, BodySocks, BodyHelmet, BodyMask, BodyGloves, BodyShoes;
+        // Dec 21 trims on the rigged model: sleeve, sock and collar bands, pants stripe, helmet stripe; the team for the helmet logo
+        public Color BodyTrimA, BodyTrimB, BodyStripe, BodyStripeEdge;
+        public TeamStyle Style;
         readonly Dictionary<int, Material> _numbers = new Dictionary<int, Material>();
 
         /// <summary>Jersey material with the number printed on it (cached per number).</summary>
@@ -50,7 +53,8 @@ namespace FootballGame.Game
                 Trim = Tint(template, mask, 0.3f), Trim2 = Tint(template, number, 0.3f),
                 NumberColor = number, JerseyColor = jersey, Template = template,
                 BodyJersey = jersey, BodyPants = pants, BodySocks = jersey * 0.85f, BodyHelmet = helmet, BodyMask = mask,
-                BodyGloves = new Color(0.08f, 0.08f, 0.09f), BodyShoes = new Color(0.06f, 0.06f, 0.07f)
+                BodyGloves = new Color(0.08f, 0.08f, 0.09f), BodyShoes = new Color(0.06f, 0.06f, 0.07f),
+                BodyTrimA = mask, BodyTrimB = number, BodyStripe = mask, BodyStripeEdge = number
             };
         }
 
@@ -78,10 +82,12 @@ namespace FootballGame.Game
                 NumberColor = number, JerseyColor = jersey, Template = template, HasHelmetArt = true,
                 BodyJersey = jersey, BodyPants = pants, BodySocks = socks, BodyHelmet = p, BodyMask = LogoPainter.C(s.Mask),
                 BodyGloves = home ? new Color(0.08f, 0.08f, 0.09f) : new Color(0.9f, 0.9f, 0.9f),
-                BodyShoes = home ? new Color(0.06f, 0.06f, 0.07f) : new Color(0.92f, 0.92f, 0.92f)
+                BodyShoes = home ? new Color(0.06f, 0.06f, 0.07f) : new Color(0.92f, 0.92f, 0.92f),
+                BodyTrimA = trimA, BodyTrimB = trimB, Style = s
             };
             Color stripe = LogoPainter.Contrast(p, sec, acc, Color.white);
             Color edge = LogoPainter.Contrast(stripe, acc, p, Color.white);
+            u.BodyStripe = stripe; u.BodyStripeEdge = edge;
             var helmet = new Material(template);
             var tex = LogoPainter.HelmetTexture(s, p, stripe, edge);
             if (helmet.HasProperty("_BaseMap")) helmet.SetTexture("_BaseMap", tex);
@@ -113,44 +119,79 @@ namespace FootballGame.Game
         /// map (jersey, pants, socks, helmet, face mask, gloves, cleats in team colors, keeping the cloth shading)
         /// and its own skin texels tinted to the tone. Nothing of the generated texture's original paint is kept
         /// except skin, so no stray marks carry over. Baked at half size (512) for the phone.
+        /// Dec 21 (graphics pass): with the detail map it also paints the uniform's trims (helmet center stripe and
+        /// side logos, two-color sleeve and sock bands, collar, pants side stripe), darkens creases with the baked
+        /// ambient occlusion, and stores smoothness in alpha (glossy shell and face mask, matte jersey) for the saved
+        /// PlayerBody material (Editor/PlayerMaterial), which reads smoothness from the base map's alpha.
         /// </summary>
         public Material BodyMaterial(PlayerMeshAsset a, int tone)
         {
             if (_body.TryGetValue(tone, out var m) && m != null) return m;
             var parts = a.Parts.GetPixels32(); var skin = a.Skin.GetPixels32();
+            var det = a.Detail != null && a.Detail.width == a.Parts.width && a.Detail.height == a.Parts.height ? a.Detail.GetPixels32() : null;
             int W = a.Parts.width, H = a.Parts.height, w = W / 2, h = H / 2;
             Color t = SkinTones[tone];
             var src = new Color32(158, 94, 66, 255);   // mean of the model's skin texels
             float kr = t.r * 255f / src.r, kg = t.g * 255f / src.g, kb = t.b * 255f / src.b;
             Color[] pal = { Color.white, BodyJersey, BodyPants, BodySocks, BodyHelmet, BodyMask, BodyGloves, BodyShoes };
+            // trim id -> color (0: none; 7 unused; 8/9 the helmet logo, painted over the shell)
+            Color[] trims = { Color.clear, BodyStripe, BodyStripeEdge, BodyTrimA, BodyTrimB, BodyTrimA, BodyTrimB, Color.clear, BodyHelmet, BodyHelmet };
+            float[] smooth = { 0.36f, 0.2f, 0.34f, 0.14f, 0.86f, 0.62f, 0.24f, 0.45f };
+            bool logo = det != null && Style != null;
+            var logoPal = logo ? LogoPainter.Colors(Style) : default;
+            float logoPx = 2f / 64f;   // the decal spans about 64 texels of the half-size bake
             var outPx = new Color32[w * h];
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                 {
-                    float r = 0, g = 0, b = 0;
+                    float r = 0, g = 0, b = 0, sm = 0;
                     for (int dy = 0; dy < 2; dy++)
                         for (int dx = 0; dx < 2; dx++)
                         {
                             int i = (y * 2 + dy) * W + x * 2 + dx;
                             int part = Mathf.Min(parts[i].r / 32, 7);
-                            if (part == 0) { r += skin[i].r * kr; g += skin[i].g * kg; b += skin[i].b * kb; }
-                            else
+                            float cr, cg, cb, s = smooth[part];
+                            float sh = parts[i].g / 255f * 1.05f * 255f;
+                            if (part == 0) { cr = skin[i].r * kr; cg = skin[i].g * kg; cb = skin[i].b * kb; }
+                            else { var c = pal[part]; cr = c.r * sh; cg = c.g * sh; cb = c.b * sh; }
+                            if (det != null)
                             {
-                                float sh = parts[i].g / 255f * 1.05f * 255f;
-                                var c = pal[part];
-                                r += c.r * sh; g += c.g * sh; b += c.b * sh;
+                                var d = det[i];
+                                int tid = d.g / 16;
+                                if (tid > 0 && tid < trims.Length && tid != 7)
+                                {
+                                    var c = trims[tid];
+                                    if (tid >= 8)
+                                    {
+                                        if (logo)
+                                        {
+                                            var lc = LogoPainter.Sample(Style, logoPal, d.b / 127.5f - 1f, d.a / 127.5f - 1f, logoPx);
+                                            c = Color.Lerp(c, new Color(lc.r, lc.g, lc.b), lc.a);
+                                        }
+                                    }
+                                    if (tid <= 2 || tid >= 8) s = 0.86f;
+                                    cr = c.r * sh; cg = c.g * sh; cb = c.b * sh;
+                                }
+                                // baked ambient occlusion: creases under the pads, inside the helmet, between the legs
+                                float ao = d.r / 255f;
+                                float k = 1f - 0.8f * (1f - (0.25f + 0.75f * Mathf.Pow(ao, 0.8f)));
+                                cr *= k; cg *= k; cb *= k;
+                                s *= 0.5f + 0.5f * ao;   // no shine in the creases
                             }
+                            r += cr; g += cg; b += cb; sm += s;
                         }
-                    outPx[y * w + x] = new Color32((byte)Mathf.Clamp(r * 0.25f, 0, 255), (byte)Mathf.Clamp(g * 0.25f, 0, 255), (byte)Mathf.Clamp(b * 0.25f, 0, 255), 255);
+                    outPx[y * w + x] = new Color32((byte)Mathf.Clamp(r * 0.25f, 0, 255), (byte)Mathf.Clamp(g * 0.25f, 0, 255), (byte)Mathf.Clamp(b * 0.25f, 0, 255),
+                                                   (byte)Mathf.Clamp(sm * 0.25f * 255f, 0, 255));
                 }
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "PlayerBody", wrapMode = TextureWrapMode.Clamp, anisoLevel = 2 };
             tex.SetPixels32(outPx);
             tex.Apply(true, true);
-            m = new Material(Template);
+            var saved = det != null ? Resources.Load<Material>("PlayerBody") : null;   // smoothness from alpha (keeps its shader variant on the phone)
+            m = new Material(saved != null ? saved : Template);
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.32f);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", saved != null ? 1f : 0.32f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
             _body[tone] = m;
             return m;

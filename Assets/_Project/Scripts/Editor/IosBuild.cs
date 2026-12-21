@@ -26,6 +26,7 @@ namespace FootballGame.EditorTools
             PlayerSettings.bundleVersion = "0.1." + System.DateTime.Now.ToString("MMddHHmm");
             System.IO.Directory.CreateDirectory("Assets/_Project/Resources");
             CoverageMaterial.Ensure();   // the coach cam's transparent zones keep their shader variant
+            PlayerMaterial.Ensure();     // the players' smoothness-from-alpha body material keeps its shader variant
             System.IO.File.WriteAllText("Assets/_Project/Resources/build_stamp.txt", "build " + stamp);
             AssetDatabase.ImportAsset("Assets/_Project/Resources/build_stamp.txt");
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();

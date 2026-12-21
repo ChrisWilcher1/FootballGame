@@ -320,8 +320,10 @@ namespace FootballGame.Game
                     return new Look
                     {
                         Zenith = new Color(0.12f, 0.12f, 0.3f), Horizon = new Color(0.98f, 0.55f, 0.3f), Ground = new Color(0.1f, 0.08f, 0.1f),
-                        Sun = new Color(1f, 0.72f, 0.48f), SunPitch = 24f, SunYaw = -60f, SunI = 1.2f, Shadow = 0.75f,
-                        AmbSky = new Color(0.45f, 0.42f, 0.55f), AmbEq = new Color(0.42f, 0.32f, 0.3f), AmbGround = new Color(0.1f, 0.1f, 0.09f),
+                        // Dec 21: the low sun left the field in the stands' shadow and the whole venue dark; a little
+                        // higher and brighter, with more sky fill, so it still reads as golden hour but you can see the game
+                        Sun = new Color(1f, 0.76f, 0.54f), SunPitch = 33f, SunYaw = -60f, SunI = 1.55f, Shadow = 0.65f,
+                        AmbSky = new Color(0.6f, 0.56f, 0.68f), AmbEq = new Color(0.56f, 0.44f, 0.4f), AmbGround = new Color(0.15f, 0.14f, 0.12f),
                     };
                 case SkyKind.Overcast:
                     return new Look

@@ -255,6 +255,11 @@ namespace FootballGame.Game
             }
             BroadcastLook.Apply(transform, _camera);
             VenueAtmosphere.Apply(transform, _venue, _camera, glowMat, StandsMaterial);
+            // Dec 21 graphics pass: full resolution with MSAA (stepped down if the phone can't keep up) and the venue
+            // rendered once into a reflection probe for helmets, masks and the ball
+            RenderQuality.Apply(_camera);
+            gameObject.AddComponent<RenderQuality.Governor>().Cam = _camera;
+            StadiumReflections.Add(transform, transform.TransformPoint(new Vector3(0f, 0f, 50f * Y)), _camera != null ? _camera.backgroundColor : Color.black);
             _ctl = gameObject.AddComponent<MatchControls>();
             _ctl.PickAt = DefenderAt;
             _tackleRing = MakeTackleRing();
