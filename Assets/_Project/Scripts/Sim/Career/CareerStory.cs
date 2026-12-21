@@ -83,13 +83,12 @@ namespace FootballGame.Sim.Career
 
         // ------------------------------------------------------------------ C1 cast
 
-        // Staff and media can be a man or a woman in every role, head coach and position coach included (Chris, Dec 21:
-        // "you can make a woman a reporter, but not a quarterback coach... that does not make sense"). Same odds in every role.
+        // Chris, Dec 21: women show up as the beat reporter 40% of the time, not as coaches or teammates.
         static readonly string[] MenFirsts = { "Ray", "Dwayne", "Lou", "Terrence", "Gus", "Hank", "Vince", "Curtis", "Earl", "Marv", "Sonny", "Walt",
             "Rico", "Bo", "Quinn", "Reggie", "Skip", "Toby", "Omar", "Felix", "Nico" };
         public static readonly string[] WomenFirsts = { "Dana", "Tasha", "Monique", "Jenna", "Priya", "Keisha", "Lena", "Carmen", "Renee", "Simone",
             "Nadia", "Joanna", "Maya", "Kat" };
-        /// <summary>Chance in 100 that a coach, position coach, reporter or agent is a woman: the same for every role.</summary>
+        /// <summary>Chance in 100 that the beat reporter is a woman. Coaches, the agent and players are men.</summary>
         public const int WomanOdds = 40;
         static readonly string[] Lasts = { "Haskins", "Mabry", "Odom", "Pruitt", "Castellanos", "Whitfield", "Okafor", "Brannigan", "Delacroix", "Stokes",
             "Vang", "Kowalski", "Ferraro", "Ashby", "Pettigrew", "Lindqvist", "Mercer", "Oduya", "Rourke", "Sato", "Valdez", "Yancey", "Holloway", "Quarles" };
@@ -130,6 +129,13 @@ namespace FootballGame.Sim.Career
                 if (role == "agent" && save.TierNo < 2) continue;
                 string key = role == "agent" ? "career" : role == "reporter" ? tier : club;
                 var have = Get(save, role);
+                // saves from before Dec 21 could have a woman coach or agent: give that job a new (male) name, same mood
+                if (have != null && have.Gender == 0 && role != "reporter" && have.Woman)
+                {
+                    save.Cast.Remove(have);
+                    var again = Make(save, role, have.Key); again.Mood = have.Mood;
+                    save.Cast.Add(again); have = again;
+                }
                 if (have != null && have.Key == key) continue;
                 if (have != null) save.Cast.Remove(have);
                 save.Cast.Add(Make(save, role, key));
@@ -149,7 +155,7 @@ namespace FootballGame.Sim.Career
             };
             // a separate hash for gender, so it does not line up with the name or the face
             uint g = Hash(save.Seed + "|" + role + "|" + key + "|g");
-            bool woman = role != "rival" && g % 100u < (uint)WomanOdds;
+            bool woman = role == "reporter" && g % 100u < (uint)WomanOdds;
             string[] firsts = role == "rival" ? PlayerFirsts : woman ? WomenFirsts : MenFirsts;
             m.Gender = woman ? 2 : 1;
             m.First = firsts[h % (uint)firsts.Length];
