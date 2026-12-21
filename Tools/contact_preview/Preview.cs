@@ -1,6 +1,6 @@
 // Plays a CPU game with the real simulation and the real presentation code and films contact.
 //   dotnet run -- list  <seed>                      the tackles in a game (tick, who, text)
-//   dotnet run -- film  <seed> <tick> <out.rgb> [secs before] [secs after] [w] [h] [cam 0 side,1 broadcast,2 end]
+//   dotnet run -- film  <seed> <tick> <out.rgb> [secs before] [secs after] [w] [h] [cam 0 side,1 broadcast,2 end,3 ahead and across]
 //   dotnet run -- stats <seed> <games>              how bodies move through contact, in numbers
 using System;
 using System.Collections.Generic;
@@ -126,7 +126,7 @@ public static class Preview
             s.Step();
             Vector3 f = s.Views[who].transform.position; f = c + Vector3.ClampMagnitude(f - c, 2.5f); f.y = 0;
             if (cam == 1) r.Begin(f + new Vector3(0, 9f, s.M.Poss == 1 ? 13f : -13f) * 0.75f, f + Vector3.up, 45f);
-            else r.Begin(f + (cam == 2 ? fw * 5f + side * 1.2f : side * 5.2f + fw * 1.2f) + Vector3.up * 1.9f, f + Vector3.up * 0.75f + fw * 0.3f, 38f);
+            else r.Begin(f + (cam == 2 ? fw * 5f + side * 1.2f : cam == 3 ? fw * 4f - side * 3.4f : side * 5.2f + fw * 1.2f) + Vector3.up * 1.9f, f + Vector3.up * 0.75f + fw * 0.3f, 38f);
             for (int k = 0; k < 14; k++) if ((s.Views[k].transform.position - f).magnitude < (cam == 1 ? 14f : 4.2f)) r.Body(s.Views[k].Rig.gameObject.GetComponent<PlayerSkin>().Renderer(), s.M.All[k].TeamIdx == 0, false);
             r.Ball(s.Ball.position); r.Write(o);
         }

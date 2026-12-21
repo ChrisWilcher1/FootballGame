@@ -73,7 +73,7 @@ namespace FootballGame.Presentation.Players
             _torso[0] = _torso[1] = sd; _torso[2] = _torso[3] = cr;
             Lim(ShL, HipL, sd * 0.78f, sd * 1.05f); Lim(ShR, HipR, sd * 0.78f, sd * 1.05f); Lim(ShL, HipR, cr * 0.8f, cr * 1.05f); Lim(ShR, HipL, cr * 0.8f, cr * 1.05f);
             float hs = Rest(Head, ShL); Lim(Head, ShL, hs * 0.8f, hs * 1.22f); Lim(Head, ShR, hs * 0.8f, hs * 1.22f);
-            float hsp = Rest(Head, Spine); Lim(Head, Spine, hsp * 0.88f, 9f);
+            float hsp = Rest(Head, Spine); Lim(Head, Spine, hsp * 0.945f, 9f);   // a neck bends about 45 degrees, no further: his helmet never folds out of sight
             Lim(ShL, HaL, 0.24f, 9f); Lim(ShR, HaR, 0.24f, 9f); Lim(HipL, AnL, 0.45f, 9f); Lim(HipR, AnR, 0.45f, 9f);
             Lim(KnL, KnR, 0.17f, 0.8f); Lim(AnL, AnR, 0.17f, 1.1f);
             Lim(ElL, Spine, 0.24f, 9f); Lim(ElR, Spine, 0.24f, 9f); Lim(HaL, Spine, 0.2f, 9f); Lim(HaR, Spine, 0.2f, 9f); Lim(KnL, Spine, 0.4f, 9f); Lim(KnR, Spine, 0.4f, 9f);
