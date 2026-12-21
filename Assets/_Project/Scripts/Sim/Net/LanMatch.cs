@@ -189,7 +189,7 @@ namespace FootballGame.Sim.Net
     public sealed class LanMatch : IDisposable
     {
         public const int Port = 47777;
-        public const int ProtocolVersion = 3;   // 2: the guest's team in Hello, rematches; 3: the build in Hello
+        public const int ProtocolVersion = 4;   // 2: the guest's team in Hello, rematches; 3: the build in Hello; 4: the player's id and name
         /// <summary>
         /// Which build this phone runs (set by the game from its build stamp; 0 = unknown). Two builds can play the
         /// same inputs differently, so a game between them would fall out of sync: the handshake says so up front.
@@ -206,9 +206,15 @@ namespace FootballGame.Sim.Net
         public string Code { get; private set; }
         public LockstepPeer Peer { get; private set; }
         public int RttMs { get; private set; }
-        public readonly bool IsHost;
+        public bool IsHost { get; private set; }
         /// <summary>The team this phone's player picked (the guest's goes to the host in Hello; -1 = whatever the host set).</summary>
         public int MyTeam = -1;
+        /// <summary>What the other phone is told about this player: a name and an id for the record between them (0 = a stranger, tell nothing).</summary>
+        public string MyName = "";
+        public ulong MyId;
+        /// <summary>The same from the other phone, as it sent it (clean the name before showing it).</summary>
+        public string TheirName { get; private set; } = "";
+        public ulong TheirId { get; private set; }
 
         TcpListener _listener;
         TcpClient _client;
@@ -261,6 +267,16 @@ namespace FootballGame.Sim.Net
         /// </summary>
         public static LanMatch Pending(bool host, MatchSetup setup, string status)
             => new LanMatch(host) { _setup = setup, Now = host ? State.Hosting : State.Connecting, Status = status };
+
+        /// <summary>
+        /// Two phones looking for each other: which of them hosts is settled only while they look. Allowed until a
+        /// link is attached.
+        /// </summary>
+        public void SetRole(bool host, MatchSetup setup)
+        {
+            if (_link != null || Now == State.Failed) return;
+            IsHost = host; _setup = setup; Now = host ? State.Hosting : State.Connecting;
+        }
 
         public void SetCode(string code) => Code = code;
         public void SetStatus(string status) { if (Now != State.Failed) Status = status; }
@@ -316,9 +332,13 @@ namespace FootballGame.Sim.Net
 
         byte[] Hello()
         {
-            var b = new byte[7];
+            var name = System.Text.Encoding.UTF8.GetBytes(MyId == 0 ? "" : MyName ?? "");
+            int n = Math.Min(name.Length, 48);
+            var b = new byte[16 + n];
             b[0] = PHello; b[1] = ProtocolVersion; b[2] = (byte)(MyTeam < 0 ? 255 : MyTeam);
             BitConverter.GetBytes(BuildId).CopyTo(b, 3);
+            BitConverter.GetBytes(MyId).CopyTo(b, 7);
+            b[15] = (byte)n; Array.Copy(name, 0, b, 16, n);
             return b;
         }
 
@@ -334,6 +354,11 @@ namespace FootballGame.Sim.Net
                         // stay on the line: the other phone reads this one's Hello and says the same thing
                         Fail("The two phones have different versions of the game · Update both", false);
                         break;
+                    }
+                    if (p.Length >= 16)
+                    {
+                        TheirId = BitConverter.ToUInt64(p, 7);
+                        TheirName = System.Text.Encoding.UTF8.GetString(p, 16, Math.Min(p[15], p.Length - 16));
                     }
                     // the guest plays the team they picked, unless it's the host's own
                     if (IsHost && p.Length >= 3 && p[2] < FootballGame.Sim.Teams.League.Teams.Length && p[2] != _setup.Home) _setup.Away = p[2];

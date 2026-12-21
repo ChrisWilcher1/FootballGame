@@ -246,6 +246,27 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void FriendsTradeNamesAndStrangersDont()
+        {
+            foreach (bool friends in new[] { true, false })
+            {
+                var (la, lb) = LoopbackLink.Pair(2);
+                var host = LanMatch.Pending(false, default, ""); var guest = LanMatch.Pending(true, default, "");
+                host.SetRole(true, Setup(80)); guest.SetRole(false, default);   // settled while they looked
+                Assert.AreEqual(LanMatch.State.Hosting, host.Now); Assert.AreEqual(LanMatch.State.Connecting, guest.Now);
+                host.MyName = "CHRIS"; guest.MyName = "DAVE É";
+                if (friends) { host.MyId = 11; guest.MyId = 12; }
+                host.Attach(new OutsideLink(la)); guest.Attach(new OutsideLink(lb));
+                for (int i = 0; i < 400 && (host.Now != LanMatch.State.Ready || guest.Now != LanMatch.State.Ready); i++) { host.Poll(); guest.Poll(); la.Advance(); }
+                Assert.AreEqual(LanMatch.State.Ready, host.Now, host.Status); Assert.AreEqual(LanMatch.State.Ready, guest.Now, guest.Status);
+                Assert.AreEqual(0, host.Peer.Side); Assert.AreEqual(1, guest.Peer.Side);
+                Assert.AreEqual(friends ? "DAVE É" : "", host.TheirName); Assert.AreEqual(friends ? "CHRIS" : "", guest.TheirName);
+                Assert.AreEqual(friends ? 12ul : 0ul, host.TheirId); Assert.AreEqual(friends ? 11ul : 0ul, guest.TheirId);
+                host.Dispose(); guest.Dispose();
+            }
+        }
+
+        [Test]
         public void TwoDifferentBuildsSaySoInsteadOfFallingOutOfSync()
         {
             int was = LanMatch.BuildId;

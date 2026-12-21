@@ -83,6 +83,53 @@ namespace FootballGame.Tests
             }
         }
 
+        /// <summary>
+        /// Two players who go to the same place find each other through a real lobby and relay, with no code, and shake
+        /// hands. The place is made up for this run, so no real player is ever matched.
+        /// </summary>
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TwoPhonesMeetWithoutACode()
+        {
+            Directory.CreateDirectory("Logs/online");
+            var log = new System.Text.StringBuilder();
+            string place = "test-" + System.Guid.NewGuid().ToString("N");
+            var setup = new MatchSetup { Seed = 99, Home = 2, Away = 6, HomeSeed = 7, AwaySeed = 8, Difficulty = Difficulty.Pro };
+            LanMatch first = null, second = null;
+            try
+            {
+                first = OnlineSession.InternetMeet(place, setup);
+                float t = 0;
+                while (first.Code == null && first.Now != LanMatch.State.Failed && t < 40f) { first.Poll(); yield return null; t += Time.unscaledDeltaTime; }
+                log.AppendLine($"first: {first.Now} '{first.Status}' code {first.Code} after {t:0.0} s");
+                Assert.IsNotNull(first.Code, first.Status);
+                Assert.IsTrue(first.IsHost, "nobody was there, so it hosts");
+
+                var auth = AuthenticationService.Instance;
+                auth.SignOut();
+                auth.SwitchProfile("guest" + UnityEngine.Random.Range(1000, 9999));
+                var signIn = auth.SignInAnonymouslyAsync();
+                while (!signIn.IsCompleted) yield return null;
+                Assert.IsNull(signIn.Exception, signIn.Exception?.ToString());
+
+                second = OnlineSession.InternetMeet(place, setup);
+                second.MyTeam = 4;
+                t = 0;
+                while ((first.Now != LanMatch.State.Ready || second.Now != LanMatch.State.Ready) && first.Now != LanMatch.State.Failed && second.Now != LanMatch.State.Failed && t < 40f)
+                { first.Poll(); second.Poll(); yield return null; t += Time.unscaledDeltaTime; }
+                log.AppendLine($"met after {t:0.0} s: first {first.Now} '{first.Status}' host {first.IsHost}, second {second.Now} '{second.Status}' host {second.IsHost}, rtt {first.RttMs} ms");
+                Assert.AreEqual(LanMatch.State.Ready, first.Now, first.Status); Assert.AreEqual(LanMatch.State.Ready, second.Now, second.Status);
+                Assert.AreEqual(0, first.Peer.Side); Assert.AreEqual(1, second.Peer.Side, "the second one joined the first");
+                Assert.AreEqual(first.Peer.Session.Log.Setup.Seed, second.Peer.Session.Log.Setup.Seed);
+                Assert.AreEqual(4, second.Peer.Session.Log.Setup.Away, "the guest plays the team they picked");
+            }
+            finally
+            {
+                second?.Dispose(); first?.Dispose();
+                try { var a = AuthenticationService.Instance; if (a.Profile != "default") { a.SignOut(); a.SwitchProfile("default"); } } catch { }
+                File.WriteAllText("Logs/online/meet_report.txt", log.ToString());
+            }
+        }
+
         static void Bot(LockstepPeer p, SimRandom r, ref MatchInput stick)
         {
             var m = p.Match; int side = p.Side;

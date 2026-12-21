@@ -17,7 +17,8 @@ namespace FootballGame.Tests
     /// <summary>
     /// Dec 21 (Chris: online play should be user-friendly): every head-to-head screen at iPhone and iPad sizes, driven
     /// the way a player goes through it. Change the team, paste with nothing to paste, host, copy the code, a friend
-    /// joins from the pasted invite, the game ends, the friend asks for a rematch and then leaves.
+    /// joins from the pasted invite, the versus screen, the game ends, the friend asks for a rematch and then leaves; plus
+    /// the rivals list and both "looking" screens (with a stand-in for the internet, so no real player is ever matched).
     /// Logs/online_flow/*.png + report.txt. Silent; the clipboard is put back afterwards.
     /// </summary>
     public class OnlineFlowCaptureTests
@@ -27,6 +28,8 @@ namespace FootballGame.Tests
         readonly StringBuilder _log = new StringBuilder();
         int _w, _h; string _dev; RenderTexture _rt;
         LanMatch _guest;
+        string _place;
+        const ulong Dave = 77;
 
         static T Get<T>(object o, string f) => (T)o.GetType().GetField(f, Any).GetValue(o);
         static void Call(object o, string m, params object[] a) => o.GetType().GetMethod(m, Any).Invoke(o, a);
@@ -42,6 +45,9 @@ namespace FootballGame.Tests
             int oldHome = GameSetup.Home, oldAway = GameSetup.Away;
             bool offered = Tutorial.Offered;
             Tutorial.Offered = true;
+            string book = PlayerPrefs.GetString("fg.online.rivals", ""), name = Rivals.MyName;
+            var meet = OnlineSession.InternetMeet;
+            OnlineSession.InternetMeet = (place, setup) => { _place = place; return LanMatch.Pending(true, setup, "LOOKING FOR YOUR OPPONENT"); };
             try
             {
                 Time.timeScale = 1f;
@@ -56,6 +62,8 @@ namespace FootballGame.Tests
                 AudioListener.volume = oldVolume;
                 GUIUtility.systemCopyBuffer = clipboard;
                 Tutorial.Offered = offered;
+                PlayerPrefs.SetString("fg.online.rivals", book); Rivals.Reload(); Rivals.MyName = name;
+                OnlineSession.InternetMeet = meet;
                 MatchRunner.Autoplay = false;
                 GameSetup.Started = false; GameSetup.Home = oldHome; GameSetup.Away = oldAway;
                 SafeFrame.Override = null; MatchControls.ScreenOverride = null;
@@ -72,6 +80,10 @@ namespace FootballGame.Tests
             if (_rt != null) _rt.Release();
             _rt = new RenderTexture(w, h, 24);
             GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Drill = false; GameSetup.Practice = -1;
+            PlayerPrefs.SetString("fg.online.rivals", ""); Rivals.Reload(); Rivals.MyName = "CHRIS";
+            for (int i = 0; i < 6; i++) Rivals.Record(100ul + (ulong)i, "PLAYER " + (i + 1), i % 3 - 1, 7 * i, 14);
+            for (int i = 0; i < 7; i++) Rivals.Record(Dave, "DAVE", i < 3 ? -1 : 1, i < 3 ? 6 : 21, 14);
+            for (int i = 0; i < 5; i++) Rivals.RecordQuick(i < 2 ? -1 : 1, 7, 6);
             yield return SceneManager.LoadSceneAsync("Match");
             yield return Wait(1f);
             Call(Object.FindFirstObjectByType<FrontEnd>(), "OpenOnline");
@@ -88,6 +100,22 @@ namespace FootballGame.Tests
             Assert.IsTrue(Showing("NO CODE TO PASTE"), "says there was no code");
             Shot("2_nothing_to_paste");
 
+            Call(screen, "ShowRivals", 0);
+            yield return Wait(0.4f);
+            Assert.IsTrue(Showing("YOU LEAD 4 - 3"));
+            Shot("2b_rivals");
+            Call(screen, "PlayRival", Rivals.Find(Dave));
+            yield return Wait(0.4f);
+            Assert.AreEqual(Rivals.MeetKey(Dave, Rivals.MyId), _place, "both phones go to the same place");
+            Shot("2c_calling_out");
+            Call(screen, "Cancel");
+            Call(screen, "QuickMatch");
+            yield return Wait(0.4f);
+            Assert.AreEqual(OnlineSession.QuickKey, _place);
+            Assert.AreEqual(0ul, Get<LanMatch>(screen, "_lan").MyId, "a stranger is told nothing");
+            Shot("2d_quick_match");
+            Call(screen, "Cancel");
+
             Call(screen, "HostLan");
             yield return Wait(0.5f);
             var lan = Get<LanMatch>(screen, "_lan");
@@ -101,10 +129,14 @@ namespace FootballGame.Tests
             Assert.AreEqual(lan.Code.Replace("-", ""), code, "the invite carries the code");
 
             _guest = LanMatch.Join(code);
+            _guest.MyId = Dave; _guest.MyName = "DAVE"; _guest.MyTeam = 8;
             float t = 0;
             while (_guest.Now != LanMatch.State.Ready && _guest.Now != LanMatch.State.Failed && t < 10f) { _guest.Poll(); yield return Frame(); t += Time.unscaledDeltaTime; }
             Assert.AreEqual(LanMatch.State.Ready, _guest.Now, _guest.Status);
-            yield return Wait(1.5f);
+            yield return Wait(1.2f);
+            Assert.IsTrue(Showing("YOU LEAD 4 - 3"), "the versus screen says what's at stake");
+            Shot("4b_versus");
+            yield return Wait(3f);
             var runner = Object.FindFirstObjectByType<MatchRunner>();
             var hud = Get<MatchHud>(runner, "_hud");
             var m = Get<Match>(runner, "_m");
@@ -119,7 +151,8 @@ namespace FootballGame.Tests
             t = 0;
             while (!hud.MenuOpen && t < 10f) { yield return Frame(); t += Time.unscaledDeltaTime; }
             yield return Wait(1.2f);
-            Assert.IsTrue(Showing("SERIES  1 - 0"), "the series shows between the scores");
+            Assert.IsTrue(Showing("ALL-TIME  5 - 3"), "the rivalry shows between the scores");
+            Assert.IsTrue(Showing("YOU BEAT DAVE"));
             Shot("6_final");
             _guest.Peer.AskRematch();
             yield return Wait(0.8f);

@@ -14,6 +14,13 @@ namespace FootballGame.Game
         /// </summary>
         public static System.Func<MatchSetup, LanMatch> InternetHost;
         public static System.Func<string, LanMatch> InternetJoin;
+        /// <summary>
+        /// Two phones that go to the same place find each other with no code: one hosts, the other joins, whoever got
+        /// there first. The place is a quick match (<see cref="QuickKey"/>) or two rivals (<see cref="Rivals.MeetKey"/>).
+        /// </summary>
+        public static System.Func<string, MatchSetup, LanMatch> InternetMeet;
+        /// <summary>Everyone looking for a quick match on this build (two builds can't play each other).</summary>
+        public static string QuickKey => "quick-" + BuildId().ToString("x8");
         public static bool Internet => InternetHost != null && InternetJoin != null;
 
         /// <summary>A relay join code is 6 letters and digits; a same-Wi-Fi code is 7 (shown ABCD-EFG).</summary>
@@ -41,17 +48,50 @@ namespace FootballGame.Game
         /// The text a host sends: what to tap, and the code after the word CODE, which PASTE CODE on the friend's
         /// phone finds (<see cref="InviteCode.Find"/>).
         /// </summary>
-        public static string InviteText(string code, bool internet) =>
-            "Play me head-to-head in 7 on 7 football! Open the game, tap HEAD-TO-HEAD, then PASTE CODE."
+        public static string InviteText(string code, bool internet, bool rival = false) =>
+            (rival ? "Rematch! I'm waiting for you in 7 on 7 football. Open the game, tap HEAD-TO-HEAD, RIVALS, then PLAY on my name. Or tap PASTE CODE."
+                   : "Play me head-to-head in 7 on 7 football! Open the game, tap HEAD-TO-HEAD, then PASTE CODE.")
             + (internet ? "" : " We both need to be on the same Wi-Fi.") + "\nCODE: " + code;
 
         /// <summary>A connected game is about to start.</summary>
-        public static void Start(LanMatch lan)
+        public static void Start(LanMatch lan, bool quick = false)
         {
-            Lan = lan;
+            Lan = lan; Quick = quick; _recorded = false;
             Series[0] = Series[1] = 0;
             KeepAwake(true);
         }
+
+        /// <summary>This game is a quick match against a stranger (no names, its own record).</summary>
+        public static bool Quick { get; private set; }
+        static bool _recorded;
+
+        /// <summary>The friend on the other phone, or null for a stranger or one who hasn't typed a name.</summary>
+        public static string TheirName
+        {
+            get
+            {
+                if (Quick || Lan == null) return null;
+                var n = Rivals.CleanName(Lan.TheirName);
+                return n.Length > 0 ? n : null;
+            }
+        }
+        /// <summary>The name for a sentence.</summary>
+        public static string Them => TheirName ?? "YOUR OPPONENT";
+
+        /// <summary>The lifetime record against the friend on the other phone (null before the first game, or a stranger).</summary>
+        public static Rivals.Rival Rival => Quick || Lan == null ? null : Rivals.Find(Lan.TheirId);
+
+        /// <summary>This game is decided: 1 won, -1 lost, 0 tied. Counted once, whichever way it ended.</summary>
+        public static void Record(int result, int mine, int theirs)
+        {
+            if (_recorded || Lan == null) return;
+            _recorded = true;
+            if (Quick) Rivals.RecordQuick(result, mine, theirs);
+            else Rivals.Record(Lan.TheirId, Lan.TheirName, result, mine, theirs);
+        }
+
+        /// <summary>The next game over the same connection counts on its own.</summary>
+        public static void Again() => _recorded = false;
 
         /// <summary>
         /// While a code is out or a game is on, the phone must not lock itself: that cuts the connection, and a

@@ -73,7 +73,7 @@ namespace FootballGame.Tests
                 float t = 0;
                 while (guest.Now != LanMatch.State.Ready && guest.Now != LanMatch.State.Failed && t < 10f) { guest.Poll(); yield return null; t += Time.unscaledDeltaTime; }
                 Assert.AreEqual(LanMatch.State.Ready, guest.Now, guest.Status);
-                yield return Wait(1.5f);
+                yield return Wait(4f);   // the versus screen, then the game loads
                 var runner = Object.FindFirstObjectByType<MatchRunner>();
                 var m = (Match)typeof(MatchRunner).GetField("_m", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(runner);
                 Assert.IsNotNull(OnlineSession.Peer, "the game started online");
@@ -161,7 +161,7 @@ namespace FootballGame.Tests
                 float t = 0;
                 while (guest.Now != LanMatch.State.Ready && guest.Now != LanMatch.State.Failed && t < 10f) { guest.Poll(); yield return null; t += Time.unscaledDeltaTime; }
                 Assert.AreEqual(LanMatch.State.Ready, guest.Now, guest.Status);
-                yield return Wait(1.5f);
+                yield return Wait(4f);   // the versus screen, then the game loads
                 var host = OnlineSession.Peer;
                 Assert.IsNotNull(host);
                 Assert.AreEqual(pick, host.Session.Log.Setup.Away, "the guest plays the team they picked");

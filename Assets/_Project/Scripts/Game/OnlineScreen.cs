@@ -36,6 +36,10 @@ namespace FootballGame.Game
         string _shownCode;
         bool _internet, _hosting;
         string _typed = "", _notice;
+        bool _meeting, _quick;
+        Rivals.Rival _rival;
+        float _lookingSince, _startAt;
+        const float VersusSeconds = 2.4f, Quiet = 25f;
         // a failed handshake's connection, kept a moment so this phone's last words reach the other one
         LanMatch _closing;
         float _closeAt;
@@ -77,9 +81,21 @@ namespace FootballGame.Game
             Title(p, "HEAD-TO-HEAD", OnlineSession.Internet ? "PLAY A FRIEND ANYWHERE  ·  OR ON THE SAME WI-FI" : "TWO PHONES ON THE SAME WI-FI");
             TeamPicker(p);
 
-            var host = Img(p, "HostBox", _round, Panel); UiKit.Place(host, new Vector2(0.5f, 0.5f), new Vector2(-420, -70), new Vector2(720, 440));
-            Label(host, new Vector2(0.5f, 1f), new Vector2(0, -55), new Vector2(660, 50), 44, "HOST A GAME", Gold, FontStyle.BoldAndItalic);
-            Label(host, new Vector2(0.5f, 1f), new Vector2(0, -140), new Vector2(640, 80), 28, "GET A CODE AND SEND IT TO A FRIEND\nTHEY PICK THEIR OWN TEAM", Color.white);
+            bool three = OnlineSession.InternetMeet != null;   // three boxes with quick match, two without internet play
+            float bw = three ? 590 : 720, side = three ? 620 : 420;
+            if (three)
+            {
+                var quick = Img(p, "QuickBox", _round, Panel); UiKit.Place(quick, new Vector2(0.5f, 0.5f), new Vector2(-side, -70), new Vector2(bw, 440));
+                Label(quick, new Vector2(0.5f, 1f), new Vector2(0, -55), new Vector2(bw - 50, 50), 44, "QUICK MATCH", Gold, FontStyle.BoldAndItalic);
+                Label(quick, new Vector2(0.5f, 1f), new Vector2(0, -140), new Vector2(bw - 50, 80), 28, "PLAY THE NEXT PERSON LOOKING\nNO CODE NEEDED", Color.white);
+                Button(quick, new Vector2(0.5f, 0f), new Vector2(0, 155), new Vector2(480, 110), "PLAY NOW", 60, new Color(0.13f, 0.6f, 0.36f, 0.98f), QuickMatch);
+                var q = Rivals.All.Quick;
+                Label(quick, new Vector2(0.5f, 0f), new Vector2(0, 52), new Vector2(bw - 50, 40), 26,
+                    q.Games == 0 ? "YOUR FIRST WIN IS WAITING" : $"YOUR RECORD  {q.W} - {q.L}" + (q.T > 0 ? $" - {q.T}" : "") + (q.Streak > 1 ? $"  ·  {q.Streak} IN A ROW" : ""), Soft);
+            }
+            var host = Img(p, "HostBox", _round, Panel); UiKit.Place(host, new Vector2(0.5f, 0.5f), new Vector2(three ? 0 : -side, -70), new Vector2(bw, 440));
+            Label(host, new Vector2(0.5f, 1f), new Vector2(0, -55), new Vector2(bw - 50, 50), 44, "INVITE A FRIEND", Gold, FontStyle.BoldAndItalic);
+            Label(host, new Vector2(0.5f, 1f), new Vector2(0, -140), new Vector2(bw - 50, 80), 28, "GET A CODE AND SEND IT TO THEM\nTHEY PICK THEIR OWN TEAM", Color.white);
             if (OnlineSession.Internet)
             {
                 Button(host, new Vector2(0.5f, 0f), new Vector2(0, 155), new Vector2(480, 110), "HOST", 60, Gold, Host, Ink);
@@ -87,8 +103,8 @@ namespace FootballGame.Game
             }
             else Button(host, new Vector2(0.5f, 0f), new Vector2(0, 110), new Vector2(480, 110), "HOST", 60, Gold, HostLan, Ink);
 
-            var join = Img(p, "JoinBox", _round, Panel); UiKit.Place(join, new Vector2(0.5f, 0.5f), new Vector2(420, -70), new Vector2(720, 440));
-            Label(join, new Vector2(0.5f, 1f), new Vector2(0, -55), new Vector2(660, 50), 44, "JOIN A GAME", Gold, FontStyle.BoldAndItalic);
+            var join = Img(p, "JoinBox", _round, Panel); UiKit.Place(join, new Vector2(0.5f, 0.5f), new Vector2(side, -70), new Vector2(bw, 440));
+            Label(join, new Vector2(0.5f, 1f), new Vector2(0, -55), new Vector2(bw - 50, 50), 44, "JOIN A FRIEND", Gold, FontStyle.BoldAndItalic);
             var box = Img(join, "Code", _round, new Color(1, 1, 1, 0.1f)); UiKit.Place(box, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(520, 100));
             box.GetComponent<Image>().raycastTarget = true;
             var text = UiKit.Label(box, "", 60, Color.white); text.resizeTextForBestFit = false;
@@ -105,6 +121,111 @@ namespace FootballGame.Game
 
             if (error != null) Label(p, new Vector2(0.5f, 0f), new Vector2(0, 205), new Vector2(1500, 44), 30, error, new Color(1f, 0.45f, 0.4f));
             Button(p, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "BACK", 38, Btn, Close);
+            int n = Rivals.All.List.Count;
+            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 72), new Vector2(480, 84), n > 0 ? $"RIVALS  ({n})" : "RIVALS", 38, new Color(0.62f, 0.16f, 0.2f, 0.97f), () => ShowRivals(0));
+            NameBox(p);
+        }
+
+        /// <summary>The name friends see: tap it and type.</summary>
+        void NameBox(RectTransform p)
+        {
+            var box = Img(p, "Name", _round, new Color(0.12f, 0.15f, 0.22f, 0.95f)); UiKit.Place(box, new Vector2(1f, 0f), new Vector2(-260, 72), new Vector2(400, 84));
+            box.GetComponent<Image>().raycastTarget = true;
+            var text = UiKit.Label(box, "", 34, Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic); text.resizeTextForBestFit = false;
+            var hint = UiKit.Label(box, "TAP TO ADD YOUR NAME", 26, Gold, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic); hint.resizeTextForBestFit = false;
+            var field = box.gameObject.AddComponent<InputField>();
+            field.textComponent = text; field.placeholder = hint; field.targetGraphic = box.GetComponent<Image>();
+            field.characterLimit = Rivals.NameMax; field.lineType = InputField.LineType.SingleLine;
+            field.onValidateInput += (t, i, c) => char.IsLetterOrDigit(c) || c == ' ' ? char.ToUpperInvariant(c) : '\0';
+            field.text = Rivals.MyName;
+            field.onEndEdit.AddListener(v => { Rivals.MyName = v; field.text = Rivals.MyName; });
+        }
+
+        const int RivalRows = 5;
+
+        /// <summary>Every friend played so far, the last one first: the record, and PLAY to meet again without a code.</summary>
+        void ShowRivals(int page)
+        {
+            var p = NewPage();
+            var list = Rivals.All.List;
+            int pages = Mathf.Max(1, (list.Count + RivalRows - 1) / RivalRows);
+            page = Mathf.Clamp(page, 0, pages - 1);
+            Title(p, "RIVALS", OnlineSession.InternetMeet != null ? "TAP PLAY ON BOTH PHONES AND YOU MEET  ·  NO CODE NEEDED" : "YOUR RECORD AGAINST EVERY FRIEND YOU'VE PLAYED");
+            if (list.Count == 0)
+                Label(p, new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(1400, 120), 34, "NO RIVALS YET\nPLAY A FRIEND WITH A CODE AND THEY SHOW UP HERE", Color.white);
+            for (int i = 0; i < RivalRows && page * RivalRows + i < list.Count; i++)
+            {
+                var r = list[page * RivalRows + i];
+                var row = Img(p, "Rival", _round, Panel); UiKit.Place(row, new Vector2(0.5f, 0.5f), new Vector2(0, 225 - i * 118), new Vector2(1500, 106));
+                Label(row, new Vector2(0f, 0.5f), new Vector2(230, 0), new Vector2(400, 60), 44, r.Name, Color.white, FontStyle.BoldAndItalic);
+                Label(row, new Vector2(0f, 0.5f), new Vector2(790, 20), new Vector2(660, 46), 36, Rivals.Standing(r), r.W > r.L ? Gold : Color.white, FontStyle.BoldAndItalic);
+                string last = $"LAST GAME  {r.LastMine} - {r.LastTheirs}", streak = Rivals.StreakLine(r);
+                Label(row, new Vector2(0f, 0.5f), new Vector2(790, -26), new Vector2(660, 32), 23, streak != null ? last + "  ·  " + streak : last, Soft);
+                if (OnlineSession.InternetMeet != null) Button(row, new Vector2(1f, 0.5f), new Vector2(-165, 0), new Vector2(280, 82), "PLAY", 44, Gold, () => PlayRival(r), Ink);
+            }
+            Button(p, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "BACK", 38, Btn, () => ShowChoice());
+            if (pages > 1) Button(p, new Vector2(1f, 0f), new Vector2(-230, 72), new Vector2(300, 84), $"MORE  {page + 1}/{pages}", 34, Btn, () => ShowRivals((page + 1) % pages));
+        }
+
+        void QuickMatch()
+        {
+            var s = NewSetup(); s.Difficulty = Sim.Players.Difficulty.Pro;   // the same game for every stranger, whatever the title screen says
+            _quick = true; _rival = null;
+            Begin(OnlineSession.InternetMeet(OnlineSession.QuickKey, s), true, true, true);
+        }
+
+        void PlayRival(Rivals.Rival r)
+        {
+            if (!ulong.TryParse(r.Id, out var id)) return;
+            _quick = false; _rival = r;
+            Begin(OnlineSession.InternetMeet(Rivals.MeetKey(Rivals.MyId, id), NewSetup()), true, true, true);
+        }
+
+        /// <summary>Looking for a stranger, or for one rival who has to tap PLAY too.</summary>
+        void ShowLooking()
+        {
+            var p = NewPage();
+            _shownCode = null;
+            var h = League.Teams[Home];
+            Title(p, _quick ? "QUICK MATCH" : "CALLING OUT " + _rival.Name, _quick ? "LOOKING FOR SOMEONE TO PLAY" : "THEY TAP HEAD-TO-HEAD, RIVALS, THEN PLAY ON YOUR NAME");
+            var box = Img(p, "LookBox", _round, Panel); UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0, 90), new Vector2(1000, 300));
+            var logo = Img(box, "Logo", Art.LogoPainter.Sprite(h, 256), Color.white); UiKit.Place(logo, new Vector2(0f, 0.5f), new Vector2(170, 0), new Vector2(230, 230));
+            logo.GetComponent<Image>().preserveAspect = true;
+            Label(box, new Vector2(0f, 0.5f), new Vector2(630, 40), new Vector2(660, 70), 54, $"{h.City} {h.Name}".ToUpperInvariant(), Color.white, FontStyle.BoldAndItalic);
+            var line = Label(box, new Vector2(0f, 0.5f), new Vector2(630, -40), new Vector2(660, 44), 32, "", Gold, FontStyle.BoldAndItalic);
+            var q = Rivals.All.Quick;
+            line.text = _quick ? q.Games == 0 ? "YOUR FIRST QUICK MATCH" : $"YOUR RECORD  {q.W} - {q.L}" : Rivals.Standing(_rival);
+            if (!_quick) Button(p, new Vector2(0.5f, 0.5f), new Vector2(0, -130), new Vector2(620, 100), "TEXT THEM TO JOIN", 44, Gold, SendInvite, Ink);
+            _status = Label(p, new Vector2(0.5f, 0.5f), new Vector2(0, _quick ? -130 : -225), new Vector2(1500, 50), 34, "", Color.white, FontStyle.Bold);
+            _lookingSince = Time.unscaledTime;
+            Button(p, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(340, 84), "CANCEL", 40, Btn, Cancel);
+        }
+
+        /// <summary>The moment before kickoff: who's playing whom, and what's at stake.</summary>
+        void ShowVersus()
+        {
+            var p = NewPage();
+            var s = _lan.Peer.Session.Log.Setup;
+            int me = _lan.Peer.Side;
+            string them = _quick ? null : Rivals.CleanName(_lan.TheirName);
+            string mine = _quick || Rivals.MyName.Length == 0 ? "YOU" : Rivals.MyName;
+            Title(p, _quick ? "QUICK MATCH" : "HEAD-TO-HEAD", $"AT {League.Teams[s.Home].City}".ToUpperInvariant());
+            for (int i = 0; i < 2; i++)
+            {
+                var t = League.Teams[i == 0 ? s.Home : s.Away];
+                Color c = Art.LogoPainter.C(t.Primary);
+                var card = Img(p, "Side", _round, new Color(c.r, c.g, c.b, 0.97f)); UiKit.Place(card, new Vector2(0.5f, 0.5f), new Vector2(i == 0 ? -470 : 470, 0), new Vector2(720, 460));
+                var shade = Img(card, "Shade", _round, new Color(0, 0, 0, 0.3f)); UiKit.Fill(shade);
+                var logo = Img(card, "Logo", Art.LogoPainter.Sprite(t, 256), Color.white); UiKit.Place(logo, new Vector2(0.5f, 0.5f), new Vector2(0, 70), new Vector2(260, 260));
+                logo.GetComponent<Image>().preserveAspect = true;
+                Label(card, new Vector2(0.5f, 0f), new Vector2(0, 110), new Vector2(660, 60), 48, i == me ? mine : string.IsNullOrEmpty(them) ? "OPPONENT" : them, i == me ? Gold : Color.white, FontStyle.BoldAndItalic);
+                Label(card, new Vector2(0.5f, 0f), new Vector2(0, 52), new Vector2(660, 40), 30, $"{t.City} {t.Name}".ToUpperInvariant(), Color.white);
+            }
+            Label(p, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200, 140), 96, "VS", Gold, FontStyle.BoldAndItalic);
+            var r = _quick ? null : Rivals.Find(_lan.TheirId);
+            var q = Rivals.All.Quick;
+            string stake = _quick ? q.Games == 0 ? "YOUR FIRST QUICK MATCH" : $"YOUR RECORD  {q.W} - {q.L}" : r == null ? "FIRST MEETING" : Rivals.Standing(r) + (Rivals.StreakLine(r) != null ? "  ·  " + Rivals.StreakLine(r) : "");
+            Label(p, new Vector2(0.5f, 0.5f), new Vector2(0, -310), new Vector2(1500, 60), 44, stake, Color.white, FontStyle.BoldAndItalic);
         }
 
         /// <summary>Your team, changed right here with the arrows.</summary>
@@ -150,6 +271,7 @@ namespace FootballGame.Game
         }
 
         float _toldUntil;
+        int _retries;
 
         /// <summary>A short note in the status line (it goes back to the connection's own status by itself).</summary>
         void Tell(string line) { if (_status == null) return; _status.text = line; _toldUntil = Time.unscaledTime + 2.5f; }
@@ -157,7 +279,7 @@ namespace FootballGame.Game
         void SendInvite()
         {
             if (string.IsNullOrEmpty(_lan?.Code)) { Tell("ONE MOMENT  ·  YOUR CODE IS ON ITS WAY"); return; }
-            if (!Share.Text(OnlineSession.InviteText(_lan.Code, _internet))) Tell("INVITE COPIED  ·  PASTE IT IN A MESSAGE");
+            if (!Share.Text(OnlineSession.InviteText(_lan.Code, _internet, _meeting))) Tell("INVITE COPIED  ·  PASTE IT IN A MESSAGE");
         }
 
         void CopyCode()
@@ -184,25 +306,27 @@ namespace FootballGame.Game
         }
 
         /// <summary>Host over the internet (Relay) when it's in the build, else on this Wi-Fi.</summary>
-        void Host() { if (OnlineSession.Internet) Begin(OnlineSession.InternetHost(NewSetup()), true, true); else HostLan(); }
+        void Host() { _quick = false; if (OnlineSession.Internet) Begin(OnlineSession.InternetHost(NewSetup()), true, true); else HostLan(); }
 
-        void HostLan() => Begin(LanMatch.Host(NewSetup()), true, false);
+        void HostLan() { _quick = false; Begin(LanMatch.Host(NewSetup()), true, false); }
 
         void Join()
         {
+            _quick = false;
             string code = _field != null ? _field.text : "";
             bool internet = OnlineSession.Internet && OnlineSession.IsInternetCode(code);
             Begin(internet ? OnlineSession.InternetJoin(OnlineSession.Clean(code)) : LanMatch.Join(code), false, internet);
         }
 
-        void Begin(LanMatch lan, bool hosting, bool internet)
+        void Begin(LanMatch lan, bool hosting, bool internet, bool meeting = false)
         {
             DropClosing();   // its port or relay spot is needed again
-            _lan = lan; _internet = internet; _hosting = hosting;
+            _lan = lan; _internet = internet; _hosting = hosting; _meeting = meeting;
             _lan.MyTeam = Home;   // a guest plays the team they picked (unless it's the host's)
+            if (!_quick) { _lan.MyId = Rivals.MyId; _lan.MyName = Rivals.MyName; }   // strangers get no name and no id
             if (_lan.Now == LanMatch.State.Failed) { var e = _lan.Status; _lan.Dispose(); _lan = null; ShowChoice(e); return; }
             OnlineSession.KeepAwake(true);
-            ShowWaiting(hosting);
+            if (meeting) ShowLooking(); else ShowWaiting(hosting);
         }
 
         void DropClosing() { _closing?.Dispose(); _closing = null; }
@@ -241,16 +365,21 @@ namespace FootballGame.Game
         void Update()
         {
             if (_closing != null && Time.unscaledTime > _closeAt) DropClosing();
+            if (_startAt > 0 && Time.unscaledTime >= _startAt) { _startAt = 0; StartGame(); return; }
             if (_lan == null || _starting) return;
             _lan.Poll();
             if (_lan == null) return;
-            if (_status != null && Time.unscaledTime > _toldUntil) _status.text = _lan.Status;
+            if (_status != null && Time.unscaledTime > _toldUntil) _status.text = _quick && _lan.Now == LanMatch.State.Hosting && Time.unscaledTime - _lookingSince > Quiet
+                ? "NO ONE ELSE IS LOOKING RIGHT NOW  ·  KEEP WAITING, OR CANCEL AND INVITE A FRIEND" : _lan.Status;
             ShowCode();
             if (_lan.Now == LanMatch.State.Failed)
             {
-                if (_hosting && _lan.Status == OnlineSession.InviteExpired) { HostAgain(); return; }
+                if (_hosting && !_meeting && _lan.Status == OnlineSession.InviteExpired) { HostAgain(); return; }
                 var e = _lan.Status;
                 DropClosing(); _closing = _lan; _closeAt = Time.unscaledTime + 1.5f; _lan = null;
+                // a stranger who backed out while the phones were connecting: look for the next one
+                if (_quick && _meeting && e.StartsWith("CONNECTION LOST") && ++_retries <= 3) { QuickMatch(); return; }
+                _retries = 0;
                 OnlineSession.KeepAwake(false);
                 ShowChoice(e);
                 return;
@@ -258,15 +387,22 @@ namespace FootballGame.Game
             if (_lan.Now == LanMatch.State.Ready)
             {
                 _starting = true;
-                OnlineSession.Start(_lan);
-                GameSetup.Online = true; GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false;
-                UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+                Haptics.Medium();
+                ShowVersus();
+                _startAt = Time.unscaledTime + VersusSeconds;
             }
+        }
+
+        void StartGame()
+        {
+            OnlineSession.Start(_lan, _quick);
+            GameSetup.Online = true; GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
 
         void Close()
         {
-            _lan?.Dispose(); _lan = null; DropClosing();
+            _lan?.Dispose(); _lan = null; DropClosing(); _startAt = 0;
             OnlineSession.KeepAwake(false);
             OnClose?.Invoke();
             Destroy(_canvas.gameObject);
