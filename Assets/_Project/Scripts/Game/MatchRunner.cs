@@ -609,7 +609,7 @@ namespace FootballGame.Game
             {
                 var p = _m.All[i];
                 bool holder = ballNow.Holder == p;
-                bool passer = holder && p == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble && _m.Play != null && _m.Play.Type == PlayType.Pass;
+                bool passer = holder && p == _m.QB && _m.Phase != Phase.Dead && !_m.Thrown && !_m.Handed && !_m.Scramble && _m.Play != null && _m.Play.Type == PlayType.Pass;
                 bool lookAtBall = !holder && (live || _m.Phase == Phase.PreSnap || _m.Phase == Phase.Dead && _m.PhaseT < 1.6 && _celeT <= 0) && !(p.Offense && _m.Phase == Phase.PreSnap);
                 _views[i].SetContext(holder, passer, lookAtBall ? lookPt : (Vector3?)null);
                 var b = p.B;
@@ -638,11 +638,17 @@ namespace FootballGame.Game
             }
             else bp = World(bs.X, bs.Z, bs.Y);
             // the whistle freezes the match's ball where it was, often in mid-air (an incompletion): here it finishes its bounce and dies
-            if (_m.Phase == Phase.Live) _looseLast = bs.Loose;   // (the whistle clears the match's own flag)
+            if (_m.Phase == Phase.Live)
+            {
+                // on the ground or still in flight (a throw out of bounds); the whistle clears the match's own marks
+                _looseLast = bs.Loose || bs.Fl != null && bs.Holder == null;
+                Vector3 now = new Vector3((float)bs.X, (float)bs.Y, (float)bs.Z);
+                _freeV = snap || possChanged ? Vector3.zero : Vector3.ClampMagnitude((now - _freeAt) * 60f, 45f); _freeAt = now;
+            }
             if (_m.Phase == Phase.Dead && bs.Holder == null && _looseLast)
             {
                 const float dt = 1f / 60f;
-                if (!_dying) { _dying = true; _dieAt = new Vector3((float)bs.X, (float)bs.Y, (float)bs.Z); _dieV = new Vector3((float)bs.Vx, (float)bs.Vy, (float)bs.Vz); _dieTurn = 0f; }
+                if (!_dying) { _dying = true; _dieAt = new Vector3((float)bs.X, (float)bs.Y, (float)bs.Z); _dieV = _freeV; _dieTurn = 0f; }
                 _dieV.y -= 10.7f * dt; _dieAt += _dieV * dt;   // yards
                 if (_dieAt.y < 0.12f) { _dieAt.y = 0.12f; _dieV.y = _dieV.y < -0.9f ? _dieV.y * -0.45f : 0f; _dieV.x *= 0.72f; _dieV.z *= 0.72f; }
                 if (_dieAt.y <= 0.121f) { _dieV.x *= 0.95f; _dieV.z *= 0.95f; }
@@ -1492,9 +1498,9 @@ namespace FootballGame.Game
             bool passer = (h == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble) || h.IsAct(Act.Catch)   // a fresh catch: still in both hands
                           || (_m.Kick == KickKind.Punt && h == _m.Kicker && !_m.Kicked);                      // the punter holds it out in front
             // hit with the ball in both hands, he pulls it in under his right arm: held between the hands it would hang in the air as they fly apart
-            if (passer && (h.B.Down || _contacts.OnTurf(i))) passer = false;
+            if (passer && (h.B.Down || _m.Phase == Phase.Dead || _contacts.OnTurf(i))) passer = false;
             if (_heldBy != i) { _heldBy = i; _tuck = passer ? 0f : 1f; }
-            _tuck = Mathf.MoveTowards(_tuck, passer ? 0f : 1f, Time.deltaTime / 0.12f);
+            _tuck = Mathf.MoveTowards(_tuck, passer ? 0f : 1f, Time.deltaTime / 0.07f);
             Vector3 both = (handL + handR) * 0.5f + r.Torso.forward * 0.04f;
             Quaternion bothRot = Quaternion.LookRotation(r.Torso.forward, r.Torso.up) * Quaternion.Euler(-20f, 0f, 0f);
             // tucked: nose in the palm, the back point in the crook of the elbow, against the ribs
@@ -1505,7 +1511,7 @@ namespace FootballGame.Game
         }
 
         Sim.Matches.Player _xferHolder; Vector3 _xferFrom, _lastBp; float _xferT = 9f;
-        bool _dying, _looseLast; Vector3 _dieAt, _dieV; float _dieTurn;
+        bool _dying, _looseLast; Vector3 _freeAt, _freeV, _dieAt, _dieV; float _dieTurn;
         int _heldBy = -1; float _tuck;
 
         /// <summary>Footsteps from the run animation: the ball carrier and the nearest man chasing him only.</summary>

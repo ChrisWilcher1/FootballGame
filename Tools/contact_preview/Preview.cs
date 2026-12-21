@@ -77,7 +77,7 @@ public sealed class Stage
         for (int i = 0; i < 14; i++)
         {
             var p = M.All[i]; var b = p.B; var pose = PoseOf(M, p, out float pt, out int dir);
-            bool passer = h == p && p == M.QB && !M.Thrown && !M.Handed && !M.Scramble && M.Play != null && M.Play.Type == PlayType.Pass;
+            bool passer = h == p && p == M.QB && M.Phase != Phase.Dead && !M.Thrown && !M.Handed && !M.Scramble && M.Play != null && M.Play.Type == PlayType.Pass;
             Views[i].SetContext(h == p, passer, h != p && M.Phase == Phase.Live ? look : (Vector3?)null);
             float yaw = Yaw(b.Face); if (b.Down) { if (!_lying[i]) { _lying[i] = true; _lieYaw[i] = yaw; } else yaw = _lieYaw[i]; } else _lying[i] = false;
             Views[i].Push(World(b.X, b.Z), yaw, new Vector3((float)(Mir ? -b.Vx : b.Vx), 0, (float)(Mir ? -b.Vz : b.Vz)) * Y, pose, pt, dir);

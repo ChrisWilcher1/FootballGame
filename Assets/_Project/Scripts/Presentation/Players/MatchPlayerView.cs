@@ -76,6 +76,8 @@ namespace FootballGame.Presentation.Players
         public bool Coasting { get; private set; }
         public Vector3 CoastPos, CoastVel;
         public void Coast(Vector3 vel) { Coasting = true; CoastPos = transform.position; CoastPos.y = 0f; CoastVel = vel; }
+        /// <summary>Stay where he is drawn, facing this way (degrees): he got up here.</summary>
+        public void Coast(Vector3 vel, float yaw) { Coast(vel); _coastYaw = yaw; _wasCoasting = true; }
         public void StopCoast() { Coasting = false; }
 
         /// <summary>Copy the rig onto the skinned body again after the contact director moved pivots.</summary>

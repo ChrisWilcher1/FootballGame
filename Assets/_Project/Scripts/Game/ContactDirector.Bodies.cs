@@ -251,17 +251,18 @@ namespace FootballGame.Game
                 if (f.Body.Landing > 1.5f) { if (f.T < 1.2f) OnLand?.Invoke(Mathf.Clamp01(f.Body.Landing / 6f)); f.Body.Landing = 0f; }
                 // up again: when the match has him up, or (a tackler, once it's over) when he has gathered himself
                 bool scorer = p == m.Ball.Holder && m.LastEnd == End.Touchdown || p == m.Ball.Holder && m.LastEnd == End.DefTouchdown;
-                bool stay = p.B.Down && !(m.Phase == Phase.Dead && f.T > (scorer ? 0.8f : p == m.Ball.Holder ? 1.05f + v.Variation * 0.3f : 0.8f + v.Variation * 0.4f))
+                bool stay = p.B.Down && !(m.Phase == Phase.Dead && f.T > (scorer ? 0.8f : p == m.Ball.Holder ? 0.95f + v.Variation * 0.25f : 0.8f + v.Variation * 0.4f))
                     || f.Tackler && f.T < 0.8f + v.Variation * 0.4f && m.Phase == Phase.Dead || f.Dove && f.T < 0.8f;
                 if (v.Puppet) { Drop(f); v.ForceDown = false; continue; }
                 if (f.UpT < 0f && stay) { v.ForceDown = true; if (!Forced.Contains(v)) Forced.Add(v); Lay(f, v); continue; }
                 if (f.UpT < 0f)
                 {
+                    float facing = v.transform.eulerAngles.y;
                     StartUp(f, v);
                     // the play is over: he gets up where he landed, not where the match last had him
-                    if (m.Phase == Phase.Dead && !v.Coasting) { v.Coast(Vector3.zero); v.CoastPos = Ground(f.Body.Pelvis); _coasting.Add(v); }
+                    if (m.Phase == Phase.Dead && !v.Coasting) { v.Coast(Vector3.zero, f.Yaw + Mathf.Clamp(Mathf.DeltaAngle(f.Yaw, facing), -70f, 70f)); v.CoastPos = Ground(f.Body.Pelvis); _coasting.Add(v); }
                 }
-                f.UpT += dt * (m.Phase == Phase.Live ? 1.6f : 1f);   // the play is on and he may be yours: up and after him
+                f.UpT += dt * (m.Phase == Phase.Live ? 1.6f : 0.85f);   // the play is on and he may be yours: up and after him
                 bool rising = Rise(f, v);
                 float left = Turnover(f.I, v, dt);
                 OnTop(v.Rig);
@@ -587,7 +588,7 @@ namespace FootballGame.Game
             if (w <= 0.001f) return;
             Vector3 aL = ContactIK.Ankle(r, true), aR = ContactIK.Ankle(r, false), right = r.Pelvis.right;
             // hips stay low and come in toward the feet, chest curls forward over the knees
-            Vector3 feet = Ground((aL + aR) * 0.5f), hip = r.Pelvis.position, low = Vector3.Lerp(Ground(hip), feet, 0.45f); low.y = Mathf.Min(hip.y, 0.42f);
+            Vector3 feet = Ground((aL + aR) * 0.5f), hip = r.Pelvis.position, low = Vector3.Lerp(Ground(hip), feet, 0.45f); low.y = Mathf.Min(hip.y, Mathf.Lerp(0.15f, 0.46f, Seg(t, 0.3f, 0.65f)));   // sitting on the grass first, then up into the squat
             r.Pelvis.position = Vector3.Lerp(hip, low, w);
             r.Pelvis.rotation = Quaternion.AngleAxis(30f * w, right) * r.Pelvis.rotation;
             r.Torso.rotation = Quaternion.AngleAxis(38f * w, right) * r.Torso.rotation;
@@ -672,9 +673,12 @@ namespace FootballGame.Game
                 for (int j = 0; j < views.Length; j++)
                 {
                     var o = views[j];
-                    if (o == null || o == v || FallOf(j) != null) continue;
-                    Vector3 d = Ground(v.CoastPos - o.transform.position); float dist = d.magnitude;
-                    if (dist > 0.8f || dist < 1e-3f) continue;
+                    if (o == null || o == v) continue;
+                    // two men getting up out of the same pile make room for each other as they rise
+                    var of = FallOf(j); if (of != null && (of.UpT < 0f || !o.Coasting)) continue;
+                    Vector3 d = Ground(v.CoastPos - (o.Coasting ? o.CoastPos : o.transform.position)); float dist = d.magnitude;
+                    if (dist > 0.8f) continue;
+                    if (dist < 0.05f) { d = v.transform.right * (v.Variation > o.Variation ? 0.05f : -0.05f); dist = 0.05f; }
                     v.CoastPos += d / dist * ((0.8f - dist) * Mathf.Min(1f, 8f * dt));
                     v.CoastVel *= 1f - Mathf.Min(1f, 4f * dt);
                 }
