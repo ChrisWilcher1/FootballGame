@@ -54,7 +54,7 @@ namespace FootballGame.Game
             _round = UiKit.RoundRect(64, 16); _slant = UiKit.Slant(512, 96, 0.35f); _fade = UiKit.Fade(64, false);
             _root = go.GetComponent<RectTransform>();
             UiKit.Fill(Img(_root, "Dim", _fade, new Color(0.01f, 0.02f, 0.04f, 0.95f)));
-            UiKit.Fill(Img(_root, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.6f)));
+            UiKit.Fill(Img(_root, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.8f)));
             _root = UiKit.SetupCanvas(go);   // everything else stays inside the safe area
             LanMatch.BuildId = OnlineSession.BuildId();
             ShowChoice();
