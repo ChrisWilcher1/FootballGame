@@ -998,7 +998,7 @@ namespace FootballGame.Game
                 {
                     new CardItem("RESUME", "Back to the game", "resume"),
                     new CardItem("LEAVE GAME", "Your opponent wins by forfeit", "menu"),
-                }, id => { if (id == "menu") ConfirmLeave(); else _hud.HideMenu(); });
+                }, id => { if (id == "menu") ConfirmLeaveOnline(); else _hud.HideMenu(); });
                 return;
             }
             _paused = true;
@@ -1204,7 +1204,7 @@ namespace FootballGame.Game
         int _rematchSeen;   // 0 nothing, 1 they asked, 2 they left
 
         /// <summary>Leaving costs the game, so one stray tap doesn't do it.</summary>
-        void ConfirmLeave() => _hud.ShowCards("LEAVE THE GAME?", "Your opponent wins by forfeit", new List<CardItem>
+        void ConfirmLeaveOnline() => _hud.ShowCards("LEAVE THE GAME?", "Your opponent wins by forfeit", new List<CardItem>
         {
             new CardItem("KEEP PLAYING", "Back to the game", "stay"),
             new CardItem("LEAVE", "Give up this game", "menu"),

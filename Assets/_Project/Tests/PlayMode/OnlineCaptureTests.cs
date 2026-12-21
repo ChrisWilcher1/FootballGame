@@ -106,7 +106,7 @@ namespace FootballGame.Tests
                 if (shots < 2) Shot("5_live");
 
                 // LEAVE GAME asks before it gives the game away
-                typeof(MatchRunner).GetMethod("ConfirmLeave", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(runner, null);
+                typeof(MatchRunner).GetMethod("ConfirmLeaveOnline", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(runner, null);
                 yield return null;
                 Shot("5b_leave_confirm");
                 Assert.IsNotNull(CardButton("KEEP PLAYING"));

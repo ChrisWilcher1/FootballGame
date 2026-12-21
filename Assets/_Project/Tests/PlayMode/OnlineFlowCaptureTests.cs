@@ -109,7 +109,7 @@ namespace FootballGame.Tests
             var hud = Get<MatchHud>(runner, "_hud");
             var m = Get<Match>(runner, "_m");
             Assert.AreSame(OnlineSession.Peer.Match, m, "the online game started");
-            Call(runner, "ConfirmLeave");
+            Call(runner, "ConfirmLeaveOnline");
             yield return Wait(0.3f);
             Shot("5_leave_confirm");
 
