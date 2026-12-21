@@ -53,8 +53,23 @@ namespace FootballGame.Game
             _downPole = new GameObject("DownMarker").transform;
             _downPole.SetParent(transform, false);
             Box("Pole", new Vector3(0, 1.4f, 0), new Vector3(0.12f, 2.8f, 0.12f), poleMat, _downPole);
-            var plate = Box("Plate", new Vector3(0, 2.9f, 0), new Vector3(0.8f, 0.8f, 0.12f), _downMat, _downPole);
-            plate.transform.localRotation = Quaternion.Euler(0, 90, 0);
+            // the down number on all four sides, so it reads from the broadcast camera and from across the field (each
+            // side its own quad: a cube's built-in texture layout turns some sides upside down)
+            Box("Plate", new Vector3(0, 2.95f, 0), new Vector3(0.64f, 0.7f, 0.64f), poleMat, _downPole);
+            for (int k = 0; k < 4; k++)
+            {
+                var rot = Quaternion.Euler(0f, k * 90f, 0f);
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                q.name = "Down";
+                Object.Destroy(q.GetComponent<Collider>());
+                q.transform.SetParent(_downPole, false);
+                q.transform.localPosition = (new Vector3(0, 2.95f, 0) + rot * new Vector3(0, 0, -0.33f)) * Y;   // a quad shows its -z side
+                q.transform.localRotation = rot;
+                q.transform.localScale = new Vector3(0.6f, 0.66f, 1f) * Y;
+                var qr = q.GetComponent<MeshRenderer>();
+                qr.sharedMaterial = _downMat;
+                qr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             _stickA = Stick(poleMat); _stickB = Stick(poleMat);
 
             // end zone video boards (high above each end, facing the field)
@@ -190,6 +205,8 @@ namespace FootballGame.Game
                 var tex = BlockDigits.NumberTexture(down.ToString(), new Color(0.05f, 0.05f, 0.05f), new Color(1f, 0.55f, 0.1f), 64);
                 if (_downMat.HasProperty("_BaseMap")) _downMat.SetTexture("_BaseMap", tex);
                 if (_downMat.HasProperty("_MainTex")) _downMat.SetTexture("_MainTex", tex);
+                // a block "1" is only the right-hand stroke of its box: slide it to the middle
+                if (_downMat.HasProperty("_BaseMap")) _downMat.SetTextureOffset("_BaseMap", new Vector2(down == 1 ? 0.27f : 0f, 0f));
             }
             for (int i = 0; i < _boardScore.Length; i++)
             {

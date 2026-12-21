@@ -40,7 +40,7 @@ def shapes(k, base, idle='same', cheer='up', seated=False):
         return out
     f = feet(k, .16, .16); up = .055
     out.append(('cheer', mod(base, hip=(0, .04, 0), t=(-5, 0, 0), h=(-10, 0, 0), **(same_(base) if cheer == 'same_' else hands(k, cheer)), fl=(-.16, y + up, z0 - .02), fr=(.16, y + up, z0 - .02), tl=24, tr=24)))
-    out.append(('slump', mod(base, hip=(hx, hy - .015, hz), t=(tx + 9, 0, 0), h=(30, 0, 0), **hands(k, 'hips'))))
+    out.append(('slump', mod(base, hip=(hx, hy - .015, hz), t=(tx + 15, 0, 0), h=(44, 0, 0), **hands(k, 'hips'))))
     for nm, s in (('walkA', 1), ('walkB', -1)):
         a, b = (y, z0 + .27, -12), (y + .1, z0 - .27, 38)
         L, R = (a, b) if s > 0 else (b, a)

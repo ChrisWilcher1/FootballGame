@@ -30,7 +30,7 @@ def catalog():
     jersey = dict(top='jersey', sleeve='trimA', pants='pants', shorts=False, shoes='shoes', belt='white')
     st('sub_bare', dict(jersey, prop=('helmet',), hair='hairDark', longsleeve=False), stand('S', 'helmet'), idle='same', cheer='fistR')
     st('coach_head', dict(top='primary', zip='secondary', longsleeve=True, pants='khaki', belt='black', shoes='white', hat='primary', hatfront='secondary', headset=True, belly=.035, hair='hairGray', prop=('sheet',)), stand('S', 'sheet'), cheer='fistR')
-    st('coach_cross', dict(top='secondary', pants='khaki', belt='black', hat='primary', headset=True, belly=.02, hair='hairBrown', beard=True, prop=('whistle',)), stand('S', 'crossed', **feet('S', .15, .15)), cheer='clap')
+    st('coach_cross', dict(top='gray', sleeve='primary', pants='khaki', belt='black', hat='primary', headset=True, belly=.02, hair='hairBrown', beard=True, prop=('whistle',)), stand('S', 'crossed', **feet('S', .15, .15)), cheer='clap')
     st('coach_clip', dict(top='charcoal', zip='primary', longsleeve=True, pants='black', shoes='white', hat='secondary', bill='primary', hair='hairDark', prop=('clip', 'lanyard')), stand('S', 'clip', h=(16, 0, 0)), cheer='fistR')
     st('coach_point', dict(top='primary', sleeve='primary', pants='charcoal', belt='black', headset=True, bald=True, belly=.03, prop=('radio',)), stand('S', 'point'), idle='hips', cheer='clap')
     st('coach_knees', dict(top='white', sleeve='primary', pants='khaki', belt='black', hat='primary', headset=True, belly=.02, hair='hairGray'), stand('S', 'hips', hip=(0, -.1, -.1), t=(32, 0, 0), h=(-4, 0, 0), hl=(-.14, -.47, .24), hr=(.14, -.47, .24)), idle='same', cheer='up')

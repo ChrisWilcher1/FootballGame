@@ -92,7 +92,7 @@ def marker(text):
     """Sideline yard marker: a wedge board with the yard number, readable from the field and from behind."""
     m = Mesh(); W, H = .62 if len(text) > 1 else .5, .78
     for s, R in ((1, eul(-14, 0, 0)), (-1, eul(14, 0, 0))):
-        o = np.array([0, 0, s * .2]); m.box((0, H / 2, 0), (W, H, .035), 'orange', R, o); m.box((0, H - .06, s * .019), (W * .96, .04, .005), 'white', R, o); m.box((0, .06, s * .019), (W * .96, .04, .005), 'white', R, o)
+        o = np.array([0, 0, s * .2]); m.box((0, H / 2, -s * .006), (W + .07, H + .035, .03), 'white', R, o); m.box((0, H / 2, 0), (W, H - .035, .035), 'orange', R, o); m.box((0, H - .06, s * .019), (W * .96, .04, .005), 'white', R, o); m.box((0, .06, s * .019), (W * .96, .04, .005), 'white', R, o)
         digits(m, text, (0, H * .5, s * .023), .42, 'white', s, R, o)
     return m
 def tvtripod():

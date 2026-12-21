@@ -55,6 +55,7 @@ namespace FootballGame.Tests
                     }
                     var probe = new GameObject("SidelineCam").AddComponent<Camera>();
                     probe.CopyFrom(main); probe.enabled = false;
+                    void Look(Vector3 fromYd, Vector3 toYd, float fov) { probe.fieldOfView = fov; probe.transform.position = fromYd * Y; probe.transform.LookAt(toYd * Y); }
                     void Shot(string name, Vector3 fromYd, Vector3 toYd, float fov)
                     {
                         probe.fieldOfView = fov; probe.transform.position = fromYd * Y; probe.transform.LookAt(toYd * Y);
@@ -72,8 +73,16 @@ namespace FootballGame.Tests
                     without = RenderMs(main);
                     life.gameObject.SetActive(true);
                     life.React(0, 1f); life.SignalScore();
-                    float w = 0f; while (w < 1.1f) { yield return null; w += Time.deltaTime; }
-                    Shot("cheer_home", new Vector3(-17f, 3.2f, 41f), new Vector3(-32f, 0.8f, 50f), 45f);
+                    float w = 0f; bool cheered = false;
+                    // draw both benches every frame: people nobody sees don't bother to pose
+                    while (w < 2.2f)
+                    {
+                        yield return null; w += Time.deltaTime;
+                        Look(new Vector3(-17f, 3.2f, 41f), new Vector3(-32f, 0.8f, 50f), 60f); Draw(probe);
+                        Look(new Vector3(17f, 3.2f, 59f), new Vector3(32f, 0.8f, 50f), 60f); Draw(probe);
+                        if (!cheered && w > 1.1f) { cheered = true; Shot("cheer_home", new Vector3(-17f, 3.2f, 41f), new Vector3(-32f, 0.8f, 50f), 45f); }
+                    }
+                    if (!cheered) Shot("cheer_home", new Vector3(-17f, 3.2f, 41f), new Vector3(-32f, 0.8f, 50f), 45f);
                     Shot("slump_away", new Vector3(17f, 3.2f, 59f), new Vector3(32f, 0.8f, 50f), 45f);
                     Object.Destroy(probe.gameObject);
                     long tris = 0; int visible = 0;
@@ -90,6 +99,13 @@ namespace FootballGame.Tests
             }
             File.WriteAllText("Logs/sideline/report.txt", report.ToString());
             UnityEngine.Debug.Log("[Sideline] " + report);
+        }
+
+        static void Draw(Camera cam)
+        {
+            var rt = RenderTexture.GetTemporary(320, 160, 24);
+            var old = cam.targetTexture; cam.targetTexture = rt; cam.Render(); cam.targetTexture = old;
+            RenderTexture.ReleaseTemporary(rt);
         }
 
         static double RenderMs(Camera cam)
