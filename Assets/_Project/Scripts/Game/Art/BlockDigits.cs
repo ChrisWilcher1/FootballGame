@@ -53,7 +53,7 @@ namespace FootballGame.Game.Art
 
         /// <summary>A square texture of a number on a background (opaque: no alpha shader variants needed). With
         /// <paramref name="cutout"/> the background is transparent (alpha = coverage) for the saved alpha-clip
-        /// JerseyNumber material, so no patch shows around the number.</summary>
+        /// JerseyDigits material (alpha blended), so no patch shows around the number.</summary>
         public static Texture2D NumberTexture(string text, Color fg, Color bg, int size = 128, bool cutout = false)
         {
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);

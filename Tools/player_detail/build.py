@@ -34,7 +34,12 @@ part[head&(part==5)&(y>1.56)&((z<0.07)|(y>1.79)|(nrm[...,1]>0.6))]=4
 far=cov&(part==4)&((np.linalg.norm(pos-np.array([0.0,1.70,0.01]),axis=2)>0.2)|(y<1.53))
 part[far]=1
 # the chin cup: helmet paint on the chin read as paint on the face; it takes the face-mask color
-part[cov&(part==4)&(y<1.6)&(z>0.06)]=5
+rneck=np.hypot(x,z)
+part[cov&(part==4)&(y<1.66)&(z>0.05)&(rneck<0.12)]=5
+# the face mask: the source painted most of its bars like the shell; everything in front of the face opening is mask
+part[cov&(part==4)&(np.abs(x)<0.115)&(y>1.57)&(y<1.755)&(z>0.095)]=5
+# helmet paint on the jaw and the sides of the neck (inside the shell's opening) is skin
+part[cov&(part==4)&(y<1.64)&(rneck<0.09)]=0
 # upward-facing 'helmet' texels under the shell are the tops of the pads around the neck (glossy ragged ring)
 part[cov&(part==4)&(y<1.6)&(nrm[...,1]>0.45)]=1          # stray face-mask flecks on the shell -> helmet
 trim=np.zeros((S,S),np.int32)

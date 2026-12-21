@@ -24,9 +24,9 @@ namespace FootballGame.Game
         public Material NumberMaterial(int n)
         {
             if (_numbers.TryGetValue(n, out var m)) return m;
-            // Dec 21: the saved alpha-clip material (Editor/PlayerMaterial) draws only the digits, so no patch shows
+            // Dec 21: the saved alpha-blended material (Editor/PlayerMaterial) draws only the digits, so no patch shows
             // around the number in any light; without it, the old opaque number-on-jersey square
-            var cut = Resources.Load<Material>("JerseyNumber");
+            var cut = Resources.Load<Material>("JerseyDigits");
             m = new Material(cut != null ? cut : Template);
             var tex = BlockDigits.NumberTexture(n.ToString(), NumberColor, JerseyColor, 128, cut != null);
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);

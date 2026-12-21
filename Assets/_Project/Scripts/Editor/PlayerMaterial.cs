@@ -1,5 +1,6 @@
 using UnityEditor;
 using UnityEngine;
+using FootballGame.Game;
 
 namespace FootballGame.EditorTools
 {
@@ -14,14 +15,15 @@ namespace FootballGame.EditorTools
     {
         public const string Path = "Assets/_Project/Resources/PlayerBody.mat";
 
-        public const string NumberPath = "Assets/_Project/Resources/JerseyNumber.mat";
+        public const string NumberPath = "Assets/_Project/Resources/JerseyDigits.mat";
 
         [InitializeOnLoadMethod]
         static void OnLoad() => EditorApplication.delayCall += () => { Ensure(); EnsureNumber(); };
 
         /// <summary>
-        /// Jersey numbers as alpha-clipped digits (only the digits draw, no colored patch around them). _ALPHATEST_ON is
-        /// a shader_feature too, so it needs this saved material to survive the phone build.
+        /// Jersey numbers drawn as alpha-blended digits: only the digits show (no colored patch around them), and unlike
+        /// a cut-out they stay whole when they shrink in the broadcast view (Dec 21: an alpha clip at 0.45 broke 60 into
+        /// "5C" at phone resolution). _SURFACE_TYPE_TRANSPARENT is a shader_feature, so it needs this saved material.
         /// </summary>
         public static Material EnsureNumber()
         {
@@ -30,12 +32,8 @@ namespace FootballGame.EditorTools
             var sh = Shader.Find("Universal Render Pipeline/Lit");
             if (sh == null) return null;
             System.IO.Directory.CreateDirectory("Assets/_Project/Resources");
-            m = new Material(sh) { name = "JerseyNumber" };
-            m.SetFloat("_AlphaClip", 1f);
-            m.SetFloat("_Cutoff", 0.45f);
-            m.EnableKeyword("_ALPHATEST_ON");
-            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
-            m.SetOverrideTag("RenderType", "TransparentCutout");
+            m = new Material(sh) { name = "JerseyDigits" };
+            CoverageView.MakeTransparent(m);
             m.SetFloat("_Smoothness", 0.08f);
             m.SetFloat("_Metallic", 0f);
             m.SetColor("_BaseColor", Color.white);
