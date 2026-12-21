@@ -39,3 +39,4 @@ mono_crash.*
 node_modules/
 *.slnx
 Assets/_Project/Resources/build_stamp.txt*
+__pycache__/

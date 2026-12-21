@@ -8,8 +8,8 @@ using UnityEngine.UI;
 namespace FootballGame.Game
 {
     /// <summary>
-    /// The details that make a field read as a real pro venue: orange pylons on the goal and end lines, team
-    /// benches and sideline areas, the chain crew's down marker and first-down sticks that follow the ball on
+    /// The details that make a field read as a real pro venue: orange pylons on the goal and end lines, the
+    /// team areas, the chain crew's down marker and first-down sticks that follow the ball on
     /// the far sideline, and two end zone video boards with both logos, the score, the clock and the down.
     /// </summary>
     public sealed class StadiumDressing : MonoBehaviour
@@ -36,16 +36,13 @@ namespace FootballGame.Game
                 foreach (float z in new[] { -10f, 0f, 100f, 110f })
                     Box("Pylon", new Vector3(sx * (hw + 0.17f), 0.5f, z + (z <= 0 ? -0.17f : 0.17f)), new Vector3(0.33f, 1f, 0.33f), orange);
 
-            // team areas: benches and a team-colored apron between the 30s on each sideline
+            // team areas: a team-colored apron between the 30s on each sideline (benches, gear and people: SidelineLife)
             for (int k = 0; k < 2; k++)
             {
                 var st = k == 0 ? home : away;
                 float sx = k == 0 ? -1f : 1f;   // home bench on the near (camera-left) side
                 var tc = Mat(Color.Lerp(LogoPainter.C(st.Primary), Color.black, 0.25f), 0.1f);
-                var bench = Mat(LogoPainter.C(st.Secondary) * 0.9f, 0.4f);
                 Box("TeamArea", new Vector3(sx * (hw + 6.5f), 0.01f, 50f), new Vector3(6f, 0.02f, 40f), tc);
-                for (int b = 0; b < 4; b++)
-                    Box("Bench", new Vector3(sx * (hw + 8.2f), 0.45f, 35f + b * 10f), new Vector3(0.6f, 0.9f, 8f), bench);
                 // coaches' box line
                 Box("CoachLine", new Vector3(sx * (hw + 3.2f), 0.012f, 50f), new Vector3(0.12f, 0.02f, 40f), Mat(Color.white, 0.1f));
             }
@@ -147,6 +144,22 @@ namespace FootballGame.Game
             return t;
         }
 
+        float _fdZ = float.NaN, _seriesZ, _downV, _backV, _frontV;
+
+        /// <summary>The down box, the back stick (start of the series) and the front stick (line to gain).</summary>
+        public Transform DownBox => _downPole;
+        public Transform BackStick => _stickA;
+        public Transform FrontStick => _stickB;
+
+        /// <summary>Moves a pole to its spot in about a second and a half; a long way off (a change of possession) it is just there.</summary>
+        static void Carry(Transform t, float x, float z, ref float speed)
+        {
+            float d = Mathf.Abs(t.position.z - z);
+            if (d < 0.01f || d > 32f || t.position.x == 0f) { t.position = new Vector3(x, 0f, z); speed = 0f; return; }
+            speed = Mathf.Max(speed, Mathf.Clamp(d / 1.4f, 2.5f, 14f));
+            t.position = new Vector3(x, 0f, Mathf.MoveTowards(t.position.z, z, speed * Time.deltaTime));
+        }
+
         Transform Stick(Material m)
         {
             var t = new GameObject("Stick").transform;
@@ -160,13 +173,16 @@ namespace FootballGame.Game
         public void UpdateState(Vector3 losWorld, Vector3 fdWorld, bool showFd, int down, int scoreH, int scoreA, int poss, string clock, string downText)
         {
             float x = ((float)Field.HalfWidth + 1.6f) * Y;
-            _downPole.position = new Vector3(x, 0, losWorld.z);
+            // Dec 21: men carry these now, so they move at a run instead of jumping: a new series starts where the ball
+            // is when the line to gain changes; the back stick waits there while the box follows the ball
+            if (showFd && !(Mathf.Abs(fdWorld.z - _fdZ) < 0.05f)) { _fdZ = fdWorld.z; _seriesZ = losWorld.z; }
+            Carry(_downPole, x, losWorld.z, ref _downV);
             _stickA.gameObject.SetActive(showFd); _stickB.gameObject.SetActive(showFd);
             if (showFd)
             {
-                _stickA.position = new Vector3(x, 0, losWorld.z);
-                _stickB.position = new Vector3(x, 0, fdWorld.z);
-                // Dec 21: the line-to-gain stick always stands (the 7-on-7 line to gain is often 20-30 yards away, not 10)
+                Carry(_stickA, x + 0.9f * Y, _seriesZ, ref _backV);
+                Carry(_stickB, x, fdWorld.z, ref _frontV);
+                // the line-to-gain stick always stands (the 7-on-7 line to gain is often 20-30 yards away, not 10)
             }
             if (down != _shownDown && down >= 1 && down <= 4)
             {

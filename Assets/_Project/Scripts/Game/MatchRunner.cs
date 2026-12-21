@@ -61,6 +61,7 @@ namespace FootballGame.Game
         readonly System.Collections.Generic.List<Rect> _tagBlockers = new System.Collections.Generic.List<Rect>();
         readonly TouchdownDirector _td = new TouchdownDirector();
         StadiumDressing _dressing;
+        SidelineLife _sideline;   // Dec 21: benches, coaches, officials, chain crew and cameras around the field
         int _celeTeam, _seenH, _seenA;
         // career game: the save, the fixture being played and your player's roster spot (null outside career mode)
         CareerSave _career;
@@ -222,6 +223,10 @@ namespace FootballGame.Game
 
             // one model per roster spot: each team has an offensive and a defensive unit of seven
             var uniforms = new[] { Uniform.ForTeam(HomeMaterial, home.Style, true), Uniform.ForTeam(HomeMaterial, away.Style, false) };
+            var lifeGo = new GameObject("SidelineLife");
+            lifeGo.transform.SetParent(transform, false);
+            _sideline = lifeGo.AddComponent<SidelineLife>();
+            _sideline.Build(HomeMaterial, uniforms[0], uniforms[1], home.Style, away.Style, _venue);
             for (int t = 0; t < 2; t++)
                 for (int unit = 0; unit < 2; unit++)
                     for (int slot = 0; slot < Roles.Count; slot++)
@@ -725,11 +730,34 @@ namespace FootballGame.Game
 
         // ------------------------------------------------------------ HUD, events, menus
 
+        /// <summary>The benches and the officials answer the play (presentation only).</summary>
+        void SidelineReact(MatchEvent e)
+        {
+            if (_sideline == null) return;
+            int off = _m.Poss, def = 1 - _m.Poss;
+            int holder = _m.Ball.Holder != null ? _m.Ball.Holder.TeamIdx : def;
+            switch (e.Kind)
+            {
+                case EvKind.Score:
+                    _sideline.React(_m.Score.H != _seenH ? 0 : _m.Score.A != _seenA ? 1 : off, 1f);
+                    if (e.Text != "SAFETY!") _sideline.SignalScore();
+                    break;
+                case EvKind.Turnover: _sideline.React(e.Text == "TURNOVER ON DOWNS" ? def : holder, 0.9f); break;
+                case EvKind.FirstDown: _sideline.React(off, 0.3f); break;
+                case EvKind.Hit: if (e.Power > 0.9) _sideline.React(def, 0.4f); break;
+                case EvKind.Big:
+                    if (e.Text == "SACKED!" || e.Text == "PUNT BLOCKED!" || e.Text == "KICK BLOCKED!") _sideline.React(def, 0.6f);
+                    else if (e.Text == "GOOD!") _sideline.SignalScore();
+                    break;
+            }
+        }
+
         void HandleEvents()
         {
             foreach (var e in _m.Events)
             {
                 _director?.OnEvent(e, _m);
+                SidelineReact(e);
                 switch (e.Kind)
                 {
                     case EvKind.Big:
@@ -816,6 +844,7 @@ namespace FootballGame.Game
                 _hud.LineToGain(_camera, World(-Field.HalfWidth, _m.FirstDown), World(Field.HalfWidth, _m.FirstDown), fdSpot, togo, ltg, true, _ltgBlockers);
             }
             _dressing.UpdateState(_los.position, _fd.position, _fd.gameObject.activeSelf, _m.Down, _m.Score.H, _m.Score.A, _m.Poss, half + "  " + time, _m.DownText().ToUpperInvariant());
+            _sideline.Tick(Time.deltaTime, _ball.transform.position, _los.position, _dressing.DownBox, _dressing.BackStick, _dressing.FrontStick, _m.Poss == 1 ? -1f : 1f, _m.Phase == Phase.Live, _views, _camera);
             bool showResult = _m.Phase == Phase.Dead || _m.Phase == Phase.PlayCall;
             _hud.Result(showResult ? _m.ResultText : "");
 
