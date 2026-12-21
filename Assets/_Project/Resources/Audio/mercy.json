@@ -5,13 +5,13 @@
    "voice": "pbp",
    "event": "MERCY",
    "clip": "Audio/commentary/mercy/pbp_mercy_01",
-   "text": "[excited] That'll do it! The lead hits twenty-eight, and the mercy rule ends this one!"
+   "text": "That'll do it! The lead hits twenty-eight, and the mercy rule ends this one!"
   },
   {
    "voice": "pbp",
    "event": "MERCY",
    "clip": "Audio/commentary/mercy/pbp_mercy_02",
-   "text": "[excited] And that is the mercy rule! This game is over!"
+   "text": "And that is the mercy rule! This game is over!"
   },
   {
    "voice": "color",
