@@ -276,6 +276,71 @@ namespace FootballGame.Game
             m.position = sp;
         }
 
+        // ------------------------------------------------------------ line to gain (Dec 21, Chris: nothing showed the 50 was the first down)
+
+        RectTransform _ltg, _ltgUp, _ltgDown;
+        Text _ltgText;
+
+        /// <summary>
+        /// A yellow "1ST DOWN" chip that rides the yellow line on the field. When the line is off the top or bottom
+        /// of the screen (1st and 30 from your own 20, the 50 is far out of the pre-snap camera) the chip pins to that
+        /// edge with an arrow and the yards to go, so you always know where the line to gain is.
+        /// leftEnd/rightEnd: the line's ends on the two sidelines (world). pinOk: allow the pinned version.
+        /// </summary>
+        public void LineToGain(Camera cam, Vector3 leftEnd, Vector3 rightEnd, string spot, int yards, bool show, bool pinOk)
+        {
+            if (_ltg == null)
+            {
+                var yellow = new Color(1f, 0.85f, 0.1f);
+                _ltg = Img(_canvas.transform, "LineToGain", _round, yellow);
+                _ltg.sizeDelta = new Vector2(250, 40);
+                _ltg.anchorMin = _ltg.anchorMax = new Vector2(0.5f, 0.5f);
+                _ltg.pivot = new Vector2(0.5f, 0.5f);
+                var ink = Img(_ltg, "Ink", _round, Ink); UiKit.Fill(ink, 3, 3, 3, 3);
+                var bar = Img(_ltg, "Bar", _round, yellow); UiKit.Place(bar, new Vector2(0, 0.5f), new Vector2(3, 0), new Vector2(10, 34), new Vector2(0, 0.5f));
+                _ltgText = TextAt(_ltg, new Vector2(0.5f, 0.5f), new Vector2(6, 0), new Vector2(236, 36), 22, TextAnchor.MiddleCenter);
+                _ltgText.color = yellow;
+                var tri = UiKit.Triangle(32);
+                _ltgUp = Img(_ltg, "Up", tri, yellow); UiKit.Place(_ltgUp, new Vector2(0.5f, 1f), new Vector2(0, 2), new Vector2(34, 20), new Vector2(0.5f, 0f));
+                _ltgDown = Img(_ltg, "Down", tri, yellow); UiKit.Place(_ltgDown, new Vector2(0.5f, 0f), new Vector2(0, -2), new Vector2(34, 20), new Vector2(0.5f, 1f));
+                _ltgDown.localRotation = Quaternion.Euler(0, 0, 180f);
+                _ltg.SetAsFirstSibling();   // under the menus, banners and buttons
+                _ltg.gameObject.SetActive(false);
+            }
+            if (!show || cam == null) { if (_ltg.gameObject.activeSelf) _ltg.gameObject.SetActive(false); return; }
+            var crt = (RectTransform)_canvas.transform;
+            Vector2 half = crt.rect.size * 0.5f;
+            Vector3 a = cam.WorldToScreenPoint(leftEnd), b = cam.WorldToScreenPoint(rightEnd);
+            float topY = half.y - 150f, botY = -half.y + 200f;   // clear of the top banners and of the scorebug
+            Vector2 at; int pin = 0;
+            if (a.z <= 0 || b.z <= 0) { pin = 1; at = new Vector2(0, topY); }   // behind the camera: it's downfield
+            else
+            {
+                var uiCam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(crt, a, uiCam, out var la);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(crt, b, uiCam, out var lb);
+                if (la.x > lb.x) { var t = la; la = lb; lb = t; }
+                // ride the line near the right edge of the screen (the line itself runs across the middle of the play)
+                float xs = Mathf.Clamp(half.x - 190f, la.x, lb.x);
+                float u = lb.x - la.x > 1f ? (xs - la.x) / (lb.x - la.x) : 0.5f;
+                at = new Vector2(xs, Mathf.Lerp(la.y, lb.y, u));
+                if (at.y > topY) { pin = 1; at = new Vector2(Mathf.Clamp((la.x + lb.x) * 0.5f, -half.x + 200f, half.x - 200f), topY); }
+                else if (at.y < botY) { pin = -1; at = new Vector2(Mathf.Clamp((la.x + lb.x) * 0.5f, -half.x + 200f, half.x - 200f), botY); }
+                else at.y += 30f;   // sit just above the yellow stripe
+            }
+            if (pin != 0 && !pinOk) { if (_ltg.gameObject.activeSelf) _ltg.gameObject.SetActive(false); return; }
+            if (!_ltg.gameObject.activeSelf) _ltg.gameObject.SetActive(true);
+            string text = pin != 0 && yards > 0 ? $"1ST DOWN  {spot}  ·  {yards} YDS" : $"1ST DOWN  {spot}";
+            if (_ltgText.text != text)
+            {
+                _ltgText.text = text;
+                float w = Mathf.Max(200f, _ltgText.preferredWidth + 40f);
+                _ltg.sizeDelta = new Vector2(w, 40); _ltgText.rectTransform.sizeDelta = new Vector2(w - 14f, 36);
+            }
+            _ltgUp.gameObject.SetActive(pin > 0); _ltgDown.gameObject.SetActive(pin < 0);
+            _ltg.anchoredPosition = at;
+        }
+
         // ------------------------------------------------------------ career: your player's tag and big-play pops
 
         RectTransform _star, _pop;

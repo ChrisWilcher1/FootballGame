@@ -195,6 +195,7 @@ namespace FootballGame.Game
             if (_venue.Halo) _dressing.Halo(_stadium.HaloY, _stadium.RoofTop, home.Style, away.Style);
             _los = Line("LineOfScrimmage", LosMaterial);
             _fd = Line("FirstDownLine", FirstDownMaterial);
+            _fd.localScale = new Vector3(_fd.localScale.x, 0.5f * Y, 1f);   // Dec 21: twice as wide so it reads over the painted yard line
             // kickoff tee: a small orange stand the ball sits on until it's kicked (it stays on the spot afterwards)
             var teeGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             Destroy(teeGo.GetComponent<Collider>());
@@ -754,6 +755,16 @@ namespace FootballGame.Game
             }
             else
                 _hud.SetScore(_m.Score.H, _m.Score.A, _m.Poss, _m.DownText() + "  ·  " + _m.SpotText(), half, time, red);
+            // Dec 21: the line to gain gets a "1ST DOWN" chip, pinned to the screen edge with the yards to go when the line is out of shot
+            {
+                bool ltg = _fd.gameObject.activeSelf && _drill == null && !_attract && !Replaying && !_cutting && _m.Kick != KickKind.Kickoff
+                    && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.Live);
+                double fdl = System.Math.Round(_m.FirstDown);
+                string fdSpot = fdl == 50 ? "AT THE 50" : fdl < 50 ? "AT OWN " + fdl : "AT OPP " + (100 - fdl);
+                double from = _m.Phase == Phase.PreSnap ? _m.Los : _m.Ball.Z;
+                int togo = (int)System.Math.Max(0, System.Math.Round(_m.FirstDown - from));
+                _hud.LineToGain(_camera, World(-Field.HalfWidth, _m.FirstDown), World(Field.HalfWidth, _m.FirstDown), fdSpot, togo, ltg, _m.Phase == Phase.PreSnap);
+            }
             _dressing.UpdateState(_los.position, _fd.position, _fd.gameObject.activeSelf, _m.Down, _m.Score.H, _m.Score.A, _m.Poss, half + "  " + time, _m.DownText().ToUpperInvariant());
             bool showResult = _m.Phase == Phase.Dead || _m.Phase == Phase.PlayCall;
             _hud.Result(showResult ? _m.ResultText : "");
