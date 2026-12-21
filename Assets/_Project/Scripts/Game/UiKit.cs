@@ -72,6 +72,14 @@ namespace FootballGame.Game
             return Mathf.Clamp01(radius - Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy)) + 0.5f);
         }, radius);
 
+        /// <summary>An upward-pointing triangle (apex at the top), for arrows.</summary>
+        public static Sprite Triangle(int size = 32) => Make(size, (x, y, r) =>
+        {
+            float px = x + 0.5f, py = y + 0.5f, s = size;
+            float half = (s - py) / s * s * 0.5f;   // half-width at this height: full at the bottom, 0 at the top
+            return Mathf.Clamp01(half - Mathf.Abs(px - s * 0.5f) + 0.5f) * Mathf.Clamp01(py + 0.5f) * Mathf.Clamp01(s - py + 0.5f);
+        });
+
         /// <summary>A parallelogram (slanted ends), for broadcast-style banners and tabs.</summary>
         public static Sprite Slant(int w = 256, int h = 64, float slant = 0.25f)
         {

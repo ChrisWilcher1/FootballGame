@@ -166,8 +166,7 @@ namespace FootballGame.Game
             {
                 _stickA.position = new Vector3(x, 0, losWorld.z);
                 _stickB.position = new Vector3(x, 0, fdWorld.z);
-                _stickA.gameObject.SetActive(Mathf.Abs(fdWorld.z - losWorld.z) < 10f * Y + 0.01f);
-                _stickB.gameObject.SetActive(_stickA.gameObject.activeSelf);
+                // Dec 21: the line-to-gain stick always stands (the 7-on-7 line to gain is often 20-30 yards away, not 10)
             }
             if (down != _shownDown && down >= 1 && down <= 4)
             {
