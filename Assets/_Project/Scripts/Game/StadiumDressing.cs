@@ -52,7 +52,7 @@ namespace FootballGame.Game
             var poleMat = Mat(new Color(1f, 0.5f, 0.08f), 0.3f);
             _downPole = new GameObject("DownMarker").transform;
             _downPole.SetParent(transform, false);
-            Box("Pole", new Vector3(0, 1.4f, 0), new Vector3(0.12f, 2.8f, 0.12f), poleMat, _downPole);
+            Box("Pole", new Vector3(0, 1.4f, 0), new Vector3(0.065f, 2.8f, 0.065f), poleMat, _downPole);
             // the down number on all four sides, so it reads from the broadcast camera and from across the field (each
             // side its own quad: a cube's built-in texture layout turns some sides upside down)
             Box("Plate", new Vector3(0, 2.95f, 0), new Vector3(0.64f, 0.7f, 0.64f), poleMat, _downPole);
@@ -179,7 +179,7 @@ namespace FootballGame.Game
         {
             var t = new GameObject("Stick").transform;
             t.SetParent(transform, false);
-            Box("Pole", new Vector3(0, 1.5f, 0), new Vector3(0.12f, 3f, 0.12f), m, t);
+            Box("Pole", new Vector3(0, 1.5f, 0), new Vector3(0.065f, 3f, 0.065f), m, t);
             Box("Flag", new Vector3(0, 3f, 0), new Vector3(0.1f, 0.3f, 0.5f), m, t);
             return t;
         }
