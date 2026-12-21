@@ -607,11 +607,11 @@ namespace FootballGame.Game
             _ball.Push(bp, rot);
             if (snap || possChanged) _ball.Snap();
 
-            _los.position = World(0, _m.Los) + Vector3.up * 0.012f;
+            _los.position = World(0, _m.Los) + Vector3.up * 0.03f;   // Dec 21: higher off the grass so it never flickers out at a distance
             bool teeOn = _m.Kick == KickKind.Kickoff && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.Live || _m.Phase == Phase.Dead);
             if (_tee.gameObject.activeSelf != teeOn) _tee.gameObject.SetActive(teeOn);
             if (teeOn && !_m.Kicked) _tee.position = World(_m.Ball.X, _m.Ball.Z, 0.05);
-            _fd.position = World(0, _m.FirstDown) + Vector3.up * 0.011f;
+            _fd.position = World(0, _m.FirstDown) + Vector3.up * 0.028f;
             _fd.gameObject.SetActive(_m.FirstDown < 100 && _m.Conv == ConvType.None);
 
             if (_cam != null)
@@ -765,7 +765,7 @@ namespace FootballGame.Game
                 string fdSpot = fdl == 50 ? "AT THE 50" : fdl < 50 ? "AT OWN " + fdl : "AT OPP " + (100 - fdl);
                 double from = _m.Phase == Phase.PreSnap ? _m.Los : _m.Ball.Z;
                 int togo = (int)System.Math.Max(0, System.Math.Round(_m.FirstDown - from));
-                _hud.LineToGain(_camera, World(-Field.HalfWidth, _m.FirstDown), World(Field.HalfWidth, _m.FirstDown), fdSpot, togo, ltg, _m.Phase == Phase.PreSnap, _ltgBlockers);
+                _hud.LineToGain(_camera, World(-Field.HalfWidth, _m.FirstDown), World(Field.HalfWidth, _m.FirstDown), fdSpot, togo, ltg, true, _ltgBlockers);
             }
             _dressing.UpdateState(_los.position, _fd.position, _fd.gameObject.activeSelf, _m.Down, _m.Score.H, _m.Score.A, _m.Poss, half + "  " + time, _m.DownText().ToUpperInvariant());
             bool showResult = _m.Phase == Phase.Dead || _m.Phase == Phase.PlayCall;

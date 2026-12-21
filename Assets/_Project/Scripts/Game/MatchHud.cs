@@ -342,8 +342,10 @@ namespace FootballGame.Game
                     foreach (var q in _ltgBlock) if (q.Overlaps(box)) { clear = false; break; }
                     if (clear) { at = p; break; }
                 }
-                if (at.y > topY) { pin = 1; at = new Vector2(Mathf.Clamp((la.x + lb.x) * 0.5f, -half.x + 200f, half.x - 200f), topY); }
-                else if (at.y < botY) { pin = -1; at = new Vector2(Mathf.Clamp((la.x + lb.x) * 0.5f, -half.x + 200f, half.x - 200f), botY); }
+                if (at.y > half.y - 12f) { pin = 1; at = new Vector2(Mathf.Clamp((la.x + lb.x) * 0.5f, -half.x + 200f, half.x - 200f), topY); }   // line off the top
+                else if (at.y < -half.y + 12f) { pin = -1; at = new Vector2(Mathf.Clamp((la.x + lb.x) * 0.5f, -half.x + 200f, half.x - 200f), botY); }
+                else if (at.y + 30f > topY) at.y = Mathf.Min(at.y - 30f, topY);   // line in shot but high up: hang just under it
+                else if (at.y + 30f < botY) at.y = botY;
                 else at.y += 30f;   // sit just above the yellow stripe
             }
             if (pin != 0 && !pinOk) { if (_ltg.gameObject.activeSelf) _ltg.gameObject.SetActive(false); return; }
