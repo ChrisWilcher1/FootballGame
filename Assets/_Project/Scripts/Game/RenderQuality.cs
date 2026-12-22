@@ -19,7 +19,8 @@ namespace FootballGame.Game
         public static int Level { get; private set; }
         public static string Report = "";
 
-        struct Saved { public bool Valid; public int Msaa; public float Scale; public int ShadowRes; public float ShadowDist; }
+        const float ShadowDepth = 0.5f, ShadowNormal = 0.4f;
+        struct Saved { public bool Valid; public int Msaa; public float Scale; public int ShadowRes; public float ShadowDist, DepthBias, NormalBias; }
         static Saved _saved;
 
         static UniversalRenderPipelineAsset Asset => GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
@@ -31,7 +32,7 @@ namespace FootballGame.Game
             if (a == null) { Report = "no URP asset"; return; }
             if (!_saved.Valid)
             {
-                _saved = new Saved { Valid = true, Msaa = a.msaaSampleCount, Scale = a.renderScale, ShadowRes = a.mainLightShadowmapResolution, ShadowDist = a.shadowDistance };
+                _saved = new Saved { Valid = true, Msaa = a.msaaSampleCount, Scale = a.renderScale, ShadowRes = a.mainLightShadowmapResolution, ShadowDist = a.shadowDistance, DepthBias = a.shadowDepthBias, NormalBias = a.shadowNormalBias };
                 Report = $"URP asset was: msaa {a.msaaSampleCount}, scale {a.renderScale:0.00}, shadow res {a.mainLightShadowmapResolution}, shadow dist {a.shadowDistance:0}, cascades {a.shadowCascadeCount}, soft {a.supportsSoftShadows}, hdr {a.supportsHDR}";
 #if UNITY_EDITOR
                 UnityEditor.EditorApplication.playModeStateChanged += s => { if (s == UnityEditor.PlayModeStateChange.ExitingPlayMode) Restore(); };
@@ -40,6 +41,8 @@ namespace FootballGame.Game
             }
             if (a.mainLightShadowmapResolution < 2048) a.mainLightShadowmapResolution = 2048;
             if (a.shadowDistance < 90f) a.shadowDistance = 90f;
+            // a man's shadow starts at his shoes: the stock offsets left a gap that made him look like he was floating
+            a.shadowDepthBias = Mathf.Min(a.shadowDepthBias, ShadowDepth); a.shadowNormalBias = Mathf.Min(a.shadowNormalBias, ShadowNormal);
             SetLevel(Level, cam);
         }
 
@@ -65,7 +68,7 @@ namespace FootballGame.Game
             var a = Asset;
             if (a == null || !_saved.Valid) return;
             a.msaaSampleCount = _saved.Msaa; a.renderScale = _saved.Scale;
-            a.mainLightShadowmapResolution = _saved.ShadowRes; a.shadowDistance = _saved.ShadowDist;
+            a.mainLightShadowmapResolution = _saved.ShadowRes; a.shadowDistance = _saved.ShadowDist; a.shadowDepthBias = _saved.DepthBias; a.shadowNormalBias = _saved.NormalBias;
             _saved.Valid = false;
         }
 

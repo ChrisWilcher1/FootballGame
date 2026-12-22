@@ -592,6 +592,7 @@ namespace FootballGame.Game
             // units (another side's ball, a sub, the quarterback back from the kick return) come on with the lineup
             bool between = _m.Phase != Phase.Live && _m.Phase != Phase.Dead && _m.Phase != Phase.PreSnap;
             bool lineup = _m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap;
+            if (lineup && !_contacts.Cleared) _contacts.Reset();   // before anyone is drawn: men and ball go to their spots in the same frame
             _asWas = between && !snap && _drawnPoss >= 0;
             bool possChanged = !_asWas && _drawnPoss != _m.Poss;
             if (possChanged)
@@ -664,7 +665,7 @@ namespace FootballGame.Game
                 if (_dieAt.y <= 0.121f) { _dieV.x *= 0.95f; _dieV.z *= 0.95f; }
                 // it stops against the sideline wall (and well short of the seats behind the end zone)
                 float side = (float)(Sim.Core.Field.HalfWidth + Sim.Core.Field.SidelineRunoff) - 0.3f;
-                if (Mathf.Abs(_dieAt.x) > side) { _dieAt.x = Mathf.Sign(_dieAt.x) * side; _dieV.x *= -0.3f; _dieV.z *= 0.6f; }
+                if (Mathf.Abs(_dieAt.x) > side) { _dieAt.x = Mathf.Sign(_dieAt.x) * side; _dieV.x *= -0.15f; _dieV.z *= 0.5f; }
                 if (_dieAt.z < -14f || _dieAt.z > 114f) { _dieAt.z = Mathf.Clamp(_dieAt.z, -14f, 114f); _dieV.z *= -0.3f; }
                 _dieTurn += dt * (_dieAt.y > 0.13f ? 240f : 0f) + dt * 170f * new Vector2(_dieV.x, _dieV.z).magnitude;
                 bp = World(_dieAt.x, _dieAt.z, _dieAt.y); rot = rot * Quaternion.Euler(_dieTurn, 0f, 0f);
