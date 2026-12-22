@@ -565,11 +565,15 @@ namespace FootballGame.Game
 
         Vector3 World(double x, double z, double y = 0)
         {
-            bool mirror = _m.Poss == 1;
+            bool mirror = DrawnSide == 1;
             return new Vector3((float)(mirror ? -x : x) * Y, (float)y * Y, (float)(mirror ? 100 - z : z) * Y);
         }
 
-        float Yaw(double face) => (float)(face * Mathf.Rad2Deg) + (_m.Poss == 1 ? 180f : 0f);
+        /// <summary>Whose way up the field is drawn: the offense's, or while the last play's men are still on it, the way it was.</summary>
+        int DrawnSide => _asWas ? _drawnPoss : _m.Poss;
+        bool _asWas; int _camPoss = -1;
+
+        float Yaw(double face) => (float)(face * Mathf.Rad2Deg) + (DrawnSide == 1 ? 180f : 0f);
 
         MatchPlayerView ModelFor(Player p)
         {
@@ -584,7 +588,12 @@ namespace FootballGame.Game
 
         void PushAll(bool snap)
         {
-            bool possChanged = _drawnPoss != _m.Poss;
+            // between plays the men of the last one stay on the field where they are, in their own shirts, getting up; the next
+            // units (another side's ball, a sub, the quarterback back from the kick return) come on with the lineup
+            bool between = _m.Phase != Phase.Live && _m.Phase != Phase.Dead && _m.Phase != Phase.PreSnap;
+            bool lineup = _m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap;
+            _asWas = between && !snap && _drawnPoss >= 0;
+            bool possChanged = !_asWas && _drawnPoss != _m.Poss;
             if (possChanged)
             {
                 _drawnPoss = _m.Poss;
@@ -594,6 +603,7 @@ namespace FootballGame.Game
             bool swapped = false;
             for (int i = 0; i < _m.All.Count; i++)
             {
+                if (_asWas) break;
                 var want = ModelFor(_m.All[i]);
                 if (_views[i] == want && !possChanged) continue;
                 if (_views[i] != null && _views[i] != want && !possChanged) _views[i].gameObject.SetActive(false);
@@ -601,7 +611,7 @@ namespace FootballGame.Game
                 want.gameObject.SetActive(true);
                 swapped = true;
             }
-            bool mirror = _m.Poss == 1;
+            bool mirror = DrawnSide == 1;
             var ballNow = _m.Ball;
             Vector3 lookPt = ballNow.Holder != null ? World(ballNow.Holder.B.X, ballNow.Holder.B.Z, 1.2) : World(ballNow.X, ballNow.Z, ballNow.Y);
             bool live = _m.Phase == Phase.Live;
@@ -622,7 +632,7 @@ namespace FootballGame.Game
                 else _lying[i] = false;
                 _views[i].Push(World(b.X, b.Z), yaw, vel, pose, poseT, dir);
                 _views[i].SetControlled(IsRinged(p));
-                if (snap || possChanged || swapped) _views[i].Snap();
+                if (snap || possChanged || swapped || lineup) _views[i].Snap();
             }
             var bs = _m.Ball;
             Quaternion rot = Quaternion.Euler((float)(bs.RotX * Mathf.Rad2Deg), Yaw(bs.RotY), (float)(bs.RotZ * Mathf.Rad2Deg));
@@ -679,7 +689,8 @@ namespace FootballGame.Game
             if (_xferT < 0.18f) { _xferT += 1f / 60f; bp = Vector3.Lerp(_xferFrom, bp, Mathf.SmoothStep(0, 1, _xferT / 0.18f)); }
             _lastBp = bp;
             _ball.Push(bp, rot);
-            if (snap || possChanged) _ball.Snap();
+            if (snap || possChanged || lineup) _ball.Snap();   // it goes to the new spot, it doesn't streak there from the last man's arm
+            _asWas = false;
 
             _los.position = World(0, _m.Los) + Vector3.up * 0.03f;   // Dec 21: higher off the grass so it never flickers out at a distance
             bool teeOn = _m.Kick == KickKind.Kickoff && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.Live || _m.Phase == Phase.Dead);
@@ -738,7 +749,7 @@ namespace FootballGame.Game
                 _cam.Zoom = zoom; _cam.LookUp = up; _cam.Lift = lift;
                 _cam.ZoomRate = DefenseView && _m.Phase == Phase.PreSnap ? 7f : 2.2f;   // a held peek goes out and comes back quickly
                 _cam.Yaw = BaseYaw + (TurnAround() ? 180f : 0f);
-                if (possChanged || (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)) _cam.Cut();
+                if (possChanged || _camPoss != _m.Poss || (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)) _cam.Cut();
             }
             if (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)
             {
@@ -747,7 +758,7 @@ namespace FootballGame.Game
                 if (c >= 0 && cc >= 0 && _views[c] != null) GameplayLog.Note("presnap_stance", _views[c].transform, _views[cc].transform);
 
             }
-            _lastPhase = _m.Phase;
+            _camPoss = _m.Poss; _lastPhase = _m.Phase;
         }
 
         // ------------------------------------------------------------ HUD, events, menus
@@ -1503,20 +1514,20 @@ namespace FootballGame.Game
                           || (_m.Kick == KickKind.Punt && h == _m.Kicker && !_m.Kicked);                      // the punter holds it out in front
             // hit with the ball in both hands, he pulls it in under his right arm: held between the hands it would hang in the air as they fly apart
             if (passer && (h.B.Down || h.WrapBy != null || _m.Phase != Phase.Live && _m.Phase != Phase.PreSnap || _contacts.OnTurf(i))) passer = false;
-            if (_heldBy != i) { _heldBy = i; _tuck = passer ? 0f : 1f; }
+            if (_heldBy != i) { _heldBy = i; _tuck = _crook = passer ? 0f : 1f; }
             _tuck = Mathf.MoveTowards(_tuck, passer ? 0f : 1f, Time.deltaTime / 0.07f);
+            _crook = passer ? 0f : Mathf.MoveTowards(_crook, 1f, Time.deltaTime / 0.4f);   // in his hand first, then down into the crook of the arm
             Vector3 both = (handL + handR) * 0.5f + r.Torso.forward * 0.04f;
             Quaternion bothRot = Quaternion.LookRotation(r.Torso.forward, r.Torso.up) * Quaternion.Euler(-20f, 0f, 0f);
-            // tucked: nose in the palm, the back point in the crook of the elbow, against the ribs
-            Vector3 elbow = r.ForearmR.position, along = handR - elbow;
-            Vector3 pos = Vector3.Lerp(both, Vector3.Lerp(elbow, handR, 0.62f) - r.Torso.right * 0.03f, _tuck);
-            Quaternion rot = Quaternion.Slerp(bothRot, along.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(along.normalized, r.Torso.up) : r.Torso.rotation, _tuck);
+            ContactIK.Tucked(r, Mathf.SmoothStep(0f, 1f, _crook), out var tuckAt, out var tuckRot);
+            Vector3 pos = Vector3.Lerp(both, tuckAt, _tuck);
+            Quaternion rot = Quaternion.Slerp(bothRot, tuckRot, _tuck);
             _ball.Attach(pos, rot, 1f);
         }
 
         Sim.Matches.Player _xferHolder; Vector3 _xferFrom, _lastBp; float _xferT = 9f;
         bool _dying, _looseLast; Vector3 _freeAt, _freeV, _dieAt, _dieV; float _dieTurn;
-        int _heldBy = -1; float _tuck;
+        int _heldBy = -1; float _tuck, _crook;
 
         /// <summary>Footsteps from the run animation: the ball carrier and the nearest man chasing him only.</summary>
         void Footsteps()
@@ -1702,10 +1713,12 @@ namespace FootballGame.Game
             dir = p.ActDir;
             if (_celeT > 0 && _m.Phase != Phase.Live && _m.Phase != Phase.PreSnap)
             {
-                if (p.TeamIdx == _celeTeam) return Pose.Celebrate;
+                int side = _asWas && _drawnPoss != _m.Poss ? 1 - p.TeamIdx : p.TeamIdx;   // the men still out there are the last play's
+                if (side == _celeTeam) return Pose.Celebrate;
                 if (!p.B.Down && ((p.Slot * 37 + p.TeamIdx * 11) % 5) < 3) return Pose.Dejected;
             }
-            if (p.B.Down) return Pose.Down;
+            // the bodies were cleared away (a replay ran): between plays nobody is still lying there
+            if (p.B.Down) return _contacts.Cleared && _m.Phase != Phase.Live && _m.Phase != Phase.Dead ? Pose.Normal : Pose.Down;
             if (_m.Phase == Phase.PreSnap) return p.Act == Act.Hold ? Pose.Hold : Pose.Stance;
             bool on = p.ActT > 0;
             switch (p.Act)

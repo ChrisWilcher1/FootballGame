@@ -36,7 +36,7 @@ public static class Stats
                     var tmp = J0[k]; J0[k] = J1[k]; J1[k] = tmp;
                 }
                 // the play-call screen comes up over the same field: nobody may hop
-                if (s.M.Phase == Phase.PlayCall && poss == s.M.Poss) { lineupFrames++; for (int k = 0; k < 14; k++) { var q = (J0[k][0] + J0[k][1]) * 0.5f - (J1[k][0] + J1[k][1]) * 0.5f; hop.Add(q.magnitude); if (q.magnitude > 0.15f) hopAt.Add((q.magnitude, $"{seed + (uint)g * 101}:{s.M.TickNo}/{k}")); } if (was) calls++; for (int k = 0; k < 14; k++) for (int o = k + 1; o < 14; o++) { var d = J0[k][2] - J0[o][2]; d.y = 0; if (d.magnitude < 0.33f && J0[k][5].y > 0.95f && J0[o][5].y > 0.95f) { merged++; mergers.Add($"call {seed}:{s.M.TickNo}/{k}+{o}"); } } }
+                if (s.M.Phase == Phase.PlayCall) { lineupFrames++; for (int k = 0; k < 14; k++) { var q = (J0[k][0] + J0[k][1]) * 0.5f - (J1[k][0] + J1[k][1]) * 0.5f; hop.Add(q.magnitude); if (q.magnitude > 0.15f) hopAt.Add((q.magnitude, $"{seed + (uint)g * 101}:{s.M.TickNo}/{k}")); } if (was) calls++; for (int k = 0; k < 14; k++) for (int o = k + 1; o < 14; o++) { var d = J0[k][2] - J0[o][2]; d.y = 0; if (d.magnitude < 0.33f && J0[k][5].y > 0.95f && J0[o][5].y > 0.95f) { merged++; mergers.Add($"call {seed}:{s.M.TickNo}/{k}+{o}"); } } }
                 // after the whistle: two men on their feet (or getting there) in the same spot
                 if (s.M.Phase == Phase.Dead && s.M.PhaseT > 0.9) for (int k = 0; k < 14; k++) for (int o = k + 1; o < 14; o++)
                 {

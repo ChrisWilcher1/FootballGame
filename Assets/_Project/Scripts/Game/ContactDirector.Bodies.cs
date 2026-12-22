@@ -570,15 +570,38 @@ namespace FootballGame.Game
             float by = Mathf.DeltaAngle(f.Yaw, yaw); if (turn > 0f) by += 360f * Mathf.Round((f.Turn - by) / 360f);
             f.Turn = by;
             tr.rotation = Quaternion.Euler(0f, f.Yaw + by * turn, 0f);
-            if (lie <= 0f) { SitUp(f, v.Rig, t); return true; }
+            if (lie <= 0f) { SitUp(f, v.Rig, t); Kneel(f, v, t, home, yaw); return true; }
             Joints(v.Rig, _j);
             // parents first, each blended in the world so the body rolls up off the turf as one piece
             for (int i = 0; i < _j.Length; i++) _target[i] = _j[i].rotation;
             Vector3 hip = v.Rig.Pelvis.position;
             v.Rig.Pelvis.position = Vector3.Lerp(hip, f.Pelvis, lie);
             for (int i = 0; i < _j.Length; i++) _j[i].rotation = Quaternion.Slerp(_target[i], f.Rot[i], lie);
-            SitUp(f, v.Rig, t);
+            SitUp(f, v.Rig, t); Kneel(f, v, t, home, yaw);
             return true;
+        }
+
+        /// <summary>Everybody comes up the same honest way: a hand on the grass, one knee down and the other foot planted, then he stands
+        /// up over that foot. Both feet stay where they were set, so nothing floats and nothing skates.</summary>
+        static void Kneel(Fall f, MatchPlayerView v, float t, Vector3 home, float yaw)
+        {
+            float w = (f.OnBack ? Seg(t, 0.32f, 0.6f) : Seg(t, 0.14f, 0.42f)) * (1f - Seg(t, 0.82f, 0.95f));
+            if (w <= 0.001f) return;
+            var r = v.Rig; bool leftUp = v.Variation < 0.5f;
+            float up = Seg(t, 0.55f, 0.95f), low = 1f - up, s = leftUp ? -1f : 1f;
+            Quaternion face = Quaternion.Euler(0f, yaw, 0f); Vector3 fw = face * Vector3.forward, rt = face * Vector3.right;
+            Vector3 hip = r.Pelvis.position, at = home - fw * (0.10f * low); at.y = Mathf.Lerp(0.52f, r.HipHeight * 0.98f, up);
+            r.Pelvis.position = Vector3.Lerp(hip, at, w);
+            r.Pelvis.rotation = Quaternion.Slerp(r.Pelvis.rotation, r.Root.rotation * Quaternion.Euler(20f * low, 0f, 0f), w);
+            r.Torso.localRotation = Quaternion.Slerp(r.Torso.localRotation, Quaternion.Euler(4f + 24f * low, 0f, 0f), w);
+            Vector3 front = home + fw * (0.05f + 0.2f * low) + rt * (0.12f * s), back = home - fw * (0.02f + 0.42f * low) - rt * (0.12f * s);
+            front.y = 0.09f; back.y = 0.09f + 0.05f * low;
+            Vector3 aL = ContactIK.Ankle(r, true), aR = ContactIK.Ankle(r, false), tL = leftUp ? front : back, tR = leftUp ? back : front;
+            ContactIK.Leg(r, true, Vector3.Lerp(aL, tL, w), fw + (leftUp ? Vector3.up * 0.2f : Vector3.down * 0.2f), 1f);
+            ContactIK.Leg(r, false, Vector3.Lerp(aR, tR, w), fw + (leftUp ? Vector3.down * 0.2f : Vector3.up * 0.2f), 1f);
+            // the free hand pushes off the grass
+            float push = w * (1f - Seg(t, 0.5f, 0.72f));
+            if (push > 0.001f) { Vector3 hand = home + fw * 0.42f - rt * 0.26f; hand.y = 0.05f; ContactIK.Arm(r, true, hand, -rt, push); }
         }
 
         /// <summary>Off his back a man sits up, gets his feet under him and rises out of a squat; he doesn't swing up like a plank.</summary>

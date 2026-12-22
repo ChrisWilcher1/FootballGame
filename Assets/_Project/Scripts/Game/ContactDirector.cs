@@ -39,7 +39,11 @@ namespace FootballGame.Game
             foreach (var v in _forced) if (v != null) v.ForceDown = v.ForceUp = false;
             _forced.Clear(); _pairs.Clear(); _engT.Clear();
             ResetBodies();
+            Cleared = true;
         }
+
+        /// <summary>No play has run since the bodies were last cleared off the field.</summary>
+        public bool Cleared { get; private set; } = true;
 
         readonly List<MatchPlayerView> _forced = new List<MatchPlayerView>();
 
@@ -57,6 +61,7 @@ namespace FootballGame.Game
                 return;
             }
             if (m.Phase != Phase.Live && m.Phase != Phase.Dead) { if (_pairs.Count > 0 || _forced.Count > 0 || BodiesActive) Reset(); _wasFlight = false; return; }
+            Cleared = false;
             if (_wasDown.Length != n) { _wasDown = new bool[n]; _wasEng = new Player[n]; }
             Detect(m, views, ball);
             Feel(m, views, dt);
@@ -127,15 +132,14 @@ namespace FootballGame.Game
             _wasFlight = m.Ball.Fl != null;
             if (_last.Length != n) _last = new MatchPlayerView[n];
             for (int i = 0; i < n; i++) _last[i] = views[i];
-            _lastPoss = m.Poss;
         }
 
-        MatchPlayerView[] _last = new MatchPlayerView[0]; int _lastPoss = -1;
+        MatchPlayerView[] _last = new MatchPlayerView[0];
 
-        /// <summary>Between the whistle and the next lineup, with the same men on the field and the same way up.</summary>
+        /// <summary>Between the whistle and the next lineup, with the same men still on the field.</summary>
         bool Lingering(Match m, MatchPlayerView[] views)
         {
-            if (m.Phase == Phase.Live || m.Phase == Phase.Dead || m.Phase == Phase.PreSnap || !_whistled || m.Poss != _lastPoss || _last.Length != views.Length || _wasDown.Length != views.Length) return false;
+            if (m.Phase == Phase.Live || m.Phase == Phase.Dead || m.Phase == Phase.PreSnap || !_whistled || _last.Length != views.Length || _wasDown.Length != views.Length) return false;
             for (int i = 0; i < views.Length; i++) if (views[i] != _last[i]) return false;
             return true;
         }
