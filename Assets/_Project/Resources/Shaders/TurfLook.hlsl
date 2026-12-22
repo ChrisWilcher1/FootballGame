@@ -90,5 +90,5 @@ float TurfSheen(float3 toCam, float smoothness)
 {
     float graze = pow(1.0 - saturate(toCam.y), 3.0);
     float water = saturate((smoothness - 0.40) * 3.3);
-    return _Wet * graze * (0.10 + 0.22 * water);
+    return _Wet * graze * (0.28 + 0.60 * water);
 }

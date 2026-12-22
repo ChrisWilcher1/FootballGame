@@ -29,7 +29,7 @@ void main(){vec3 v=normalize(cam-wp);
  float texel=sqrt(max(dot(dx,dx),dot(dy,dy)));float yp=length(vec2(dFdx(p.y),dFdy(p.y)));vec3 a,n;float sm;
  TurfLook(p,uv,v,texel,yp,a,n,sm);
  float sh=1.;for(int i=0;i<bodies;i++){vec2 d=(wp.xz-body[i].xy);vec2 s=-sunDir.xz/sunDir.y*1.8;float t=sat(dot(d,s)/dot(s,s));sh=min(sh,mix(1.-body[i].w,1.,smoothstep(.25,.42,length(d-s*t))));}
- outc=vec4(grade(lightIt(a,n,v,sm,sh)+TurfSheen(v,sm)*dot(ambSky,vec3(.333))*2.),1.);}`;
+ outc=vec4(grade(lightIt(a,n,v,sm,sh)+TurfSheen(v,sm)*dot(ambSky,vec3(.333))),1.);}`;
 const PV=COMMON+`in vec3 place;in vec4 corner;uniform mat4 VP;uniform vec3 cam,camUp,camRight;uniform vec4 screen;uniform float p11;
 uniform vec4 _Color,_Center,_Box,_Drift,_Fall,_Size;uniform float _Mode,_Clock,_Keep;out vec3 vuv;out float vmode;void main(){/*VERT*/}`;
 const PF=COMMON+`in vec3 vuv;in float vmode;out vec4 outc;uniform vec4 _Color;vec3 g(vec3 c){return pow(c,vec3(1.));}void main(){/*FRAG*/}`;
