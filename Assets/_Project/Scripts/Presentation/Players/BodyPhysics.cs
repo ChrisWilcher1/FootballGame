@@ -190,9 +190,9 @@ namespace FootballGame.Presentation.Players
             float k = 1f - Mathf.Exp(-tone * h);
             // the free hands go out toward the turf to break the fall
             float brace = Landed ? 0f : Mathf.Clamp01((T - 0.06f) / 0.12f) * Mathf.Clamp01((0.75f - P[Neck].y / 1.45f) * 4f) * Tone;
-            // hit with both hands on the ball (about to throw, or just caught it) he clamps down on it first, then lets the left one go
+            // hit with both hands on the ball (about to throw, or just caught it) he clamps down on it until he lands, then lets the left one go
             if (T <= h * 1.5f) _bothHands = Ball && (P[HaL] - P[HaR]).magnitude < 0.45f;
-            float clamp = _bothHands ? 1f - Mathf.SmoothStep(0f, 1f, (T - 0.3f) / 0.2f) : 0f;
+            float clamp = _bothHands ? 1f - Mathf.SmoothStep(0f, 1f, (T - 0.55f) / 0.2f) : 0f;
             for (int i = 0; i < _muscles.Length; i++)
             {
                 var m = _muscles[i];
