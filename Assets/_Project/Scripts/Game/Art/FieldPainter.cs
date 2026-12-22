@@ -9,16 +9,22 @@ namespace FootballGame.Game.Art
     /// Paints a pro football field into one texture at load: mowed stripes every five yards, sidelines and end
     /// lines, yard lines, hash marks, block yard numbers, team-colored end zones and a midfield logo disc, then
     /// lays it on a single quad (one draw call instead of hundreds of line quads). Adds yellow slingshot goal posts.
+    /// The turf shader (Resources/Shaders/Turf.shader) grows the grass on it: then the texture holds only flat colors
+    /// with the white paint in its alpha, and blades, mowing stripes, wear, wet and snow are drawn per pixel, sharp
+    /// from any distance. Without the shader everything is painted into the texture, as before.
     /// </summary>
     public static class FieldPainter
     {
         const float Y = PlayerView.YardsToMeters;
         const float X0 = -32f, X1 = 32f, Z0 = -14f, Z1 = 114f; // painted area, yards
 
-        public static void Build(Transform parent, Material template, Material postMat, TeamStyle home, TeamStyle away, bool turf = false, int texW = 1024, int texH = 2048, System.Func<float, float, float> shade = null)
+        public static void Build(Transform parent, Material template, Material postMat, TeamStyle home, TeamStyle away, bool turf = false, int texW = 1024, int texH = 2048, VenueStyle venue = null, Weather weather = default)
         {
-            var tex = Paint(texW, texH, home, away, turf, shade);
-            var m = new Material(template);
+            var shader = Resources.Load<Shader>("Shaders/Turf");
+            bool grown = shader != null && shader.isSupported;
+            if (!grown) Debug.LogWarning("[FootballGame] no turf shader; the field is painted flat");
+            var tex = Paint(texW, texH, home, away, turf, StadiumBuilder.FieldShade(venue), grown);
+            var m = grown ? TurfMaterial(shader, parent, tex, turf, venue, weather) : new Material(template);
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
@@ -46,14 +52,68 @@ namespace FootballGame.Game.Art
             apron.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             apron.transform.localScale = new Vector3(110 * Y, 190 * Y, 1f);
             var am = new Material(template);
-            if (am.HasProperty("_BaseColor")) am.SetColor("_BaseColor", turf ? new Color(0.09f, 0.3f, 0.14f) : new Color(0.1f, 0.27f, 0.12f));
+            if (grown)
+            {
+                // the same grass, a shade deeper, with nothing painted on it
+                am = TurfMaterial(shader, parent, Flat(BorderGrass(turf)), turf, venue, weather);
+            }
+            else if (am.HasProperty("_BaseColor")) am.SetColor("_BaseColor", turf ? new Color(0.09f, 0.3f, 0.14f) : new Color(0.1f, 0.27f, 0.12f));
             apron.GetComponent<MeshRenderer>().sharedMaterial = am;
 
             GoalPost(root, -10f, -1, postMat);
             GoalPost(root, 110f, 1, postMat);
         }
 
-        static Texture2D Paint(int W, int H, TeamStyle home, TeamStyle away, bool turf, System.Func<float, float, float> shade)
+        static Material TurfMaterial(Shader shader, Transform field, Texture2D tex, bool turf, VenueStyle venue, Weather w)
+        {
+            var m = new Material(shader) { name = "Turf" };
+            m.SetTexture("_BaseMap", tex);
+            m.SetTexture("_BladeMap", TurfMaps.Blades);
+            m.SetTexture("_NoiseMap", TurfMaps.Noise);
+            m.SetMatrix("_WorldToField", Matrix4x4.Scale(Vector3.one / Y) * field.worldToLocalMatrix);
+            m.SetVector("_FieldHalf", new Vector4((float)Field.HalfWidth, (float)Field.HashHalf, StadiumBuilder.FieldShadeEdge(venue) ?? 1000f, Seed(venue)));
+            // synthetic turf is even: faint stripes, short blades, no bare soil
+            m.SetVector("_Mow", turf ? new Vector4(0.09f, 0f) : new Vector4(0.24f, 0.05f));
+            m.SetFloat("_Blade", turf ? 0.55f : 0.8f);
+            m.SetFloat("_Patch", turf ? 0.08f : 0.34f);
+            m.SetFloat("_Wear", turf ? 0f : w.Kind == WeatherKind.Rain ? 0.85f : 0.6f);
+            m.SetFloat("_Bump", turf ? 0.35f : 0.5f);
+            m.SetFloat("_Wet", w.Kind == WeatherKind.Rain ? Mathf.Lerp(0.6f, 1f, w.Amount) : w.Kind == WeatherKind.Snow ? 0.25f : 0f);
+            m.SetFloat("_Snow", w.Kind == WeatherKind.Snow ? Mathf.Lerp(0.3f, 0.48f, w.Amount) : 0f);
+            return m;
+        }
+
+        /// <summary>Moves the wear, wet and snow patches around, so no two stadiums share them.</summary>
+        static float Seed(VenueStyle v)
+        {
+            uint h = 2166136261u;
+            foreach (char c in v != null ? v.Name : "") h = unchecked((h ^ c) * 16777619u);
+            return (h >> 8 & 0xFFFF) / 65536f;
+        }
+
+        static Color BorderGrass(bool turf) => turf ? new Color(0.11f, 0.36f, 0.17f, 0f) : new Color(0.12f, 0.33f, 0.14f, 0f);
+
+        static Texture2D Flat(Color c)
+        {
+            var t = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            t.SetPixel(0, 0, c);
+            t.Apply(false, true);
+            return t;
+        }
+
+        static Texture2D Paint(int W, int H, TeamStyle home, TeamStyle away, bool turf, System.Func<float, float, float> shade, bool grown)
+        {
+            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true);
+            tex.SetPixels32(Pixels(W, H, home, away, turf, shade, grown));
+            tex.Apply(true, true); // no longer readable: frees the CPU copy
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Trilinear;
+            tex.anisoLevel = 8;
+            return tex;
+        }
+
+        /// <summary>The painted field. grown: flat grass color with the white paint in alpha, for the turf shader.</summary>
+        public static Color32[] Pixels(int W, int H, TeamStyle home, TeamStyle away, bool turf, System.Func<float, float, float> shade, bool grown)
         {
             Color homeEz = LogoPainter.C(home.Primary), awayEz = LogoPainter.C(away.Primary);
             var homePal = LogoPainter.Colors(home);
@@ -69,7 +129,8 @@ namespace FootballGame.Game.Art
             // natural grass: mowed stripes every five yards; synthetic turf: an even, bluer green with faint stripes
             Color grassA = new Color(0.17f, 0.45f, 0.18f), grassB = new Color(0.14f, 0.39f, 0.15f), border = new Color(0.12f, 0.33f, 0.14f);
             if (turf) { grassA = new Color(0.13f, 0.44f, 0.2f); grassB = new Color(0.125f, 0.42f, 0.195f); border = new Color(0.11f, 0.36f, 0.17f); }
-            float grain = turf ? 0.03f : 0.07f;
+            if (grown) grassA = grassB = Color.Lerp(grassA, grassB, 0.5f);   // the shader mows the stripes
+            float grain = grown ? 0f : turf ? 0.03f : 0.07f;
             Color white = new Color(0.97f, 0.97f, 0.95f);
             uint seed = 2166136261;
             for (int j = 0; j < H; j++)
@@ -89,7 +150,7 @@ namespace FootballGame.Game.Art
                     seed = seed * 1664525u + 1013904223u;
                     float n = ((seed >> 9) & 0xFF) / 255f - 0.5f;
                     c *= 1f + n * grain;
-                    if (!turf && inField && z >= 0 && z <= 100)
+                    if (!grown && !turf && inField && z >= 0 && z <= 100)
                     {
                         // natural grass: a faint cross cut every five yards across the field (the checkerboard a
                         // grounds crew mows in), clumpy color, and wear between the hashes that is worst at midfield
@@ -154,6 +215,12 @@ namespace FootballGame.Game.Art
                         var lc = LogoPainter.Sample(home, homePal, x / 5.5f, (z - 50f) / 5.5f, ypx / 5.5f);
                         if (lc.a > 0f) { c = Color.Lerp(c, new Color(lc.r, lc.g, lc.b), lc.a); paint *= 1f - lc.a; }
                     }
+                    if (grown)
+                    {
+                        c.a = paint;
+                        px[j * W + i] = c;
+                        continue;
+                    }
                     c = Color.Lerp(c, white, paint);
                     if (shade != null)
                     {
@@ -164,13 +231,7 @@ namespace FootballGame.Game.Art
                     px[j * W + i] = c;
                 }
             }
-            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true);
-            tex.SetPixels32(px);
-            tex.Apply(true, true); // no longer readable: frees the CPU copy
-            tex.wrapMode = TextureWrapMode.Clamp;
-            tex.filterMode = FilterMode.Trilinear;
-            tex.anisoLevel = 8;
-            return tex;
+            return px;
         }
 
         /// <summary>Antialiased coverage of a line of half-width hw at distance d, pixel size p.</summary>

@@ -207,13 +207,21 @@ namespace FootballGame.Game
         /// </summary>
         public static System.Func<float, float, float> FieldShade(VenueStyle v)
         {
+            float? at = FieldShadeEdge(v);
+            if (at == null) return null;
+            float edge = at.Value;
+            return (x, z) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((x - edge) / 4f + 0.5f));
+        }
+
+        /// <summary>Yards across from midfield where that shade begins (it covers everything to the +x side); null for none.</summary>
+        public static float? FieldShadeEdge(VenueStyle v)
+        {
             if (v == null || !v.ShadeCanopy || v.Roof != RoofKind.Open || v.Sky != SkyKind.Day) return null;
             VenueAtmosphere.SunAngles(v, out float pitch, out float yaw);
             float top = v.Decks <= 1 ? 11f : v.Decks >= 3 ? 55f : 45f;
             float sinYaw = Mathf.Sin(yaw * Mathf.Deg2Rad), cot = 1f / Mathf.Tan(pitch * Mathf.Deg2Rad);
             if (sinYaw >= -0.05f) return null;                     // the sun is behind the canopy's own side
-            float edge = SideX + 6f + (top + 6f) * cot * sinYaw;   // where the canopy's inner edge lands on the ground
-            return (x, z) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((x - edge) / 4f + 0.5f));
+            return SideX + 6f + (top + 6f) * cot * sinYaw;   // where the canopy's inner edge lands on the ground
         }
 
         // ------------------------------------------------------------------ roofs
