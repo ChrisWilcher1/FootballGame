@@ -105,6 +105,8 @@ Shader "FootballGame/Turf"
                 s.occlusion = 1.0;
                 s.alpha = 1.0;
                 half4 c = UniversalFragmentPBR(d, s);
+                float sky = dot(SampleSH(float3(0, 1, 0)), float3(0.333, 0.333, 0.333));
+                c.rgb += TurfSheen(toCam, smoothness) * sky * float3(0.95, 1.0, 1.06);
                 return half4(c.rgb, 1.0);
             }
             ENDHLSL

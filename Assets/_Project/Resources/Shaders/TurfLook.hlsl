@@ -75,11 +75,20 @@ void TurfLook(float2 p, float2 uvField, float3 toCam, float texel, float yardsPx
     float lie = _Snow + (n.r - 0.5) * 0.9 + (n2.g - 0.5) * 0.9 + (tuft.r - 0.5) * 0.35 + (fine.r - 0.5) * 0.2;
     lie -= swept * 0.45 + (inside - play) * 0.3 + play * lane * 0.22;
     float snow = smoothstep(0.3, 1.05, lie) * step(0.001, _Snow);
-    c = lerp(c, float3(0.30, 0.322, 0.36) * (1.0 + (tuft.r - 0.5) * 0.3 + (fine.r - 0.5) * 0.12), snow * 0.85);
+    c = lerp(c, float3(0.26, 0.28, 0.315) * (1.0 + (tuft.r - 0.5) * 0.3 + (fine.r - 0.5) * 0.12), snow * 0.85);
     smoothness = lerp(smoothness, 0.22, snow);
     bump *= 1.0 - 0.6 * snow;
 
     float2 slope = (fine.ba - 0.5) * 1.3 + (tuft.ba - 0.5) * 0.9;
     normal = normalize(float3(slope.x * bump, 1.0, slope.y * bump));
     albedo = saturate(c);
+}
+
+// How much of the gray sky a wet field throws back, added after lighting: faint underfoot, stronger toward the far end,
+// most where water stands. Plain gray on purpose: real reflections put the stands' reds in the puddles.
+float TurfSheen(float3 toCam, float smoothness)
+{
+    float graze = pow(1.0 - saturate(toCam.y), 3.0);
+    float water = saturate((smoothness - 0.40) * 3.3);
+    return _Wet * graze * (0.10 + 0.22 * water);
 }
