@@ -33,7 +33,7 @@ namespace FootballGame.Presentation.Players
         float _headUp = 0.18f, _var, _down, _long, _stride, _run;
         public float T { get; private set; }
         /// <summary>He has the ball: that arm stays locked over it all the way down.</summary>
-        public bool Ball;
+        public bool Ball; bool _bothHands;
         /// <summary>How much body tone he keeps (1 = braced, 0 = out cold).</summary>
         public float Tone = 1f;
         /// <summary>0 as he hits the turf, 1 once he has been on it a moment: a man standing over the pile no longer props his legs up.</summary>
@@ -190,6 +190,9 @@ namespace FootballGame.Presentation.Players
             float k = 1f - Mathf.Exp(-tone * h);
             // the free hands go out toward the turf to break the fall
             float brace = Landed ? 0f : Mathf.Clamp01((T - 0.06f) / 0.12f) * Mathf.Clamp01((0.75f - P[Neck].y / 1.45f) * 4f) * Tone;
+            // hit with both hands on the ball (about to throw, or just caught it) he clamps down on it first, then lets the left one go
+            if (T <= h * 1.5f) _bothHands = Ball && (P[HaL] - P[HaR]).magnitude < 0.45f;
+            float clamp = _bothHands ? 1f - Mathf.SmoothStep(0f, 1f, (T - 0.3f) / 0.2f) : 0f;
             for (int i = 0; i < _muscles.Length; i++)
             {
                 var m = _muscles[i];
@@ -197,14 +200,16 @@ namespace FootballGame.Presentation.Players
                 Vector3 want = m.Chest ? chestO + chestQ * local : hipO + hipQ * local;
                 float kk = k;
                 bool ballArm = Ball && (i == 2 || i == 3);
+                float brc = i < 2 ? brace * (1f - clamp) : brace;
                 if (ballArm) kk = 1f - Mathf.Exp(-Mathf.Lerp(60f, 20f, _down * 3f) * h);
-                else if (m.Chest && brace > 0f)
+                else if (m.Joint == HaL && clamp > 0.5f) { want = P[HaR] - chestQ * Vector3.right * 0.1f + chestQ * Vector3.forward * 0.06f; kk = 1f - Mathf.Exp(-45f * h); }
+                else if (m.Chest && brc > 0f)
                 {
                     Vector3 fall = Along; int sh = i < 2 ? ShL : ShR;
                     float reach = m.Joint == HaL || m.Joint == HaR ? 0.42f : 0.2f;
-                    want = Vector3.Lerp(want, P[sh] + fall * (reach * 0.6f) + Vector3.down * reach, brace);
+                    want = Vector3.Lerp(want, P[sh] + fall * (reach * 0.6f) + Vector3.down * reach, brc);
                     if (want.y < 0.06f) want.y = 0.06f;      // to the turf, never pushing himself up off it
-                    kk = 1f - Mathf.Exp(-Mathf.Lerp(tone, 26f, brace) * h);
+                    kk = 1f - Mathf.Exp(-Mathf.Lerp(tone, 26f, brc) * h);
                 }
                 if (!ballArm) want.y = Mathf.Max(want.y, Radius[m.Joint]);   // nobody pushes a hand or a knee into the turf
                 Vector3 d = (want - P[m.Joint]) * kk;
@@ -297,6 +302,9 @@ namespace FootballGame.Presentation.Players
             float vy = P[i].y - Prev[i].y, want = Mathf.Min(gap * 5f, 0.6f) * BodyWorld.H;
             if (vy < want) Prev[i].y -= Mathf.Min((want - vy) * k, 14f * BodyWorld.H * BodyWorld.H * k);
         }
+
+        /// <summary>Shift all of him over the ground without giving him speed.</summary>
+        public void Slide(Vector3 d) { for (int i = 0; i < N; i++) Nudge(i, d); }
 
         /// <summary>Move a joint without giving it speed: muscles place limbs, they never throw the body.</summary>
         void Nudge(int i, Vector3 d) { P[i] += d; Prev[i] += d; }

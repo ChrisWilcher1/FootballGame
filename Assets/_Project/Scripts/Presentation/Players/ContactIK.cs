@@ -53,6 +53,18 @@ namespace FootballGame.Presentation.Players
 
         public const float Shin = 0.41f;        // knee to ankle
 
+        /// <summary>The ball under his right arm: nose in the palm, the back point in the crook of the elbow, against the ribs. Before
+        /// he has it there (inCrook 0: hit as he was about to throw) or with the arm stretched out, it's gripped in the hand and comes in with it.</summary>
+        public static void Tucked(PlayerRig r, float inCrook, out Vector3 pos, out Quaternion rot)
+        {
+            Vector3 elbow = r.ForearmR.position, hand = elbow + r.ForearmR.rotation * new Vector3(0f, -0.27f, 0f), along = hand - elbow;
+            Vector3 chest = r.Torso.position + r.Torso.up * 0.2f;
+            float outAt = Mathf.Max(1f - inCrook, Mathf.InverseLerp(0.48f, 0.6f, Vector3.Distance(hand, chest)));   // running with it his hand is 0.4 from his chest
+            Vector3 palm = r.ForearmR.rotation * Vector3.left;   // the way his right palm faces
+            pos = Vector3.Lerp(Vector3.Lerp(elbow, hand, 0.62f) - r.Torso.right * 0.03f, hand + along.normalized * 0.05f + palm * 0.09f, outAt);
+            rot = Quaternion.LookRotation(along.normalized, r.Torso.up);
+        }
+
         /// <summary>World position of a player's ankle as the rig stands now.</summary>
         public static Vector3 Ankle(PlayerRig r, bool left)
         {

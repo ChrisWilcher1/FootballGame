@@ -18,7 +18,7 @@ public sealed class Stage
     const float Y = 0.9144f;
     public Match M; public MatchPlayerView[] Views; public Transform Ball = new GameObject("ball").transform;
     public ContactDirector Contacts = new ContactDirector();
-    int _poss = -1; Phase _last; readonly bool[] _lying = new bool[14]; readonly float[] _lieYaw = new float[14];
+    public int Linger; float _crook = 1f; int _called; int _poss = -1; Phase _last; readonly bool[] _lying = new bool[14]; readonly float[] _lieYaw = new float[14];
     public List<(EvKind Kind, string Text, double Power)> Events = new List<(EvKind, string, double)>();
 
     public Stage(uint seed)
@@ -48,7 +48,8 @@ public sealed class Stage
         return v;
     }
 
-    bool Mir => M.Poss == 1;
+    public int Side(int k) => k < 7 ? _poss : 1 - _poss;
+    bool Mir => _poss == 1;
     Vector3 World(double x, double z, double y = 0) => new Vector3((float)(Mir ? -x : x) * Y, (float)y * Y, (float)(Mir ? 100 - z : z) * Y);
     float Yaw(double f) => (float)(f * Mathf.Rad2Deg) + (Mir ? 180f : 0f);
 
@@ -71,13 +72,13 @@ public sealed class Stage
 
     void Push(bool snap)
     {
-        if (_poss != M.Poss) { _poss = M.Poss; snap = true; }
-        bool reset = M.Phase != _last && M.Phase != Phase.Live && M.Phase != Phase.Dead; _last = M.Phase;
+        if (_poss != M.Poss && (snap || M.Phase == Phase.Live || M.Phase == Phase.Dead || M.Phase == Phase.PreSnap)) { _poss = M.Poss; snap = true; }
+        bool reset = M.Phase != _last && M.Phase == Phase.PreSnap; _last = M.Phase;
         var h = M.Ball.Holder; Vector3 look = h != null ? World(h.B.X, h.B.Z, 1.2) : World(M.Ball.X, M.Ball.Z, M.Ball.Y);
         for (int i = 0; i < 14; i++)
         {
             var p = M.All[i]; var b = p.B; var pose = PoseOf(M, p, out float pt, out int dir);
-            bool passer = h == p && p == M.QB && !M.Thrown && !M.Handed && !M.Scramble && M.Play != null && M.Play.Type == PlayType.Pass;
+            bool passer = h == p && p == M.QB && M.Phase != Phase.Dead && !M.Thrown && !M.Handed && !M.Scramble && M.Play != null && M.Play.Type == PlayType.Pass;
             Views[i].SetContext(h == p, passer, h != p && M.Phase == Phase.Live ? look : (Vector3?)null);
             float yaw = Yaw(b.Face); if (b.Down) { if (!_lying[i]) { _lying[i] = true; _lieYaw[i] = yaw; } else yaw = _lieYaw[i]; } else _lying[i] = false;
             Views[i].Push(World(b.X, b.Z), yaw, new Vector3((float)(Mir ? -b.Vx : b.Vx), 0, (float)(Mir ? -b.Vz : b.Vz)) * Y, pose, pt, dir);
@@ -89,14 +90,16 @@ public sealed class Stage
     /// <summary>One 60 Hz tick of the match, then one drawn frame.</summary>
     public void Step(bool draw = true)
     {
-        M.Tick(default, 1.0 / 60);
+        // a person takes a moment to call a play; the CPU does it at once
+        if (M.Phase != Phase.PlayCall) _called = 0;
+        if (M.Phase != Phase.PlayCall || _called++ >= Linger) M.Tick(default, 1.0 / 60);
         Events.Clear(); foreach (var e in M.Events) Events.Add((e.Kind, e.Text, e.Power)); M.Events.Clear();
         Push(false);
         Time.time += Time.deltaTime;
         if (!draw) return;
         foreach (var v in Views) v.Draw(1f);
         Contacts.Tick(M, Views, Ball, Time.deltaTime);
-        if (M.Ball.Holder != null) { var r = Views[M.All.IndexOf(M.Ball.Holder)].Rig; Ball.position = r.ForearmR.position + r.ForearmR.rotation * new Vector3(-0.03f, -0.17f, 0.02f); }
+        if (M.Ball.Holder != null) { _crook = M.Ball.Holder == M.QB && M.Phase == Phase.Live && !M.Thrown && !M.Handed && !M.Scramble ? 0f : Mathf.Min(1f, _crook + Time.deltaTime / 0.4f); var r = Views[M.All.IndexOf(M.Ball.Holder)].Rig; ContactIK.Tucked(r, _crook, out var at, out _); Ball.position = at; }
     }
 }
 
@@ -118,7 +121,7 @@ public static class Preview
         // where the contact is, from the first pass; then play it again and film
         int who = s.M.Ball.Holder != null ? s.M.All.IndexOf(s.M.Ball.Holder) : 0; Vector3 c = s.Views[who].transform.position, fw = s.Views[who].Velocity; fw.y = 0;
         fw = fw.magnitude > 0.5f ? fw.normalized : Vector3.forward; Vector3 side = Vector3.Cross(Vector3.up, fw);
-        s = new Stage(seed);
+        s = new Stage(seed) { Linger = 90 };
         while (s.M.TickNo < at - pre * 60) s.Step(s.M.TickNo > at - 900);
         using var o = File.Create(a[3]);
         for (int i = 0; i < (pre + post) * 60; i++)
@@ -127,7 +130,7 @@ public static class Preview
             Vector3 f = s.Views[who].transform.position; f = c + Vector3.ClampMagnitude(f - c, 2.5f); f.y = 0;
             if (cam == 1) r.Begin(f + new Vector3(0, 9f, s.M.Poss == 1 ? 13f : -13f) * 0.75f, f + Vector3.up, 45f);
             else r.Begin(f + (cam == 2 ? fw * 5f + side * 1.2f : cam == 3 ? fw * 4f - side * 3.4f : side * 5.2f + fw * 1.2f) + Vector3.up * 1.9f, f + Vector3.up * 0.75f + fw * 0.3f, 38f);
-            for (int k = 0; k < 14; k++) if ((s.Views[k].transform.position - f).magnitude < (cam == 1 ? 14f : 4.2f)) r.Body(s.Views[k].Rig.gameObject.GetComponent<PlayerSkin>().Renderer(), s.M.All[k].TeamIdx == 0, false);
+            for (int k = 0; k < 14; k++) if ((s.Views[k].transform.position - f).magnitude < (cam == 1 ? 14f : 4.2f)) r.Body(s.Views[k].Rig.gameObject.GetComponent<PlayerSkin>().Renderer(), s.Side(k) == 0, false);
             r.Ball(s.Ball.position); r.Write(o);
         }
         return 0;
