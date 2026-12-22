@@ -190,9 +190,9 @@ namespace FootballGame.Presentation.Players
             float k = 1f - Mathf.Exp(-tone * h);
             // the free hands go out toward the turf to break the fall
             float brace = Landed ? 0f : Mathf.Clamp01((T - 0.06f) / 0.12f) * Mathf.Clamp01((0.75f - P[Neck].y / 1.45f) * 4f) * Tone;
-            // hit with both hands on the ball (about to throw, or just caught it) he clamps down on it first, then lets the left one go
-            if (T <= h * 1.5f) _bothHands = Ball && (P[HaL] - P[HaR]).magnitude < 0.45f;
-            float clamp = _bothHands ? 1f - Mathf.SmoothStep(0f, 1f, (T - 0.3f) / 0.2f) : 0f;
+            // hit with the ball, he clamps down on it until he lands, then lets the left one go
+            if (T <= h * 1.5f) _bothHands = Ball;
+            float clamp = _bothHands ? 1f - Mathf.SmoothStep(0f, 1f, (T - 0.55f) / 0.2f) : 0f;
             for (int i = 0; i < _muscles.Length; i++)
             {
                 var m = _muscles[i];
@@ -202,6 +202,7 @@ namespace FootballGame.Presentation.Players
                 bool ballArm = Ball && (i == 2 || i == 3);
                 float brc = i < 2 ? brace * (1f - clamp) : brace;
                 if (ballArm) kk = 1f - Mathf.Exp(-Mathf.Lerp(60f, 20f, _down * 3f) * h);
+                else if (m.Joint == ElL && clamp > 0.5f) { want = (P[ShL] + P[HaR]) * 0.5f - chestQ * Vector3.right * 0.06f - chestQ * Vector3.up * 0.14f; kk = 1f - Mathf.Exp(-45f * h); }
                 else if (m.Joint == HaL && clamp > 0.5f) { want = P[HaR] - chestQ * Vector3.right * 0.1f + chestQ * Vector3.forward * 0.06f; kk = 1f - Mathf.Exp(-45f * h); }
                 else if (m.Chest && brc > 0f)
                 {

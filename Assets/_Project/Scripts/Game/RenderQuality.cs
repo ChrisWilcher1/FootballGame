@@ -22,6 +22,7 @@ namespace FootballGame.Game
         const float ShadowDepth = 0.5f, ShadowNormal = 0.4f;
         struct Saved { public bool Valid; public int Msaa; public float Scale; public int ShadowRes; public float ShadowDist, DepthBias, NormalBias; }
         static Saved _saved;
+        static bool _sharpShadows = true;   // the first thing to go when a phone can't keep up
 
         static UniversalRenderPipelineAsset Asset => GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
 
@@ -39,7 +40,8 @@ namespace FootballGame.Game
 #endif
                 Debug.Log("[FootballGame] " + Report);
             }
-            if (a.mainLightShadowmapResolution < 2048) a.mainLightShadowmapResolution = 2048;
+            // sharp enough that a leg's shadow joins the shoe. (Two cascades would do it too, but the asset has one, so a phone build leaves their shaders out.)
+            a.mainLightShadowmapResolution = _sharpShadows ? 4096 : 2048;
             if (a.shadowDistance < 90f) a.shadowDistance = 90f;
             // a man's shadow starts at his shoes: the stock offsets left a gap that made him look like he was floating
             a.shadowDepthBias = Mathf.Min(a.shadowDepthBias, ShadowDepth); a.shadowNormalBias = Mathf.Min(a.shadowNormalBias, ShadowNormal);
@@ -88,7 +90,15 @@ namespace FootballGame.Game
                 // 120 Hz phones count as smooth from about 90 fps; 60 Hz ones from about 54
                 float limit = 1f / (target * (target > 60 ? 0.75f : 0.9f));
                 _slow = _avg > limit ? _slow + dt : Mathf.Max(0f, _slow - dt * 0.5f);
-                if (_slow > 4f && Level < 3)
+                if (_slow > 4f && _sharpShadows)
+                {
+                    _sharpShadows = false;
+                    if (Asset != null) Asset.mainLightShadowmapResolution = 2048;
+                    Report += $" | shadows down to 2048 at {1f / _avg:0} fps";
+                    Debug.Log("[FootballGame] render quality: shadows 2048 (" + (1f / _avg).ToString("0") + " fps)");
+                    _slow = 0f; _avg = -1f; _settle = 2f;
+                }
+                else if (_slow > 4f && Level < 3)
                 {
                     SetLevel(Level + 1, Cam);
                     Report += $" | stepped down to {Level} at {1f / _avg:0} fps";
