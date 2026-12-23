@@ -85,6 +85,20 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void PointsWaitWhenEveryRatingIsMaxed()
+        {
+            var save = CareerRules.NewCareer(new CreatedPlayer { Pos = CareerPos.QB }, null, 5u);
+            save.Dev.Bank = 18;
+            Assert.IsTrue(CareerRules.CanSpendAny(save));
+            foreach (var p in save.Pts) p.Pts = CareerRules.Cap(save) - 70;
+            Assert.IsFalse(CareerRules.CanSpendAny(save), "every rating at the cap: nothing to spend on");
+            Assert.AreEqual(CareerRules.Tiers[1].Cap, CareerRules.NextCap(save), "moving up raises the max");
+            save.Trust = 100;
+            Assert.AreEqual(CareerRules.Tiers[1].Cap + CareerRules.CaptainBonus, CareerRules.NextCap(save));
+            Assert.IsTrue(CareerRules.CanSpendAny(save), "becoming captain opens 3 more");
+        }
+
+        [Test]
         public void OldSavesWithoutABodyKeepTheirWeight()
         {
             var p = new CreatedPlayer { Pos = CareerPos.TE };   // Build "STD", no height or weight: a save from before Dec 21

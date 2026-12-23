@@ -64,7 +64,7 @@ namespace FootballGame.Game
                 var b = Button(p, new Vector2(0.5f, 1f), new Vector2(-705 + i * 282, -146), new Vector2(272, 58), TabNames[i], 24, on ? Gold : Btn, () => GoTab(k), on ? Ink : (Color?)null);
                 // a badge on MY PLAYER while development points wait to be spent
                 int unplanned = save.Dev.Bank - PendingTotal();
-                if (i == 1 && unplanned > 0)
+                if (i == 1 && unplanned > 0 && CareerRules.CanSpendAny(save))   // no nag when every rating is at the max
                 {
                     var dot = Img(b, "Badge", _circle, new Color(0.95f, 0.3f, 0.3f)); UiKit.Place(dot, new Vector2(1f, 1f), new Vector2(-22, -6), new Vector2(34, 34));
                     Label(dot, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(34, 30), 20, unplanned.ToString(), Color.white);
@@ -129,7 +129,9 @@ namespace FootballGame.Game
                 Label(box, new Vector2(0.5f, 1f), new Vector2(-40, -322 - i * 38), new Vector2(330, 34), 24, RatingName(keys[i]), Color.white, TextAnchor.MiddleLeft);
                 Label(box, new Vector2(0.5f, 1f), new Vector2(170, -322 - i * 38), new Vector2(80, 34), 26, v.ToString(), Color.white);
             }
-            if (save.Dev.Bank > 0)
+            if (save.Dev.Bank > 0 && !CareerRules.CanSpendAny(save))
+                Label(box, new Vector2(0.5f, 0f), new Vector2(0, 46), new Vector2(500, 50), 20, MaxedLine(save), Soft);
+            else if (save.Dev.Bank > 0)
                 Button(box, new Vector2(0.5f, 0f), new Vector2(0, 46), new Vector2(500, 62), $"SPEND {save.Dev.Bank} SKILL POINT{(save.Dev.Bank == 1 ? "" : "S")}", 24, Sel, ShowPlayer);
             else
                 Label(box, new Vector2(0.5f, 0f), new Vector2(0, 46), new Vector2(500, 50), 20, "WIN, PLAY WELL AND PRACTICE TO EARN\nPOINTS THAT RAISE YOUR RATINGS", Soft);
