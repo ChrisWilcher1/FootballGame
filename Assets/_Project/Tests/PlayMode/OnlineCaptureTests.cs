@@ -73,7 +73,7 @@ namespace FootballGame.Tests
                 float t = 0;
                 while (guest.Now != LanMatch.State.Ready && guest.Now != LanMatch.State.Failed && t < 10f) { guest.Poll(); yield return null; t += Time.unscaledDeltaTime; }
                 Assert.AreEqual(LanMatch.State.Ready, guest.Now, guest.Status);
-                yield return Wait(1.5f);
+                yield return Wait(4f);   // the versus screen, then the game loads
                 var runner = Object.FindFirstObjectByType<MatchRunner>();
                 var m = (Match)typeof(MatchRunner).GetField("_m", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(runner);
                 Assert.IsNotNull(OnlineSession.Peer, "the game started online");
@@ -104,6 +104,12 @@ namespace FootballGame.Tests
                 Assert.Greater(m.TickNo, 60 * 20, "the online game moved");
                 Assert.Greater(host.Checked, 10);
                 if (shots < 2) Shot("5_live");
+
+                // LEAVE GAME asks before it gives the game away
+                typeof(MatchRunner).GetMethod("ConfirmLeaveOnline", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(runner, null);
+                yield return null;
+                Shot("5b_leave_confirm");
+                Assert.IsNotNull(CardButton("KEEP PLAYING"));
 
                 // the other phone leaves
                 guest.Dispose(); guest = null;
@@ -155,7 +161,7 @@ namespace FootballGame.Tests
                 float t = 0;
                 while (guest.Now != LanMatch.State.Ready && guest.Now != LanMatch.State.Failed && t < 10f) { guest.Poll(); yield return null; t += Time.unscaledDeltaTime; }
                 Assert.AreEqual(LanMatch.State.Ready, guest.Now, guest.Status);
-                yield return Wait(1.5f);
+                yield return Wait(4f);   // the versus screen, then the game loads
                 var host = OnlineSession.Peer;
                 Assert.IsNotNull(host);
                 Assert.AreEqual(pick, host.Session.Log.Setup.Away, "the guest plays the team they picked");
@@ -179,6 +185,8 @@ namespace FootballGame.Tests
                 var hud = Object.FindFirstObjectByType<MatchHud>();
                 Assert.IsTrue(hud.MenuOpen, "the final card shows");
                 Shot("7_final");
+                int hs = m.Score.H > m.Score.A ? 1 : 0, aw = m.Score.A > m.Score.H ? 1 : 0;
+                if (m.ForfeitSide < 0) { Assert.AreEqual(hs, OnlineSession.Series[0], "the series counts the home win"); Assert.AreEqual(aw, OnlineSession.Series[1], "the series counts the away win"); }
                 Assert.IsNotNull(CardButton("REMATCH"), "the final card offers a rematch");
 
                 // the other phone asks first
@@ -202,6 +210,7 @@ namespace FootballGame.Tests
                 var m2 = (Match)typeof(MatchRunner).GetField("_m", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(runner);
                 Assert.AreSame(host2.Match, m2, "the game screen plays the rematch");
                 Assert.AreEqual(host2.Session.Log.Setup.Seed, g2.Session.Log.Setup.Seed, "both phones play the same new game");
+                if (m.ForfeitSide < 0) Assert.AreEqual(hs + aw, OnlineSession.Series[0] + OnlineSession.Series[1], "the series carries into the rematch");
                 Assert.AreNotEqual(host.Session.Log.Setup.Seed, host2.Session.Log.Setup.Seed, "a new game, not a replay");
                 t = 0;
                 bool shot = false;

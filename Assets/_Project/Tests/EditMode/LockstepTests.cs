@@ -223,6 +223,91 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void AFriendWhoAsksForARematchThenLeavesIsNoticed()
+        {
+            const int port = 47791;
+            using (var host = LanMatch.Host(Setup(79), port, IPAddress.Loopback))
+            using (var guest = LanMatch.Join(host.Code, port))
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                while ((host.Now != LanMatch.State.Ready || guest.Now != LanMatch.State.Ready) && sw.ElapsedMilliseconds < 8000) { host.Poll(); guest.Poll(); System.Threading.Thread.Sleep(1); }
+                Assert.AreEqual(LanMatch.State.Ready, host.Now, host.Status); Assert.AreEqual(LanMatch.State.Ready, guest.Now, guest.Status);
+                guest.Peer.AskRematch();
+                sw.Restart();
+                while (!host.Peer.TheyWantRematch && sw.ElapsedMilliseconds < 5000) { host.Peer.Pump(0); System.Threading.Thread.Sleep(1); }
+                Assert.IsTrue(host.Peer.TheyWantRematch);
+                Assert.IsFalse(host.LinkClosed, "still on the line");
+                guest.Dispose();
+                sw.Restart();
+                while (!host.LinkClosed && sw.ElapsedMilliseconds < 5000) { host.Peer.Pump(0); System.Threading.Thread.Sleep(1); }
+                Assert.IsTrue(host.LinkClosed, "the host notices");
+                Assert.AreEqual(LanMatch.LeftError, host.Link.Error);
+            }
+        }
+
+        [Test]
+        public void FriendsTradeNamesAndStrangersDont()
+        {
+            foreach (bool friends in new[] { true, false })
+            {
+                var (la, lb) = LoopbackLink.Pair(2);
+                var host = LanMatch.Pending(false, default, ""); var guest = LanMatch.Pending(true, default, "");
+                host.SetRole(true, Setup(80)); guest.SetRole(false, default);   // settled while they looked
+                Assert.AreEqual(LanMatch.State.Hosting, host.Now); Assert.AreEqual(LanMatch.State.Connecting, guest.Now);
+                host.MyName = "CHRIS"; guest.MyName = "DAVE É";
+                if (friends) { host.MyId = 11; guest.MyId = 12; }
+                host.Attach(new OutsideLink(la)); guest.Attach(new OutsideLink(lb));
+                for (int i = 0; i < 400 && (host.Now != LanMatch.State.Ready || guest.Now != LanMatch.State.Ready); i++) { host.Poll(); guest.Poll(); la.Advance(); }
+                Assert.AreEqual(LanMatch.State.Ready, host.Now, host.Status); Assert.AreEqual(LanMatch.State.Ready, guest.Now, guest.Status);
+                Assert.AreEqual(0, host.Peer.Side); Assert.AreEqual(1, guest.Peer.Side);
+                Assert.AreEqual(friends ? "DAVE É" : "", host.TheirName); Assert.AreEqual(friends ? "CHRIS" : "", guest.TheirName);
+                Assert.AreEqual(friends ? 12ul : 0ul, host.TheirId); Assert.AreEqual(friends ? 11ul : 0ul, guest.TheirId);
+                host.Dispose(); guest.Dispose();
+            }
+        }
+
+        [Test]
+        public void TwoDifferentBuildsSaySoInsteadOfFallingOutOfSync()
+        {
+            int was = LanMatch.BuildId;
+            var (la, lb) = LoopbackLink.Pair(4);
+            try
+            {
+                var host = LanMatch.Pending(true, Setup(78), "");
+                var guest = LanMatch.Pending(false, default, "");
+                LanMatch.BuildId = 1; host.Attach(new OutsideLink(la));
+                LanMatch.BuildId = 2; guest.Attach(new OutsideLink(lb));
+                for (int i = 0; i < 100; i++)
+                {
+                    LanMatch.BuildId = 1; host.Poll();
+                    LanMatch.BuildId = 2; guest.Poll();
+                    la.Advance();
+                }
+                Assert.AreEqual(LanMatch.State.Failed, host.Now); Assert.AreEqual(LanMatch.State.Failed, guest.Now);
+                StringAssert.Contains("DIFFERENT VERSIONS", host.Status); StringAssert.Contains("DIFFERENT VERSIONS", guest.Status);
+                host.Dispose(); guest.Dispose();
+            }
+            finally { LanMatch.BuildId = was; }
+        }
+
+        [Test]
+        public void PastingAnInviteFindsItsCode()
+        {
+            foreach (var internet in new[] { true, false })
+            {
+                string code = internet ? "K3XQ7P" : "ABCD-EFG";
+                var text = FootballGame.Game.OnlineSession.InviteText(code, internet);
+                Assert.AreEqual(code.Replace("-", ""), InviteCode.Find(text), text);
+                Assert.AreEqual(code.Replace("-", ""), InviteCode.Find("Chris: " + text + "\nsee you there"));
+            }
+            Assert.AreEqual("K3XQ7P", InviteCode.Find(" k3xq7p\n"));
+            Assert.AreEqual("ABCDEFG", InviteCode.Find("abcd-efg"));
+            Assert.IsNull(InviteCode.Find("want to play some football tonight?"));
+            Assert.IsNull(InviteCode.Find("what's the code"));
+            Assert.IsNull(InviteCode.Find("")); Assert.IsNull(InviteCode.Find(null));
+        }
+
+        [Test]
         public void InternetAndWiFiCodesAreToldApart()
         {
             Assert.IsTrue(FootballGame.Game.OnlineSession.IsInternetCode("k3x q7p"));

@@ -1046,7 +1046,13 @@ namespace FootballGame.Game
                     else if (_peer != null)
                     {
                         _finalHead = head;
-                        ShowOnlineFinal("HEAD-TO-HEAD");
+                        int won = _m.ForfeitSide >= 0 ? 1 - _m.ForfeitSide : _m.Score.H > _m.Score.A ? 0 : _m.Score.A > _m.Score.H ? 1 : -1;
+                        if (won >= 0) OnlineSession.Series[won]++;
+                        OnlineSession.Record(won < 0 ? 0 : won == me ? 1 : -1, us, them);
+                        string name = OnlineSession.TheirName;
+                        if (name != null && _m.ForfeitSide < 0 && won >= 0)
+                            _finalHead = (won == me ? "YOU BEAT " + name : name + " BEATS YOU") + (mercy ? " BY MERCY RULE  " : "  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
+                        ShowOnlineFinal();
                     }
                     else
                     {
@@ -1101,8 +1107,8 @@ namespace FootballGame.Game
                 _hud.ShowCards("HEAD-TO-HEAD", "The game keeps running", new List<CardItem>
                 {
                     new CardItem("RESUME", "Back to the game", "resume"),
-                    new CardItem("LEAVE GAME", "Ends the game for both players", "menu"),
-                }, id => { if (id == "menu") Leave("menu"); else _hud.HideMenu(); });
+                    new CardItem("LEAVE GAME", "Your opponent wins by forfeit", "menu"),
+                }, id => { if (id == "menu") ConfirmLeaveOnline(); else _hud.HideMenu(); });
                 return;
             }
             _paused = true;
@@ -1307,40 +1313,83 @@ namespace FootballGame.Game
         string _finalHead;
         int _rematchSeen;   // 0 nothing, 1 they asked, 2 they left
 
-        void ShowOnlineFinal(string sub)
+        /// <summary>Leaving costs the game, so one stray tap doesn't do it.</summary>
+        void ConfirmLeaveOnline() => _hud.ShowCards("LEAVE THE GAME?", "Your opponent wins by forfeit", new List<CardItem>
         {
-            var items = new List<CardItem>
+            new CardItem("KEEP PLAYING", "Back to the game", "stay"),
+            new CardItem("LEAVE", "Give up this game", "menu"),
+        }, id =>
+        {
+            if (id != "menu") { _hud.HideMenu(); return; }
+            if (_m.Phase != Phase.Final) RecordOnline(-1);
+            Leave("menu");
+        });
+
+        /// <summary>A game that ended with someone leaving, for the records: 1 this phone won, -1 it lost.</summary>
+        void RecordOnline(int result)
+        {
+            bool home = _peer.Side == 0;
+            OnlineSession.Record(result, home ? _m.Score.H : _m.Score.A, home ? _m.Score.A : _m.Score.H);
+        }
+
+        /// <summary>Between the two final scores, home first: every game against this friend, or this sitting's games against a stranger.</summary>
+        string SeriesChip()
+        {
+            var r = OnlineSession.Rival;
+            if (r == null) return $"SERIES  {OnlineSession.Series[0]} - {OnlineSession.Series[1]}";
+            return "ALL-TIME  " + (_peer.Side == 0 ? $"{r.W} - {r.L}" : $"{r.L} - {r.W}");
+        }
+
+        // this phone's own time in the background: past a few seconds the other phone gives up on it
+        const double AwayLimit = 5, AwayMemory = 20;
+        System.DateTime _awaySince, _backAt;
+        double _awaySec;
+
+        void NoteAway(bool paused)
+        {
+            if (paused) { _awaySince = System.DateTime.UtcNow; return; }
+            if (_awaySince == default) return;
+            _backAt = System.DateTime.UtcNow;
+            _awaySec = (_backAt - _awaySince).TotalSeconds;
+        }
+
+        bool WasAway => _awaySec > AwayLimit && (System.DateTime.UtcNow - _backAt).TotalSeconds < AwayMemory;
+
+        /// <summary>The final stats; the games won so far sit between the two scores (a line under the header would run into them on iPhone).</summary>
+        void ShowOnlineFinal(bool left = false)
+        {
+            var items = left ? new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu", null, "OPPONENT LEFT") } : new List<CardItem>
             {
-                new CardItem("REMATCH", _peer.TheyWantRematch ? "Your opponent is ready" : "Same teams, new game", "rematch", null, _peer.TheyWantRematch ? "THEY'RE IN" : null),
+                new CardItem("REMATCH", _peer.TheyWantRematch ? "Your opponent is ready" : "Same teams, new game", "rematch", null, _peer.TheyWantRematch ? "THEY'RE READY" : null),
                 new CardItem("MAIN MENU", "Back to the title screen", "menu"),
             };
-            _hud.ShowGameStats(_finalHead, sub, _m, items, id =>
+            _hud.ShowGameStats(_finalHead, null, _m, items, id =>
             {
                 if (id != "rematch") { Leave(id); return; }
                 _peer.AskRematch();
                 _hud.HideMenu();
                 if (!_peer.RematchReady)
-                    _hud.ShowCards(_finalHead, "REMATCH  ·  WAITING FOR YOUR OPPONENT", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
-            });
+                    _hud.ShowCards(_finalHead, "REMATCH  ·  WAITING FOR " + OnlineSession.Them, new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+            }, SeriesChip());
         }
 
         /// <summary>After the final whistle: a rematch both phones asked for starts; the other phone leaving or asking shows up.</summary>
         void WatchFinal()
         {
             _peer.Pump(0);   // read only: the other phone's rematch request
-            if (_peer.RematchReady) { StartRematch(); return; }
-            var link = OnlineSession.Lan?.Link;
-            if ((link == null || link.Closed) && _rematchSeen < 2)
+            bool left = OnlineSession.Lan == null || OnlineSession.Lan.LinkClosed;
+            if (!left && _peer.RematchReady) { StartRematch(); return; }
+            if (left && _rematchSeen < 2)
             {
                 _rematchSeen = 2;
                 _hud.HideMenu();
-                _hud.ShowCards(_finalHead, "YOUR OPPONENT LEFT", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+                ShowOnlineFinal(true);   // the stats stay up; there's just no one left for a rematch
             }
             else if (_peer.TheyWantRematch && !_peer.WantRematch && _rematchSeen == 0)
             {
                 _rematchSeen = 1;
                 _hud.HideMenu();
-                ShowOnlineFinal("YOUR OPPONENT WANTS A REMATCH");
+                ShowOnlineFinal();
             }
         }
 
@@ -1350,6 +1399,7 @@ namespace FootballGame.Game
             if (_rematching) return;
             _rematching = true;
             OnlineSession.Lan.Rematch();
+            OnlineSession.Again();
             Time.timeScale = 1f;
             GameSetup.Online = true; GameSetup.Started = true;
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
@@ -1361,12 +1411,15 @@ namespace FootballGame.Game
             if (_onlineOver) { _hud.PlayClock(null); return; }
             if (_m.Phase == Phase.Final) { _hud.PlayClock(null); if (_menuShown && _finalHead != null) WatchFinal(); return; }
             var link = OnlineSession.Lan?.Link;
-            string why = link == null || link.Closed ? "YOUR OPPONENT LEFT" : _peer.DesyncTick >= 0 ? "THE TWO GAMES FELL OUT OF SYNC" : _peer.Waiting > 600 ? "CONNECTION LOST" : null;
+            // only a player who really left loses: a dropped line, or this phone's own time in the background, isn't a win
+            bool gone = link == null || link.Closed, away = WasAway && (gone || _peer.Waiting > 600);
+            bool left = gone && !away && link != null && link.Error == LanMatch.LeftError;
+            string why = away ? "YOU WERE AWAY TOO LONG" : left ? "YOUR OPPONENT LEFT" : _peer.DesyncTick >= 0 ? "THE TWO GAMES FELL OUT OF SYNC" : gone || _peer.Waiting > 600 ? "CONNECTION LOST" : null;
             if (why != null)
             {
                 _onlineOver = true;
-                bool left = why == "YOUR OPPONENT LEFT";
-                _hud.ShowCards(left ? "YOU WIN BY FORFEIT  ·  YOUR OPPONENT LEFT" : why, left ? "HEAD-TO-HEAD  ·  " + FinalStatLine() : "The game can't go on", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+                if (left) RecordOnline(1);
+                _hud.ShowCards(left ? "YOU WIN BY FORFEIT  ·  " + OnlineSession.Them + " LEFT" : why, left ? "HEAD-TO-HEAD  ·  " + FinalStatLine() : away ? "Leaving the app ends an online game" : "This game doesn't count for either of you", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
                 return;
             }
             double clock = _m.CallClockLeft, idle = _m.IdleLeft(_peer.Side);
@@ -1374,9 +1427,10 @@ namespace FootballGame.Game
             if (idle < 15) _hud.PlayClock("FORFEIT IN " + Mathf.CeilToInt((float)idle) + "  ·  MAKE A MOVE", true);
             else if (owe && clock >= 0) _hud.PlayClock("PLAY CLOCK  " + Mathf.CeilToInt((float)clock), clock < 6);
             else _hud.PlayClock(null);
-            if (_peer.Waiting > 30) _hud.Hint("WAITING FOR YOUR OPPONENT");
-            else if (_onlineCalled && _m.Phase == Phase.PlayCall) _hud.Hint("WAITING FOR YOUR OPPONENT'S CALL");
-            else if (_m.Phase == Phase.PlayCall && !_hud.MenuOpen) _hud.Hint("YOUR OPPONENT IS CALLING A PLAY");
+            if (_peer.Waiting > 180) _hud.Hint("WAITING FOR " + OnlineSession.Them + "  ·  " + Mathf.Max(1, Mathf.CeilToInt((600 - _peer.Waiting) / 60f)));
+            else if (_peer.Waiting > 30) _hud.Hint("WAITING FOR " + OnlineSession.Them);
+            else if (_onlineCalled && _m.Phase == Phase.PlayCall) _hud.Hint("WAITING FOR " + OnlineSession.Them + "'S CALL");
+            else if (_m.Phase == Phase.PlayCall && !_hud.MenuOpen) _hud.Hint(OnlineSession.Them + " IS CALLING A PLAY");
         }
 
         // ---------------------------------------------------------------- the simmed side: highlights and the clutch stand
@@ -1525,7 +1579,7 @@ namespace FootballGame.Game
         {
             Time.timeScale = 1f;
             _leaving = true;
-            ResumeStore.Clear();   // quitting a game on purpose: nothing to resume
+            if (_peer == null) ResumeStore.Clear();   // quitting a game on purpose: nothing to resume (a saved offline game outlives an online one)
             if (GameSetup.Online) OnlineSession.End();
             if (id == "menu") { GameSetup.Started = false; GameSetup.Career = false; GameSetup.Practice = -1; }
             // tutorial: the next lesson, this one again, or the lesson list on the title screen

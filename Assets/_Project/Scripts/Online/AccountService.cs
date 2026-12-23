@@ -60,7 +60,8 @@ namespace FootballGame.Online
         /// <summary>Signed in (anonymously at least) and ready for online play; throws with a reason when it can't be.</summary>
         public static async Task EnsureSignedIn()
         {
-            if (_start == null) _start = Start();
+            // a launch with no signal must not rule out online play until the app restarts: try again
+            if (_start == null || _start.IsCompleted && Problem != null && !_notSetUp) { Problem = null; _start = Start(); }
             await _start;
             if (Problem != null) throw new InvalidOperationException(Problem);
             if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
@@ -83,12 +84,14 @@ namespace FootballGame.Online
             }
             catch (Exception e)
             {
-                Problem = NotSetUp(e) ? "Online accounts aren't set up in this build yet" : "Couldn't reach the game servers";
+                _notSetUp = NotSetUp(e);
+                Problem = _notSetUp ? "Online accounts aren't set up in this build yet" : "Couldn't reach the game servers";
                 Debug.LogWarning("Accounts: " + e);
             }
             Changed?.Invoke();
         }
 
+        static bool _notSetUp;
         static bool NotSetUp(Exception e)
         {
             for (var x = e; x != null; x = x.InnerException) if (x.GetType().Name == "UnityProjectNotLinkedException") return true;
