@@ -72,8 +72,9 @@ namespace FootballGame.Game
         void ApplyAssists()
         {
             if (_peer != null) return;
-            Controls.ControlSettings.ApplyTo(_m);
-            if (_tape != null) _tape.Assist(_m, _m.AssistStrength, _m.HumanWrapReach, _m.InputBuffer, _m.AutoSwitchOnThrow);
+            var m = LiveMatch;   // changed from the pause menu during a replay: it's the live game's setting, not the replay's
+            Controls.ControlSettings.ApplyTo(m);
+            if (_tape != null) _tape.Assist(m, m.AssistStrength, m.HumanWrapReach, m.InputBuffer, m.AutoSwitchOnThrow);
         }
 
         /// <summary>One tick of the live match (on tape when there is one).</summary>

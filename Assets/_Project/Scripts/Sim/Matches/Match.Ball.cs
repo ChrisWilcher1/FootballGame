@@ -127,8 +127,34 @@ namespace FootballGame.Sim.Matches
                     if (Math.Abs(Ball.X) > Field.HalfWidth) { EndPlay(End.DefDowned, Ball.X, Ball.Z); return; }
                 }
                 if (Kick == KickKind.Kickoff && !_fielded && Ball.Z <= 0) { Emit(EvKind.Toast, "TOUCHBACK", Ball.X, 0); EndPlay(End.Touchback, Ball.X, Ball.Z); return; }
+                if (Math.Abs(Ball.X) > Field.HalfWidth || Ball.Z > 100 + Field.EndZoneDepth || Ball.Z < -Field.EndZoneDepth) { LooseOut(); return; }
                 FumbleRecovery();
             }
+        }
+
+        bool _fumOff = true;    // who lost the loose ball, and where
+        double _fumZ;
+
+        /// <summary>
+        /// A loose ball over the sideline or out of an end zone is dead: the team that lost it keeps it where it went out,
+        /// but not past the spot of the fumble. Out through the end zone it was attacking, it's a touchback for the other
+        /// side; out of its own, a safety. (Before, both teams chased it out toward the benches.)
+        /// </summary>
+        void LooseOut()
+        {
+            double x = SimMath.Clamp(Ball.X, -Field.HalfWidth, Field.HalfWidth), z = Ball.Z;
+            if (Kick == KickKind.Kickoff && !_fielded || Kick == KickKind.FieldGoal || _blocked && !_fielded)
+            {
+                if (_blocked && z <= 0) EndPlay(End.Safety, x, z); else EndPlay(End.OutOfBounds, x, z);
+                return;
+            }
+            if (_fumOff)
+            {
+                if (z >= 100) { _turnover = PossEnd.FumLost; EndPlay(End.DefDowned, x, 100); }
+                else if (z <= 0 && Kick == KickKind.None) EndPlay(End.Safety, x, z);
+                else EndPlay(End.OutOfBounds, x, Math.Min(z, _fumZ));
+            }
+            else EndPlay(End.DefDowned, x, Math.Max(z, _fumZ));
         }
 
         /// <summary>The ball comes down (resolveFlight): catch, drop, break-up or interception.</summary>
@@ -212,7 +238,7 @@ namespace FootballGame.Sim.Matches
                 else if (Rng.Next() > pc) { StatPassDefended("DROPPED!", rec, null); LoosePass("DROPPED!"); return; }
                 if (!ArcadeRules.CatchInBounds(rec.B.X, rec.B.Z, Field.HalfWidth)) { LoosePass("OUT OF BOUNDS"); return; }
                 if (Field.HalfWidth - Math.Abs(rec.B.X) < 0.9) Emit(EvKind.Toast, "TOE TAP!");
-                Ball.Holder = rec; rec.B.Carrying = true; _possT = PlayT;
+                TakeBall(rec);
                 if (AutoSwitchOnThrow) AutoSwitch(rec);   // Dec 20: off by default, he keeps his man through the catch
                 if (human && cm == 2) { rec.SetAct(Act.Catch, 0.45); rec.B.Vx *= 0.35; rec.B.Vz *= 0.35; }      // tucks it away, gives up the momentum
                 else if (human && cm == 3) { rec.SetAct(Act.Catch, 0.1); rec.Imm = Math.Max(rec.Imm, 0.2); }   // never breaks stride
@@ -227,6 +253,15 @@ namespace FootballGame.Sim.Matches
             LoosePass("INCOMPLETE");
         }
 
+        /// <summary>He has the ball now: whatever he was doing to get it (a dive, a lunge, a block) is over.</summary>
+        void TakeBall(Player p)
+        {
+            p.Lunge = false; p.Diving = false; p.LayOut = false;
+            if (p.Eng != null) Release(p.Eng.BlockOn == p ? p : p.Eng);
+            p.Eng = null; p.BlockOn = null; p.B.InContact = false;
+            Ball.Holder = p; p.B.Carrying = true; _possT = PlayT;
+        }
+
         void LoosePass(string txt)
         {
             Ball.Loose = true; _looseIsPass = true; Ball.LooseT = 0;
@@ -236,7 +271,7 @@ namespace FootballGame.Sim.Matches
 
         void Interception(Player d)
         {
-            Ball.Holder = d; d.B.Carrying = true; _possT = PlayT;
+            TakeBall(d);
             _turnover = PossEnd.Int;
             StatInterception(d);
             d.SetAct(Act.Catch, 0.25);
@@ -257,6 +292,7 @@ namespace FootballGame.Sim.Matches
         {
             Ball.Holder = null; car.B.Carrying = false;
             Ball.Loose = true; _looseIsPass = false; Ball.LooseT = 0;
+            _fumOff = car.Offense; _fumZ = car.B.Z;
             Ball.X = car.B.X; Ball.Z = car.B.Z; Ball.Y = 1.0;
             Ball.Vx = car.B.Vx * 0.5 + Rng.Range(-2.5, 2.5); Ball.Vy = 3; Ball.Vz = car.B.Vz * 0.5 + Rng.Range(-2.5, 2.5);
             Emit(EvKind.Turnover, txt, car.B.X, car.B.Z);
@@ -270,7 +306,7 @@ namespace FootballGame.Sim.Matches
             foreach (var p in All) { if (p.B.Down) continue; double k = Dist(p, Ball.X, Ball.Z); if (k < bd) { bd = k; best = p; } }
             if (best == null) return;
             Ball.Loose = false;
-            Ball.Holder = best; best.B.Carrying = true; _possT = PlayT;
+            TakeBall(best);
             if (!best.Offense && Kick == KickKind.Punt)
             {
                 // the return team picks up a punt that bounced, or its own fumble: still a return, not a turnover

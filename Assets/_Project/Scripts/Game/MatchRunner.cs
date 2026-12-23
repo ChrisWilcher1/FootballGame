@@ -131,7 +131,10 @@ namespace FootballGame.Game
                     _careerGame = new NextGame { Kind = "drill", Week = _careerGame.Week, Opp = _careerGame.Opp, Home = true };
                 }
                 int hClub = _careerGame.Home ? 0 : _careerGame.Opp, aClub = _careerGame.Home ? _careerGame.Opp : 0;
-                var save = _career;
+                // a game picked back up is played with the player who started it, whatever was spent on him since
+                var saved = GameSetup.Resume && !GameSetup.Drill ? ResumeStore.Peek() : null;
+                _squad = saved != null && saved.Career && saved.Squad != null && saved.Squad.Seed == _career.Seed ? saved.Squad : ResumeStore.SquadOf(_career);
+                var save = _squad;
                 mkHome = () => CareerTeams.Build(save, hClub, seed ^ 0x51u);
                 mkAway = () => CareerTeams.Build(save, aClub, seed ^ 0xA7u);
                 home = mkHome(); away = mkAway();
@@ -179,6 +182,8 @@ namespace FootballGame.Game
                 _m.EnableInjuries(injTeam, injOff, injSlot);
             }
             if (_peer == null) Controls.ControlSettings.ApplyTo(_m);   // online both phones keep the match's own assist values
+            var back = GameSetup.Resume && _drill == null ? ResumeStore.Peek() : null;
+            if (back != null) { _m.AssistStrength = back.Assist; _m.HumanWrapReach = back.Reach; _m.InputBuffer = back.Buffer; _m.AutoSwitchOnThrow = back.AutoSwitch; }
             // quick games can play longer halves (O5); career, drills and online keep the standard length
             int halfSec = _career == null && _drill == null && _peer == null && !_attract && !CpuOnly && !Autoplay && GameSetup.Started ? GameSetup.HalfSec : 0;
             if (halfSec > 0 && halfSec != (int)ArcadeRules.PeriodSec) _m.SetHalfLength(halfSec);
@@ -187,6 +192,7 @@ namespace FootballGame.Game
             {
                 _tape = new MatchTape();
                 double aS = _m.AssistStrength, aR = _m.HumanWrapReach, aB = _m.InputBuffer; bool aW = _m.AutoSwitchOnThrow;
+                _assist0 = new TapeCmd { A = aS, B = aR, C = aB, N = aW ? 1 : 0 };
                 bool injOn = _m.Injuries;
                 int defStart = _m.DefStartRole, offStart = _m.OffStartRole, unit0 = _m.HumanUnit, hum = human; var diff = difficulty; uint sd = seed; double per = _m.PeriodSec;
                 _rebuild = () =>
@@ -199,8 +205,14 @@ namespace FootballGame.Game
                     return mm;
                 };
                 _resumeSeed = seed;
-                if (GameSetup.Resume) ResumeFromSave();
+                if (GameSetup.Resume)
+                {
+                    ResumeFromSave();
+                    home = _m.Teams[0]; away = _m.Teams[1];   // (a fresh match if the tape didn't fit)
+                    if (_career != null) _mySpot = CareerTeams.MySpot(_career, _m.Teams[humanSide]);
+                }
             }
+            if (GameSetup.Resume) SeedOverride = 0;   // the saved game's seed was for this one game
             GameSetup.Resume = false;
             _clock = new SimClock();
 
@@ -1093,9 +1105,10 @@ namespace FootballGame.Game
 
         string Situation()
         {
-            var h = _m.Teams[0]; var a = _m.Teams[1];
-            string clock = _m.Ot.Active ? "OVERTIME" : $"{(_m.Half == 1 ? "1ST" : "2ND")} HALF  {(int)(_m.Clock / 60)}:{(int)(_m.Clock % 60):00}";
-            return $"{h.Abbr} {_m.Score.H}  -  {a.Abbr} {_m.Score.A}   ·   {clock}";
+            var m = LiveMatch;   // paused in the middle of a replay: the game's score, not the replay's
+            var h = m.Teams[0]; var a = m.Teams[1];
+            string clock = m.Ot.Active ? "OVERTIME" : $"{(m.Half == 1 ? "1ST" : "2ND")} HALF  {(int)(m.Clock / 60)}:{(int)(m.Clock % 60):00}";
+            return $"{h.Abbr} {m.Score.H}  -  {a.Abbr} {m.Score.A}   ·   {clock}";
         }
 
         void Pause()
@@ -1204,7 +1217,7 @@ namespace FootballGame.Game
                 if (id == "settings") { ShowSettingsMenu(); return; }
                 if (id == "stats")
                 {
-                    _hud.ShowGameStats("GAME STATS", Situation(), _m, new List<CardItem> { new CardItem("RESUME", null, "resume"), new CardItem("BACK", null, "back") },
+                    _hud.ShowGameStats("GAME STATS", Situation(), LiveMatch, new List<CardItem> { new CardItem("RESUME", null, "resume"), new CardItem("BACK", null, "back") },
                                        b => { if (b == "resume") { _paused = false; Time.timeScale = 1f; _hud.HideMenu(); } else ShowPauseMenu(); });
                     return;
                 }
@@ -1579,7 +1592,7 @@ namespace FootballGame.Game
         {
             Time.timeScale = 1f;
             _leaving = true;
-            if (_peer == null) ResumeStore.Clear();   // quitting a game on purpose: nothing to resume (a saved offline game outlives an online one)
+            if (_tape != null) ResumeStore.Clear();   // quitting a game on purpose: nothing to resume (a saved game outlives an online one, a drill or a lesson)
             if (GameSetup.Online) OnlineSession.End();
             if (id == "menu") { GameSetup.Started = false; GameSetup.Career = false; GameSetup.Practice = -1; }
             // tutorial: the next lesson, this one again, or the lesson list on the title screen

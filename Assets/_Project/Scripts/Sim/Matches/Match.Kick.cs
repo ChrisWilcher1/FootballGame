@@ -147,7 +147,7 @@ namespace FootballGame.Sim.Matches
             _kicked = true; _blocked = true; _ret = true; _held = false;
             QB.B.Carrying = false;
             Ball.Holder = null; Ball.Fl = null;
-            Ball.Loose = true; _looseIsPass = false; Ball.LooseT = 0;
+            Ball.Loose = true; _looseIsPass = false; Ball.LooseT = 0; _fumOff = true; _fumZ = z;
             Ball.X = x; Ball.Z = z; Ball.Y = 1.1;
             Ball.Vx = Rng.Range(-3, 3); Ball.Vy = Rng.Range(2.5, 5); Ball.Vz = Kick == KickKind.Punt ? -Rng.Range(3, 8) : Rng.Range(-6, 2);
             _blockBy.SetAct(Act.Dive, 0.5);
@@ -806,7 +806,7 @@ namespace FootballGame.Sim.Matches
                     return;
                 }
             }
-            Ball.Holder = r; r.B.Carrying = true; _possT = PlayT;
+            TakeBall(r);
             Returner = r;
             _ret = true; _fielded = true;
             if (!Ot.Active && Clock > 0) ClockRunning = true;

@@ -27,20 +27,27 @@ namespace FootballGame.Game
         public static string PathOverride;
         static string FilePath => PathOverride ?? Path.Combine(Application.persistentDataPath, "career.json");
 
-        public static bool HasSave => Save != null || File.Exists(FilePath);
+        static string BackupPath => FilePath + ".bak";
+
+        public static bool HasSave => Save != null || File.Exists(FilePath) || File.Exists(BackupPath);
 
         public static CareerSave Load()
         {
             if (Save != null) return Save;
-            try
+            // the save before this one stands in if the app was killed while writing, or the file is damaged
+            foreach (var path in new[] { FilePath, BackupPath })
             {
-                if (!File.Exists(FilePath)) return null;
-                var s = JsonUtility.FromJson<CareerSave>(File.ReadAllText(FilePath));
-                if (!CareerRules.Upgrade(s)) { Debug.LogWarning("Career save is from a newer version; not loaded."); return null; }
-                Save = s;
+                if (!File.Exists(path)) continue;
+                try
+                {
+                    var s = JsonUtility.FromJson<CareerSave>(File.ReadAllText(path));
+                    if (s == null) continue;
+                    if (!CareerRules.Upgrade(s)) { Debug.LogWarning("Career save is from a newer version; not loaded."); return null; }
+                    return Save = s;
+                }
+                catch (System.Exception e) { Debug.LogWarning("Career save could not be read: " + e.Message); }
             }
-            catch (System.Exception e) { Debug.LogWarning("Career save could not be read: " + e.Message); Save = null; }
-            return Save;
+            return null;
         }
 
         public static void Write()
@@ -48,7 +55,7 @@ namespace FootballGame.Game
             if (Save == null) return;
             var tmp = FilePath + ".tmp";
             File.WriteAllText(tmp, JsonUtility.ToJson(Save));
-            if (File.Exists(FilePath)) File.Delete(FilePath);
+            if (File.Exists(FilePath)) { if (File.Exists(BackupPath)) File.Delete(BackupPath); File.Move(FilePath, BackupPath); }
             File.Move(tmp, FilePath);
         }
 
@@ -56,6 +63,7 @@ namespace FootballGame.Game
         {
             Save = null; LastOutcome = null; LastScore = null; LastDrill = null;
             if (File.Exists(FilePath)) File.Delete(FilePath);
+            if (File.Exists(BackupPath)) File.Delete(BackupPath);
         }
     }
 }
