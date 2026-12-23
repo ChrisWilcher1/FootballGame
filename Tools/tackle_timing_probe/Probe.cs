@@ -18,13 +18,18 @@ static class Probe
 {
     const double Dt = 1.0 / 60;
 
-    sealed class Try { public bool Made, Capped, Move; public double Tak, Btk, Approach; public double Age; }
+    sealed class Try { public bool Made, Capped, Move; public double Tak, Btk, Approach; public double Age;
+        // raw odds, the ceiling or knee, and what was rolled against; Flat: a hard limit or the absolute maximum decided it
+        public double Raw, Knee, Final; public bool Over, Flat, Max; public string Type, Kind; }
+    sealed class Kinds { public int Tries, Made, Loose, FellOn, Recovered, YacN; public double Yac; }
     sealed class Tally
     {
         public readonly List<Try> Tries = new List<Try>();
         public int Plays, Points, YacN, Made, Big, Fumbles, Recovered, FellOn;
         public double Yards, Yac;
         public ulong Hash;
+        public readonly SortedDictionary<string, Kinds> ByType = new SortedDictionary<string, Kinds>();
+        public Kinds Of(string t) { if (!ByType.TryGetValue(t, out var k)) ByType[t] = k = new Kinds(); return k; }
     }
 
     /// <summary>What the bot decided, waiting for the simulated input delay.</summary>
@@ -41,18 +46,21 @@ static class Probe
         var rng = new Random((int)seed); var hands = new Random((int)seed ^ 0x5bd1);
         bool hs = pol.StartsWith("hit-"), strip = pol.StartsWith("strip-"), was = false, armed = true, mine = false;
         string b = pol.Replace("hit-", "").Replace("strip-", "");
-        double cd = 0, los = 0, contactZ = -1, off = 0, pressT = -99; Player last = null; int tick = 0, pressLag = 0;
+        string type = "", firstType = ""; double cd = 0, los = 0, contactZ = -1, off = 0, pressT = -99; Player last = null; int tick = 0, pressLag = 0;
         var wire = new Queue<Sent>();
         m.OnTackleTry = t =>
         {
             if (!t.Human) { if (t.Made) mine = false; return; }
             var c = m.Ball.Holder; var d = m.CtrlOf(0);
             double a = Math.Cos(Math.Atan2(d.B.X - c.B.X, d.B.Z - c.B.Z) - c.B.Face);
-            double cap = Cap(t);
-            g.Tries.Add(new Try { Made = t.Made, Capped = t.P >= cap - 1e-12, Move = c.IsAct(Act.Juke) || c.IsAct(Act.Spin) || c.IsAct(Act.StiffArm), Tak = t.Tak, Btk = t.Btk, Approach = a, Age = m.PlayT - pressT });
+            double cap = Num(t, "Cap", ContactMath.TackleCeiling(t.Btk, t.Diving)), final = Num(t, "Final", Math.Max(0.05, Math.Min(cap, t.P)));
+            bool soft = Get(t, "Soft") is true;
+            string kind = (Get(t, "Timing") ?? "-").ToString(); type = Get(t, "LayOut") is true ? "layout" : t.Diving ? "short dive" : Get(t, "HitStick") is true ? "hit stick" : Get(t, "Strip") is true ? "strip" : "wrap";
+            var ty = g.Of(type); ty.Tries++; if (t.Made) ty.Made++;
+            g.Tries.Add(new Try { Made = t.Made, Raw = t.P, Knee = cap, Final = final, Over = t.P > cap, Max = final >= 0.9695, Flat = soft ? final >= 0.9695 : t.P >= cap - 1e-12, Type = type, Kind = kind, Capped = t.P >= cap - 1e-12, Move = c.IsAct(Act.Juke) || c.IsAct(Act.Spin) || c.IsAct(Act.StiffArm), Tak = t.Tak, Btk = t.Btk, Approach = a, Age = m.PlayT - pressT });
             mine = t.Made; if (t.Made) g.Made++;
             armed = true;
-            if (contactZ < 0 && c.Offense) contactZ = c.B.Z;
+            if (contactZ < 0 && c.Offense) { contactZ = c.B.Z; firstType = type; }
         };
         for (int i = 0; i < 60 * 60 * 40 && m.Phase != Phase.Final; i++)
         {
@@ -125,9 +133,9 @@ static class Probe
             {
                 if (!mine || !was) continue;
                 if (e.Kind == EvKind.Hit && e.Text == "BIG HIT!") g.Big++;
-                if (e.Text == "FUMBLE!" || e.Text == "STRIPPED!" || e.Text == "STRIP SACK!") g.Fumbles++;
-                if (e.Text == "FUMBLE... HE FELL ON IT") g.FellOn++;
-                if (e.Text == "DEFENSE RECOVERS!") g.Recovered++;
+                if (e.Text == "FUMBLE!" || e.Text == "STRIPPED!" || e.Text == "STRIP SACK!") { g.Fumbles++; g.Of(type).Loose++; }
+                if (e.Text == "FUMBLE... HE FELL ON IT") { g.FellOn++; g.Of(type).FellOn++; }
+                if (e.Text == "DEFENSE RECOVERS!") { g.Recovered++; g.Of(type).Recovered++; }
             }
             m.Events.Clear();
             if (was && m.Phase != Phase.Live)
@@ -137,7 +145,7 @@ static class Probe
                 {
                     double z = m.LastEnd == End.Touchdown ? 100 : last.B.Z;
                     g.Yards += z - los;
-                    if (contactZ >= 0) { g.Yac += z - contactZ; g.YacN++; }
+                    if (contactZ >= 0) { g.Yac += z - contactZ; g.YacN++; var ty = g.Of(firstType); ty.Yac += z - contactZ; ty.YacN++; }
                 }
             }
         }
@@ -145,10 +153,34 @@ static class Probe
         return g;
 
         double Error(Random r) => Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(2 * Math.PI * r.NextDouble()) * 0.10;
-        double Cap(Match.TackleTry t)
+    }
+
+    // read by name, so versions without a field can be measured too
+    static readonly Dictionary<string, System.Reflection.FieldInfo> Fields = typeof(Match.TackleTry).GetFields().ToDictionary(f => f.Name);
+    static object Get(object t, string name) => Fields.TryGetValue(name, out var f) ? f.GetValue(t) : null;
+    static double Num(object t, string name, double without) => Get(t, name) is double d ? d : without;
+
+    static string Odds(List<Try> t) => t.Count < 30 ? "-" : $"{100 * t.Average(x => x.Final):0.0}";
+
+    /// <summary>The odds behind the results: how often each limit was reached and what survives of ratings and angle.</summary>
+    static void Details(string pol, List<Try> tries, Tally[] r)
+    {
+        foreach (var grp in tries.GroupBy(x => (x.Type, x.Kind)).OrderBy(x => x.Key.Type).ThenBy(x => x.Key.Kind))
         {
-            var f = typeof(Match.TackleTry).GetField("Cap");
-            return f != null ? (double)f.GetValue(t) : ContactMath.TackleCeiling(t.Btk, t.Diving);
+            var t = grp.ToList(); if (t.Count < 100) continue;
+            double P(Func<Try, bool> f) => 100.0 * t.Count(f) / t.Count;
+            var no = t.Where(x => !x.Move).ToList();
+            Console.WriteLine($"  {pol}: {grp.Key.Type} {grp.Key.Kind}|n {t.Count}|made% {P(x => x.Made):0.0}|over old cap/knee% {P(x => x.Over):0.0}|flat at a limit% {P(x => x.Flat):0.0}|at 97%% {P(x => x.Max):0.0}|96%+% {P(x => x.Final >= .96):0.0}" +
+                $"|mean raw {100 * t.Average(x => x.Raw):0.0} knee {100 * t.Average(x => x.Knee):0.0} final {100 * t.Average(x => x.Final):0.0}" +
+                $"|final by tak-btk <-10/even/>10 {Odds(t.Where(x => x.Tak - x.Btk < -10).ToList())}/{Odds(t.Where(x => Math.Abs(x.Tak - x.Btk) <= 10).ToList())}/{Odds(t.Where(x => x.Tak - x.Btk > 10).ToList())}" +
+                $"|no move: final front/side/rear {Odds(no.Where(x => x.Approach > .25).ToList())}/{Odds(no.Where(x => x.Approach <= .25 && x.Approach >= -.3).ToList())}/{Odds(no.Where(x => x.Approach < -.3).ToList())}");
+        }
+        foreach (var ty in r.SelectMany(x => x.ByType.Keys).Distinct().OrderBy(x => x))
+        {
+            var k = r.Where(x => x.ByType.ContainsKey(ty)).Select(x => x.ByType[ty]).ToList(); int made = k.Sum(x => x.Made), loose = k.Sum(x => x.Loose), fell = k.Sum(x => x.FellOn), rec = k.Sum(x => x.Recovered);
+            if (k.Sum(x => x.Tries) < 100) continue;
+            Console.WriteLine($"  {pol}: {ty} results|tries {k.Sum(x => x.Tries)}|made {made}|missed {k.Sum(x => x.Tries) - made}|yac {k.Sum(x => x.Yac) / Math.Max(1, k.Sum(x => x.YacN)):0.00}" +
+                $"|fumbles caused {loose + fell} = {100.0 * (loose + fell) / Math.Max(1, made):0.00}% of made|fell on it himself {fell}|loose {loose}|turnovers {rec} = {100.0 * rec / Math.Max(1, made):0.00}% of made|loose, offense kept it or out {loose - rec}");
         }
     }
 
@@ -157,7 +189,7 @@ static class Probe
     static void Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        int n = int.Parse(a[0]); string level = "Pro"; double delay = 0, jitter = 0;
+        int n = int.Parse(a[0]); string level = "Pro"; bool details = a.Contains("details"); double delay = 0, jitter = 0;
         foreach (var s in a.Skip(2)) { var kv = s.Split('='); if (kv[0] == "level") level = kv[1]; if (kv[0] == "delay") delay = double.Parse(kv[1]); if (kv[0] == "jitter") jitter = double.Parse(kv[1]); }
         foreach (var pol in a[1].Split(','))
         {
@@ -170,6 +202,7 @@ static class Probe
                 $"|tak-btk<-10 {Pct(t.Where(x => x.Tak - x.Btk < -10))}|even {Pct(t.Where(x => Math.Abs(x.Tak - x.Btk) <= 10))}|>10 {Pct(t.Where(x => x.Tak - x.Btk > 10))}|vs move {Pct(t.Where(x => x.Move))}|no move {Pct(t.Where(x => !x.Move))}" +
                 $"|big hits {100.0 * r.Sum(x => x.Big) / made:0.0}% of made|loose fumbles {r.Sum(x => x.Fumbles)} = {100.0 * r.Sum(x => x.Fumbles) / made:0.00}% of made|recovered by defense {r.Sum(x => x.Recovered)}|fell on it {r.Sum(x => x.FellOn)}" +
                 $"|last press before contact p10/50/90 {Q(.1)}/{Q(.5)}/{Q(.9)}|hash {r.Aggregate(0UL, (h, x) => h * 31 + x.Hash):x}");
+            if (details) Details(pol, t, r);
         }
     }
 }

@@ -15,7 +15,11 @@ namespace FootballGame.Sim.Matches
         public struct TackleTry
         {
             public bool Human, Diving, Made; public double Tak, Btk, P;
-            // Dec 23: P is before the ceiling, Cap is the ceiling; Quality and Timing are for a human's timed tries
+            // Dec 23: P is before the ceiling, Cap is the ceiling (with what timing added); Final is what was rolled against.
+            // Soft: Cap was only the knee (a human's timed standing tackle), else it was a hard limit. OverKnee: P was above
+            // Cap. AtMax: Final is at the absolute maximum, TackleTiming.WrapCap
+            public double Final; public bool Soft, OverKnee, AtMax;
+            // Quality and Timing are for a human's timed tries
             public double Cap, Quality, Approach; public TackleTimingKind Timing; public bool HitStick, LayOut, Strip; public CarrierMove Move;
         }
         public Action<TackleTry> OnTackleTry;
@@ -166,12 +170,16 @@ namespace FootballGame.Sim.Matches
             if (timed && !hs && !diving && mv == CarrierMove.None) p = TackleTiming.Soften(p);
             if (strip) p *= StripTackleK;
             double cap = ContactMath.TackleCeiling(btk, diving && !hs);
-            if (timed && !diving && !hs) cap = Math.Min(TackleTiming.WrapCap, cap + TackleTiming.CapBonus * earned);
-            bool ok = Rng.Next() < SimMath.Clamp(p, 0.05, cap);
+            // a human's standing wrap or strip: timing lifts the ceiling, and above it the odds are squeezed, not cut off.
+            // Dives, hit sticks and every CPU tackle keep the hard limit
+            bool soft = timed && !diving && !hs;
+            if (soft) cap = Math.Min(TackleTiming.WrapCap, cap + TackleTiming.CapBonus * earned);
+            double final = soft ? TackleTiming.SoftCap(p, cap) : SimMath.Clamp(p, TackleTiming.MinOdds, cap);
+            bool ok = Rng.Next() < final;
             if (hum) { HumanTackles++; if (ok) HumanTacklesMade++; } else { CpuTackles++; if (ok) CpuTacklesMade++; }
             OnTackleTry?.Invoke(new TackleTry
             {
-                Human = hum, Diving = diving, Made = ok, Tak = tak, Btk = btk, P = p, Cap = cap, Quality = qt, Approach = Math.Cos(rel),
+                Human = hum, Diving = diving, Made = ok, Tak = tak, Btk = btk, P = p, Cap = cap, Final = final, Soft = soft, OverKnee = p > cap, AtMax = TackleTiming.AtMaximum(final), Quality = qt, Approach = Math.Cos(rel),
                 Timing = timing, HitStick = hs, LayOut = d.LayOut, Strip = strip, Move = mv,
             });
             double ux = cb.X - db.X, uz = cb.Z - db.Z, um = SimMath.Hypot(ux, uz);

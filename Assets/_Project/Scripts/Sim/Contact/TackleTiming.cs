@@ -24,7 +24,7 @@ namespace FootballGame.Sim.Contact
         public const double AttemptGap = 0.6, MashCost = 0.2, MashFloor = 0.5;
         /// <summary>A press older than this has nothing to do with the contact.</summary>
         public const double PressLife = 1.4;
-        /// <summary>What good timing earns: added to the odds, and to the ceiling on a wrap (never above WrapCap).</summary>
+        /// <summary>What good timing earns: added to the odds, and to the knee of a wrap (see SoftCap; never above WrapCap).</summary>
         public const double Bonus = 0.10, CapBonus = 0.05, WrapCap = 0.97;
         /// <summary>The most a badly timed hit stick loses.</summary>
         public const double HitStickLoss = 0.22;
@@ -51,6 +51,25 @@ namespace FootballGame.Sim.Contact
 
         /// <summary>Softens the low end of a human's plain wrap; the order of any two matchups stays the same.</summary>
         public static double Soften(double p) => p < SoftFloor ? SoftFloor - (SoftFloor - p) * SoftSlope : p;
+
+        /// <summary>The least any tackle try can be.</summary>
+        public const double MinOdds = 0.05;
+
+        /// <summary>
+        /// Final odds of a human's timed standing tackle. Up to the knee (the timing-adjusted ceiling) they are what the
+        /// contest says; above it they close in on WrapCap without reaching it, so a better matchup, angle or press still
+        /// counts. The slope is 1 on both sides of the knee. A knee at WrapCap leaves no room: that is the maximum.
+        /// </summary>
+        public static double SoftCap(double p, double knee)
+        {
+            if (p <= knee) return SimMath.Clamp(p, MinOdds, WrapCap);
+            double room = WrapCap - knee;
+            if (room < 1e-9) return WrapCap;
+            return SimMath.Clamp(knee + room * (1 - Math.Exp(-(p - knee) / room)), MinOdds, WrapCap);
+        }
+
+        /// <summary>At the absolute maximum, for all it matters (within a twentieth of a point).</summary>
+        public static bool AtMaximum(double final) => final >= WrapCap - 0.0005;
     }
 
     /// <summary>
