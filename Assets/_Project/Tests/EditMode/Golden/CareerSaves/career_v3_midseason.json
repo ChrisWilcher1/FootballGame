@@ -1,0 +1,558 @@
+{
+    "V": 3,
+    "Seed": 9090,
+    "Player": {
+        "First": "Save",
+        "Last": "Test",
+        "Number": 21,
+        "Pos": 2,
+        "Skin": 2,
+        "Build": "STD"
+    },
+    "Pts": [
+        {
+            "Rating": 2,
+            "Pts": 6
+        },
+        {
+            "Rating": 3,
+            "Pts": 0
+        },
+        {
+            "Rating": 4,
+            "Pts": 0
+        },
+        {
+            "Rating": 10,
+            "Pts": 0
+        },
+        {
+            "Rating": 11,
+            "Pts": 0
+        },
+        {
+            "Rating": 12,
+            "Pts": 0
+        },
+        {
+            "Rating": 13,
+            "Pts": 0
+        }
+    ],
+    "ProTeam": 2,
+    "TierNo": 0,
+    "Season": 1,
+    "Dev": {
+        "Bank": 14,
+        "Earned": 14,
+        "Spent": 0
+    },
+    "League": {
+        "Tier": 0,
+        "Season": 1,
+        "Seed": 9090,
+        "Teams": [
+            {
+                "Id": 0,
+                "Name": "Riverside Rams",
+                "Abbr": "RIV",
+                "Str": 64,
+                "Me": true,
+                "LeagueTeam": -1
+            },
+            {
+                "Id": 1,
+                "Name": "Oak Hill Owls",
+                "Abbr": "OHO",
+                "Str": 65,
+                "Me": false,
+                "LeagueTeam": -1
+            },
+            {
+                "Id": 2,
+                "Name": "Mill Town Miners",
+                "Abbr": "MTM",
+                "Str": 60,
+                "Me": false,
+                "LeagueTeam": -1
+            },
+            {
+                "Id": 3,
+                "Name": "Lakeview Loons",
+                "Abbr": "LAK",
+                "Str": 65,
+                "Me": false,
+                "LeagueTeam": -1
+            },
+            {
+                "Id": 4,
+                "Name": "Pine Ridge Pumas",
+                "Abbr": "PRP",
+                "Str": 64,
+                "Me": false,
+                "LeagueTeam": -1
+            },
+            {
+                "Id": 5,
+                "Name": "Cedar Falls Comets",
+                "Abbr": "CFC",
+                "Str": 68,
+                "Me": false,
+                "LeagueTeam": -1
+            },
+            {
+                "Id": 6,
+                "Name": "Harbor Hawks",
+                "Abbr": "HAR",
+                "Str": 61,
+                "Me": false,
+                "LeagueTeam": -1
+            },
+            {
+                "Id": 7,
+                "Name": "Brookside Bulls",
+                "Abbr": "BRO",
+                "Str": 62,
+                "Me": false,
+                "LeagueTeam": -1
+            }
+        ],
+        "Weeks": [
+            {
+                "Games": [
+                    {
+                        "A": 0,
+                        "B": 7
+                    },
+                    {
+                        "A": 1,
+                        "B": 6
+                    },
+                    {
+                        "A": 2,
+                        "B": 5
+                    },
+                    {
+                        "A": 3,
+                        "B": 4
+                    }
+                ]
+            },
+            {
+                "Games": [
+                    {
+                        "A": 0,
+                        "B": 6
+                    },
+                    {
+                        "A": 7,
+                        "B": 5
+                    },
+                    {
+                        "A": 1,
+                        "B": 4
+                    },
+                    {
+                        "A": 2,
+                        "B": 3
+                    }
+                ]
+            },
+            {
+                "Games": [
+                    {
+                        "A": 0,
+                        "B": 5
+                    },
+                    {
+                        "A": 6,
+                        "B": 4
+                    },
+                    {
+                        "A": 7,
+                        "B": 3
+                    },
+                    {
+                        "A": 1,
+                        "B": 2
+                    }
+                ]
+            },
+            {
+                "Games": [
+                    {
+                        "A": 0,
+                        "B": 4
+                    },
+                    {
+                        "A": 5,
+                        "B": 3
+                    },
+                    {
+                        "A": 6,
+                        "B": 2
+                    },
+                    {
+                        "A": 7,
+                        "B": 1
+                    }
+                ]
+            },
+            {
+                "Games": [
+                    {
+                        "A": 0,
+                        "B": 3
+                    },
+                    {
+                        "A": 4,
+                        "B": 2
+                    },
+                    {
+                        "A": 5,
+                        "B": 1
+                    },
+                    {
+                        "A": 6,
+                        "B": 7
+                    }
+                ]
+            },
+            {
+                "Games": [
+                    {
+                        "A": 0,
+                        "B": 2
+                    },
+                    {
+                        "A": 3,
+                        "B": 1
+                    },
+                    {
+                        "A": 4,
+                        "B": 7
+                    },
+                    {
+                        "A": 5,
+                        "B": 6
+                    }
+                ]
+            },
+            {
+                "Games": [
+                    {
+                        "A": 0,
+                        "B": 1
+                    },
+                    {
+                        "A": 2,
+                        "B": 7
+                    },
+                    {
+                        "A": 3,
+                        "B": 6
+                    },
+                    {
+                        "A": 4,
+                        "B": 5
+                    }
+                ]
+            }
+        ],
+        "WeekNo": 3,
+        "Results": [
+            {
+                "Kind": "regular",
+                "A": 0,
+                "B": 7,
+                "Sa": 34,
+                "Sb": 13
+            },
+            {
+                "Kind": "regular",
+                "A": 1,
+                "B": 6,
+                "Sa": 14,
+                "Sb": 7
+            },
+            {
+                "Kind": "regular",
+                "A": 2,
+                "B": 5,
+                "Sa": 21,
+                "Sb": 22
+            },
+            {
+                "Kind": "regular",
+                "A": 3,
+                "B": 4,
+                "Sa": 21,
+                "Sb": 28
+            },
+            {
+                "Kind": "regular",
+                "A": 0,
+                "B": 6,
+                "Sa": 19,
+                "Sb": 0
+            },
+            {
+                "Kind": "regular",
+                "A": 7,
+                "B": 5,
+                "Sa": 0,
+                "Sb": 14
+            },
+            {
+                "Kind": "regular",
+                "A": 1,
+                "B": 4,
+                "Sa": 15,
+                "Sb": 0
+            },
+            {
+                "Kind": "regular",
+                "A": 2,
+                "B": 3,
+                "Sa": 18,
+                "Sb": 33
+            },
+            {
+                "Kind": "regular",
+                "A": 0,
+                "B": 5,
+                "Sa": 7,
+                "Sb": 9
+            },
+            {
+                "Kind": "regular",
+                "A": 6,
+                "B": 4,
+                "Sa": 14,
+                "Sb": 21
+            },
+            {
+                "Kind": "regular",
+                "A": 7,
+                "B": 3,
+                "Sa": 14,
+                "Sb": 29
+            },
+            {
+                "Kind": "regular",
+                "A": 1,
+                "B": 2,
+                "Sa": 16,
+                "Sb": 9
+            }
+        ],
+        "HasPlayoff": false,
+        "Playoff": {
+            "Seeds": [],
+            "Round": 0,
+            "Games": [],
+            "Champion": -1
+        },
+        "Over": false,
+        "Trained": -1
+    },
+    "Games": 3,
+    "SeasonStats": {
+        "Att": 0,
+        "Comp": 0,
+        "PassYd": 0,
+        "PassTd": 0,
+        "Int": 0,
+        "Sacked": 0,
+        "Car": 0,
+        "RushYd": 0,
+        "RushTd": 0,
+        "Tgt": 10,
+        "Rec": 8,
+        "RecYd": 147,
+        "RecTd": 2,
+        "Drop": 0,
+        "Fum": 0,
+        "Tkl": 0,
+        "Miss": 0,
+        "Sack": 0,
+        "Tfl": 0,
+        "Pbu": 0,
+        "DefInt": 0,
+        "FF": 0,
+        "DefTd": 0,
+        "Allowed": 0,
+        "Targeted": 0
+    },
+    "CareerStats": {
+        "Att": 0,
+        "Comp": 0,
+        "PassYd": 0,
+        "PassTd": 0,
+        "Int": 0,
+        "Sacked": 0,
+        "Car": 0,
+        "RushYd": 0,
+        "RushTd": 0,
+        "Tgt": 10,
+        "Rec": 8,
+        "RecYd": 147,
+        "RecTd": 2,
+        "Drop": 0,
+        "Fum": 0,
+        "Tkl": 0,
+        "Miss": 0,
+        "Sack": 0,
+        "Tfl": 0,
+        "Pbu": 0,
+        "DefInt": 0,
+        "FF": 0,
+        "DefTd": 0,
+        "Allowed": 0,
+        "Targeted": 0
+    },
+    "Grades": [
+        95,
+        61,
+        80
+    ],
+    "Records": [
+        {
+            "Key": "rec",
+            "Tier": "LOCAL",
+            "Value": 4,
+            "Season": 1
+        },
+        {
+            "Key": "recyd",
+            "Tier": "LOCAL",
+            "Value": 81,
+            "Season": 1
+        },
+        {
+            "Key": "rectd",
+            "Tier": "LOCAL",
+            "Value": 1,
+            "Season": 1
+        }
+    ],
+    "Achievements": [
+        {
+            "Id": "first_win",
+            "Text": "First win",
+            "Tier": "LOCAL",
+            "Season": 1
+        },
+        {
+            "Id": "a_plus",
+            "Text": "A+ game",
+            "Tier": "LOCAL",
+            "Season": 1
+        },
+        {
+            "Id": "first_td",
+            "Text": "First touchdown",
+            "Tier": "LOCAL",
+            "Season": 1
+        }
+    ],
+    "History": [],
+    "Trust": 54,
+    "Fans": 10,
+    "Club": 0,
+    "HasStory": true,
+    "Story": {
+        "Id": "highlight",
+        "Text": "Your highlight is all over the local sports shows.",
+        "ALabel": "Thank the fans",
+        "AEffect": "+4 FANS",
+        "BLabel": "Back to work tomorrow",
+        "BEffect": "+1 DEVELOPMENT",
+        "ATrust": 0,
+        "AFans": 4,
+        "ADev": 0,
+        "BTrust": 0,
+        "BFans": 0,
+        "BDev": 1,
+        "Who": "reporter",
+        "AMood": 0,
+        "BMood": 0
+    },
+    "Offers": [],
+    "DailyDone": 0,
+    "Dailies": 0,
+    "Cast": [
+        {
+            "Role": "coach",
+            "First": "Quinn",
+            "Last": "Pettigrew",
+            "Skin": 3,
+            "Hair": 3,
+            "Shirt": 3,
+            "Mood": 0,
+            "Key": "0:Riverside Rams"
+        },
+        {
+            "Role": "poscoach",
+            "First": "Omar",
+            "Last": "Pruitt",
+            "Skin": 1,
+            "Hair": 1,
+            "Shirt": 5,
+            "Mood": 0,
+            "Key": "0:Riverside Rams"
+        },
+        {
+            "Role": "rival",
+            "First": "Jalen",
+            "Last": "Kowalski",
+            "Skin": 3,
+            "Hair": 4,
+            "Shirt": 2,
+            "Mood": -2,
+            "Key": "0:Riverside Rams"
+        },
+        {
+            "Role": "reporter",
+            "First": "Sonny",
+            "Last": "Oduya",
+            "Skin": 2,
+            "Hair": 1,
+            "Shirt": 2,
+            "Mood": 0,
+            "Key": "0"
+        }
+    ],
+    "Memory": [],
+    "ArcKey": "0:1",
+    "ArcStage": 1,
+    "RivalryPlayed": false,
+    "Awards": [
+        {
+            "Id": "pow",
+            "Name": "Local League Player of the Week",
+            "Tier": "LOCAL",
+            "Season": 1,
+            "Week": 1
+        }
+    ],
+    "CombineDue": false,
+    "Combine": {
+        "Forty": 0.0,
+        "Drill": 0,
+        "PosDrill": 0,
+        "Grade": 0,
+        "Done": false
+    },
+    "Draft": {
+        "Round": 0,
+        "Pick": 0,
+        "Overall": 0,
+        "Team": -1,
+        "TradeUp": false,
+        "Before": [],
+        "Done": false
+    },
+    "Ability": "",
+    "Unlocked": []
+}
