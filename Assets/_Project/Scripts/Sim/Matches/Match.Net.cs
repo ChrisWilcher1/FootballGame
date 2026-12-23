@@ -10,9 +10,9 @@ namespace FootballGame.Sim.Matches
         /// <summary>
         /// The version of the simulation's rules. The same inputs only play out as the same game under the same rules, so
         /// tapes and match logs carry it. Raise it with every change to what the simulation does.
-        /// 1: up to Dec 22. 2: tackle timing (Dec 23). 3: the soft cap on a human's tackle odds (Dec 23).
+        /// 1: up to Dec 22. 2: tackle timing (Dec 23). 3: a soft cap on a human's tackle odds (Dec 23). 4: that cap starts lower and levels off at the old ceiling.
         /// </summary>
-        public const int RulesVersion = 3;
+        public const int RulesVersion = 4;
 
         /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position and velocity,

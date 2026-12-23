@@ -21,7 +21,7 @@ namespace FootballGame.Tests
         enum Angle { Front, Side, Rear }
         enum Press { None, Timed, Early, Late, Mash5, Mash8, Hold }
 
-        struct Lab { public double Odds, Raw, Knee, Made, Capped, Max; public int N, Fumbles; public TackleTimingKind Kind; public double Approach; public bool HitStick; }
+        struct Lab { public double Odds, Raw, Ceiling, Made, Capped, Max; public int N, Fumbles; public TackleTimingKind Kind; public double Approach; public bool HitStick; }
 
         // ---------------------------------------------------------------- the lab
 
@@ -109,10 +109,10 @@ namespace FootballGame.Tests
             {
                 Assert.IsTrue(Run(s, a, tak, btk, null, 0, Tackle, out _, out int contact, out _), "he gets there");
                 Assert.IsTrue(Run(s, a, tak, btk, plan, contact, button ?? Tackle, out var t, out _, out bool fum, setup), "and with the press");
-                r.N++; r.Odds += t.Final; r.Raw += t.P; r.Knee += t.Cap; r.Approach += t.Approach; r.Kind = t.Timing; r.HitStick = t.HitStick;
-                if (t.Made) made++; if (t.OverKnee) capped++; if (t.AtMax) r.Max++; if (fum) r.Fumbles++;
+                r.N++; r.Odds += t.Final; r.Raw += t.P; r.Ceiling += t.Cap; r.Approach += t.Approach; r.Kind = t.Timing; r.HitStick = t.HitStick;
+                if (t.Made) made++; if (t.OverCap) capped++; if (t.AtMax) r.Max++; if (fum) r.Fumbles++;
             }
-            r.Odds /= r.N; r.Raw /= r.N; r.Knee /= r.N; r.Max /= r.N; r.Approach /= r.N; r.Made = made / (double)r.N; r.Capped = capped / (double)r.N;
+            r.Odds /= r.N; r.Raw /= r.N; r.Ceiling /= r.N; r.Max /= r.N; r.Approach /= r.N; r.Made = made / (double)r.N; r.Capped = capped / (double)r.N;
             return r;
         }
 
@@ -143,9 +143,7 @@ namespace FootballGame.Tests
                 {
                     double weak = Many(p, a, 70, 90, n: 60).Odds, even = Many(p, a, 80, 80, n: 60).Odds, strong = Many(p, a, 90, 70, n: 60).Odds;
                     Assert.Greater(even, weak + 0.02, $"{p} {a}: 80 v 80 over 70 v 90");
-                    // a well-timed press against an even runner is already within a point or two of the 97% maximum (Dec 23,
-                    // the soft cap), so all that is left to ask there is the right order
-                    Assert.Greater(strong, even + (p == Press.Timed ? 0.0005 : 0.02), $"{p} {a}: 90 v 70 over 80 v 80");
+                    Assert.Greater(strong, even + 0.02, $"{p} {a}: 90 v 70 over 80 v 80");
                 }
         }
 
@@ -235,27 +233,26 @@ namespace FootballGame.Tests
         [Test]
         public void TheSoftCapSqueezesInsteadOfCutting()
         {
-            const double K = 0.90, Max = TackleTiming.WrapCap;
-            double F(double p, double k = K) => TackleTiming.SoftCap(p, k);
-            // below and at the knee nothing changes
-            Assert.AreEqual(0.05, F(-0.3)); Assert.AreEqual(0.62, F(0.62)); Assert.AreEqual(K, F(K));
-            // it leaves the knee without a jump or a kink
+            const double C = 0.92, K = C - 0.10, Max = TackleTiming.WrapCap;
+            double F(double p, double c = C) => TackleTiming.SoftCap(p, c);
+            // below and where the bend starts nothing changes
+            Assert.AreEqual(0.05, F(-0.3)); Assert.AreEqual(0.62, F(0.62)); Assert.AreEqual(K, F(K), 1e-12);
+            // it leaves that point without a jump or a kink
             Assert.AreEqual(K + 1e-6, F(K + 1e-6), 1e-9);
-            // above it: c + (0.97 - c)(1 - exp(-(p - c) / (0.97 - c)))
-            Assert.AreEqual(0.90 + 0.07 * (1 - Math.Exp(-1)), F(0.97), 1e-12);
-            Assert.AreEqual(0.90 + 0.07 * (1 - Math.Exp(-2)), F(1.04), 1e-12);
-            Assert.Greater(F(1.00), F(0.95) + 0.01, "a better tackle over the knee is still better");
-            // near the maximum: always rising, never past it
-            for (double k = 0.70; k < Max; k += 0.01)
+            // above it: k + 0.10(1 - exp(-(p - k) / 0.10))
+            Assert.AreEqual(K + 0.10 * (1 - Math.Exp(-1)), F(C), 1e-12);
+            Assert.AreEqual(K + 0.10 * (1 - Math.Exp(-2)), F(C + 0.10), 1e-12);
+            Assert.Greater(F(1.05), F(0.95) + 0.01, "over the old ceiling a better tackle is still better");
+            // always rising, never past its ceiling, never more than the contest said
+            for (double c = 0.70; c <= Max + 1e-9; c += 0.01)
                 for (double p = 0; p < 1.3; p += 0.01)
                 {
-                    Assert.LessOrEqual(F(p, k), Max); Assert.LessOrEqual(F(p, k), Math.Max(p, 0.05) + 1e-12, "it only ever takes away");
-                    Assert.GreaterOrEqual(F(p + 0.01, k), F(p, k));
+                    Assert.LessOrEqual(F(p, c), Math.Min(c, Max) + 1e-9); Assert.LessOrEqual(F(p, c), Math.Max(p, 0.05) + 1e-12, "it only ever takes away");
+                    Assert.Greater(F(p + 0.01, c), F(p, c) - (p < 0.06 ? 1e-12 : 0));
                 }
-            Assert.IsFalse(TackleTiming.AtMaximum(F(1.04))); Assert.IsTrue(TackleTiming.AtMaximum(F(2)));
-            // a knee already at the maximum has no room above it
-            Assert.AreEqual(Max, F(1.1, Max)); Assert.AreEqual(Max, F(Max, Max)); Assert.AreEqual(0.9, F(0.9, Max));
-            Assert.AreEqual(Max, F(1.1, Max - 1e-12), 1e-9); Assert.IsFalse(double.IsNaN(F(Max + 1e-15, Max - 1e-15)));
+            // near the maximum, with a ceiling that is the maximum
+            Assert.Less(F(1.2, Max), Max); Assert.Greater(F(1.2, Max), 0.96); Assert.IsFalse(TackleTiming.AtMaximum(F(1.2, Max)));
+            Assert.AreEqual(Max, F(9, Max), 1e-12); Assert.IsTrue(TackleTiming.AtMaximum(F(9, Max)));
         }
 
         [Test]
@@ -264,8 +261,8 @@ namespace FootballGame.Tests
             int cpu = 0, soft = 0, hard = 0;
             void Check(Match.TackleTry t)
             {
-                Assert.AreEqual(t.P > t.Cap, t.OverKnee); Assert.AreEqual(TackleTiming.AtMaximum(t.Final), t.AtMax);
-                if (t.Human && !t.Diving && !t.HitStick) { Assert.IsTrue(t.Soft); Assert.AreEqual(TackleTiming.SoftCap(t.P, t.Cap), t.Final, 1e-12); if (t.OverKnee) { Assert.Greater(t.Final, t.Cap - 1e-12); soft++; } return; }
+                Assert.AreEqual(t.P > t.Cap, t.OverCap); Assert.AreEqual(TackleTiming.AtMaximum(t.Final), t.AtMax);
+                if (t.Human && !t.Diving && !t.HitStick) { Assert.IsTrue(t.Soft); Assert.AreEqual(TackleTiming.SoftCap(t.P, t.Cap), t.Final, 1e-12); if (t.OverCap) { Assert.Less(t.Final, t.Cap); Assert.Greater(t.Final, t.Cap - 0.04, "just under it"); soft++; } return; }
                 Assert.IsFalse(t.Soft);
                 Assert.AreEqual(ContactMath.TackleCeiling(t.Btk, t.Diving && !t.HitStick), t.Cap, 1e-12, "the reference ceiling, nothing added");
                 Assert.AreEqual(SimMath.Clamp(t.P, 0.05, t.Cap), t.Final, 1e-12, "and a hard limit");
@@ -419,7 +416,7 @@ namespace FootballGame.Tests
         static MatchTape PlayTape(uint seed, int ticks, out ulong hash)
         {
             var m = new Match(League.Build(2, 4), League.Build(5, 9), seed, human: 0); var tape = new MatchTape(); var r = new SimRandom(seed + 1);
-            int tries = 0, soft = 0; m.OnTackleTry = t => { if (t.Human) { tries++; if (t.Soft && t.OverKnee) soft++; } };
+            int tries = 0, soft = 0; m.OnTackleTry = t => { if (t.Human) { tries++; if (t.Soft && t.OverCap) soft++; } };
             while (tape.Ticks < ticks && m.Phase != Phase.Final)
             {
                 if (m.NeedConvChoice) tape.Conv(m, false);
@@ -452,7 +449,7 @@ namespace FootballGame.Tests
                 p.RunTo(tape.Ticks, Dt);
                 Assert.AreEqual(h, p.Match.StateHash(), "saved, loaded and replayed");
             }
-            Assert.Greater(_softTries, 0, "with tackles over the knee in them");
+            Assert.Greater(_softTries, 0, "with tackles over the cap in them");
         }
 
         [Test]
@@ -490,7 +487,7 @@ namespace FootballGame.Tests
         [Test]
         public void WriteTheLabReport()
         {
-            var sb = new StringBuilder("staged tackles, wrap: average final odds (share over the old ceiling, now the knee / share at the 97% maximum)\n");
+            var sb = new StringBuilder("staged tackles, wrap: average final odds (share over the ceiling before the soft cap / share at the 97% maximum)\n");
             foreach (var (tak, btk) in new[] { (70, 90), (80, 80), (90, 70) })
                 foreach (Angle a in Enum.GetValues(typeof(Angle)))
                 {

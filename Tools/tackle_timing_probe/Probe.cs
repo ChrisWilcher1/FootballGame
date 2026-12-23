@@ -19,8 +19,8 @@ static class Probe
     const double Dt = 1.0 / 60;
 
     sealed class Try { public bool Made, Capped, Move; public double Tak, Btk, Approach; public double Age;
-        // raw odds, the ceiling or knee, and what was rolled against; Flat: a hard limit or the absolute maximum decided it
-        public double Raw, Knee, Final; public bool Over, Flat, Max; public string Type, Kind; }
+        // raw odds, the ceiling, and what was rolled against; Flat: a hard limit or the cap itself decided it
+        public double Raw, Ceiling, Final; public bool Over, Flat, Max; public string Type, Kind; }
     sealed class Kinds { public int Tries, Made, Loose, FellOn, Recovered, YacN; public double Yac; }
     sealed class Tally
     {
@@ -57,7 +57,7 @@ static class Probe
             bool soft = Get(t, "Soft") is true;
             string kind = (Get(t, "Timing") ?? "-").ToString(); type = Get(t, "LayOut") is true ? "layout" : t.Diving ? "short dive" : Get(t, "HitStick") is true ? "hit stick" : Get(t, "Strip") is true ? "strip" : "wrap";
             var ty = g.Of(type); ty.Tries++; if (t.Made) ty.Made++;
-            g.Tries.Add(new Try { Made = t.Made, Raw = t.P, Knee = cap, Final = final, Over = t.P > cap, Max = final >= 0.9695, Flat = soft ? final >= 0.9695 : t.P >= cap - 1e-12, Type = type, Kind = kind, Capped = t.P >= cap - 1e-12, Move = c.IsAct(Act.Juke) || c.IsAct(Act.Spin) || c.IsAct(Act.StiffArm), Tak = t.Tak, Btk = t.Btk, Approach = a, Age = m.PlayT - pressT });
+            g.Tries.Add(new Try { Made = t.Made, Raw = t.P, Ceiling = cap, Final = final, Over = t.P > cap, Max = final >= 0.9695, Flat = soft ? final >= cap - 0.0005 : t.P >= cap - 1e-12, Type = type, Kind = kind, Capped = t.P >= cap - 1e-12, Move = c.IsAct(Act.Juke) || c.IsAct(Act.Spin) || c.IsAct(Act.StiffArm), Tak = t.Tak, Btk = t.Btk, Approach = a, Age = m.PlayT - pressT });
             mine = t.Made; if (t.Made) g.Made++;
             armed = true;
             if (contactZ < 0 && c.Offense) { contactZ = c.B.Z; firstType = type; }
@@ -170,8 +170,8 @@ static class Probe
             var t = grp.ToList(); if (t.Count < 100) continue;
             double P(Func<Try, bool> f) => 100.0 * t.Count(f) / t.Count;
             var no = t.Where(x => !x.Move).ToList();
-            Console.WriteLine($"  {pol}: {grp.Key.Type} {grp.Key.Kind}|n {t.Count}|made% {P(x => x.Made):0.0}|over old cap/knee% {P(x => x.Over):0.0}|flat at a limit% {P(x => x.Flat):0.0}|at 97%% {P(x => x.Max):0.0}|96%+% {P(x => x.Final >= .96):0.0}" +
-                $"|mean raw {100 * t.Average(x => x.Raw):0.0} knee {100 * t.Average(x => x.Knee):0.0} final {100 * t.Average(x => x.Final):0.0}" +
+            Console.WriteLine($"  {pol}: {grp.Key.Type} {grp.Key.Kind}|n {t.Count}|made% {P(x => x.Made):0.0}|over cap% {P(x => x.Over):0.0}|flat at a limit% {P(x => x.Flat):0.0}|at 97%% {P(x => x.Max):0.0}|96%+% {P(x => x.Final >= .96):0.0}" +
+                $"|mean raw {100 * t.Average(x => x.Raw):0.0} cap {100 * t.Average(x => x.Ceiling):0.0} final {100 * t.Average(x => x.Final):0.0}" +
                 $"|final by tak-btk <-10/even/>10 {Odds(t.Where(x => x.Tak - x.Btk < -10).ToList())}/{Odds(t.Where(x => Math.Abs(x.Tak - x.Btk) <= 10).ToList())}/{Odds(t.Where(x => x.Tak - x.Btk > 10).ToList())}" +
                 $"|no move: final front/side/rear {Odds(no.Where(x => x.Approach > .25).ToList())}/{Odds(no.Where(x => x.Approach <= .25 && x.Approach >= -.3).ToList())}/{Odds(no.Where(x => x.Approach < -.3).ToList())}");
         }

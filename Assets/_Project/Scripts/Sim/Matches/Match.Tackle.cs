@@ -16,9 +16,9 @@ namespace FootballGame.Sim.Matches
         {
             public bool Human, Diving, Made; public double Tak, Btk, P;
             // Dec 23: P is before the ceiling, Cap is the ceiling (with what timing added); Final is what was rolled against.
-            // Soft: Cap was only the knee (a human's timed standing tackle), else it was a hard limit. OverKnee: P was above
-            // Cap. AtMax: Final is at the absolute maximum, TackleTiming.WrapCap
-            public double Final; public bool Soft, OverKnee, AtMax;
+            // Soft: the odds bend toward Cap (a human's timed standing tackle), else they are cut off at it. OverCap: P was
+            // above Cap. AtMax: Final is at the absolute maximum, TackleTiming.WrapCap
+            public double Final; public bool Soft, OverCap, AtMax;
             // Quality and Timing are for a human's timed tries
             public double Cap, Quality, Approach; public TackleTimingKind Timing; public bool HitStick, LayOut, Strip; public CarrierMove Move;
         }
@@ -170,7 +170,7 @@ namespace FootballGame.Sim.Matches
             if (timed && !hs && !diving && mv == CarrierMove.None) p = TackleTiming.Soften(p);
             if (strip) p *= StripTackleK;
             double cap = ContactMath.TackleCeiling(btk, diving && !hs);
-            // a human's standing wrap or strip: timing lifts the ceiling, and above it the odds are squeezed, not cut off.
+            // a human's standing wrap or strip: timing lifts the ceiling, and the odds bend toward it instead of being cut off.
             // Dives, hit sticks and every CPU tackle keep the hard limit
             bool soft = timed && !diving && !hs;
             if (soft) cap = Math.Min(TackleTiming.WrapCap, cap + TackleTiming.CapBonus * earned);
@@ -179,7 +179,7 @@ namespace FootballGame.Sim.Matches
             if (hum) { HumanTackles++; if (ok) HumanTacklesMade++; } else { CpuTackles++; if (ok) CpuTacklesMade++; }
             OnTackleTry?.Invoke(new TackleTry
             {
-                Human = hum, Diving = diving, Made = ok, Tak = tak, Btk = btk, P = p, Cap = cap, Final = final, Soft = soft, OverKnee = p > cap, AtMax = TackleTiming.AtMaximum(final), Quality = qt, Approach = Math.Cos(rel),
+                Human = hum, Diving = diving, Made = ok, Tak = tak, Btk = btk, P = p, Cap = cap, Final = final, Soft = soft, OverCap = p > cap, AtMax = TackleTiming.AtMaximum(final), Quality = qt, Approach = Math.Cos(rel),
                 Timing = timing, HitStick = hs, LayOut = d.LayOut, Strip = strip, Move = mv,
             });
             double ux = cb.X - db.X, uz = cb.Z - db.Z, um = SimMath.Hypot(ux, uz);

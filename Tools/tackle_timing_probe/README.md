@@ -15,7 +15,7 @@ To measure another version of the simulation with the same bots, add `-p:Sim=/pa
   `hit-` in front makes them hit sticks, `strip-` makes them STRIP.
 - `level`: the assist setting's numbers (Rookie, Pro, AllPro), copied from `ControlSettings.ApplyTo`.
 - `delay`, `jitter`: milliseconds between the bot deciding and the simulation getting the input; jitter is plus or minus, redrawn at each press.
-- `details`: for each kind of tackle and timing, how often the odds were over the old cap (the knee), decided by a hard limit
-  or at the 97% maximum, the mean odds before and after the cap, and fumbles caused against turnovers. Works on older versions
+- `details`: for each kind of tackle and timing, how often the odds were over the cap, decided by it (within a
+  twentieth of a point) or at the 97% maximum, the mean odds before and after the cap, and fumbles caused against turnovers. Works on older versions
   with whatever they report.
 - Game i uses seed 1000 + 37i in every scenario, so scenarios start from the same games.
