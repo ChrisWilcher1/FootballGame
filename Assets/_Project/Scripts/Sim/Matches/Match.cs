@@ -178,6 +178,8 @@ namespace FootballGame.Sim.Matches
         public const double IdleLimit = 60;
         /// <summary>Online the ball can't be snapped before this: the other player gets a look at the formation. An earlier tap counts then.</summary>
         public const double SetTime = 1.0;
+        /// <summary>Overtimes an online game plays (a possession each) before it ends in a tie.</summary>
+        public const int OnlineOvertimes = 4;
         /// <summary>Seconds before the snap (or kick) happens by itself when a human sits on it.</summary>
         public const double SnapLimit = 12;
         /// <summary>Seconds until the ball is snapped by itself; -1 when nobody is holding it up online.</summary>
@@ -423,6 +425,12 @@ namespace FootballGame.Sim.Matches
                 Score = a.Score;
                 Ot = a.Ot;
                 if (a.Final) { Final(a.Why); return; }
+                if (Versus && Ot.Active && Ot.Poss == 0 && a.Next == NextKind.Drive)
+                {
+                    // two people can't be kept in overtime for good: still level after the last one, it's a tie
+                    if (Ot.Period > OnlineOvertimes) { Final("tie"); return; }
+                    if (Ot.Period == OnlineOvertimes) Emit(EvKind.Toast, "LAST OVERTIME  ·  THEN IT'S A TIE");
+                }
                 if (a.Next == NextKind.Conv)
                 {
                     Poss = a.NextSide; ConvPending = true; Conv = ConvType.None; Los = ArcadeRules.ConvOne;

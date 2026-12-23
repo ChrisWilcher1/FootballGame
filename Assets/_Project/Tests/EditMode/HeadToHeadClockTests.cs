@@ -1,6 +1,7 @@
 using FootballGame.Sim.Matches;
 using FootballGame.Sim.Net;
 using FootballGame.Sim.Players;
+using FootballGame.Sim.Rules;
 using FootballGame.Sim.Teams;
 using NUnit.Framework;
 
@@ -89,6 +90,21 @@ namespace FootballGame.Tests
             Assert.IsTrue(s.Match.NeedOffenseCall, "the scorer calls the try");
             Assert.IsTrue(s.Match.NeedDefenseCall, "and the defense answers");
             Assert.AreEqual(Match.CallLimit, s.Match.CallClockLeft, 0.05, "with a full play clock");
+        }
+
+        [Test]
+        public void AnOnlineGameEndsInATieAfterTheLastOvertime()
+        {
+            foreach (var (versus, period, final) in new[] { (true, Match.OnlineOvertimes, false), (true, Match.OnlineOvertimes + 1, true), (false, Match.OnlineOvertimes + 1, false) })
+            {
+                var m = new Match(League.Build(2, 11), League.Build(6, 12), 57, Difficulty.Pro, 0, versus);
+                const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                AfterResult? next = new AfterResult { Score = m.Score, Ot = new OTState { Active = true, Period = period }, Next = NextKind.Drive, NextStart = 50 };
+                typeof(Match).GetField("_after", F).SetValue(m, next);
+                typeof(Match).GetMethod("NextAfterPlay", F).Invoke(m, null);
+                Assert.AreEqual(final, m.Phase == Phase.Final, $"versus {versus}, overtime {period}");
+                if (final) Assert.AreEqual("tie", m.WhyFinal);
+            }
         }
 
         [Test]

@@ -995,7 +995,7 @@ namespace FootballGame.Game
                     int us = me == 0 ? _m.Score.H : _m.Score.A, them = me == 0 ? _m.Score.A : _m.Score.H;
                     // Dec 21 (Chris): a mercy-rule finish gives the reason with the result; a second line under the header ran into the score band on iPhone
                     bool mercy = _m.WhyFinal == "mercy";
-                    string head = (us > them ? (mercy ? "YOU WIN BY MERCY RULE  " : "YOU WIN  ") : us < them ? (mercy ? "YOU LOSE BY MERCY RULE  " : "YOU LOSE  ") : "FINAL  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
+                    string head = (us > them ? (mercy ? "YOU WIN BY MERCY RULE  " : "YOU WIN  ") : us < them ? (mercy ? "YOU LOSE BY MERCY RULE  " : "YOU LOSE  ") : _m.WhyFinal == "tie" ? "IT'S A TIE  " : "FINAL  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
                     // head-to-head: whoever sat idle too long forfeits, whatever the score
                     if (_m.ForfeitSide >= 0)
                         head = (_m.ForfeitSide == me ? "YOU FORFEIT  ·  NO MOVES FOR " : "YOU WIN BY FORFEIT  ·  NO MOVES FROM YOUR OPPONENT FOR ") + (int)Match.IdleLimit + " SECONDS";
