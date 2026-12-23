@@ -12,7 +12,7 @@ State at commit `04eec99`. KI-n refers to `KNOWN_ISSUES.md`.
 | `CareerSaveTests`, `LeagueTests`, `LockstepTests`, `ControlsTests`, `BodyPhysicsTests`, `RivalsTests` | Not run in this audit (need Unity); included in the EditMode run below | |
 | Unity compile at this commit | Clean | Reported |
 | Unity EditMode tests | 171 of 171 passed | Reported |
-| Unity PlayMode tests | 25 of 25 passed, across 22 classes, no exceptions in the logs | Reported |
+| Unity PlayMode tests | 25 of 25 passed, across 22 classes, no exceptions in the logs. Includes the online tests, with both players automated on one Mac | Reported |
 | iPhone or iPad run at this commit, and online play on two real phones | Not done | |
 
 *Reported* results come from another work session on this project, which ran them in a copy on the owner's laptop. Most PlayMode tests save pictures and check little (KI-41), so a pass does not mean the screen looks right. Problems seen in those pictures are in KI-45 to KI-47.

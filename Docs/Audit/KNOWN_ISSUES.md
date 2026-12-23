@@ -184,5 +184,5 @@ The tackle marker is a solid disc where the code asks for a see-through ring (`3
 **KI-47. A player may stand over a downed man.** Low. Reported, unconfirmed.
 Seen in one still (`tackle_broken_1_side`). It needs checking in motion.
 
-**KI-48. Unexplained stall count in the internet test.** Unrated. Reported.
-The internet play test passed but logged "stalls 64574/64576" in 20 s. The meaning is not known yet: it may be harmless counting or real waiting on the other side.
+**KI-48. Online waiting has not been measured in real time.** Medium. Read, with reported figures.
+The internet play test passed with 73 of 73 state checks matching, but logged "stalls 64574/64576" in 20 s. That figure does not measure lag. `LockstepPeer.Pump` (`Sim/Net/Lockstep.cs`) adds one to `Stalls` each time it is called with no input ready, and the test calls it every frame with no frame limit, about 3,200 times a second. What is missing is an internet run at 60 frames a second that reports how long each wait lasts.
