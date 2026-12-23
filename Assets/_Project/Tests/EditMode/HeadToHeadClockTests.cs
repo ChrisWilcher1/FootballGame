@@ -58,6 +58,54 @@ namespace FootballGame.Tests
             Assert.AreEqual("FORFEIT", s.Match.WhyFinal);
         }
 
+        /// <summary>Runs a game both CPUs play (calls included) until <paramref name="stop"/>.</summary>
+        static bool RunUntil(MatchSession s, System.Func<Match, bool> stop, double snapAt = 1.2)
+        {
+            var r = new FootballGame.Sim.Core.SimRandom(5);
+            for (int t = 0; t < (int)(3000 / MatchSession.Dt) && s.Match.Phase != Phase.Final; t++)
+            {
+                var m = s.Match;
+                if (stop(m)) return true;
+                if (m.NeedConvChoice) s.Apply(new NetCommand { Kind = CmdKind.Conv, Side = (byte)m.Poss, Id = "1" });
+                if (m.NeedOffenseCall) s.Apply(new NetCommand { Kind = CmdKind.Offense, Side = (byte)m.Poss, Id = Playbook.Plays[(int)(r.Next() * Playbook.Plays.Length)].Id });
+                if (m.NeedDefenseCall) s.Apply(new NetCommand { Kind = CmdKind.Defense, Side = (byte)(1 - m.Poss), Id = DefenseCalls.Calls[(int)(r.Next() * DefenseCalls.Calls.Length)].Id });
+                var i = new MatchInput { Auto = true, Snap = m.Phase == Phase.PreSnap && m.PhaseT >= snapAt };
+                s.Apply(new NetCommand { Kind = CmdKind.Input, Side = 0, Input = i });
+                s.Apply(new NetCommand { Kind = CmdKind.Input, Side = 1, Input = i });
+                s.Step(); m.Events.Clear();
+            }
+            return false;
+        }
+
+        [Test]
+        public void TheTryIsTwoCallsWithAPlayClockEach()
+        {
+            var s = Versus(51);
+            Assert.IsTrue(RunUntil(s, m => m.NeedConvChoice), "a touchdown was scored");
+            for (int t = 0; t < (int)(8 / MatchSession.Dt); t++) { s.Step(); s.Match.Events.Clear(); }
+            Assert.IsTrue(s.Match.NeedConvChoice);
+            Assert.IsFalse(s.Match.NeedDefenseCall, "the defense waits to hear 1 or 2 points");
+            s.Apply(new NetCommand { Kind = CmdKind.Conv, Side = (byte)s.Match.Poss, Id = "2" });
+            Assert.IsTrue(s.Match.NeedOffenseCall, "the scorer calls the try");
+            Assert.IsTrue(s.Match.NeedDefenseCall, "and the defense answers");
+            Assert.AreEqual(Match.CallLimit, s.Match.CallClockLeft, 0.05, "with a full play clock");
+        }
+
+        [Test]
+        public void AnEarlySnapWaitsUntilTheDefenseHasSeenTheFormation()
+        {
+            var s = Versus(53);
+            Assert.IsTrue(RunUntil(s, m => m.Phase == Phase.PreSnap && m.Kick == KickKind.None));
+            var m0 = s.Match;
+            s.Apply(new NetCommand { Kind = CmdKind.Input, Side = (byte)m0.Poss, Input = new MatchInput { Snap = true } });
+            s.Step();
+            s.Apply(new NetCommand { Kind = CmdKind.Input, Side = (byte)m0.Poss, Input = new MatchInput() });
+            Assert.AreEqual(Phase.PreSnap, m0.Phase);
+            int ticks = 0;
+            while (m0.Phase == Phase.PreSnap && ticks < 600) { s.Step(); ticks++; }
+            Assert.AreEqual(Match.SetTime, ticks * MatchSession.Dt, 0.1, "the early tap snaps it as soon as both teams are set");
+        }
+
         [Test]
         public void OfflineGamesHaveNoClockAndNoForfeit()
         {

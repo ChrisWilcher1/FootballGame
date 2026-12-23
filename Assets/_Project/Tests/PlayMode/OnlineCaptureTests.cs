@@ -168,6 +168,7 @@ namespace FootballGame.Tests
                 var m = host.Match; var g = guest.Peer;
                 var r = new SimRandom(11);
                 Time.timeScale = 6f;
+                _longestCall = 0; _tries = 0;
                 t = 0;
                 while (t < 900f && (m.Phase != Phase.Final || g.Match.Phase != Phase.Final))
                 {
@@ -180,6 +181,8 @@ namespace FootballGame.Tests
                 log.AppendLine($"game: {m.Phase}/{g.Match.Phase} after {t:0} s, ticks {m.TickNo}/{g.Match.TickNo}, score {m.Score.H}-{m.Score.A} / {g.Match.Score.H}-{g.Match.Score.A}, overtime {m.Ot.Active}, checks {host.Checked}/{g.Checked}, desync {host.DesyncTick}/{g.DesyncTick}, delay {host.Delay}/{g.Delay}");
                 Assert.AreEqual(-1, host.DesyncTick); Assert.AreEqual(-1, g.DesyncTick);
                 Assert.AreEqual(Phase.Final, m.Phase, "the game reached the final whistle");
+                log.AppendLine($"host's touchdown tries {_tries}, longest play call {_longestCall:0.0} s");
+                Assert.Less(_longestCall, 10, "the host's player was asked for every call in time (the try after a touchdown is two calls)");
                 Assert.AreEqual(m.Score.H, g.Match.Score.H); Assert.AreEqual(m.Score.A, g.Match.Score.A);
                 yield return Wait(2.5f);
                 var hud = Object.FindFirstObjectByType<MatchHud>();
@@ -249,14 +252,24 @@ namespace FootballGame.Tests
             p.Local(new MatchInput { Auto = true, Snap = m.Phase == Phase.PreSnap && kicker && m.PhaseT > 1.2 });
         }
 
-        /// <summary>The host phone's own play calls (what tapping a card does), picked here.</summary>
+        static double _longestCall;   // the longest play call the host phone's player sat through (20 = the game had to call it)
+        static int _tries;
+
+        /// <summary>
+        /// The host phone's own play calls, made the way a tap on a card makes them: only when the runner is asking this
+        /// phone for that call (so a call the screen never asks for shows up as a play clock that ran out).
+        /// </summary>
         static void HostCalls(LockstepPeer host, Match m, SimRandom r)
         {
             if (m.Phase != Phase.PlayCall) return;
-            bool off = m.Poss == host.Side;
-            if (off && m.NeedConvChoice) host.Call(CmdKind.Conv, "1");
-            else if (off && m.NeedOffenseCall) host.Call(CmdKind.Offense, m.Down == 4 && m.CanPunt ? "punt" : Playbook.Plays[(int)(r.Next() * Playbook.Plays.Length)].Id);
-            else if (!off && m.NeedDefenseCall) host.Call(CmdKind.Defense, DefenseCalls.Calls[(int)(r.Next() * DefenseCalls.Calls.Length)].Id);
+            _longestCall = System.Math.Max(_longestCall, m.PhaseT);
+            var runner = Object.FindFirstObjectByType<MatchRunner>();
+            const BindingFlags F = BindingFlags.NonPublic | BindingFlags.Instance;
+            bool Asked(bool offense) => (bool)typeof(MatchRunner).GetMethod("Mine", F).Invoke(runner, new object[] { offense });
+            void Tap(string method, string id) => typeof(MatchRunner).GetMethod(method, F).Invoke(runner, new object[] { id });
+            if (m.NeedConvChoice && Asked(true)) { _tries++; Tap("CallConv", r.Next() < 0.5 ? "1" : "2"); }
+            else if (m.NeedOffenseCall && Asked(true)) Tap("CallOffense", m.Down == 4 && m.CanPunt ? "punt" : Playbook.Plays[(int)(r.Next() * Playbook.Plays.Length)].Id);
+            else if (m.NeedDefenseCall && Asked(false)) Tap("CallDefense", DefenseCalls.Calls[(int)(r.Next() * DefenseCalls.Calls.Length)].Id);
         }
 
         /// <summary>The menu card whose title is <paramref name="title"/>, as a button the test can tap.</summary>

@@ -58,7 +58,7 @@ namespace FootballGame.Game
             _round = UiKit.RoundRect(64, 16); _slant = UiKit.Slant(512, 96, 0.35f); _fade = UiKit.Fade(64, false);
             _root = go.GetComponent<RectTransform>();
             UiKit.Fill(Img(_root, "Dim", _fade, new Color(0.01f, 0.02f, 0.04f, 0.95f)));
-            UiKit.Fill(Img(_root, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.8f)));
+            UiKit.Fill(Img(_root, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.9f)));
             _root = UiKit.SetupCanvas(go);   // everything else stays inside the safe area
             LanMatch.BuildId = OnlineSession.BuildId();
             ShowChoice();
@@ -209,7 +209,9 @@ namespace FootballGame.Game
             int me = _lan.Peer.Side;
             string them = _quick ? null : Rivals.CleanName(_lan.TheirName);
             string mine = _quick || Rivals.MyName.Length == 0 ? "YOU" : Rivals.MyName;
-            Title(p, _quick ? "QUICK MATCH" : "HEAD-TO-HEAD", $"AT {League.Teams[s.Home].City}".ToUpperInvariant());
+            // the home side keeps its team when both picked the same one: say so instead of handing over another without a word
+            bool swapped = me == 1 && _lan.MyTeam >= 0 && _lan.MyTeam != s.Away;
+            Title(p, _quick ? "QUICK MATCH" : "HEAD-TO-HEAD", (swapped ? $"YOU BOTH PICKED {League.Teams[s.Home].Name}  ·  THE HOME SIDE KEEPS THEM" : $"AT {League.Teams[s.Home].City}").ToUpperInvariant());
             for (int i = 0; i < 2; i++)
             {
                 var t = League.Teams[i == 0 ? s.Home : s.Away];
@@ -360,7 +362,7 @@ namespace FootballGame.Game
             _code.text = _shownCode ?? "· · ·";
         }
 
-        void Cancel() { _lan?.Dispose(); _lan = null; OnlineSession.KeepAwake(false); ShowChoice(); }
+        void Cancel() { _lan?.Dispose(); _lan = null; _retries = 0; OnlineSession.KeepAwake(false); ShowChoice(); }
 
         void Update()
         {

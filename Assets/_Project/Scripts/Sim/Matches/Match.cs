@@ -114,7 +114,7 @@ namespace FootballGame.Sim.Matches
         public TeamInfo OffTeam => Teams[Poss];
         public TeamInfo DefTeam => Teams[1 - Poss];
         public bool NeedOffenseCall => Phase == Phase.PlayCall && OffHuman && _offPick == null && !ConvPending;
-        public bool NeedDefenseCall => Phase == Phase.PlayCall && DefHuman && _defPick == null;
+        public bool NeedDefenseCall => Phase == Phase.PlayCall && DefHuman && _defPick == null && !(Versus && ConvPending);   // online the defense hears 1 or 2 points before it calls
         public bool NeedConvChoice => Phase == Phase.PlayCall && ConvPending && OffHuman;
 
         public Match(TeamInfo home, TeamInfo away, uint seed, Difficulty difficulty = Difficulty.Pro, int human = 0, bool versus = false)
@@ -176,6 +176,13 @@ namespace FootballGame.Sim.Matches
         public const double CallLimit = 20;
         /// <summary>Seconds a side can sit doing nothing (no stick, no button, no call) before it forfeits.</summary>
         public const double IdleLimit = 60;
+        /// <summary>Online the ball can't be snapped before this: the other player gets a look at the formation. An earlier tap counts then.</summary>
+        public const double SetTime = 1.0;
+        /// <summary>Seconds before the snap (or kick) happens by itself when a human sits on it.</summary>
+        public const double SnapLimit = 12;
+        /// <summary>Seconds until the ball is snapped by itself; -1 when nobody is holding it up online.</summary>
+        public double SnapClockLeft => Versus && Phase == Phase.PreSnap ? Math.Max(0, SnapLimit - PhaseT) : -1;
+        bool _snapEarly;
         readonly double[] _idle = new double[2];
         /// <summary>The side that forfeited for inactivity (-1 none).</summary>
         public int ForfeitSide { get; private set; } = -1;
@@ -194,7 +201,7 @@ namespace FootballGame.Sim.Matches
             switch (Phase)
             {
                 case Phase.PlayCall:
-                    return side == Poss ? (_offPick == null || ConvPending) : _defPick == null;
+                    return side == Poss ? (_offPick == null || ConvPending) : _defPick == null && !ConvPending;
                 case Phase.PreSnap: return side == Poss;
                 case Phase.Live: return true;
                 default: return false;
@@ -281,6 +288,7 @@ namespace FootballGame.Sim.Matches
         {
             if (!ConvPending) return;
             ConvPending = false;
+            if (Versus) PhaseT = 0;   // a fresh play clock: both sides now call the try itself
             if (ArcadeRules.ConvForcedTwo(Ot)) two = true;
             Conv = two ? ConvType.Two : ConvType.One;
             Los = two ? ArcadeRules.ConvTwo : ArcadeRules.ConvOne;
@@ -361,7 +369,7 @@ namespace FootballGame.Sim.Matches
             if (Versus && PhaseT >= CallLimit)
             {
                 // the play clock ran out: the game calls it, just as the CPU would (same RNG on both phones)
-                if (ConvPending && OffHuman) ChooseConversion(CpuGoesForTwo(Rng.Next()));
+                if (ConvPending && OffHuman) { ChooseConversion(CpuGoesForTwo(Rng.Next())); return; }   // the try gets its own play clock
                 if (_offPick == null && !ConvPending) _offPick = CpuOffCall();
                 if (_defPick == null) _defPick = CpuDefCall();
             }

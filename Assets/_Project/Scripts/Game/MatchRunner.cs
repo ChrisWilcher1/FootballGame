@@ -398,7 +398,10 @@ namespace FootballGame.Game
             if (coachHold || _audibleOpen && _peer == null) _bodyDt = 0f;   // ... and wait when the game waits, but not for a dance
             int n = _clock.Accumulate(simDt);
             // presses wait for a frame that runs a tick (at 120 fps half the frames run none)
-            var presses = n > 0 || _audibleOpen || coachHold ? _ctl.Consume() : default;
+            // online they also wait while the other phone is late: this side can't send then, and the tap would be lost.
+            // After half a second the moment has passed, and old taps are dropped.
+            bool hold = _peer != null && !_peer.CanSend && _peer.Waiting < 30;
+            var presses = (n > 0 || _audibleOpen || coachHold) && !hold ? _ctl.Consume() : default;
             _tutorial?.Observe(presses);
             if (presses.Audible) OpenAudible();
             if (coachHold && n == 0)
@@ -910,7 +913,7 @@ namespace FootballGame.Game
                 _hud.Marker(i, _camera, _views[vi].transform.position + Vector3.up * 2.4f, qbMode || _coachCam, you);   // coach cam: who WR 1 / WR 2 / RB are
             }
             // rating tags under every player before the snap; they step aside from each other and from the buttons (pause menu > RATINGS turns them off)
-            bool tags = RatingTagsOn && !_attract && !_fastForward && _m.Phase == Phase.PreSnap && _m.Kick == KickKind.None && !_hud.MenuOpen && !_coachCam;   // the coach cam has its own tags
+            bool tags = RatingTagsOn && !_attract && !_fastForward && _m.Phase == Phase.PreSnap && _m.LooksLike == KickKind.None && !_hud.MenuOpen && !_coachCam;   // the coach cam has its own tags; no tags on a fake, as on the real kick (they gave it away)
             if (tags) { _ctl.VisibleButtonRects(_tagBlockers); _hud.BeginTags(_tagBlockers); }
             for (int i = 0; i < _m.All.Count; i++)
             {
@@ -1067,7 +1070,15 @@ namespace FootballGame.Game
                 }
                 return;
             }
-            if (_peer != null && _m.Phase != Phase.PlayCall) _onlineCalled = false;
+            if (_peer != null)
+            {
+                if (_m.Phase == Phase.PlayCall) _owedPlay = _m.NeedOffenseCall && Mine(true) || _m.NeedDefenseCall && Mine(false);
+                else
+                {
+                    if (_owedPlay && _m.Phase == Phase.PreSnap) _hud.Toast("TIME'S UP  ·  COACH CALLED IT", 2f);
+                    _calledPlay = _calledTry = _owedPlay = false;
+                }
+            }
             if (_m.NeedConvChoice && Mine(true))
             {
                 if (!_menuShown)
@@ -1300,13 +1311,14 @@ namespace FootballGame.Game
         // ---------------------------------------------------------------- head-to-head
 
         LockstepPeer _peer;
-        bool _onlineCalled, _onlineOver;
+        // what this phone has sent for this play call (the try after a touchdown is two: 1 or 2 points, then the play)
+        bool _calledPlay, _calledTry, _owedPlay, _onlineOver;
 
         /// <summary>Is this call this phone's to make? Offline: always. Online: only for the side this phone plays, once a play.</summary>
         bool Mine(bool offense)
         {
             if (_peer == null) return true;
-            if (_onlineCalled) return false;
+            if (_m.ConvPending ? _calledTry : _calledPlay) return false;
             return offense ? _m.Poss == _peer.Side : _m.Poss != _peer.Side;
         }
 
@@ -1411,10 +1423,12 @@ namespace FootballGame.Game
             if (_onlineOver) { _hud.PlayClock(null); return; }
             if (_m.Phase == Phase.Final) { _hud.PlayClock(null); if (_menuShown && _finalHead != null) WatchFinal(); return; }
             var link = OnlineSession.Lan?.Link;
+            // at kickoff the other phone may still be loading the stadium: give it longer
+            int limit = _m.TickNo <= LockstepPeer.MaxDelay ? 1800 : 600;
             // only a player who really left loses: a dropped line, or this phone's own time in the background, isn't a win
-            bool gone = link == null || link.Closed, away = WasAway && (gone || _peer.Waiting > 600);
+            bool gone = link == null || link.Closed, away = WasAway && (gone || _peer.Waiting > limit);
             bool left = gone && !away && link != null && link.Error == LanMatch.LeftError;
-            string why = away ? "YOU WERE AWAY TOO LONG" : left ? "YOUR OPPONENT LEFT" : _peer.DesyncTick >= 0 ? "THE TWO GAMES FELL OUT OF SYNC" : gone || _peer.Waiting > 600 ? "CONNECTION LOST" : null;
+            string why = away ? "YOU WERE AWAY TOO LONG" : left ? "YOUR OPPONENT LEFT" : _peer.DesyncTick >= 0 ? "THE TWO GAMES FELL OUT OF SYNC" : gone || _peer.Waiting > limit ? "CONNECTION LOST" : null;
             if (why != null)
             {
                 _onlineOver = true;
@@ -1423,14 +1437,15 @@ namespace FootballGame.Game
                 return;
             }
             double clock = _m.CallClockLeft, idle = _m.IdleLeft(_peer.Side);
-            bool owe = _m.Phase == Phase.PlayCall && !_onlineCalled && (_m.NeedOffenseCall && Mine(true) || _m.NeedDefenseCall && Mine(false) || _m.NeedConvChoice && Mine(true));
+            bool owe = _m.Phase == Phase.PlayCall && (_m.NeedOffenseCall && Mine(true) || _m.NeedDefenseCall && Mine(false) || _m.NeedConvChoice && Mine(true));
             if (idle < 15) _hud.PlayClock("FORFEIT IN " + Mathf.CeilToInt((float)idle) + "  ·  MAKE A MOVE", true);
             else if (owe && clock >= 0) _hud.PlayClock("PLAY CLOCK  " + Mathf.CeilToInt((float)clock), clock < 6);
+            else if (_m.SnapClockLeft >= 0 && _m.SnapClockLeft <= 6) _hud.PlayClock((_m.Kick == KickKind.None ? "SNAP IN  " : "KICK IN  ") + Mathf.CeilToInt((float)_m.SnapClockLeft), _m.SnapClockLeft < 3);
             else _hud.PlayClock(null);
-            if (_peer.Waiting > 180) _hud.Hint("WAITING FOR " + OnlineSession.Them + "  ·  " + Mathf.Max(1, Mathf.CeilToInt((600 - _peer.Waiting) / 60f)));
+            if (_peer.Waiting > 180) _hud.Hint("WAITING FOR " + OnlineSession.Them + "  ·  " + Mathf.Max(1, Mathf.CeilToInt((limit - _peer.Waiting) / 60f)));
             else if (_peer.Waiting > 30) _hud.Hint("WAITING FOR " + OnlineSession.Them);
-            else if (_onlineCalled && _m.Phase == Phase.PlayCall) _hud.Hint("WAITING FOR " + OnlineSession.Them + "'S CALL");
-            else if (_m.Phase == Phase.PlayCall && !_hud.MenuOpen) _hud.Hint(OnlineSession.Them + " IS CALLING A PLAY");
+            else if (_calledPlay && _m.Phase == Phase.PlayCall) _hud.Hint("WAITING FOR " + OnlineSession.Them + "'S CALL");
+            else if (_m.Phase == Phase.PlayCall && !_hud.MenuOpen && !_calledTry) _hud.Hint(OnlineSession.Them + (_m.ConvPending ? " IS PICKING 1 OR 2 POINTS" : " IS CALLING A PLAY"));
         }
 
         // ---------------------------------------------------------------- the simmed side: highlights and the clutch stand

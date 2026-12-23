@@ -43,10 +43,10 @@ namespace FootballGame.Game
             }
             if (_m.CanPunt && _drill == null) picks.Items.Add(new CardItem("PUNT", "Flip the field and make them go the long way", "punt", null, "KICK"));
             bool late = !_m.Ot.Active && _m.Clock < 60 && _m.Conv == ConvType.None && !_m.ConvPending;
-            if (_m.CanRepeat && _drill == null && _peer == null)
+            if (_m.CanRepeat && _drill == null)
             {
                 var last = Playbook.ById(_m.LastOffCall);
-                if (late) picks.Items.Add(new CardItem("NO HUDDLE", last.Name + " again, hurry to the line", "nohuddle", Art.PlayArt.Offense(last, Playbook.IsFlipped(_m.LastOffCall)), "NO HUDDLE"));
+                if (late && _peer == null) picks.Items.Add(new CardItem("NO HUDDLE", last.Name + " again, hurry to the line", "nohuddle", Art.PlayArt.Offense(last, Playbook.IsFlipped(_m.LastOffCall)), "NO HUDDLE"));
                 else picks.Items.Add(new CardItem("REPEAT", last.Name + (Playbook.IsFlipped(_m.LastOffCall) ? " (flipped)" : ""), "repeat", Art.PlayArt.Offense(last, Playbook.IsFlipped(_m.LastOffCall)), "REPEAT"));
             }
             var feat = Featured(true);

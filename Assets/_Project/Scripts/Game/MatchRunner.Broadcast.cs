@@ -34,21 +34,21 @@ namespace FootballGame.Game
 
         void CallOffense(string id)
         {
-            if (_peer != null) { _peer.Call(CmdKind.Offense, id); _onlineCalled = true; }
+            if (_peer != null) { _peer.Call(CmdKind.Offense, id); _calledPlay = true; }
             else if (_tape != null) _tape.Offense(_m, id);
             else _m.ChooseOffense(id);
         }
 
         void CallDefense(string id)
         {
-            if (_peer != null) { _peer.Call(CmdKind.Defense, id); _onlineCalled = true; }
+            if (_peer != null) { _peer.Call(CmdKind.Defense, id); _calledPlay = true; }
             else if (_tape != null) _tape.Defense(_m, id);
             else _m.ChooseDefense(id);
         }
 
         void CallConv(string id)
         {
-            if (_peer != null) { _peer.Call(CmdKind.Conv, id); _onlineCalled = true; }
+            if (_peer != null) { _peer.Call(CmdKind.Conv, id); _calledTry = true; }
             else if (_tape != null) _tape.Conv(_m, id == "2");
             else _m.ChooseConversion(id == "2");
         }

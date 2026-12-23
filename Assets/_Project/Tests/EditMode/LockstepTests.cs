@@ -72,6 +72,36 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void ATapWaitsWhileTheOtherPhoneIsLateAndCountsOnce()
+        {
+            var (la, lb) = LoopbackLink.Pair(1);
+            var a = new LockstepPeer(Setup(5), 0, la, 3) { Adaptive = false };
+            a.Pump(1);   // the first ticks are filled in for both sides
+            Assert.IsTrue(a.CanSend);
+            // the other phone never answers: this one runs out of ticks it can fill
+            for (int i = 0; i < 20; i++) { a.Local(new MatchInput()); a.Pump(1); }
+            Assert.IsFalse(a.CanSend, "taps are kept for later instead of sent into nothing");
+            Assert.IsFalse(a.Local(new MatchInput { Snap = true }));
+
+            // the lead grows by three ticks at once: the tap is in the first of them only
+            var (lc, ld) = LoopbackLink.Pair(0);
+            var c = new LockstepPeer(Setup(5), 0, lc, 3);
+            c.Pump(1);
+            ld.Send(new byte[] { (byte)'D', 0, 0, 0, 0, 6 });
+            c.Pump(0);
+            while (ld.TryReceive(out _)) { }
+            Assert.IsTrue(c.Local(new MatchInput { Switch = true, MoveX = 1 }));
+            int sent = 0, taps = 0, moves = 0;
+            while (ld.TryReceive(out var p))
+            {
+                var buf = new byte[InputCodec.Size]; System.Array.Copy(p, 6, buf, 0, buf.Length);
+                var inp = InputCodec.Read(buf, 0);
+                sent++; if (inp.Switch) taps++; if (inp.MoveX > 0.9) moves++;
+            }
+            Assert.AreEqual(4, sent, "the tick that was due, and three more"); Assert.AreEqual(1, taps, "one tap switches once"); Assert.AreEqual(4, moves, "the stick stays held");
+        }
+
+        [Test]
         public void TwoPhonesPlayTheSameGame()
         {
             foreach (var (lat, delay, adaptive) in new[] { (2, 3, true), (6, 3, false), (6, 3, true), (10, 4, true) })

@@ -156,19 +156,22 @@ namespace FootballGame.Sim.Net
             _calls.Add((kind, id));
         }
 
+        /// <summary>Would <see cref="Local"/> take an input now? While it won't, taps should be kept for when it will.</summary>
+        public bool CanSend => !WantRematch && _stamped < Match.TickNo + Delay;
+
         /// <summary>
         /// This side's input for the next free tick (Delay ahead of the match). Returns false, and sends nothing,
         /// when this side is already Delay ticks ahead: the match is waiting on the other player.
         /// </summary>
         public bool Local(in MatchInput input)
         {
-            if (WantRematch || _stamped >= Match.TickNo + Delay) return false;
-            // after the delay grew, the gap is filled with the same input (only the first carries the play calls)
+            if (!CanSend) return false;
+            // after the delay grew, the gap is filled with the held stick and TURBO; a tap (and a play call) counts once
             bool first = true;
             do
             {
                 int tick = ++_stamped;
-                var f = new Frame { Input = InputCodec.Quantize(input) };
+                var f = new Frame { Input = InputCodec.Quantize(first ? input : new MatchInput { MoveX = input.MoveX, MoveZ = input.MoveZ, Turbo = input.Turbo, Auto = input.Auto }) };
                 if (first) { f.Calls.AddRange(_calls); _calls.Clear(); first = false; }
                 _frames[Side][tick] = f;
                 _link.Send(InputPacket(tick, (byte)Side, f));

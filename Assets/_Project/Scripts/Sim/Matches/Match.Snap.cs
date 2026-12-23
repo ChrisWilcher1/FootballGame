@@ -274,7 +274,7 @@ namespace FootballGame.Sim.Matches
             {
                 if (!DefHuman) { if (PhaseT > 1.6) Snap(); }
                 else if (_inp[ks].KickGo) { InSide(ks, TakeHumanKick); Snap(); }
-                else if (_inp[ks].Snap || PhaseT > 12) Snap();
+                else if (_inp[ks].Snap || PhaseT > SnapLimit) Snap();
                 return;
             }
             if (DefHuman && _inp[ks].Switch) InSide(ks, () => SwitchDefender(true));
@@ -282,7 +282,8 @@ namespace FootballGame.Sim.Matches
             if (OffHuman)
             {
                 if (Kick != KickKind.None && _inp[os].KickGo) { InSide(os, TakeHumanKick); Snap(); }
-                else if (_inp[os].Snap || PhaseT > 12) Snap();
+                else if (Versus && PhaseT < SetTime) _snapEarly |= _inp[os].Snap;
+                else if (_inp[os].Snap || _snapEarly || PhaseT > SnapLimit) Snap();
             }
             else if (PhaseT > _aiSnapT) Snap();
         }
@@ -290,6 +291,7 @@ namespace FootballGame.Sim.Matches
         void Snap()
         {
             SetPhase(Phase.Live);
+            _snapEarly = false;
             PlayT = 0;
             foreach (var p in All) if (p.Act == Act.Stance) p.SetAct(Act.None, 0);
             if (Kick != KickKind.None) { KickSnap(); return; }
