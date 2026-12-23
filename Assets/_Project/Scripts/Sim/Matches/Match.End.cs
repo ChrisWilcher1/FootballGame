@@ -92,7 +92,13 @@ namespace FootballGame.Sim.Matches
                     clockStops = ArcadeRules.ClockStops(kind == End.Incomplete, kind == End.OutOfBounds, Clock);
                     if (kind == End.Incomplete) ResultText = "INCOMPLETE";
                     else ResultText = (LastGain >= 0 ? "GAIN OF " : "LOSS OF ") + Math.Abs(Math.Round(LastGain)) + (kind == End.OutOfBounds ? " · OUT OF BOUNDS" : "");
-                    if (spot >= FirstDown)
+                    if (_turnover == PossEnd.Int || _turnover == PossEnd.FumLost)
+                    {
+                        // the defense had it and gave it back: a new series, not the next down of the old one
+                        NewSeries(spot, x);
+                        ResultText = "FUMBLE · " + OffTeam.Abbr + " BALL";
+                    }
+                    else if (spot >= FirstDown)
                     {
                         Los = spot; Down = 1; FirstDown = ArcadeRules.FirstDownLine(Los);
                         Emit(EvKind.FirstDown, FirstDown >= 100 ? "FIRST AND GOAL" : "FIRST DOWN");

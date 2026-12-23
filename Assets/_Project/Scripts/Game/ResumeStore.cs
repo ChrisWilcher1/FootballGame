@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using FootballGame.Sim.Career;
 using FootballGame.Sim.Net;
 using UnityEngine;
 
@@ -18,6 +19,10 @@ namespace FootballGame.Game
         public bool ClutchOffered;
         public string Line;      // "HCH 14 - MRR 10 · 2ND 1:12" for the RESUME card
         public int Ticks;
+        // Dec 22: the tape only plays the same game in the same build, with the same help settings and the same players
+        public string Build;
+        public double Assist, Reach, Buffer; public bool AutoSwitch;   // as they were at the opening kickoff (later changes are on the tape)
+        public CareerSave Squad;   // career: your player and league as they were at kickoff (points spent since wait for the next game)
     }
 
     /// <summary>
@@ -32,6 +37,16 @@ namespace FootballGame.Game
         static string TapePath => Path.Combine(Dir, "resume.tape");
 
         public static bool Has => File.Exists(InfoPath) && File.Exists(TapePath);
+
+        /// <summary>This build of the game: a tape from another build would play out as a different game.</summary>
+        public static string BuildId => Application.version + " " + Application.buildGUID;
+
+        /// <summary>What the two teams are built from in a career game, without the logs and the history.</summary>
+        public static CareerSave SquadOf(CareerSave s) => JsonUtility.FromJson<CareerSave>(JsonUtility.ToJson(new CareerSave
+        {
+            V = s.V, Seed = s.Seed, Player = s.Player, Pts = s.Pts, ProTeam = s.ProTeam, TierNo = s.TierNo, Season = s.Season, League = s.League,
+            Games = s.Games, Trust = s.Trust, Club = s.Club, Cast = s.Cast, Ability = s.Ability, Unlocked = s.Unlocked,
+        }));
 
         public static void Save(ResumeInfo info, MatchTape tape)
         {
@@ -50,7 +65,11 @@ namespace FootballGame.Game
 
         public static ResumeInfo Peek()
         {
-            try { return Has ? JsonUtility.FromJson<ResumeInfo>(File.ReadAllText(InfoPath)) : null; }
+            try
+            {
+                var i = Has ? JsonUtility.FromJson<ResumeInfo>(File.ReadAllText(InfoPath)) : null;
+                return i != null && i.Build == BuildId ? i : null;
+            }
             catch { return null; }
         }
 
@@ -60,9 +79,10 @@ namespace FootballGame.Game
             try
             {
                 if (!Has) return false;
-                info = JsonUtility.FromJson<ResumeInfo>(File.ReadAllText(InfoPath));
+                info = Peek();
+                if (info == null) return false;
                 tape = MatchTape.FromBytes(File.ReadAllBytes(TapePath));
-                return info != null && tape != null;
+                return tape != null;
             }
             catch (Exception e) { Debug.LogWarning("Resume load failed: " + e.Message); return false; }
         }

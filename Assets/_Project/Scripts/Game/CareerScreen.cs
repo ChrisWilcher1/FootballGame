@@ -552,7 +552,7 @@ namespace FootballGame.Game
         {
             var i = ResumeStore.Has ? ResumeStore.Peek() : null;
             var save = CareerSession.Save;
-            return i != null && i.Career && save != null && i.Games == save.Games && i.Season == save.Season && i.TierNo == save.TierNo;
+            return i != null && i.Career && save != null && i.Games == save.Games && i.Season == save.Season && i.TierNo == save.TierNo && i.Squad != null && i.Squad.Seed == save.Seed;
         }
 
         public void PlayGame()

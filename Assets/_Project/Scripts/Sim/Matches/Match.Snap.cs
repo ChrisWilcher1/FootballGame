@@ -293,6 +293,7 @@ namespace FootballGame.Sim.Matches
             SetPhase(Phase.Live);
             _snapEarly = false;
             PlayT = 0;
+            ClearPresses();
             foreach (var p in All) if (p.Act == Act.Stance) p.SetAct(Act.None, 0);
             if (Kick != KickKind.None) { KickSnap(); return; }
             // press coverage: hands on at the snap (the receiver's release and the corner's punch run their course)

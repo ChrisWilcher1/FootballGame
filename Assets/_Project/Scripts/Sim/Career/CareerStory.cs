@@ -238,7 +238,13 @@ namespace FootballGame.Sim.Career
         /// <summary>The arc beat due after this game, if any; arc beats come before the generic moments.</summary>
         internal static StoryBeat ArcBeat(CareerSave save, GameOutcome o)
         {
-            if (save.ArcKey != ArcKey(save)) { save.ArcKey = ArcKey(save); save.ArcStage = 0; }
+            if (save.ArcKey != ArcKey(save))
+            {
+                save.ArcKey = ArcKey(save); save.ArcStage = 0;
+                // another season in the same league: the scenes where you arrive happen once (Dec 22: the rookie dinner came back every pro season)
+                bool again = false; foreach (var h in save.History) if (h.Tier == CareerRules.Tiers[save.TierNo].Id && h.Season < save.Season) again = true;
+                if (again) save.ArcStage = save.TierNo == 3 ? 2 : save.TierNo == 0 && Remembers(save, "won_job") ? 3 : 1;
+            }
             int game = save.Grades.Count;   // games played this season (this one included)
             string rival = N(save, "rival"), rl = Last(save, "rival"), coach = Last(save, "coach");
             switch (save.TierNo)
@@ -256,6 +262,7 @@ namespace FootballGame.Sim.Career
                         int avg = Avg(save.Grades);
                         bool won = avg >= 72;
                         Remember(save, won ? "won_job" : "lost_job");
+                        if (won) save.Memory.Remove("lost_job");
                         return won
                             ? Beat("arc_local_1", "coach", $"Coach {coach} posts the depth chart: your name is above {rl}'s. The job is yours.",
                                 "Thank the coach", "+3 TRUST", 3, 0, 0, 2, "Tell the room you earned it", "+4 FANS", 0, 4, 0, 0)

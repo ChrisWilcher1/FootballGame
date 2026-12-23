@@ -47,6 +47,20 @@ namespace FootballGame.Sim.Matches
         double _swL { get => _swLs[CxSide]; set => _swLs[CxSide] = value; }
         Player[] _swList { get => _swLists[CxSide]; set => _swLists[CxSide] = value; }
 
+        /// <summary>
+        /// Presses belong to the play they were made on. They are stamped with PlayT, which starts over every snap: an old
+        /// one looked like it was still to come, so a TACKLE, PICK, STRIP or catch choice from late in one play went off
+        /// by itself on the next.
+        /// </summary>
+        void ClearPresses()
+        {
+            for (int s = 0; s < 2; s++)
+            {
+                _bufTs[s] = _pressTs[s] = _swatTs[s] = _swLs[s] = _catchTs[s] = _pickTs[s] = _stripTs[s] = -99;
+                _bufMoves[s] = 0; _catchModes[s] = 0; _hitSticks[s] = false; _swLists[s] = null;
+            }
+        }
+
         static double Dist(Player a, Player b) => SimMath.Hypot(a.B.X - b.B.X, a.B.Z - b.B.Z);
         static double Dist(Player a, double x, double z) => SimMath.Hypot(a.B.X - x, a.B.Z - z);
 
@@ -91,7 +105,7 @@ namespace FootballGame.Sim.Matches
                     }
                     else if (_pitchDur > 0 && PlayT >= _pitchT0 + _pitchDur) Handoff(rb);
                 }
-                else if (Play.Id == "draw" ? PlayT > 0.75 : Dist(rb, QB) < 1.4 || PlayT > 0.85) Handoff(rb);
+                else if (Play.Id == "draw" ? PlayT > 0.75 : Dist(rb, QB) < 1.4 || PlayT > (Play.Form == "tight" ? 0.85 : 1.3)) Handoff(rb);
             }
             if (Ball.Holder == QB && Play.Type == PlayType.Pass && !Scramble && !Thrown && QB.B.Z > Los + 0.3)
             {
@@ -128,6 +142,9 @@ namespace FootballGame.Sim.Matches
 
             BallTick(dt);
             if (Phase != Phase.Live) return;
+            // a man with the ball who is on the ground is down, however he got there (nothing else would end the play)
+            var dn = Ball.Holder;
+            if (dn != null && dn.B.Down) { EndPlay(dn.Offense ? (dn.B.Z <= 0 ? End.Safety : End.Tackled) : End.DefDowned, dn.B.X, dn.B.Z); return; }
             TackleChecks();
             if (Phase != Phase.Live) return;
             BoundaryChecks();
@@ -245,6 +262,7 @@ namespace FootballGame.Sim.Matches
             // a passer running with it (dropback, before he throws) carries it like a quarterback, not a back
             if (holding && e == QB && !Thrown && !Handed && Kick == KickKind.None && Play != null && Play.Type == PlayType.Pass) top *= QbRunScale;
             if (e.Eng != null) top *= 0.3;
+            if (e == QB && holding && Play.Type == PlayType.Run && !Handed) { MeshStep(e, dt); return; }   // the thumb is already pushing for the back: it must not walk the passer off with the ball
             if (m < 0.15)
             {
                 if (inPocket)
@@ -256,7 +274,6 @@ namespace FootballGame.Sim.Matches
                     else Move.MoveToward(b, b.X, b.Z, 0, dt);
                     return;
                 }
-                if (holding && e == QB && Play.Type == PlayType.Run && !Handed) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
                 // a returner in his own end zone stays put with the stick let go (standing there, he takes a knee)
                 if (holding && ReturnerInEndZone) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
                 if (holding) { ix = 0; iz = e.Offense ? 1 : -1; m = 1; }

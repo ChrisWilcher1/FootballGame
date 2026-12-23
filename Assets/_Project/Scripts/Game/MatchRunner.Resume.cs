@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using FootballGame.Sim.Career;
 using FootballGame.Sim.Core;
 using FootballGame.Sim.Matches;
 using FootballGame.Sim.Net;
@@ -13,6 +14,8 @@ namespace FootballGame.Game
         uint _resumeSeed;
         bool _resumed;
         int _lastSavedCall = -1;
+        TapeCmd _assist0;      // the help settings at the opening kickoff
+        CareerSave _squad;     // career: what the teams were built from
 
         /// <summary>The live match (during a replay <c>_m</c> is the replay's).</summary>
         Match LiveMatch => _rep == Rep.Playing && _live != null ? _live : _m;
@@ -24,9 +27,10 @@ namespace FootballGame.Game
             {
                 Seed = _resumeSeed, Career = _career != null, Home = GameSetup.Home, Away = GameSetup.Away, Difficulty = (int)GameSetup.Difficulty,
                 HalfSec = (int)m.PeriodSec, BigPlays = _bigPlays, ClutchOffered = _clutchOffered, ClutchPoss = _clutchPoss, Ticks = _tape.Ticks,
+                Build = ResumeStore.BuildId, Assist = _assist0.A, Reach = _assist0.B, Buffer = _assist0.C, AutoSwitch = _assist0.N != 0,
                 Line = $"{m.Teams[0].Abbr} {m.Score.H} - {m.Teams[1].Abbr} {m.Score.A}  ·  {(m.Ot.Active ? "OT" : m.Half == 1 ? "1ST" : "2ND")} {(int)(m.Clock / 60)}:{(int)(m.Clock % 60):00}",
             };
-            if (_career != null) { i.Season = _career.Season; i.TierNo = _career.TierNo; i.Games = _career.Games; }
+            if (_career != null) { i.Season = _career.Season; i.TierNo = _career.TierNo; i.Games = _career.Games; i.Squad = _squad; }
             return i;
         }
 
@@ -43,6 +47,8 @@ namespace FootballGame.Game
         {
             if (paused) SaveForResume();
             NoteAway(paused);
+            // a phone call or a look at another app mid-play: the game waits on the pause menu, it doesn't pick up mid-snap
+            if (paused && Application.isMobilePlatform && _peer == null && !CpuOnly && !Autoplay && _m != null && _hud != null && _flyT <= 0f) Pause();
         }
         void OnApplicationQuit() => SaveForResume();
 
@@ -57,13 +63,14 @@ namespace FootballGame.Game
             if (!ok) { ResumeStore.Clear(); return; }
             var player = new MatchTape.Player(_m, tape);
             player.RunTo(tape.Ticks, SimClock.Dt);
-            if (_m.TickNo != tape.Ticks) { _m = _rebuild(); ResumeStore.Clear(); return; }   // the tape didn't fit: start fresh
             _tape = tape;
+            // the tape must end in the game that was saved (same score, half and clock); if it doesn't fit, start fresh
+            if (_m.TickNo != tape.Ticks || MakeResumeInfo().Line != info.Line) { _tape = new MatchTape(); _m = _rebuild(); ResumeStore.Clear(); return; }
             _m.Events.Clear();
             _seenH = _m.Score.H; _seenA = _m.Score.A;
             _bigPlays = info.BigPlays; _clutchOffered = info.ClutchOffered; _clutchPoss = info.ClutchPoss;
             _resumed = true;
-            MatchRunner.SeedOverride = 0;
+            ApplyAssists();   // help settings changed since then count from here on
         }
 
         /// <summary>After a resume, the game opens paused so you can find your feet.</summary>

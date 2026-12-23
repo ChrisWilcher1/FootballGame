@@ -26,7 +26,7 @@ namespace FootballGame.Sim.Matches
             if (car == e)
             {
                 if (e == QB && Play.Type == PlayType.Pass && !Scramble && !Thrown) { QbAI(e, dt); return; }
-                if (e == QB && Play.Type == PlayType.Run && !Handed) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
+                if (e == QB && Play.Type == PlayType.Run && !Handed) { MeshStep(e, dt); return; }
                 // Dec 20: a fake run: the designed path first (around the edge while the rush goes for the kicker)
                 if (Play.Fake != FakeKind.None && Play.Type == PlayType.Run && PlayT < (Play.Pitch ? 1.4 : 1.0) && e.Ri < e.Route.Count) { FollowRoute(e, dt, top); return; }
                 CarrierAI(e, dt);
@@ -381,6 +381,25 @@ namespace FootballGame.Sim.Matches
                 if (u > 0.15 && u < 0.92) lane = Math.Min(lane, SimMath.Hypot(sx + lx * u - d.B.X, sz + lz * u - d.B.Z));
             }
             return new ThrowWindow { Sep = Math.Min(sep, 6), Lane = lane, Dist = Math.Sqrt(ll), X = px, Z = pz };
+        }
+
+        /// <summary>
+        /// The quarterback on a run: he steps to the back's path so the ball is put in his arms. He used to stand still,
+        /// and on POWER and COUNTER the ball crossed almost three yards of air. On a pitch or a draw he holds his spot.
+        /// </summary>
+        const double MeshReach = 1.3;
+        void MeshStep(Player qb, double dt)
+        {
+            var b = qb.B; var rb = O(OffRole.RB).B;
+            double tx = b.X, tz = b.Z;
+            if (Play.Form == "tight" && !Play.Pitch)   // under center, off the back's path; from the gun and the pistol he is already on it
+            {
+                // to arm's length of where the back is about to be, no closer (he mustn't stand in the hole)
+                double px = rb.X + rb.Vx * 0.2, pz = rb.Z + rb.Vz * 0.2, dx = b.X - px, dz = b.Z - pz, m = SimMath.Hypot(dx, dz);
+                if (m > MeshReach) { tx = px + dx / m * MeshReach; tz = Math.Min(pz + dz / m * MeshReach, Los - 1.5); }
+            }
+            Move.MoveToward(b, tx, tz, 3.0 * Rules.ArcadeRules.SpeedScale, dt, 9);
+            b.Face = SimMath.AngleLerp(b.Face, Math.Atan2(rb.X - b.X, rb.Z - b.Z), Math.Min(1, dt * 10));
         }
 
         void Handoff(Player rb)

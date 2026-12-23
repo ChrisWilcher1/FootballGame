@@ -133,7 +133,7 @@ namespace FootballGame.Sim.Rules
             {
                 var ot = o.Ot; ot.Poss++;
                 if (ot.Poss < 2) { r.NextSide = Other(ot.First); r.NextStart = OtStart; }
-                else if (ot.Period == 1 ? (r.Score.H > ot.H0) != (r.Score.A > ot.A0) : r.Score.H != r.Score.A) { r.Next = NextKind.None; r.Final = true; r.Why = "ot_final"; }
+                else if (r.Score.H != r.Score.A) { r.Next = NextKind.None; r.Final = true; r.Why = "ot_final"; }
                 else { ot = new OTState { Active = true, Period = ot.Period + 1, Poss = 0, First = Other(ot.First), H0 = r.Score.H, A0 = r.Score.A }; r.NextSide = ot.First; r.NextStart = OtStart; }
                 r.Ot = ot;
             }

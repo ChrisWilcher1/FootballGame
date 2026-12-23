@@ -10,7 +10,7 @@ public static class Stats
 {
     public static void Run(uint seed, int games)
     {
-        var stop = new List<float>(); var carry = new List<float>(); var peak = new List<float>(); var low = new List<float>(); var spread = new List<Vector3>(); var jumps = new List<(float, string)>(); int falls = 0, over = 0; var seen = new HashSet<(int, int, int)>(); var legs = new List<float>(); var odd = new List<string>(); var deep = new List<(float, string)>(); var settle = new List<float>(); var length = new List<float>(); var alive = new List<float>(); int calls = 0, lineupFrames = 0; var hop = new List<float>(); var hopAt = new List<(float, string)>(); int nearF = 0, thru = 0, merged = 0; var mergers = new HashSet<string>(); var trod = new List<string>(); int lastTrod = -99; var bent = new List<float>(); var still = new float[14]; int inside = 0, frames = 0; float pop = 0;
+        var stop = new List<float>(); var carry = new List<float>(); var peak = new List<float>(); var low = new List<float>(); var spread = new List<Vector3>(); var jumps = new List<(float, string)>(); int falls = 0, over = 0; var seen = new HashSet<(int, int, int)>(); var legs = new List<float>(); var odd = new List<string>(); var deep = new List<(float, string)>(); var settle = new List<float>(); var length = new List<float>(); var alive = new List<float>(); int calls = 0, lineupFrames = 0; var hop = new List<float>(); var hopAt = new List<(float, string)>(); int nearF = 0, thru = 0, merged = 0; var mergers = new HashSet<string>(); var trod = new List<string>(); int onHim = 0, upF = 0; var onMen = new HashSet<string>(); int lastTrod = -99; var bent = new List<float>(); var still = new float[14]; int inside = 0, frames = 0; float pop = 0;
         for (int g = 0; g < games; g++)
         {
             var s = new Stage(seed + (uint)g * 101) { Linger = 90 }; int who = -1, t = 0; var dn = new int[14]; Vector3 p0 = default, last = default; float v0 = 0, stopT = -1; bool was = false; var prevPos = new Vector3[14]; var J0 = new Vector3[14][]; var J1 = new Vector3[14][]; for (int k = 0; k < 14; k++) { J0[k] = new Vector3[15]; J1[k] = new Vector3[15]; } int poss = -1;
@@ -42,6 +42,18 @@ public static class Stats
                 {
                     var A = J0[k]; var B = J0[o]; if (A[5].y < 0.95f || B[5].y < 0.95f) continue;
                     var d = A[2] - B[2]; d.y = 0; if (d.magnitude < 0.33f) { merged++; mergers.Add($"{seed + (uint)g * 101}:{s.M.TickNo - (int)(s.M.PhaseT * 60)}/{k}+{o}"); }
+                }
+                // after the whistle: a man on his feet with a shoe inside a man lying on the turf
+                if ((s.M.Phase == Phase.Dead || s.M.Phase == Phase.PlayCall) && s.M.PhaseT > 0.3) for (int k = 0; k < 14; k++)
+                {
+                    if (J0[k][5].y < 1.1f) continue;
+                    upF++; bool on = false;
+                    for (int o = 0; o < 14; o++)
+                    {
+                        if (o == k || J0[o][5].y > 0.6f) continue;
+                        for (int L = 0; L < 2 && !on; L++) for (int w = 0; w <= 6; w++) if ((Vector3.Lerp(J0[o][2], J0[o][5], w / 6f) - J0[k][13 + L]).magnitude < 0.2f) { on = true; onMen.Add($"{seed + (uint)g * 101}:{s.M.TickNo - (int)(s.M.PhaseT * 60)}/{k}on{o}"); break; }
+                    }
+                    if (on) onHim++;
                 }
                 // the runner's shins and feet against every man on the turf: does he wade through them?
                 if (h != null && !h.B.Down && s.M.Phase == Phase.Live)
@@ -85,6 +97,7 @@ public static class Stats
         Console.WriteLine($"speed 1.1 s after going down (m/s): {F(settle)}\nneck to ankles then (standing 1.4 m): {F(length)}");
         Console.WriteLine($"hop when the play-call screen comes up: {F(hop)}; {hopAt.Count} over 0.15 m in {lineupFrames} frames of {calls} calls: {string.Join(" ", hopAt.Take(6).Select(x => x.Item2 + $"={x.Item1:0.00}"))}");
         Console.WriteLine($"standing inside each other after the whistle: {merged} frames, {mergers.Count} pairs: {string.Join(" ", mergers.Take(8))}");
+        Console.WriteLine($"standing on a downed man after the whistle: {onHim} of {upF} frames, {onMen.Count} times: {string.Join(" ", onMen.Take(8))}");
         Console.WriteLine($"runner legs through a man on the turf: {thru} of {nearF} close frames, {trod.Count} times: {string.Join(" ", trod)}");
         Console.WriteLine($"neck bent from the chest while down (degrees): {F(bent)}, over 50: {bent.Count(x => x > 50f) * 100f / Math.Max(1, bent.Count):0.0}% of frames");
         Console.WriteLine($"feet and head move on the turf, 0.6 to 1.2 s after going down (m): {F(alive)}");
