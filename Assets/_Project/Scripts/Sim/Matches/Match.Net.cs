@@ -8,6 +8,13 @@ namespace FootballGame.Sim.Matches
         public int TickNo { get; private set; }
 
         /// <summary>
+        /// The version of the simulation's rules. The same inputs only play out as the same game under the same rules, so
+        /// tapes and match logs carry it. Raise it with every change to what the simulation does.
+        /// 1: up to Dec 22. 2: tackle timing (Dec 23).
+        /// </summary>
+        public const int RulesVersion = 2;
+
+        /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position and velocity,
         /// the ball, the random stream). Two machines running the same seed and the same inputs must give the same
         /// value every tick; online play compares it to catch a desync, and replays check it to prove a result.

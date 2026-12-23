@@ -25,7 +25,10 @@ namespace FootballGame.Sim.Net
     /// </summary>
     public sealed class MatchTape
     {
-        public const int Version = 1;
+        public const int Version = 2;   // 2: the rules version
+        /// <summary>The simulation rules it was recorded under. Other rules would play it out as a different game.</summary>
+        public int Rules { get; private set; } = Match.RulesVersion;
+        public bool Playable => Rules == Match.RulesVersion;
         public readonly List<MatchInput> Inputs = new List<MatchInput>();   // Inputs[t] feeds tick t+1
         public readonly List<TapeCmd> Cmds = new List<TapeCmd>();
 
@@ -87,7 +90,11 @@ namespace FootballGame.Sim.Net
             public readonly Match Match;
             readonly MatchTape _tape;
             int _ci;
-            public Player(Match fresh, MatchTape tape) { Match = fresh; _tape = tape; }
+            public Player(Match fresh, MatchTape tape)
+            {
+                if (!tape.Playable) throw new InvalidOperationException($"tape from rules {tape.Rules}, this is {Match.RulesVersion}");
+                Match = fresh; _tape = tape;
+            }
             public int Tick => Match.TickNo;
             public bool AtEnd => Match.TickNo >= _tape.Inputs.Count;
 
@@ -118,6 +125,7 @@ namespace FootballGame.Sim.Net
             using (var w = new BinaryWriter(ms))
             {
                 w.Write((byte)'F'); w.Write((byte)'G'); w.Write((byte)'T'); w.Write((byte)Version);
+                w.Write(Rules);
                 w.Write(Inputs.Count);
                 var last = default(MatchInput);
                 for (int i = 0; i < Inputs.Count; i++)
@@ -145,8 +153,9 @@ namespace FootballGame.Sim.Net
             using (var r = new BinaryReader(new MemoryStream(data)))
             {
                 if (r.ReadByte() != 'F' || r.ReadByte() != 'G' || r.ReadByte() != 'T') throw new InvalidDataException("not a match tape");
-                if (r.ReadByte() > Version) throw new InvalidDataException("tape from a newer version");
-                var t = new MatchTape();
+                int v = r.ReadByte();
+                if (v > Version) throw new InvalidDataException("tape from a newer version");
+                var t = new MatchTape { Rules = v >= 2 ? r.ReadInt32() : 1 };
                 int n = r.ReadInt32();
                 while (t.Inputs.Count < n)
                 {

@@ -12,7 +12,12 @@ namespace FootballGame.Sim.Matches
         /// <summary>Wrap-up lunge (or a dive from farther out) at the carrier.</summary>
         /// <summary>Dec 18: how long a DIVE-button layout flies (seconds) and how long a man who misses one stays down.</summary>
         /// <summary>Every tackle try, for tests and tuning probes (not used by the game).</summary>
-        public struct TackleTry { public bool Human, Diving, Made; public double Tak, Btk, P; }
+        public struct TackleTry
+        {
+            public bool Human, Diving, Made; public double Tak, Btk, P;
+            // Dec 23: P is before the ceiling, Cap is the ceiling; Quality and Timing are for a human's timed tries
+            public double Cap, Quality, Approach; public TackleTimingKind Timing; public bool HitStick, LayOut, Strip; public CarrierMove Move;
+        }
         public Action<TackleTry> OnTackleTry;
         public double RatingSwing = 0.0034;
 
@@ -86,7 +91,8 @@ namespace FootballGame.Sim.Matches
         }
 
         /// <summary>
-        /// One tackle try (attemptTackle): skill first. A human tackler's timing comes from when he pressed TACKLE;
+        /// One tackle try (attemptTackle): skill first. A human tackler's timing comes from when he pressed TACKLE (see
+        /// <see cref="TackleTiming"/>; the DIVE button's layout is its own commitment and isn't timed);
         /// the CPU's from Awareness. The carrier's move (juke, spin) counts if it fits the angle. A tackle that lands
         /// at speed against a man still driving his legs becomes a wrap-and-drive (see <see cref="StartWrap"/>).
         /// </summary>
@@ -103,16 +109,15 @@ namespace FootballGame.Sim.Matches
             bool hum = IsHuman(d);
             bool strip = Stripping(d);
             double qt; bool passive = false;
-            if (hum)
+            bool timed = hum && !d.LayOut;
+            var timing = TackleTimingKind.None;
+            if (timed)
             {
-                double pressT = _pressTs[d.TeamIdx & 1];
-                if (pressT > -1 && PlayT - pressT < 1.4)
-                {
-                    double dl = PlayT - pressT, W = ContactMath.TackleWindow(tak, btk) + 0.5;
-                    qt = dl <= W ? 1 : SimMath.Clamp(1 - (dl - W) / 0.6, 0.7, 1);
-                }
-                else qt = 0.8;   // running into him without pressing still wraps most of the time (arcade assist)
+                ref var at = ref _attempts[d.TeamIdx & 1];
+                if (at.Live(PlayT)) qt = TackleTiming.Quality(at.Age(PlayT), at.Repeats, ContactMath.TackleWindow(tak, btk) + TackleTiming.WindowSlack, out timing);
+                else { qt = TackleTiming.NoPress; passive = true; }   // running into him still wraps more often than not (arcade assist)
             }
+            else if (hum) qt = LayOutQuality(d.TeamIdx & 1, tak, btk);
             else qt = SimMath.Clamp(0.66 + 0.3 * SimMath.Clamp((Eff(d, Rating.AWR) - 55) / 40, 0, 1) + (Rng.Next() - 0.5) * 0.1, 0.45, 0.97);
 
             var tin = new TackleInput
@@ -132,17 +137,20 @@ namespace FootballGame.Sim.Matches
                 var o0 = ContactMath.TackleContest(plain);
                 odds.P = o0.P + (odds.P - o0.P) * share;
             }
-            double help = hum && Human >= 0 ? 0.12 : 0;   // the human assist (was 0.2: it pinned every human tackle at the cap, so BTK never showed)
+            // the human assist: earned by timing (Dec 23; a flat 0.12 before, which put every human tackle at the cap, pressed or not)
+            double earned = timed ? TackleTiming.Earned(qt) : 0;
+            double help = timed ? TackleTiming.Bonus * earned : hum ? 0.12 : 0;
             // hit stick: timed right, it is a real big hit (power from speed, weight and angle): it lands harder and
             // jars the ball loose more, but misses more from the side or behind and against a strong runner
-            bool hs = hum && _hitSticks[d.TeamIdx & 1] && qt >= 0.9 && !diving;
+            // Dec 23: badly timed it is still a hit stick, and misses more (it used to turn into a safe wrap)
+            bool hs = timed && !passive && _hitSticks[d.TeamIdx & 1] && PlayT - _pressTs[d.TeamIdx & 1] < TackleTiming.PressLife && !diving;
             double hitPow = 0;
             double p;
             if (hs)
             {
                 var bh = ContactMath.BigHitOdds(new BigHitInput { TSpd = db.Speed / ArcadeRules.SpeedScale, TWt = d.A.Weight, Approach = Math.Cos(rel), Tak = tak, Btk = btk, Helpers = helpers, Move = mv });
                 hitPow = bh.Power;
-                p = (bh.P + 0.08) * ArcadeRules.TackleMult;
+                p = (bh.P + 0.08) * ArcadeRules.TackleMult - TackleTiming.HitStickLoss * (1 - qt) / (1 - TackleTiming.EarlyFloor);
             }
             else p = (odds.P + help) * ArcadeRules.TackleMult;
             // Dec 19 (Chris): ratings must matter on both sides. On top of the reference contest's own TAK-BTK term
@@ -155,10 +163,17 @@ namespace FootballGame.Sim.Matches
             // chasing from behind was where tackling felt hardest
             if (behind && !hs) p += BehindAssist;
             if (car.SlideT >= 0) p += 0.15;   // a late slide: he's already going down
+            if (timed && !hs && !diving && mv == CarrierMove.None) p = TackleTiming.Soften(p);
             if (strip) p *= StripTackleK;
-            bool ok = Rng.Next() < SimMath.Clamp(p, 0.05, ContactMath.TackleCeiling(btk, diving && !hs));
+            double cap = ContactMath.TackleCeiling(btk, diving && !hs);
+            if (timed && !diving && !hs) cap = Math.Min(TackleTiming.WrapCap, cap + TackleTiming.CapBonus * earned);
+            bool ok = Rng.Next() < SimMath.Clamp(p, 0.05, cap);
             if (hum) { HumanTackles++; if (ok) HumanTacklesMade++; } else { CpuTackles++; if (ok) CpuTacklesMade++; }
-            OnTackleTry?.Invoke(new TackleTry { Human = hum, Diving = diving, Made = ok, Tak = tak, Btk = btk, P = p });
+            OnTackleTry?.Invoke(new TackleTry
+            {
+                Human = hum, Diving = diving, Made = ok, Tak = tak, Btk = btk, P = p, Cap = cap, Quality = qt, Approach = Math.Cos(rel),
+                Timing = timing, HitStick = hs, LayOut = d.LayOut, Strip = strip, Move = mv,
+            });
             double ux = cb.X - db.X, uz = cb.Z - db.Z, um = SimMath.Hypot(ux, uz);
             if (um < 1e-6) um = 1;
             ux /= um; uz /= um;
@@ -201,7 +216,7 @@ namespace FootballGame.Sim.Matches
             else if (mv != CarrierMove.None) { txt = mv == CarrierMove.Juke ? "JUKED!" : mv == CarrierMove.Stiff ? "STIFF ARM!" : mv == CarrierMove.Truck ? "TRUCKED!" : "SPUN AWAY!"; db.Vx *= 0.5; db.Vz *= 0.5; }
             else
             {
-                txt = hum && hs ? "WHIFFED!" : hum ? (odds.Why == TackleWhy.Early ? "TOO EARLY" : odds.Why == TackleWhy.NoPress ? "PRESS TACKLE!" : odds.Why == TackleWhy.Angle ? "BAD ANGLE" : "BROKEN TACKLE") : "BROKEN TACKLE";
+                txt = hum && hs ? "WHIFFED!" : timed && qt < 0.9 ? MissText(timing) : hum && odds.Why == TackleWhy.Angle ? "BAD ANGLE" : "BROKEN TACKLE";
                 db.Vx *= 0.5; db.Vz *= 0.5;
                 double lat = Math.Cos(db.Face) * ux - Math.Sin(db.Face) * uz;
                 car.SetAct(Act.Stumble, ContactMath.StumbleTime(Eff(car, Rating.AGI), Eff(car, Rating.STR)), lat > 0 ? 1 : -1);
@@ -211,6 +226,22 @@ namespace FootballGame.Sim.Matches
             StatMissedTackle(d);
             Emit(EvKind.Toast, txt, cb.X, cb.Z);
             return false;
+        }
+
+        /// <summary>Tells the player what his timing did to a tackle that broke.</summary>
+        static string MissText(TackleTimingKind k) =>
+            k == TackleTimingKind.None ? "PRESS TACKLE!" : k == TackleTimingKind.Early ? "TOO EARLY" : k == TackleTimingKind.Late ? "TOO LATE" : "TAP ONCE!";
+
+        /// <summary>A plain broken tackle, whatever the toast tells the tackler about it (sound and commentary treat them alike).</summary>
+        public static bool IsBrokenTackle(string toast) =>
+            toast == "BROKEN TACKLE" || toast == "PRESS TACKLE!" || toast == "TOO EARLY" || toast == "TOO LATE" || toast == "TAP ONCE!" || toast == "BAD ANGLE";
+
+        /// <summary>The DIVE button's layout keeps its odds from before Dec 23: a TACKLE press on the way in counts, none is 0.8.</summary>
+        double LayOutQuality(int side, double tak, double btk)
+        {
+            double dl = PlayT - _pressTs[side], W = ContactMath.TackleWindow(tak, btk) + 0.5;
+            if (_pressTs[side] <= -1 || dl >= 1.4) return 0.8;
+            return dl <= W ? 1 : SimMath.Clamp(1 - (dl - W) / 0.6, 0.7, 1);
         }
 
         /// <summary>Wrap-and-drive on (false: every tackle that lands drops him on the spot, as before Dec 16).</summary>

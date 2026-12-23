@@ -37,6 +37,9 @@ namespace FootballGame.Sim.Matches
         readonly int[] _catchModes = new int[2];
         readonly int[] _bufMoves = new int[2];
         readonly bool[] _hitSticks = new bool[2];
+        // Dec 23: each side's tackle attempt, for its timing. _pressTs above still says when TACKLE was last pressed (it
+        // queues the lunge, so the button stays responsive); this one is timed from the first press of a burst
+        readonly Contact.TacklePress[] _attempts = new Contact.TacklePress[2];
         readonly Player[][] _swLists = new Player[2][];
         double _bufT { get => _bufTs[CxSide]; set => _bufTs[CxSide] = value; }
         double _bufDir { get => _bufDirs[CxSide]; set => _bufDirs[CxSide] = value; }
@@ -58,8 +61,12 @@ namespace FootballGame.Sim.Matches
             {
                 _bufTs[s] = _pressTs[s] = _swatTs[s] = _swLs[s] = _catchTs[s] = _pickTs[s] = _stripTs[s] = -99;
                 _bufMoves[s] = 0; _catchModes[s] = 0; _hitSticks[s] = false; _swLists[s] = null;
+                _attempts[s].Clear();
             }
         }
+
+        /// <summary>The human took another man: the press was the old one's.</summary>
+        void DropPress() { _pressT = -99; _attempts[CxSide].Clear(); }
 
         static double Dist(Player a, Player b) => SimMath.Hypot(a.B.X - b.B.X, a.B.Z - b.B.Z);
         static double Dist(Player a, double x, double z) => SimMath.Hypot(a.B.X - x, a.B.Z - z);
@@ -200,12 +207,17 @@ namespace FootballGame.Sim.Matches
                 && Ctrl.Eng == null && Ctrl.Wrapping == null && Ctrl.TackleCd <= 0 && !(Ball.Holder.SlideT >= 0 && !Ball.Holder.SlideLate))
                 StartLunge(Ctrl, Ball.Holder, true, true);
             // the same button with the ball carried: rip at the ball on the next tackle (or as the second man in)
-            if (_in.Pick && Ball.Fl == null && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense) _stripTs[CxSide] = PlayT;
+            if (_in.Pick && Ball.Fl == null && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense)
+            {
+                _stripTs[CxSide] = PlayT;
+                _attempts[CxSide].Press(PlayT, Contact.TacklePress.Button.Strip);
+            }
             if (_in.Action)
             {
                 _pressT = PlayT;
                 _hitStick = _in.HitStick;
-                if (Ball.Fl != null) _swatT = PlayT;
+                if (Ball.Fl != null) _swatT = PlayT;   // a swat, not a try at a tackle
+                else _attempts[CxSide].Press(PlayT, _in.HitStick ? Contact.TacklePress.Button.HitStick : Contact.TacklePress.Button.Tackle);
             }
             // a pressed tackle stays queued for a second: wrap up close, dive from farther out
             if (_pressT > -1 && PlayT - _pressT <= 1.0 && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense && !Ctrl.B.Down && Ctrl.Eng == null && !Ctrl.Lunge
@@ -365,7 +377,7 @@ namespace FootballGame.Sim.Matches
             if (Phase == Phase.PreSnap) { SwitchDefender(true); return; }
             var car = Ball.Holder;
             // his team has the ball (a pick, a recovery, a return): SWITCH takes the ball carrier
-            if (car != null && car != Ctrl && car.Offense == Ctrl.Offense && car.TeamIdx == Ctrl.TeamIdx && !car.B.Down) { Ctrl = car; _pressT = -99; return; }
+            if (car != null && car != Ctrl && car.Offense == Ctrl.Offense && car.TeamIdx == Ctrl.TeamIdx && !car.B.Down) { Ctrl = car; DropPress(); return; }
             double rx = car != null ? car.B.X : Ball.Fl != null ? Ball.Fl.Ex : Ball.X;
             double rz = car != null ? car.B.Z : Ball.Fl != null ? Ball.Fl.Ez : Ball.Z;
             var list = new System.Collections.Generic.List<(double k, Player p)>();
@@ -393,7 +405,7 @@ namespace FootballGame.Sim.Matches
             }
             if (pick == null) foreach (var c in list) if (c.p != Ctrl) { pick = c.p; break; }
             _swL = PlayT;
-            if (pick != null) { Ctrl = pick; _pressT = -99; if (!pick.Offense) LatchStick(); }
+            if (pick != null) { Ctrl = pick; DropPress(); if (!pick.Offense) LatchStick(); }
         }
 
         // Dec 20: after a live switch on defense the stick is latched: the push that was steering the old man (a DL
@@ -428,7 +440,7 @@ namespace FootballGame.Sim.Matches
             if (role < 0 || role >= Def.Length) return;
             var d = Def[role];
             if (d == null || (d.TeamIdx & 1) != CxSide || d == Ctrl || (Phase == Phase.Live && d.B.Down)) return;
-            Ctrl = d; _pressT = -99;
+            Ctrl = d; DropPress();
             if (!d.Offense) LatchStick();
         }
 

@@ -82,7 +82,9 @@ namespace FootballGame.Game
                 info = Peek();
                 if (info == null) return false;
                 tape = MatchTape.FromBytes(File.ReadAllBytes(TapePath));
-                return tape != null;
+                // the build check above already covers this; it keeps a tape from other rules out whatever the build says
+                if (!tape.Playable) { tape = null; Clear(); return false; }
+                return true;
             }
             catch (Exception e) { Debug.LogWarning("Resume load failed: " + e.Message); return false; }
         }

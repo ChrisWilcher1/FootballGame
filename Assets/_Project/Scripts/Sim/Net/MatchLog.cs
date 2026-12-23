@@ -45,7 +45,9 @@ namespace FootballGame.Sim.Net
     /// </summary>
     public sealed class MatchLog
     {
-        public const int Version = 3;   // 2: two-player flag; 3: 18-byte inputs (catch, pick, select)
+        public const int Version = 4;   // 2: two-player flag; 3: 18-byte inputs (catch, pick, select); 4: the rules version
+        /// <summary>The simulation rules it was played under; <see cref="MatchSession.Replay"/> needs the same ones.</summary>
+        public int Rules { get; private set; } = Match.RulesVersion;
         public const int CheckEvery = 60;
         public MatchSetup Setup;
         public readonly List<NetCommand> Commands = new List<NetCommand>();
@@ -59,6 +61,7 @@ namespace FootballGame.Sim.Net
             using (var w = new BinaryWriter(ms))
             {
                 w.Write((byte)'F'); w.Write((byte)'G'); w.Write((byte)'L'); w.Write((byte)Version);
+                w.Write(Rules);
                 w.Write(Setup.Seed); w.Write(Setup.Home); w.Write(Setup.Away); w.Write(Setup.HomeSeed); w.Write(Setup.AwaySeed);
                 w.Write((int)Setup.Difficulty); w.Write(Setup.Human); w.Write(Setup.Versus);
                 w.Write(Commands.Count);
@@ -83,7 +86,7 @@ namespace FootballGame.Sim.Net
                 if (r.ReadByte() != 'F' || r.ReadByte() != 'G' || r.ReadByte() != 'L') throw new InvalidDataException("not a match log");
                 int v = r.ReadByte();
                 if (v > Version) throw new InvalidDataException("match log from a newer version");
-                var log = new MatchLog();
+                var log = new MatchLog { Rules = v >= 4 ? r.ReadInt32() : 1 };
                 log.Setup = new MatchSetup
                 {
                     Seed = r.ReadUInt32(), Home = r.ReadInt32(), Away = r.ReadInt32(), HomeSeed = r.ReadUInt32(), AwaySeed = r.ReadUInt32(),
@@ -166,10 +169,11 @@ namespace FootballGame.Sim.Net
 
         /// <summary>
         /// Plays a log back from its setup. Returns the rebuilt match and the first tick whose fingerprint didn't
-        /// match the log (-1 when every check and the end state agree).
+        /// match the log (-1 when every check and the end state agree). A log from other rules can't be judged: it throws.
         /// </summary>
         public static (Match match, int firstBadTick) Replay(MatchLog log)
         {
+            if (log.Rules != Match.RulesVersion) throw new InvalidOperationException($"log from rules {log.Rules}, this is {Match.RulesVersion}");
             var s = new MatchSession(log.Setup);
             int ci = 0, ki = 0;
             while (s.Match.TickNo < log.EndTick)

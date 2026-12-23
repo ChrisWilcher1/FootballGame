@@ -844,7 +844,7 @@ namespace FootballGame.Game
                     case EvKind.Toast:
                         _hud.Toast(e.Text);
                         if (e.Text == "FUMBLE... HE FELL ON IT") GameplayLog.Note("fumble_fell_on", Vector3.zero);
-                        if (e.Text == "JUKED!" || e.Text == "SPUN AWAY!" || e.Text == "STIFF ARM!" || e.Text == "TRUCKED!" || e.Text == "BROKEN TACKLE") { _audio.Roar(0.45f); Haptics.Light(); }
+                        if (e.Text == "JUKED!" || e.Text == "SPUN AWAY!" || e.Text == "STIFF ARM!" || e.Text == "TRUCKED!" || Match.IsBrokenTackle(e.Text)) { _audio.Roar(0.45f); Haptics.Light(); }
                         break;
                     case EvKind.Hit:
                         _hud.Toast(e.Text);

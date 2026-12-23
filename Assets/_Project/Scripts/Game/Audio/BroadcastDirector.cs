@@ -162,7 +162,7 @@ namespace FootballGame.Game
                         case "SPUN AWAY!": _booth.Call("SPUN AWAY!", 2, 0.4f, 0.7f); _audio.PlayCut(); break;
                         case "STIFF ARM!": _booth.Call("STIFF ARM!", 2, 0.4f, 0.7f); _audio.Crowd("ooh", 0.4f); break;
                         case "TRUCKED!": _booth.Call("TRUCKED!", 3, 0.5f); _audio.Crowd("ooh", 0.6f); break;
-                        case "BROKEN TACKLE": _booth.Call("BROKEN TACKLE", 2, 0.3f, 0.7f); break;
+                        case var t when Match.IsBrokenTackle(t): _booth.Call("BROKEN TACKLE", 2, 0.3f, 0.7f); break;
                         case "DIVES!": _dove = true; _booth.Call("DIVES!", 2, 0f, 0.5f); break;
                         case "BREAKS THE PLANE!": _dove = true; break;
                         case "TOE TAP!": _booth.Call("TOE TAP!", 3, 0.6f); _audio.Crowd("ooh", 0.5f); break;
