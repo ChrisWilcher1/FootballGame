@@ -19,7 +19,7 @@ Claims are labelled by how they are known:
 - **Read**: taken from the source at this commit.
 - **Reported**: found by other work on this project and not reproduced in this audit.
 
-**Limits of this audit.** Nothing at this commit was run in the Unity Editor or on a phone. Feel, frame rate, audio mix and visual quality are therefore judged from code and simulation only. The career, front end, stadium, audio and look code was read less closely than the simulation, controls, camera, contact and online code.
+**Limits of this audit.** The audit itself did not run this commit in the Unity Editor or on a phone. Another work session on this project later ran the Unity tests at this commit and reported that all passed (see `DEVELOPMENT_STATUS.md`). Feel, frame rate, audio mix and visual quality are therefore judged from code and simulation only. The career, front end, stadium, audio and look code was read less closely than the simulation, controls, camera, contact and online code.
 
 Companion documents: `GAMEPLAY_SYSTEMS.md` (how each system works), `TECHNICAL_AUDIT.md` (quality and gameplay findings), `DEVELOPMENT_STATUS.md` (complete, partial, broken, missing), `KNOWN_ISSUES.md` (numbered list that the others refer to as KI-n).
 

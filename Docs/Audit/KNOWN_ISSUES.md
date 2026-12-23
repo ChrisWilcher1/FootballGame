@@ -164,3 +164,25 @@ Cinemachine is installed but unused. `Tools/player_detail/__pycache__` is commit
 
 **KI-44. No account deletion.** Medium. Read.
 No code deletes a Unity account. Check Apple's current rules on in-app account deletion before submitting.
+
+## Visual issues
+
+Reported by the session that ran the Unity tests at this commit, from the test pictures. This audit has not seen the pictures. None are fixed. Picture names are in brackets; the pictures are on the owner's laptop, not in the repository.
+
+**KI-45. Screens with overlapping or cut-off elements.** Medium. Reported.
+- Online: leave-game buttons cover the matchup card (`5_leave_confirm`); end-zone lettering shows through titles (`ipad_2b_rivals`, `iphone_4b_versus`); the stats line is wider than its background (`6_opponent_left`); the paste message is jammed against cards (`iphone_2_nothing_to_paste`); the 1ST DOWN badge runs into pause (`5_live`); the goalpost shows through the play menu (`4_play_call`).
+- Coach cam: job labels overlap and are cut off (`c1_zone_b_coach_cam`).
+- Tutorial play menu: matchup card and caption show through the header (`1_passing_a_playbook`).
+- Opening card: the LIVE FROM line is unreadable, and HAMMERHEADS runs into its logo (`a_goal_line_both_ends_0`).
+- iPad: large buttons cover players near the middle (`ipad_o2_3and6_at44_run_c_live_1.8s`).
+- The goalpost blocks the field or a menu (`8_rain_game3`, `d8_swing_1_start`, `ipad_09_hub_1` to `5`).
+- Small: NEXT overlaps the player card (`iphone_07_career_create`), REPORT A PROBLEM sits over name tags (`a9_pause_menu`), "+1" wraps (`4_final`).
+
+**KI-46. On-field markers draw wrongly.** Low. Reported.
+The tackle marker is a solid disc where the code asks for a see-through ring (`3_defense_step4_make_the_tackle`), and older pictures show it too. The yellow player marker stays behind during a dive (`carrier1_3_0.80s_side`).
+
+**KI-47. A player may stand over a downed man.** Low. Reported, unconfirmed.
+Seen in one still (`tackle_broken_1_side`). It needs checking in motion.
+
+**KI-48. Unexplained stall count in the internet test.** Unrated. Reported.
+The internet play test passed but logged "stalls 64574/64576" in 20 s. The meaning is not known yet: it may be harmless counting or real waiting on the other side.

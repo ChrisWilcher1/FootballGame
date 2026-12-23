@@ -2,19 +2,22 @@
 
 State at commit `04eec99`. KI-n refers to `KNOWN_ISSUES.md`.
 
-**Status words.** *Complete* means the code is present, connected end to end and has no known blocking fault. It does not mean verified on a phone, because nothing at this commit has been. *Partial* means usable with gaps. *Broken* means it exists but does not do what it claims.
+**Status words.** *Complete* means the code is present, connected end to end and has no known blocking fault. It does not mean verified on a phone, because this commit has not been run on one. *Partial* means usable with gaps. *Broken* means it exists but does not do what it claims.
 
 ## Test status
 
 | Check | Result | Source |
 |---|---|---|
 | Simulation tests in .NET 8 | **142 passed, 0 failed** | Measured in this audit |
-| `CareerSaveTests`, `LeagueTests`, `LockstepTests`, `ControlsTests`, `BodyPhysicsTests`, `RivalsTests` | Not run in this audit (need Unity) | |
-| 25 PlayMode test files | Not run at this commit | |
-| Unity compile and test at this commit | Not done when this was written | Reported as queued |
-| iPhone run at this commit | Not done | |
+| `CareerSaveTests`, `LeagueTests`, `LockstepTests`, `ControlsTests`, `BodyPhysicsTests`, `RivalsTests` | Not run in this audit (need Unity); included in the EditMode run below | |
+| Unity compile at this commit | Clean | Reported |
+| Unity EditMode tests | 171 of 171 passed | Reported |
+| Unity PlayMode tests | 25 of 25 passed, across 22 classes, no exceptions in the logs | Reported |
+| iPhone or iPad run at this commit, and online play on two real phones | Not done | |
 
-The laptop copy of the project is on an older commit, `22fb828` (Dec 21).
+*Reported* results come from another work session on this project, which ran them in a copy on the owner's laptop. Most PlayMode tests save pictures and check little (KI-41), so a pass does not mean the screen looks right. Problems seen in those pictures are in KI-45 to KI-47.
+
+The laptop copy of the project was, when last checked, on an older commit, `22fb828` (Dec 21).
 
 ## Complete
 
