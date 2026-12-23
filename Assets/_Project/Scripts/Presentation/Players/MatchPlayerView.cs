@@ -18,11 +18,12 @@ namespace FootballGame.Presentation.Players
 
         PlayerAnimator _anim;
         Vector3 _prev, _curr, _vel, _lookWorld;
-        float _prevYaw, _currYaw, _turn, _accel, _lastSpeed;
+        float _prevYaw, _currYaw, _rawYaw, _turn, _accel, _lastSpeed;
         Pose _pose;
         float _poseT;
         int _dir;
-        bool _carrying, _passer, _hasLook;
+        bool _carrying, _passer, _hasLook, _wasCoasting;
+        float _coastYaw;
 
         void Awake() { if (Rig == null) Rig = GetComponent<PlayerRig>(); }
 
@@ -36,7 +37,8 @@ namespace FootballGame.Presentation.Players
             _accel = Mathf.Lerp(_accel, (spd - _lastSpeed) / tick, 0.15f);
             _lastSpeed = spd;
             _prev = _curr; _prevYaw = _currYaw;
-            _curr = pos; _currYaw = yawDeg; _vel = vel;
+            // the match can turn a man right around in one tick (a beaten blocker picking his rusher up again); a body takes a few steps
+            _rawYaw = yawDeg; _curr = pos; _currYaw = Mathf.MoveTowardsAngle(_currYaw, yawDeg, 900f * tick); _vel = vel;
             _pose = pose; _poseT = poseT; _dir = dir;
         }
 
@@ -49,7 +51,7 @@ namespace FootballGame.Presentation.Players
         }
 
         /// <summary>Jump straight to the current pose (a new play, or a change of possession).</summary>
-        public void Snap() { _prev = _curr; _prevYaw = _currYaw; _turn = 0; _accel = 0; }
+        public void Snap() { _prev = _curr; _prevYaw = _currYaw = _rawYaw; _turn = 0; _accel = 0; }
 
         /// <summary>Foot plants since the last call (for footstep sounds).</summary>
         public int TakeSteps() { if (_anim == null) return 0; int n = _anim.Steps; _anim.Steps = 0; return n; }
@@ -58,8 +60,26 @@ namespace FootballGame.Presentation.Players
         public Vector3 Velocity => _vel;
         /// <summary>Set by the contact director: play the fall even though the sim still has him up (a tackler going down with the carrier).</summary>
         public bool ForceDown;
+        /// <summary>Set by the contact director: he is getting up though the match still has him down (the play is over).</summary>
+        public bool ForceUp;
         /// <summary>Which way he falls, in his own frame (x right, y forward); used so two men in a tackle fall the same way.</summary>
         public void OverrideFall(Vector2 localDir) { _anim?.OverrideFall(localDir); }
+        /// <summary>A falling body came to rest face down (or on his back): he gets up from that.</summary>
+        public void LieAs(bool faceDown) { _anim?.LieAs(faceDown); }
+        /// <summary>What he is doing right now (the last pose pushed).</summary>
+        public Pose CurrentPose => _pose;
+
+        /// <summary>
+        /// After the whistle the match stops every man within a stride. On screen he runs it out: he keeps the speed he
+        /// had and eases up over a second or so. Only while the ball is dead; the next play puts him back in his spot.
+        /// </summary>
+        public bool Coasting { get; private set; }
+        public Vector3 CoastPos, CoastVel;
+        public void Coast(Vector3 vel) { Coasting = true; CoastPos = transform.position; CoastPos.y = 0f; CoastVel = vel; }
+        /// <summary>Stay where he is drawn, facing this way (degrees): he got up here.</summary>
+        public void Coast(Vector3 vel, float yaw) { Coast(vel); _coastYaw = yaw; _wasCoasting = true; }
+        public void StopCoast() { Coasting = false; }
+
         /// <summary>Copy the rig onto the skinned body again after the contact director moved pivots.</summary>
         public void ApplySkin() { if (Rig != null && Rig.Skin != null) Rig.Skin.Apply(); }
 
@@ -81,17 +101,28 @@ namespace FootballGame.Presentation.Players
             _pInit = false;
             transform.position = Vector3.LerpUnclamped(_prev, _curr, alpha);
             float yaw = Mathf.LerpAngle(_prevYaw, _currYaw, alpha);
+            Vector3 vel = _vel;
+            if (Coasting)
+            {
+                CoastVel *= Mathf.Exp(-Time.deltaTime * (CoastVel.magnitude > 2.5f ? 1.7f : 3f));
+                CoastPos += CoastVel * Time.deltaTime;
+                transform.position = CoastPos; vel = CoastVel;
+                if (vel.sqrMagnitude > 0.5f) _coastYaw = Mathf.MoveTowardsAngle(_wasCoasting ? _coastYaw : yaw, Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg, 300f * Time.deltaTime);
+                else if (!_wasCoasting) _coastYaw = yaw;
+                yaw = _coastYaw;
+            }
+            _wasCoasting = Coasting;
             transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             if (Rig == null) return;
             if (_anim == null) _anim = new PlayerAnimator(Rig);
             var inv = Quaternion.Euler(0f, -yaw, 0f);
-            Vector3 local = inv * _vel;
+            Vector3 local = inv * vel;
             var ctx = new AnimCtx
             {
                 Carrying = _carrying, Passer = _passer, Stance = StanceKind, TurnRate = _turn, Accel = _accel,
                 Look = _hasLook ? inv * (_lookWorld - transform.position) : Vector3.zero, Variation = Variation
             };
-            _anim.Tick(Time.deltaTime, local, ForceDown ? Pose.Down : _pose, _poseT, _dir, ctx);
+            _anim.Tick(Time.deltaTime, local, ForceDown ? Pose.Down : ForceUp && (_pose == Pose.Down || _pose == Pose.Dive) ? Pose.Normal : _pose, _poseT, _dir, ctx);
         }
 
         void DrawPuppet()

@@ -55,7 +55,7 @@ namespace FootballGame.Game
         int _drawnPoss = -1;
         Phase _lastPhase = Phase.Final;
         bool _menuShown, _attract, _paused;
-        float _celeT, _hitStop;
+        float _celeT, _hitStop, _bodyDt;
         BroadcastDirector _director;
         readonly ContactDirector _contacts = new ContactDirector();
         readonly System.Collections.Generic.List<Rect> _tagBlockers = new System.Collections.Generic.List<Rect>();
@@ -299,6 +299,7 @@ namespace FootballGame.Game
             _turboMeter = new TurboMeterView(transform, RingMaterial);
             _hud = gameObject.AddComponent<MatchHud>();
             _audio = gameObject.AddComponent<GameAudio>();
+            _contacts.OnLand = p => _audio.PlayLanding(p);
             _audio.SetVenue(_venue);
             _audio.SetWeather(_weather);
             if (!_attract && !CpuOnly) _director = new BroadcastDirector(_audio);
@@ -371,7 +372,8 @@ namespace FootballGame.Game
                 if (_attractEnd > 4f) UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
             }
             // replays, the drive tracker and instant replays have the screen first
-            if (UpdateBroadcast()) { DrawFrame(); return; }
+            _bodyDt = Time.deltaTime;
+            if (UpdateBroadcast()) { if (_rep == Rep.Playing) _bodyDt *= _repSpeed; DrawFrame(); return; }
             // menus first: play calling pauses nothing in the sim (the play clock is not running)
             UpdateMenus();
 
@@ -382,6 +384,7 @@ namespace FootballGame.Game
             float simDt = Time.deltaTime;
             // hit-stop: a big hit freezes the action for a few frames so the impact lands
             if (_hitStop > 0f) { _hitStop -= Time.unscaledDeltaTime; simDt *= 0.08f; }
+            _bodyDt = simDt;                      // falling bodies hang in the hit-stop with everything else ...
             if (_td.Holding(_m)) simDt = 0f;   // the dead-ball pause waits for the scorer's dance
             if (_flyT > 0f) { _flyT -= Time.deltaTime; simDt = 0f; Flyover(); }
             // an audible: the game waits while you pick (online it can't: the menu closes at the snap)
@@ -392,6 +395,7 @@ namespace FootballGame.Game
             if (wantCoach != _coachCam) SetCoachCam(wantCoach);
             bool coachHold = _coachCam && _peer == null;
             if (coachHold) simDt = 0f;
+            if (coachHold || _audibleOpen && _peer == null) _bodyDt = 0f;   // ... and wait when the game waits, but not for a dance
             int n = _clock.Accumulate(simDt);
             // presses wait for a frame that runs a tick (at 120 fps half the frames run none)
             var presses = n > 0 || _audibleOpen || coachHold ? _ctl.Consume() : default;
@@ -432,8 +436,8 @@ namespace FootballGame.Game
             foreach (var v in _views) v.Draw(a);
             Footsteps();
             _ball.Draw(a);
-            _contacts.Tick(_m, _views, _ball.transform, Time.deltaTime);
-            if (!Replaying) _td.Tick(_m, _views, _cam, Time.deltaTime);
+            _contacts.Tick(_m, _views, _ball.transform, _bodyDt);
+            if (!Replaying) _td.Tick(_m, _views, _cam, Time.deltaTime, _contacts.OnTurf);
             if (_td.Active) _celeT = Mathf.Max(_celeT, _td.Remaining);
             BallInHands();
             UpdateHud();
@@ -578,11 +582,15 @@ namespace FootballGame.Game
 
         Vector3 World(double x, double z, double y = 0)
         {
-            bool mirror = _m.Poss == 1;
+            bool mirror = DrawnSide == 1;
             return new Vector3((float)(mirror ? -x : x) * Y, (float)y * Y, (float)(mirror ? 100 - z : z) * Y);
         }
 
-        float Yaw(double face) => (float)(face * Mathf.Rad2Deg) + (_m.Poss == 1 ? 180f : 0f);
+        /// <summary>Whose way up the field is drawn: the offense's, or while the last play's men are still on it, the way it was.</summary>
+        int DrawnSide => _asWas ? _drawnPoss : _m.Poss;
+        bool _asWas; int _camPoss = -1;
+
+        float Yaw(double face) => (float)(face * Mathf.Rad2Deg) + (DrawnSide == 1 ? 180f : 0f);
 
         MatchPlayerView ModelFor(Player p)
         {
@@ -597,7 +605,13 @@ namespace FootballGame.Game
 
         void PushAll(bool snap)
         {
-            bool possChanged = _drawnPoss != _m.Poss;
+            // between plays the men of the last one stay on the field where they are, in their own shirts, getting up; the next
+            // units (another side's ball, a sub, the quarterback back from the kick return) come on with the lineup
+            bool between = _m.Phase != Phase.Live && _m.Phase != Phase.Dead && _m.Phase != Phase.PreSnap;
+            bool lineup = _m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap;
+            if (lineup && !_contacts.Cleared) _contacts.Reset();   // before anyone is drawn: men and ball go to their spots in the same frame
+            _asWas = between && !snap && _drawnPoss >= 0;
+            bool possChanged = !_asWas && _drawnPoss != _m.Poss;
             if (possChanged)
             {
                 _drawnPoss = _m.Poss;
@@ -607,6 +621,7 @@ namespace FootballGame.Game
             bool swapped = false;
             for (int i = 0; i < _m.All.Count; i++)
             {
+                if (_asWas) break;
                 var want = ModelFor(_m.All[i]);
                 if (_views[i] == want && !possChanged) continue;
                 if (_views[i] != null && _views[i] != want && !possChanged) _views[i].gameObject.SetActive(false);
@@ -614,7 +629,7 @@ namespace FootballGame.Game
                 want.gameObject.SetActive(true);
                 swapped = true;
             }
-            bool mirror = _m.Poss == 1;
+            bool mirror = DrawnSide == 1;
             var ballNow = _m.Ball;
             Vector3 lookPt = ballNow.Holder != null ? World(ballNow.Holder.B.X, ballNow.Holder.B.Z, 1.2) : World(ballNow.X, ballNow.Z, ballNow.Y);
             bool live = _m.Phase == Phase.Live;
@@ -622,8 +637,8 @@ namespace FootballGame.Game
             {
                 var p = _m.All[i];
                 bool holder = ballNow.Holder == p;
-                bool passer = holder && p == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble && _m.Play != null && _m.Play.Type == PlayType.Pass;
-                bool lookAtBall = !holder && (live || _m.Phase == Phase.PreSnap) && !(p.Offense && _m.Phase == Phase.PreSnap);
+                bool passer = holder && p == _m.QB && (live || _m.Phase == Phase.PreSnap) && !_m.Thrown && !_m.Handed && !_m.Scramble && _m.Play != null && _m.Play.Type == PlayType.Pass;
+                bool lookAtBall = !holder && (live || _m.Phase == Phase.PreSnap || _m.Phase == Phase.Dead && _m.PhaseT < 1.6 && _celeT <= 0) && !(p.Offense && _m.Phase == Phase.PreSnap);
                 _views[i].SetContext(holder, passer, lookAtBall ? lookPt : (Vector3?)null);
                 var b = p.B;
                 Vector3 vel = new Vector3((float)(mirror ? -b.Vx : b.Vx), 0f, (float)(mirror ? -b.Vz : b.Vz)) * Y;
@@ -635,7 +650,7 @@ namespace FootballGame.Game
                 else _lying[i] = false;
                 _views[i].Push(World(b.X, b.Z), yaw, vel, pose, poseT, dir);
                 _views[i].SetControlled(IsRinged(p));
-                if (snap || possChanged || swapped) _views[i].Snap();
+                if (snap || possChanged || swapped || lineup) _views[i].Snap();
             }
             var bs = _m.Ball;
             Quaternion rot = Quaternion.Euler((float)(bs.RotX * Mathf.Rad2Deg), Yaw(bs.RotY), (float)(bs.RotZ * Mathf.Rad2Deg));
@@ -650,6 +665,29 @@ namespace FootballGame.Game
                 rot = Quaternion.Euler(-20f, Yaw(h.Face), 0f);
             }
             else bp = World(bs.X, bs.Z, bs.Y);
+            // the whistle freezes the match's ball where it was, often in mid-air (an incompletion): here it finishes its bounce and dies
+            if (_m.Phase == Phase.Live)
+            {
+                // on the ground or still in flight (a throw out of bounds); the whistle clears the match's own marks
+                _looseLast = bs.Loose || bs.Fl != null && bs.Holder == null;
+                Vector3 now = new Vector3((float)bs.X, (float)bs.Y, (float)bs.Z);
+                _freeV = snap || possChanged ? Vector3.zero : Vector3.ClampMagnitude((now - _freeAt) * 60f, 45f); _freeAt = now;
+            }
+            if (_m.Phase != Phase.Live && _m.Phase != Phase.PreSnap && bs.Holder == null && _looseLast && !snap && !possChanged)
+            {
+                const float dt = 1f / 60f;
+                if (!_dying) { _dying = true; _dieAt = new Vector3((float)bs.X, (float)bs.Y, (float)bs.Z); _dieV = _freeV; _dieTurn = 0f; }
+                _dieV.y -= 10.7f * dt; _dieAt += _dieV * dt;   // yards
+                if (_dieAt.y < 0.12f) { _dieAt.y = 0.12f; _dieV.y = _dieV.y < -0.9f ? Mathf.Min(_dieV.y * -0.45f, 5f) : 0f; _dieV.x *= 0.72f; _dieV.z *= 0.72f; }
+                if (_dieAt.y <= 0.121f) { _dieV.x *= 0.95f; _dieV.z *= 0.95f; }
+                // it stops against the sideline wall (and well short of the seats behind the end zone)
+                float side = (float)(Sim.Core.Field.HalfWidth + Sim.Core.Field.SidelineRunoff) - 0.3f;
+                if (Mathf.Abs(_dieAt.x) > side) { _dieAt.x = Mathf.Sign(_dieAt.x) * side; _dieV.x *= -0.15f; _dieV.z *= 0.5f; }
+                if (_dieAt.z < -14f || _dieAt.z > 114f) { _dieAt.z = Mathf.Clamp(_dieAt.z, -14f, 114f); _dieV.z *= -0.3f; }
+                _dieTurn += dt * (_dieAt.y > 0.13f ? 240f : 0f) + dt * 170f * new Vector2(_dieV.x, _dieV.z).magnitude;
+                bp = World(_dieAt.x, _dieAt.z, _dieAt.y); rot = rot * Quaternion.Euler(_dieTurn, 0f, 0f);
+            }
+            else _dying = false;
             // a pitch in the air: arc from the QB's hands to the back's
             double pu = _m.PitchU;
             if (pu >= 0)
@@ -669,7 +707,8 @@ namespace FootballGame.Game
             if (_xferT < 0.18f) { _xferT += 1f / 60f; bp = Vector3.Lerp(_xferFrom, bp, Mathf.SmoothStep(0, 1, _xferT / 0.18f)); }
             _lastBp = bp;
             _ball.Push(bp, rot);
-            if (snap || possChanged) _ball.Snap();
+            if (snap || possChanged || lineup) _ball.Snap();   // it goes to the new spot, it doesn't streak there from the last man's arm
+            _asWas = false;
 
             _los.position = World(0, _m.Los) + Vector3.up * 0.03f;   // Dec 21: higher off the grass so it never flickers out at a distance
             bool teeOn = _m.Kick == KickKind.Kickoff && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.Live || _m.Phase == Phase.Dead);
@@ -728,7 +767,7 @@ namespace FootballGame.Game
                 _cam.Zoom = zoom; _cam.LookUp = up; _cam.Lift = lift;
                 _cam.ZoomRate = DefenseView && _m.Phase == Phase.PreSnap ? 7f : 2.2f;   // a held peek goes out and comes back quickly
                 _cam.Yaw = BaseYaw + (TurnAround() ? 180f : 0f);
-                if (possChanged || (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)) _cam.Cut();
+                if (possChanged || _camPoss != _m.Poss || (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)) _cam.Cut();
             }
             if (_m.Phase == Phase.PreSnap && _lastPhase != Phase.PreSnap)
             {
@@ -737,7 +776,7 @@ namespace FootballGame.Game
                 if (c >= 0 && cc >= 0 && _views[c] != null) GameplayLog.Note("presnap_stance", _views[c].transform, _views[cc].transform);
 
             }
-            _lastPhase = _m.Phase;
+            _camPoss = _m.Poss; _lastPhase = _m.Phase;
         }
 
         // ------------------------------------------------------------ HUD, events, menus
@@ -1515,24 +1554,22 @@ namespace FootballGame.Game
             Vector3 handL = r.ForearmL.position + r.ForearmL.rotation * new Vector3(0f, -0.27f, 0f);
             bool passer = (h == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble) || h.IsAct(Act.Catch)   // a fresh catch: still in both hands
                           || (_m.Kick == KickKind.Punt && h == _m.Kicker && !_m.Kicked);                      // the punter holds it out in front
-            Vector3 pos; Quaternion rot;
-            if (passer)
-            {
-                pos = (handL + handR) * 0.5f + r.Torso.forward * 0.04f;
-                rot = Quaternion.LookRotation(r.Torso.forward, r.Torso.up) * Quaternion.Euler(-20f, 0f, 0f);
-            }
-            else
-            {
-                // tucked: nose in the palm, the back point in the crook of the elbow, against the ribs
-                Vector3 elbow = r.ForearmR.position;
-                pos = Vector3.Lerp(elbow, handR, 0.62f) - r.Torso.right * 0.03f;
-                Vector3 along = handR - elbow;
-                rot = along.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(along.normalized, r.Torso.up) : r.Torso.rotation;
-            }
+            // hit with the ball in both hands, he pulls it in under his right arm: held between the hands it would hang in the air as they fly apart
+            if (passer && (h.B.Down || h.WrapBy != null || _m.Phase != Phase.Live && _m.Phase != Phase.PreSnap || _contacts.OnTurf(i))) passer = false;
+            if (_heldBy != i) { _heldBy = i; _tuck = _crook = passer ? 0f : 1f; }
+            _tuck = Mathf.MoveTowards(_tuck, passer ? 0f : 1f, Time.deltaTime / 0.07f);
+            _crook = passer ? 0f : Mathf.MoveTowards(_crook, 1f, Time.deltaTime / 0.4f);   // in his hand first, then down into the crook of the arm
+            Vector3 both = (handL + handR) * 0.5f + r.Torso.forward * 0.04f;
+            Quaternion bothRot = Quaternion.LookRotation(r.Torso.forward, r.Torso.up) * Quaternion.Euler(-20f, 0f, 0f);
+            ContactIK.Tucked(r, Mathf.SmoothStep(0f, 1f, _crook), out var tuckAt, out var tuckRot);
+            Vector3 pos = Vector3.Lerp(both, tuckAt, _tuck);
+            Quaternion rot = Quaternion.Slerp(bothRot, tuckRot, _tuck);
             _ball.Attach(pos, rot, 1f);
         }
 
         Sim.Matches.Player _xferHolder; Vector3 _xferFrom, _lastBp; float _xferT = 9f;
+        bool _dying, _looseLast; Vector3 _freeAt, _freeV, _dieAt, _dieV; float _dieTurn;
+        int _heldBy = -1; float _tuck, _crook;
 
         /// <summary>Footsteps from the run animation: the ball carrier and the nearest man chasing him only.</summary>
         void Footsteps()
@@ -1718,10 +1755,12 @@ namespace FootballGame.Game
             dir = p.ActDir;
             if (_celeT > 0 && _m.Phase != Phase.Live && _m.Phase != Phase.PreSnap)
             {
-                if (p.TeamIdx == _celeTeam) return Pose.Celebrate;
+                int side = _asWas && _drawnPoss != _m.Poss ? 1 - p.TeamIdx : p.TeamIdx;   // the men still out there are the last play's
+                if (side == _celeTeam) return Pose.Celebrate;
                 if (!p.B.Down && ((p.Slot * 37 + p.TeamIdx * 11) % 5) < 3) return Pose.Dejected;
             }
-            if (p.B.Down) return Pose.Down;
+            // the bodies were cleared away (a replay ran): between plays nobody is still lying there
+            if (p.B.Down) return _contacts.Cleared && _m.Phase != Phase.Live && _m.Phase != Phase.Dead ? Pose.Normal : Pose.Down;
             if (_m.Phase == Phase.PreSnap) return p.Act == Act.Hold ? Pose.Hold : Pose.Stance;
             bool on = p.ActT > 0;
             switch (p.Act)

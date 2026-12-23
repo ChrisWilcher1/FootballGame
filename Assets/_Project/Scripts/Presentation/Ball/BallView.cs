@@ -17,7 +17,7 @@ namespace FootballGame.Presentation.BallViews
         {
             transform.position = Vector3.Lerp(transform.position, pos, w);
             transform.rotation = Quaternion.Slerp(transform.rotation, rot, w);
-            if (Shadow != null) { var p = transform.position; Shadow.position = new Vector3(p.x, 0.02f, p.z); }
+            if (Shadow != null) Shadow.localScale = Vector3.zero;   // in a man's arms: his own shadow is enough (this read as a black hole in the turf)
         }
 
         public void Draw(float alpha)

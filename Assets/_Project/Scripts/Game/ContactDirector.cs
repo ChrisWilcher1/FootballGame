@@ -13,7 +13,7 @@ namespace FootballGame.Game
     /// working the blocker's arms as he sheds, a receiver's hands on the ball, a defender's hand at the ball in a
     /// contested catch or breakup. Presentation only: nothing here feeds back into the simulation.
     /// </summary>
-    public sealed class ContactDirector
+    public sealed partial class ContactDirector
     {
         enum Kind { Tackle, Broken, Shed, Swat }
         sealed class Pair { public Kind K; public int A, B; public float T; public int Move; public float Side; public Vector3 Anchor; }
@@ -30,21 +30,41 @@ namespace FootballGame.Game
         static float Seg(float t, float a, float b) => Ease((t - a) / (b - a));
         static long Key(int a, int b) => ((long)a << 32) | (uint)b;
 
+        /// <summary>What the falling bodies cost, in milliseconds (for the capture test's report).</summary>
+        public static float WorstMs, TotalMs; public static int Frames, Slow;
+
         /// <summary>A new play (or a change of possession): drop every contact in progress.</summary>
         public void Reset()
         {
-            foreach (var v in _forced) if (v != null) v.ForceDown = false;
+            foreach (var v in _forced) if (v != null) v.ForceDown = v.ForceUp = false;
             _forced.Clear(); _pairs.Clear(); _engT.Clear();
+            ResetBodies();
+            Cleared = true;
         }
+
+        /// <summary>No play has run since the bodies were last cleared off the field.</summary>
+        public bool Cleared { get; private set; } = true;
 
         readonly List<MatchPlayerView> _forced = new List<MatchPlayerView>();
 
         public void Tick(Match m, MatchPlayerView[] views, Transform ball, float dt)
         {
             int n = m.All.Count;
-            if (m.Phase != Phase.Live && m.Phase != Phase.Dead) { if (_pairs.Count > 0 || _forced.Count > 0) Reset(); _wasFlight = false; return; }
+            if (Lingering(m, views))
+            {
+                // the play-call screen is up over the same field: nobody jumps to his next spot, they finish getting up where they are
+                _viewsNow = views;
+                NoJumps(views, dt); Bodies(m, views, dt); Record(views);
+                foreach (var v in views) if (v != null) v.ApplySkin();
+                LieFeet();
+                for (int i = 0; i < n; i++) _wasDown[i] = m.All[i].B.Down;
+                return;
+            }
+            if (m.Phase != Phase.Live && m.Phase != Phase.Dead) { if (_pairs.Count > 0 || _forced.Count > 0 || BodiesActive) Reset(); _wasFlight = false; return; }
+            Cleared = false;
             if (_wasDown.Length != n) { _wasDown = new bool[n]; _wasEng = new Player[n]; }
             Detect(m, views, ball);
+            Feel(m, views, dt);
 
             // ---- engaged blocks: spacing first (moves the views), then hands
             _seen.Clear();
@@ -75,7 +95,7 @@ namespace FootballGame.Game
                 bool done;
                 switch (p.K)
                 {
-                    case Kind.Tackle: done = Tackle(p, views[p.A], views[p.B]); break;
+                    case Kind.Tackle: done = true; break;                 // the falling bodies take it from here (Bodies)
                     case Kind.Broken: done = Broken(p, views[p.A], views[p.B]); break;
                     case Kind.Shed: done = Shed(p, views[p.A], views[p.B]); break;
                     default: done = Swat(p, views[p.A], ball); break;
@@ -98,10 +118,30 @@ namespace FootballGame.Game
                 if (c.Offense && c.IsAct(Act.Jam)) { if (_jamNoted.Add(c)) GameplayLog.Note(c.JamKind == 1 ? "jam_whiff" : c.JamKind == 2 ? "jam_handfight" : "jam_reroute", views[m.All.IndexOf(c)].transform); }
                 else _jamNoted.Remove(c);
             }
+            _viewsNow = views;
+            NoJumps(views, dt);
+            double began = Time.realtimeSinceStartupAsDouble;
+            Bodies(m, views, dt);
+            float cost = (float)(Time.realtimeSinceStartupAsDouble - began) * 1000f;
+            TotalMs += cost; Frames++; if (cost > 2f) Slow++; if (cost > WorstMs) WorstMs = cost;
+            RememberPoses(views); Record(views);
             foreach (var v in views) if (v != null) v.ApplySkin();
+            LieFeet();
 
             for (int i = 0; i < n; i++) { _wasDown[i] = m.All[i].B.Down; _wasEng[i] = m.All[i].Eng; }
             _wasFlight = m.Ball.Fl != null;
+            if (_last.Length != n) _last = new MatchPlayerView[n];
+            for (int i = 0; i < n; i++) _last[i] = views[i];
+        }
+
+        MatchPlayerView[] _last = new MatchPlayerView[0];
+
+        /// <summary>Between the whistle and the next lineup, with the same men still on the field.</summary>
+        bool Lingering(Match m, MatchPlayerView[] views)
+        {
+            if (m.Phase == Phase.Live || m.Phase == Phase.Dead || m.Phase == Phase.PreSnap || !_whistled || _last.Length != views.Length || _wasDown.Length != views.Length) return false;
+            for (int i = 0; i < views.Length; i++) if (views[i] != _last[i]) return false;
+            return true;
         }
 
         bool Busy(int idx) { foreach (var p in _pairs) if (p.A == idx || p.B == idx) return true; return false; }
@@ -243,6 +283,8 @@ namespace FootballGame.Game
             float s = p.Side;                    // +1: he goes by on the blocker's right
             Vector3 up = Vector3.up;
             Vector3 oF0 = blocker.transform.forward; oF0.y = 0f; oF0 = oF0.sqrMagnitude > 1e-4f ? oF0.normalized : Vector3.forward;
+            // driven back the way the move started: if he turns to chase, the pair must not be thrown to the other side of him
+            if (p.Anchor == Vector3.zero) p.Anchor = oF0; else oF0 = p.Anchor;
 
             // bull rush: the pair is driven straight back, then the blocker is recovered as he gets shucked
             if (p.Move == 2)
@@ -566,7 +608,7 @@ namespace FootballGame.Game
         static void PoseWrap(MatchPlayerView tkv, MatchPlayerView carv, float u)
         {
             Rig(tkv, out var k); Rig(carv, out var c);
-            float w = Seg(u, 0f, 0.12f);
+            float w = Seg(u, 0f, 0.25f);
             Vector3 cf = carv.transform.forward; cf.y = 0f; cf = cf.sqrMagnitude > 1e-4f ? cf.normalized : Vector3.forward;
             Vector3 cr = Vector3.Cross(Vector3.up, cf);
             Vector3 rel = tkv.transform.position - carv.transform.position; rel.y = 0f;

@@ -53,6 +53,18 @@ namespace FootballGame.Presentation.Players
 
         public const float Shin = 0.41f;        // knee to ankle
 
+        /// <summary>The ball under his right arm: nose in the palm, the back point in the crook of the elbow, against the ribs. Before
+        /// he has it there (inCrook 0: hit as he was about to throw) or with the arm stretched out, it's gripped in the hand and comes in with it.</summary>
+        public static void Tucked(PlayerRig r, float inCrook, out Vector3 pos, out Quaternion rot)
+        {
+            Vector3 elbow = r.ForearmR.position, hand = elbow + r.ForearmR.rotation * new Vector3(0f, -0.27f, 0f), along = hand - elbow;
+            Vector3 chest = r.Torso.position + r.Torso.up * 0.2f;
+            float outAt = Mathf.Max(1f - inCrook, Mathf.InverseLerp(0.48f, 0.6f, Vector3.Distance(hand, chest)));   // running with it his hand is 0.4 from his chest
+            Vector3 palm = r.ForearmR.rotation * Vector3.left;   // the way his right palm faces
+            pos = Vector3.Lerp(Vector3.Lerp(elbow, hand, 0.62f) - r.Torso.right * 0.03f, hand + along.normalized * 0.05f + palm * 0.09f, outAt);
+            rot = Quaternion.LookRotation(along.normalized, r.Torso.up);
+        }
+
         /// <summary>World position of a player's ankle as the rig stands now.</summary>
         public static Vector3 Ankle(PlayerRig r, bool left)
         {
@@ -79,6 +91,32 @@ namespace FootballGame.Presentation.Players
             Quaternion tW = Basis(-tdir, kneeFwd), sW = Basis(-sdir, kneeFwd);
             thigh.localRotation = Quaternion.Slerp(thigh.localRotation, Quaternion.Inverse(thigh.parent.rotation) * tW, weight);
             shin.localRotation = Quaternion.Slerp(shin.localRotation, Quaternion.Inverse(tW) * sW, weight);
+        }
+
+        /// <summary>Turn an arm so its elbow and wrist lie along two given points (a falling body's joints).</summary>
+        public static void ArmTo(PlayerRig r, bool left, Vector3 elbow, Vector3 wrist)
+        {
+            Transform arm = left ? r.ArmL : r.ArmR, fore = left ? r.ForearmL : r.ForearmR;
+            Vector3 d1 = elbow - arm.position, d2 = wrist - elbow;
+            if (d1.sqrMagnitude < 1e-6f || d2.sqrMagnitude < 1e-6f) return;
+            d1.Normalize(); d2.Normalize();
+            // nearly straight there is no bend to read the twist from: lean on the chest's forward so it never flips
+            Vector3 zp = d2 - d1 * Vector3.Dot(d2, d1) + (r.Torso.forward - d1 * Vector3.Dot(r.Torso.forward, d1)) * 0.12f;
+            Vector3 rest = Quaternion.Euler(0f, 0f, left ? -9f : 9f) * Vector3.down;
+            arm.rotation = Basis(-d1, zp) * Quaternion.Inverse(Basis(-rest, Vector3.forward));
+            fore.localRotation = Quaternion.Euler(-Vector3.Angle(d1, d2), 0f, 0f);
+        }
+
+        /// <summary>Turn a leg so its knee and ankle lie along two given points.</summary>
+        public static void LegTo(PlayerRig r, bool left, Vector3 knee, Vector3 ankle, Vector3 hipsFwd)
+        {
+            Transform thigh = left ? r.ThighL : r.ThighR, shin = left ? r.ShinL : r.ShinR;
+            Vector3 d1 = knee - thigh.position, d2 = ankle - knee;
+            if (d1.sqrMagnitude < 1e-6f || d2.sqrMagnitude < 1e-6f) return;
+            d1.Normalize(); d2.Normalize();
+            Vector3 f = d1 * Vector3.Dot(d2, d1) - d2 + (hipsFwd - d1 * Vector3.Dot(hipsFwd, d1)) * 0.25f;   // the knee points away from the bend
+            if (f.sqrMagnitude < 1e-6f) f = hipsFwd;
+            thigh.rotation = Basis(-d1, f); shin.rotation = Basis(-d2, f);
         }
 
         /// <summary>Re-plant both feet where they were before the body above them was moved.</summary>

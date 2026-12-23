@@ -113,6 +113,9 @@ namespace FootballGame.Presentation.Players
         PlayerRig _rig;
         Transform _hips;
         Vector3 _hipsRest, _pelvisRest;
+        Transform _footL, _footR, _toeL, _toeR;
+        /// <summary>Knee to ankle on this body, meters.</summary>
+        public float ShinLength { get; private set; }
         readonly List<Link> _links = new List<Link>();
 
         public static PlayerSkin Build(GameObject go, PlayerRig rig, PlayerMeshAsset a, Material mat)
@@ -169,6 +172,10 @@ namespace FootballGame.Presentation.Players
             var sL = Down("LeftLeg", "LeftFoot"); var sR = Down("RightLeg", "RightFoot");
             L("LeftUpLeg", rig.ThighL, null, 0, tL); L("LeftLeg", rig.ShinL, null, 0, sL); L("LeftFoot", rig.ShinL);
             L("RightUpLeg", rig.ThighR, null, 0, tR); L("RightLeg", rig.ShinR, null, 0, sR); L("RightFoot", rig.ShinR);
+            s._footL = bones[a.Index("LeftFoot")]; s._footR = bones[a.Index("RightFoot")];
+            int tl = a.Index("LeftToeBase"), tr = a.Index("RightToeBase");
+            if (tl >= 0 && tr >= 0) { s._toeL = bones[tl]; s._toeR = bones[tr]; }
+            s.ShinLength = (R("LeftFoot") - R("LeftLeg")).magnitude;
             rig.Skin = s;
             s.Apply();
             return s;
@@ -188,6 +195,29 @@ namespace FootballGame.Presentation.Players
                 if (k.B != null) q = Quaternion.Slerp(q, inv * k.B.rotation, k.Blend);
                 k.Bone.rotation = root.rotation * q * k.Align;
             }
+            Ankle(_footL, _toeL, _rig.AnkleL, _rig.ToeL); Ankle(_footR, _toeR, _rig.AnkleR, _rig.ToeR);
+        }
+
+        static void Ankle(Transform foot, Transform toe, float ankle, float bend)
+        {
+            foot.localRotation = foot.localRotation * Quaternion.Euler(ankle, 0f, 0f);
+            if (toe != null) toe.localRotation = Quaternion.Euler(-bend, 0f, 0f);
+        }
+
+        /// <summary>A man on the turf: a foot whose toes would dig into the ground lies out flat instead. After <see cref="Apply"/>.</summary>
+        public void LieFeet() { LieFoot(_footL); LieFoot(_footR); }
+
+        static void LieFoot(Transform foot)
+        {
+            if (foot == null) return;
+            const float toe = 0.17f;                       // ankle to the ball of the foot
+            Vector3 fwd = foot.forward; float y = foot.position.y;
+            float room = Mathf.Clamp((y - 0.05f) / toe, -1f, 1f);
+            if (-fwd.y <= room) return;
+            // tip the toes up just enough to clear, about the ankle's own side-to-side axis
+            Vector3 flat = new Vector3(fwd.x, 0f, fwd.z);
+            Vector3 want = flat.sqrMagnitude > 0.02f ? flat.normalized * Mathf.Sqrt(1f - room * room) - Vector3.up * room : -foot.up;
+            foot.rotation = Quaternion.FromToRotation(fwd, want) * foot.rotation;
         }
     }
 }

@@ -4,6 +4,7 @@
     "references": [
         "FootballGame.Sim",
         "FootballGame.Game",
+        "FootballGame.Presentation",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

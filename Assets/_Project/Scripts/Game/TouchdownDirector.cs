@@ -102,7 +102,7 @@ namespace FootballGame.Game
         }
 
         /// <summary>Runs after the views are drawn: dance on the scorer, close-up camera, the rally.</summary>
-        public void Tick(Match m, MatchPlayerView[] views, BroadcastCamera cam, float dt)
+        public void Tick(Match m, MatchPlayerView[] views, BroadcastCamera cam, float dt, System.Func<int, bool> onTurf = null)
         {
             if (m.Phase != Phase.Dead && _puppets.Count > 0) Release();
             if (!Active) return;
@@ -111,6 +111,7 @@ namespace FootballGame.Game
             // (a scorer tackled as he crossed is drawn up on his feet celebrating: PoseOf puts the team in Celebrate)
             float prev = _t;
             _t += dt;
+            if (_t > -0.25f && _t < 0f && onTurf != null && onTurf(_scorer)) _t = -0.25f;   // he dived in or was hit crossing the line: up first, then dance
             if (_t >= _len) { Stop(); return; }   // rally teammates stay put until the next play takes them
             if (_t < 0f) { _anchor = v.transform.position; _facing = v.transform.rotation; return; }
             Vector3 pos = v.transform.position, at = Vector3.Lerp(_anchor, pos, 0.5f);
