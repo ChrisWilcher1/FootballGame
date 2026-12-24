@@ -157,14 +157,14 @@ namespace FootballGame.Sim.Matches
             // the human assist: earned by timing (Dec 23; a flat 0.12 before, which put every human tackle at the cap, pressed or not)
             double earned = timed ? TackleTiming.Earned(qt) : 0;
             // the lunge gets him there; it only makes the tackle surer as far as the press was well timed. An early or
-            // mashed one is judged at the speed he was running, and without a dive's edge from behind
+            // mashed one goes from the odds at the speed he was running, without a dive's edge from behind, to the lunge's own
             if (timed && d.Lunge && !hs && (timing == TackleTimingKind.Early || timing == TackleTimingKind.Mashed))
             {
                 var run = tin; run.TSpd = Math.Min(tin.TSpd, d.RunSpeed / ArcadeRules.SpeedScale);
                 if (behind) run.Type = TackleType.Wrap;
                 double was = odds.P, ran = ContactMath.TackleContest(run).P;
                 if (share < 1) { run.Move = CarrierMove.None; double r0 = ContactMath.TackleContest(run).P; ran = r0 + (ran - r0) * share; }
-                if (ran < was) odds.P = ran + (was - ran) * earned;
+                odds.P = ran + (was - ran) * TackleTiming.LungeCredit(qt);
             }
             double help = timed ? TackleTiming.Bonus * earned : hum ? 0.12 : 0;
             // hit stick: timed right, it is a real big hit (power from speed, weight and angle): it lands harder and

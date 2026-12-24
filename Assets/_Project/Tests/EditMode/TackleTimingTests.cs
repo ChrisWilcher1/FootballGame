@@ -53,8 +53,10 @@ namespace FootballGame.Tests
             return m;
         }
 
+        double _lead = 0.35;   // how far ahead of the runner he steers (seconds)
+
         /// <summary>One staged tackle. pressAt says whether to press on the tick that is this many before the no-press contact.</summary>
-        static bool Run(uint seed, Angle angle, double tak, double btk, Func<int, bool> pressAt, int contact, Func<MatchInput, MatchInput> button, out Match.TackleTry got, out int tick, out bool fumble, Action<Match> setup = null)
+        bool Run(uint seed, Angle angle, double tak, double btk, Func<int, bool> pressAt, int contact, Func<MatchInput, MatchInput> button, out Match.TackleTry got, out int tick, out bool fumble, Action<Match> setup = null)
         {
             var m = Stage(seed, angle, tak, btk, out var car, out var me); setup?.Invoke(m);
             Match.TackleTry t = default; bool have = false, fum = false;
@@ -64,7 +66,7 @@ namespace FootballGame.Tests
             {
                 car.MoveCd = 9;   // no jukes: only the tackle is on trial
                 car.B.Vx = 0; car.B.Vz = angle == Angle.Rear ? 4 : 5; car.B.Face = 0;
-                double lead = angle == Angle.Rear ? 0 : 0.35, dx = car.B.X - me.B.X, dz = car.B.Z + car.B.Vz * lead - me.B.Z, d = SimMath.Hypot(dx, dz);
+                double lead = angle == Angle.Rear ? 0 : _lead, dx = car.B.X - me.B.X, dz = car.B.Z + car.B.Vz * lead - me.B.Z, d = SimMath.Hypot(dx, dz);
                 var inp = new MatchInput { MoveX = dx / d, MoveZ = dz / d };
                 if (pressAt != null && pressAt(contact - i)) inp = button(inp);
                 m.Tick(inp, Dt);
@@ -100,9 +102,9 @@ namespace FootballGame.Tests
         static MatchInput Hit(MatchInput i) { i.Action = true; i.HitStick = true; return i; }
         static MatchInput Strip(MatchInput i) { i.Pick = true; return i; }
 
-        static Lab Many(Press p, Angle a = Angle.Front, double tak = 80, double btk = 80, Func<MatchInput, MatchInput> button = null, int n = 300, Action<Match> setup = null) => Many(Plan(p), a, tak, btk, button, n, setup);
+        Lab Many(Press p, Angle a = Angle.Front, double tak = 80, double btk = 80, Func<MatchInput, MatchInput> button = null, int n = 300, Action<Match> setup = null) => Many(Plan(p), a, tak, btk, button, n, setup);
 
-        static Lab Many(Func<int, bool> plan, Angle a = Angle.Front, double tak = 80, double btk = 80, Func<MatchInput, MatchInput> button = null, int n = 300, Action<Match> setup = null)
+        Lab Many(Func<int, bool> plan, Angle a = Angle.Front, double tak = 80, double btk = 80, Func<MatchInput, MatchInput> button = null, int n = 300, Action<Match> setup = null)
         {
             var r = new Lab(); int made = 0, capped = 0;
             for (uint s = 1; s <= n; s++)
@@ -253,6 +255,37 @@ namespace FootballGame.Tests
                 Assert.LessOrEqual(q, plain + 1e-12);
                 if (age + 0.15 <= W) Assert.AreEqual(plain, q, 1e-12, "inside the window, or late, nothing changes");
             }
+        }
+
+        [Test]
+        public void APressScoredNoBetterThanNoneNeverBeatsIt([Values] AngleOf from)
+        {
+            // every tick around the point where an early press is worth exactly as much as none
+            var a = (Angle)from; int close = 0;
+            _lead = 0;   // straight at him: aimed ahead, a man coming from the front turns and brakes just before a no-press contact
+            try
+            {
+                foreach (var (tak, btk) in new[] { (70.0, 90.0), (74, 82), (77, 85), (80, 80), (83, 79), (88, 84), (90, 70) })
+                {
+                    double none = Many(Press.None, a, tak, btk, n: 1).Odds;
+                    for (int k = 26; k <= 60; k++)
+                    {
+                        var x = Many(t => t == k, a, tak, btk, n: 1);
+                        if (x.Quality > TackleTiming.NoPress) continue;
+                        if (x.Quality > 0.605) close++;
+                        Assert.LessOrEqual(x.Odds, none + 1e-9, $"{a}, {tak} v {btk}: pressed {k} ticks early, quality {x.Quality:0.0000}");
+                    }
+                }
+            }
+            finally { _lead = 0.35; }
+            Assert.Greater(close, 0, "some come just short of no press");
+        }
+
+        [Test]
+        public void TheLungeIsCreditedFromNoPressUp()
+        {
+            Assert.AreEqual(0, TackleTiming.LungeCredit(0.5)); Assert.AreEqual(0, TackleTiming.LungeCredit(TackleTiming.NoPress));
+            Assert.AreEqual(0.5, TackleTiming.LungeCredit(0.81), 1e-9); Assert.AreEqual(1, TackleTiming.LungeCredit(1), 1e-12);
         }
 
         public enum AngleOf { Front, Side, Rear }

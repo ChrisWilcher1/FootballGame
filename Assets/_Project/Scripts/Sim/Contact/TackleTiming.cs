@@ -66,6 +66,12 @@ namespace FootballGame.Sim.Contact
             return q;
         }
 
+        /// <summary>
+        /// How much of its lunge an early or mashed press keeps, 0 to 1. It starts at NoPress, not where Earned does: a press
+        /// worth no more than none must not come out ahead through the lunge.
+        /// </summary>
+        public static double LungeCredit(double q) => SimMath.Clamp((q - NoPress) / (1 - NoPress), 0, 1);
+
         /// <summary>How much of the timing bonus a quality earns, 0 (0.6 or worse) to 1 (perfect).</summary>
         public static double Earned(double quality) => SimMath.Clamp((quality - 0.6) / 0.4, 0, 1);
 
