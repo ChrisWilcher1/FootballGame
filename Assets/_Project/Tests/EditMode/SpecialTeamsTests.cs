@@ -218,6 +218,8 @@ namespace FootballGame.Tests
             foreach (var kv in conv) Assert.Less(kv.Value, 0.95, kv.Key + " isn't a sure thing");
             Assert.Greater(conv["fakepuntrun/puntblock"] + conv["fakepuntpass/puntblock"], conv["fakepuntrun/puntsafe"] + conv["fakepuntpass/puntsafe"], "punt safe stops fakes better than punt block");
             Assert.Greater(conv["fakefgrun/fgblock"] + conv["fakefgpass/fgblock"], conv["fakefgrun/fgsafe"] + conv["fakefgpass/fgsafe"], "FG safe stops fakes better than FG block");
+            // the safe unit's middle linebacker is what stops this one: about 1.5% with nobody on him, about 20% with a man on him
+            Assert.That(conv["fakefgrun/fgsafe"], Is.InRange(0.05, 0.35), "a gamble against FG safe, neither hopeless nor a good bet");
         }
     }
 }

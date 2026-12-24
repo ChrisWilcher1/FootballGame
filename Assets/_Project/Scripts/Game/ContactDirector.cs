@@ -282,17 +282,18 @@ namespace FootballGame.Game
             Rig(rusher, out var d); Rig(blocker, out var o);
             float s = p.Side;                    // +1: he goes by on the blocker's right
             Vector3 up = Vector3.up;
-            // never through each other: feet at least 0.72 m apart, and the blocker's helmet out of the rusher's chest
+            // never through each other: feet at least 0.95 apart, and the blocker's helmet out of the rusher's chest. The beaten
+            // man is the one who gives way: moving the winner held him up just as he broke free
             Vector3 ab = rusher.transform.position - blocker.transform.position; ab.y = 0f;
             float dist = ab.magnitude;
             Vector3 away = dist > 1e-3f ? ab / dist : blocker.transform.right * s;
-            if (dist < 0.95f) rusher.transform.position += away * (0.95f - dist);
+            if (dist < 0.95f) blocker.transform.position -= away * (0.95f - dist);
             Vector3 hc = d.Torso.position - o.Head.position; hc.y = 0f;
-            if (hc.magnitude < 0.62f) rusher.transform.position += (hc.sqrMagnitude > 1e-6f ? hc.normalized : away) * (0.62f - hc.magnitude);
+            if (hc.magnitude < 0.62f) blocker.transform.position -= (hc.sqrMagnitude > 1e-6f ? hc.normalized : away) * (0.62f - hc.magnitude);
 
             // the blocker is thrown clear: past arm's length nobody's hands stay on the other man, and they don't go back
             Vector3 gap = rusher.transform.position - blocker.transform.position; gap.y = 0f;
-            p.Clear = Mathf.Max(p.Clear, Seg(gap.magnitude, 1.1f, 1.5f));
+            p.Clear = Mathf.Max(p.Clear, Seg(gap.magnitude, 1f, 1.25f));
             float near = 1f - p.Clear;
             void Hand(PlayerRig who, bool left, Vector3 to, Vector3 pole, float weight) => ContactIK.Arm(who, left, to, pole, weight * near);
 
