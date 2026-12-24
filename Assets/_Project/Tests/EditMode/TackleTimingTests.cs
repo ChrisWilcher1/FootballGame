@@ -21,7 +21,7 @@ namespace FootballGame.Tests
         enum Angle { Front, Side, Rear }
         enum Press { None, Timed, Early, Late, Mash5, Mash8, Hold }
 
-        struct Lab { public double Odds, Raw, Ceiling, Made, Capped, Max; public int N, Fumbles; public TackleTimingKind Kind; public double Approach; public bool HitStick; }
+        struct Lab { public double Quality, Odds, Raw, Ceiling, Made, Capped, Max; public int N, Fumbles; public TackleTimingKind Kind; public double Approach; public bool HitStick; }
 
         // ---------------------------------------------------------------- the lab
 
@@ -109,10 +109,10 @@ namespace FootballGame.Tests
             {
                 Assert.IsTrue(Run(s, a, tak, btk, null, 0, Tackle, out _, out int contact, out _), "he gets there");
                 Assert.IsTrue(Run(s, a, tak, btk, plan, contact, button ?? Tackle, out var t, out _, out bool fum, setup), "and with the press");
-                r.N++; r.Odds += t.Final; r.Raw += t.P; r.Ceiling += t.Cap; r.Approach += t.Approach; r.Kind = t.Timing; r.HitStick = t.HitStick;
+                r.N++; r.Odds += t.Final; r.Raw += t.P; r.Ceiling += t.Cap; r.Approach += t.Approach; r.Quality += t.Quality; r.Kind = t.Timing; r.HitStick = t.HitStick;
                 if (t.Made) made++; if (t.OverCap) capped++; if (t.AtMax) r.Max++; if (fum) r.Fumbles++;
             }
-            r.Odds /= r.N; r.Raw /= r.N; r.Ceiling /= r.N; r.Max /= r.N; r.Approach /= r.N; r.Made = made / (double)r.N; r.Capped = capped / (double)r.N;
+            r.Odds /= r.N; r.Raw /= r.N; r.Ceiling /= r.N; r.Max /= r.N; r.Approach /= r.N; r.Quality /= r.N; r.Made = made / (double)r.N; r.Capped = capped / (double)r.N;
             return r;
         }
 
@@ -189,6 +189,73 @@ namespace FootballGame.Tests
             Assert.Greater(good.Odds, early.Odds + 0.05); Assert.Greater(good.Odds, mash.Odds + 0.05);
             Assert.Less(good.Odds, wrap.Odds - 0.03, "going for the ball loosens the tackle");
         }
+
+        // ---------------------------------------------------------------- an early press gains nothing from its lunge (Dec 24)
+
+        static readonly (double, double)[] Matchups = { (70, 90), (80, 80), (90, 70) };
+
+        [Test]
+        public void AnEarlyPressNeverBeatsNoPress([Values] AngleOf from)
+        {
+            // the same tackles, seed for seed. 46 to 100 ticks is 0.8 to 1.7 seconds before he'd have reached the runner
+            var a = (Angle)from;
+            foreach (var (tak, btk) in Matchups)
+            {
+                double none = Many(Press.None, a, tak, btk, n: 40).Odds;
+                foreach (int k in new[] { 46, 50, 55, 60, 65, 80, 100 })
+                {
+                    var x = Many(t => t == k, a, tak, btk, n: 40);
+                    Assert.LessOrEqual(x.Odds, none + 1e-9, $"{a}, {tak} v {btk}: pressed {k} ticks early");
+                }
+                foreach (var p in new[] { Press.Hold, Press.Mash5, Press.Mash8 })
+                    Assert.LessOrEqual(Many(p, a, tak, btk, n: 40).Odds, none + 1e-9, $"{a}, {tak} v {btk}: {p}");
+            }
+        }
+
+        [Test]
+        public void AnEarlyLungeIsNotScoredAsBetterTimed([Values] AngleOf from)
+        {
+            // the lunge brings the contact forward; the press must not be rated on that shorter wait
+            var a = (Angle)from;
+            foreach (int k in new[] { 46, 55 })
+            {
+                Lab x = Many(t => t == k, a, n: 20);
+                Assert.AreEqual(TackleTimingKind.Early, x.Kind); Assert.Less(x.Quality, TackleTiming.NoPress, $"{a}, {k} ticks early: worth less than no press");
+            }
+        }
+
+        [Test]
+        public void AGoodPressKeepsItsLeadFromEveryAngle([Values] AngleOf from)
+        {
+            // measured on 4dea18a, the build before the early press was fixed: a good press has to come out the same
+            var a = (Angle)from;
+            var was = new[] { new[] { 0.855, 0.908, 0.960 }, new[] { 0.841, 0.908, 0.960 }, new[] { 0.822, 0.911, 0.965 } }[(int)a];
+            for (int i = 0; i < Matchups.Length; i++)
+            {
+                var (tak, btk) = Matchups[i];
+                Lab good = Many(Press.Timed, a, tak, btk, n: 40);
+                Assert.AreEqual(TackleTimingKind.Good, good.Kind); Assert.AreEqual(was[i], good.Odds, 0.001, $"{a}, {tak} v {btk}: unchanged");
+                Assert.Greater(good.Odds, Many(Press.None, a, tak, btk, n: 40).Odds + 0.04, "over no press");
+                Assert.Greater(good.Odds, Many(Press.Early, a, tak, btk, n: 40).Odds + 0.05, "over an early one");
+            }
+        }
+
+        [Test]
+        public void TheHeadStartOnlyMakesAPressEarlier()
+        {
+            const double W = 0.38;
+            Assert.AreEqual(0, TackleTiming.HeadStart(0, 9, 7, 0, 5), 1e-12);
+            Assert.AreEqual(0.08, TackleTiming.HeadStart(0.1, 9, 7, 0.2, 5), 1e-12, "0.4 yards further, closing at 5 yards a second");
+            Assert.AreEqual(TackleTiming.MaxHeadStart, TackleTiming.HeadStart(0.5, 9, 7, 0.2, -3), 1e-12, "a runner he'd never have caught");
+            for (double age = 0; age < 1.4; age += 0.02)
+            {
+                double plain = TackleTiming.Quality(age, 0, W, out _), q = TackleTiming.Quality(age, 0.15, 0, W, out _);
+                Assert.LessOrEqual(q, plain + 1e-12);
+                if (age + 0.15 <= W) Assert.AreEqual(plain, q, 1e-12, "inside the window, or late, nothing changes");
+            }
+        }
+
+        public enum AngleOf { Front, Side, Rear }
 
         // ---------------------------------------------------------------- the press record and the curve
 

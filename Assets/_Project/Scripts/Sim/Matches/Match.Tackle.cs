@@ -35,6 +35,7 @@ namespace FootballGame.Sim.Matches
             double dx = car.B.X + car.B.Vx * lead - b.X, dz = car.B.Z + car.B.Vz * lead - b.Z, m = SimMath.Hypot(dx, dz);
             if (m < 1e-6) m = 1;
             double lu = Math.Min(7 * ArcadeRules.SpeedScale, b.Speed + (layOut ? 3.8 : 3.2) * ArcadeRules.SpeedScale);
+            d.RunSpeed = b.Speed; d.LungeAt = PlayT;
             b.Vx = dx / m * lu; b.Vz = dz / m * lu;
             b.Face = Math.Atan2(dx, dz);
             d.Lunge = true; d.Diving = dive; d.LayOut = layOut;
@@ -62,6 +63,8 @@ namespace FootballGame.Sim.Matches
         /// <summary>A CPU tackler who misses a plain wrap-up also only stumbles (true) or goes down like before (false).</summary>
         public bool CpuStumblesOnMiss = true;
 
+        const double LungeReach = 1.15, RunReach = 0.95;
+
         void TackleChecks()
         {
             var car = Ball.Holder;
@@ -72,7 +75,7 @@ namespace FootballGame.Sim.Matches
             {
                 if (d.B.Down || d.Eng != null || d.TackleCd > 0 || d == car.WrapBy || d.Wrapping != null) continue;
                 if (Fooled(d)) continue;   // Dec 20: still going for the kicker
-                double reach = (d.Lunge ? 1.15 : 0.95) + (IsHuman(d) && Human >= 0 ? 0.4 : 0);
+                double reach = (d.Lunge ? LungeReach : RunReach) + (IsHuman(d) && Human >= 0 ? 0.4 : 0);
                 if (Dist(d, car) >= reach) continue;
                 // he's already wrapped up: the second man finishes it
                 if (car.WrapBy != null) { GangFinish(car, d); return; }
@@ -115,10 +118,20 @@ namespace FootballGame.Sim.Matches
             double qt; bool passive = false;
             bool timed = hum && !d.LayOut;
             var timing = TackleTimingKind.None;
+            // hit stick (more below): keeps its own timing and odds
+            bool hs = timed && !diving && _attempts[d.TeamIdx & 1].Live(PlayT) && _hitSticks[d.TeamIdx & 1] && PlayT - _pressTs[d.TeamIdx & 1] < TackleTiming.PressLife;
+            double headStart = 0;
+            if (timed && d.Lunge && !hs)
+            {
+                // how fast he'd be closing had he kept running
+                double gx = cb.X - db.X, gz = cb.Z - db.Z, g = Math.Max(1e-6, SimMath.Hypot(gx, gz)), sp = Math.Max(1e-6, db.Speed);
+                double closing = (gx * (db.Vx * d.RunSpeed / sp - cb.Vx) + gz * (db.Vz * d.RunSpeed / sp - cb.Vz)) / g;
+                headStart = TackleTiming.HeadStart(PlayT - d.LungeAt, db.Speed, d.RunSpeed, LungeReach - RunReach, closing);
+            }
             if (timed)
             {
                 ref var at = ref _attempts[d.TeamIdx & 1];
-                if (at.Live(PlayT)) qt = TackleTiming.Quality(at.Age(PlayT), at.Repeats, ContactMath.TackleWindow(tak, btk) + TackleTiming.WindowSlack, out timing);
+                if (at.Live(PlayT)) qt = TackleTiming.Quality(at.Age(PlayT), headStart, at.Repeats, ContactMath.TackleWindow(tak, btk) + TackleTiming.WindowSlack, out timing);
                 else { qt = TackleTiming.NoPress; passive = true; }   // running into him still wraps more often than not (arcade assist)
             }
             else if (hum) qt = LayOutQuality(d.TeamIdx & 1, tak, btk);
@@ -143,11 +156,20 @@ namespace FootballGame.Sim.Matches
             }
             // the human assist: earned by timing (Dec 23; a flat 0.12 before, which put every human tackle at the cap, pressed or not)
             double earned = timed ? TackleTiming.Earned(qt) : 0;
+            // the lunge gets him there; it only makes the tackle surer as far as the press was well timed. An early or
+            // mashed one is judged at the speed he was running, and without a dive's edge from behind
+            if (timed && d.Lunge && !hs && (timing == TackleTimingKind.Early || timing == TackleTimingKind.Mashed))
+            {
+                var run = tin; run.TSpd = Math.Min(tin.TSpd, d.RunSpeed / ArcadeRules.SpeedScale);
+                if (behind) run.Type = TackleType.Wrap;
+                double was = odds.P, ran = ContactMath.TackleContest(run).P;
+                if (share < 1) { run.Move = CarrierMove.None; double r0 = ContactMath.TackleContest(run).P; ran = r0 + (ran - r0) * share; }
+                if (ran < was) odds.P = ran + (was - ran) * earned;
+            }
             double help = timed ? TackleTiming.Bonus * earned : hum ? 0.12 : 0;
             // hit stick: timed right, it is a real big hit (power from speed, weight and angle): it lands harder and
             // jars the ball loose more, but misses more from the side or behind and against a strong runner
             // Dec 23: badly timed it is still a hit stick, and misses more (it used to turn into a safe wrap)
-            bool hs = timed && !passive && _hitSticks[d.TeamIdx & 1] && PlayT - _pressTs[d.TeamIdx & 1] < TackleTiming.PressLife && !diving;
             double hitPow = 0;
             double p;
             if (hs)

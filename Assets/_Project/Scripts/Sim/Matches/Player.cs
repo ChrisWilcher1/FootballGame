@@ -51,6 +51,7 @@ namespace FootballGame.Sim.Matches
         public double TackleCd;
         public bool Lunge;                  // in a wrap/dive lunge
         public bool Diving;
+        public double RunSpeed, LungeAt;    // Dec 24: his speed before the current lunge, and when it started (PlayT)
 
         // carrier
         public double Imm;                  // immune to tackles for a moment after breaking one

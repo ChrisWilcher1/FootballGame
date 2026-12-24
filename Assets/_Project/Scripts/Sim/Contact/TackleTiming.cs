@@ -46,6 +46,26 @@ namespace FootballGame.Sim.Contact
             return q;
         }
 
+        /// <summary>The most time a lunge is counted to have saved (seconds): a stern chase would otherwise have no end.</summary>
+        public const double MaxHeadStart = 0.2;
+
+        /// <summary>
+        /// How much sooner a lunge got him there than running would have (seconds). A press is timed against when contact
+        /// would have come by itself: otherwise an early lunge shortens its own wait and is scored as better timed.
+        /// </summary>
+        public static double HeadStart(double lungeTime, double lungeSpeed, double runSpeed, double extraReach, double closing) =>
+            SimMath.Clamp((Math.Max(0, lungeSpeed - runSpeed) * lungeTime + extraReach) / Math.Max(0.5, closing), 0, MaxHeadStart);
+
+        /// <summary>Quality with the lunge's head start taken out. It can only make a press earlier, never a late one better.</summary>
+        public static double Quality(double age, double headStart, int repeats, double window, out TackleTimingKind kind)
+        {
+            double q = Quality(age, repeats, window, out kind);
+            if (headStart <= 0) return q;
+            double e = Quality(age + headStart, repeats, window, out var k);
+            if (e < q) { q = e; kind = k; }
+            return q;
+        }
+
         /// <summary>How much of the timing bonus a quality earns, 0 (0.6 or worse) to 1 (perfect).</summary>
         public static double Earned(double quality) => SimMath.Clamp((quality - 0.6) / 0.4, 0, 1);
 
