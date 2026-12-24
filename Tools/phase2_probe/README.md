@@ -7,8 +7,12 @@ Measures what blocking, the pass rush, coverage and contact do over many staged 
     dotnet /tmp/probe/probe.dll run 8000        # runs: yards, who makes the first try at a tackle, what the blocks did
     dotnet /tmp/probe/probe.dll pass 8000       # passes: pressure and who it came from, separation, results, by call
     dotnet /tmp/probe/probe.dll ratings 8000    # the same with one group's ratings pushed low, even and high
+    dotnet /tmp/probe/probe.dll pocket 8000     # a passer who never throws: how long he stays clean, by line ratings and rush
     dotnet /tmp/probe/probe.dll games 8000      # whole CPU games (n / 20 of them) and their hash
     dotnet /tmp/probe/probe.dll all 8000        # everything, about a minute on 4 cores
+
+To try other tuning values, add `Name=value` for any public number of `Match`, `BlockMath` or `ContactMath`, such as
+`run 3000 RunHold=2.2 HolePull=0.5`.
 
 To measure another version of the simulation, add `-p:Sim=/path/to/its/Assets/_Project/Scripts/Sim` to the build.
 

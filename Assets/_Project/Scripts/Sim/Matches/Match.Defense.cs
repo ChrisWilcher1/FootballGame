@@ -23,11 +23,7 @@ namespace FootballGame.Sim.Matches
             if (car == d) { CarrierAI(d, dt); return; }
             if (d.Eng != null)
             {
-                if (d.BlockOn != null) { BlockAI(d, dt); return; }
-                // being blocked: work toward the ball
-                var refP = car ?? QB;
-                Move.MoveToward(b, refP.B.X, refP.B.Z, 0.9, dt, 4);
-                b.Face = Math.Atan2(d.Eng.B.X - b.X, d.Eng.B.Z - b.Z);
+                // on a block, either side of it: Engagements moves both men
                 return;
             }
             if (Returning) { Escort(d, car, dt); return; }

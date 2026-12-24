@@ -17,7 +17,7 @@ namespace FootballGame.Sim.Matches
             Move.RefreshCaps(b);
             Move.ResetForSnap(b);
             p.Route.Clear(); p.Ri = 0; p.End = RouteEnd.Continue; p.BrkT = 0; p.BrkK = 1; p.Wobble = 0; p.JamT = 0; p.SpeedMul = 1;
-            p.BlockOn = null; p.Eng = null; p.EngT = 0; p.Shed = 0;
+            p.BlockOn = null; p.Eng = null; p.BlkWin = 0; p.BlkHold = 1; p.Shed = 0; p.BeatenBy = null; p.BeatenAt = -99;
             p.Stun = 0; p.TackleCd = 0; p.Lunge = false; p.Diving = false; p.LayOut = false; p.Imm = 0; p.MoveCd = 0; p.MovesWon = 0;
             p.WrapBy = null; p.Wrapping = null; p.WrapT = 0; p.WrapDur = 0; p.WrapBreaks = false; p.WrapBehind = false; p.WrapMashed = false; p.WrapStrip = false;
             p.SlideT = -1; p.SlideLate = false; p.DiveT = -1; p.JamBy = null; p.JamKind = 0; p.JamSide = 0; p.JamDur = 0;
@@ -44,7 +44,8 @@ namespace FootballGame.Sim.Matches
             _rbRead = 0;
             _readInit = false; _qbTuck = false; _tuckRolled = false;   // the passer's reads are per play (they were only ever set up on the first pass play)
             StatsReset();
-            PlayT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
+            _blockRng = new SimRandom(Rng.State ^ 0x9E3779B9u);
+            PlayT = 0; _planT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
             Flip = Rng.Next() < 0.5 ? -1 : 1;
             if (_humanFlip != 0) Flip = _humanFlip;   // a human's call lines up the way its card is drawn (FLIP mirrors it)
             else if (pl.Fake != FakeKind.None) Flip = 1;   // a fake lines up exactly like the real kick
@@ -83,11 +84,6 @@ namespace FootballGame.Sim.Matches
             if (pl.Fake != FakeKind.None) Call = call = DefenseCalls.ForKick(call, pl.Fake);
             AlignDefense(call, ctx, recX, recZ);
 
-            // protection: guards on the tackles, the center on the blitzing backer if there is one
-            O(OffRole.LG).BlockOn = D(DefRole.DT2);
-            O(OffRole.RG).BlockOn = D(DefRole.DL);
-            O(OffRole.C).BlockOn = CenterAssignment(call);
-
             if (pl.Type == PlayType.Pass)
             {
                 SetRoute(O(OffRole.X), pl.X, pXx, pXz, bx, s, false); O(OffRole.X).End = pl.EndX;
@@ -97,12 +93,12 @@ namespace FootballGame.Sim.Matches
             }
             else
             {
-                // run: the receivers block the corners, the back follows his path
-                O(OffRole.X).BlockOn = D(DefRole.CBX);
-                O(OffRole.Z).BlockOn = D(DefRole.CBZ);
+                // run: the back follows his path, everybody else blocks for it
                 double sd = s * pl.Side;
                 foreach (var leg in pl.RunPath) O(OffRole.RB).Route.Add((bx + sd * leg.In, L + leg.Fwd));
             }
+
+            PlanBlocks();   // who has whom, from the play, its direction and the front
 
             // wobble and release per receiver
             foreach (var r in new[] { O(OffRole.X), O(OffRole.Z), O(OffRole.RB) })
@@ -203,7 +199,7 @@ namespace FootballGame.Sim.Matches
             foreach (var r in Roles.Eligible) { recX[(int)r] = O(r).B.X; recZ[(int)r] = O(r).B.Z; }
             var ctx = new AlignCtx { Bx = Bx, L = Los, S = Flip, Xx = O(OffRole.X).B.X, Zx = O(OffRole.Z).B.X };
             AlignDefense(call, ctx, recX, recZ);
-            O(OffRole.C).BlockOn = CenterAssignment(call);
+            PlanBlocks();
             if (Play.Type == PlayType.Pass)
                 for (int i = 0; i < Roles.Count; i++)
                 {
@@ -234,21 +230,6 @@ namespace FootballGame.Sim.Matches
                 d.Job = job;
                 d.LaneX = DefenseCalls.LaneX(job, ctx);
             }
-        }
-
-        /// <summary>
-        /// The center's man: the blitzing backer if there is one. Dec 18: with lanes, he takes the inside threat (a gap or
-        /// straight rusher) over a man looping off the edge, who is the back's to pick up.
-        /// </summary>
-        Player CenterAssignment(DefCall call)
-        {
-            // a delayed blitzer isn't there at the snap: the center slides to the tackle and the late man comes free
-            bool Inside(DefRole r) => call[r].Type == JobType.Rush && call[r].Lane != RushLane.Edge && !call[r].Delay;
-            if (Inside(DefRole.LB)) return D(DefRole.LB);
-            if (Inside(DefRole.OLBL)) return D(DefRole.OLBL);
-            if (call[DefRole.LB].Type == JobType.Rush && !call[DefRole.LB].Delay) return D(DefRole.LB);
-            if (call[DefRole.OLBL].Type == JobType.Rush && !call[DefRole.OLBL].Delay) return D(DefRole.OLBL);
-            return D(DefRole.DL);
         }
 
         /// <summary>Route legs are (inward, forward) offsets from the receiver; RB backfield legs are (outward on the play side, forward).</summary>

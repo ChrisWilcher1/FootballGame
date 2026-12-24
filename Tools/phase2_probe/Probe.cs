@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using FootballGame.Sim.Core;
 using FootballGame.Sim.Matches;
@@ -31,6 +32,9 @@ static class Probe
 
     sealed class Try { public double Approach, Closing, Tak, Btk, TWt, CWt, P; public bool Made, Move, Dive; public int Near; }
 
+    static readonly List<(string, double)> Set1 = new List<(string, double)>();
+    static void Tune(Match m) { foreach (var (k, v) in Set1) typeof(Match).GetField(k)?.SetValue(m, v); }
+
     static double D(Player a, Player b) => SimMath.Hypot(a.B.X - b.B.X, a.B.Z - b.B.Z);
 
     static (List<Snap>, List<Try>) Stage(uint seed, bool run, int snaps, string play, string call, Action<TeamInfo, TeamInfo> rate)
@@ -38,6 +42,7 @@ static class Probe
         var home = League.Build((int)(seed % 10), seed); var away = League.Build((int)((seed + 3) % 10), seed + 5);
         rate?.Invoke(home, away);
         var m = new Match(home, away, seed, new DrillMode { Kind = run ? DrillKind.Run : DrillKind.Pass, Reps = DrillMode.NoLimit }, human: 0);
+        Tune(m);
         var plays = Playbook.Plays.Where(p => (p.Type == PlayType.Run) == run && p.Id != "qbdraw" && p.Id != "fades").Select(p => p.Id).ToArray();
         var rng = new Random((int)seed); var all = new List<Snap>(); var tries = new List<Try>(); Snap s = null;
         var px = new double[14]; var pz = new double[14]; var wasDown = new bool[14];
@@ -186,9 +191,33 @@ static class Probe
 
     static void Set(RosterSpot[] unit, int from, int to, double v, params Rating[] k) { for (int i = from; i <= to; i++) foreach (var r in k) unit[i].Athlete.Ratings.Set(r, v); }
 
+    /// <summary>A passer who never throws (a person holding the ball, no stick): how long until a free man is on him.</summary>
+    static string Pocket(string[] calls, int snaps, Action<TeamInfo, TeamInfo> rate)
+    {
+        int games = 16; var r = new List<double>[games]; var plays = new[] { "curl", "post", "verts", "dagger", "slant" };
+        Parallel.For(0, games, g =>
+        {
+            uint sd = (uint)(500 + g * 37); var t = r[g] = new List<double>(); var h = League.Build((int)(sd % 10), sd); var w = League.Build((int)((sd + 3) % 10), sd + 5); rate(h, w);
+            var m = new Match(h, w, sd, new DrillMode { Kind = DrillKind.Pass, Reps = DrillMode.NoLimit }, human: 0); Tune(m); bool open = false; int k = 0;
+            for (int i = 0; i < 60 * 60 * 20 && t.Count < Math.Max(4, snaps / games); i++)
+            {
+                if (m.Phase == Phase.PlayCall) { if (m.NeedOffenseCall) m.ChooseOffense(plays[k++ % plays.Length]); m.ChooseDefense(calls[k % calls.Length]); }
+                var b = m.Phase; m.Tick(new MatchInput { Snap = b == Phase.PreSnap }, Dt); m.Events.Clear();
+                if (m.Phase == Phase.Live && b != Phase.Live) open = true;
+                if (open && (m.Phase != Phase.Live || m.PlayT > 8 || m.Def.Any(d => !d.B.Down && d.Eng == null && D(d, m.QB) < 2))) { t.Add(m.PlayT); open = false; }
+            }
+        });
+        var a = r.SelectMany(x => x).OrderBy(x => x).ToList();
+        return $"n {a.Count}|clean pocket: median {a[a.Count / 2]:0.00}s, worst tenth {a[a.Count / 10]:0.00}s, best tenth {a[a.Count * 9 / 10]:0.00}s|still clean at 2 s {Pct(a, x => x > 2):0}%, 3 s {Pct(a, x => x > 3):0}%, 4 s {Pct(a, x => x > 4):0}%";
+    }
+
     static void Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        // trial values, for tuning: any public number of the match, or of BlockMath / ContactMath, as Name=value
+        foreach (var x in a.Where(x => x.Contains('='))) { var kv = x.Split('='); Set1.Add((kv[0], double.Parse(kv[1]))); }
+        foreach (var (k, v) in Set1) foreach (var t in typeof(Match).Assembly.GetTypes().Where(t => t.Name == "BlockMath" || t.Name == "ContactMath")) t.GetField(k, BindingFlags.Public | BindingFlags.Static)?.SetValue(null, v);
+        a = a.Where(x => !x.Contains('=')).ToArray();
         string what = a.Length > 0 ? a[0] : "all"; int n = a.Length > 1 ? int.Parse(a[1]) : 4000;
         bool all = what == "all";
         if (all || what == "run")
@@ -196,6 +225,7 @@ static class Probe
             var (s, t) = Many(n, true); Console.WriteLine(RunLine("RUN", s)); Console.WriteLine(Contact(s, t));
             foreach (var g in s.GroupBy(x => x.Play).OrderBy(x => x.Key)) Console.WriteLine(RunLine("  " + g.Key, g.ToList()));
             foreach (var g in s.GroupBy(x => x.Rushers).OrderBy(x => x.Key)) Console.WriteLine(RunLine($"  {g.Key} rushers", g.ToList()));
+            foreach (var g in s.GroupBy(x => x.Call).OrderBy(x => x.Key)) Console.WriteLine(RunLine("  v " + g.Key, g.ToList()));
         }
         if (all || what == "pass")
         {
@@ -220,12 +250,19 @@ static class Probe
                 Console.WriteLine(RunLine($"back STR {v}", Many(n / 2, true, rate: (h, w) => Set(h.Offense, 4, 4, v, Rating.STR)).S));
             }
         }
+        if (all || what == "pocket")
+        {
+            Rating[] ol = { Rating.PBK, Rating.RBK, Rating.STR }, dl = { Rating.PRS, Rating.BSH, Rating.STR };
+            foreach (var (nm, o, d) in new[] { ("OL 65 v DL 92", 65.0, 92.0), ("rosters as they are", 0, 0), ("OL 92 v DL 65", 92, 65) })
+                foreach (var calls in new[] { new[] { "zone", "cover2" }, new[] { "cover1", "rush3" }, new[] { "blitz", "sfire", "overload" } })
+                    Console.WriteLine($"POCKET {nm,-20} {string.Join("/", calls),-22}|{Pocket(calls, n / 20, (h, w) => { if (o > 0) { Set(h.Offense, 0, 2, o, ol); Set(w.Defense, 0, 3, d, dl); } })}");
+        }
         if (all || what == "games")
         {
             int gn = Math.Max(20, n / 20); var h = new ulong[gn]; var pts = new int[gn]; double[] sacks = new double[gn], att = new double[gn], comp = new double[gn], ints = new double[gn], car = new double[gn], ry = new double[gn];
             Parallel.For(0, gn, i =>
             {
-                uint sd = (uint)(1000 + i * 37); var m = new Match(League.Build((int)(sd % 10), sd), League.Build((int)((sd + 3) % 10), sd + 5), sd, human: -1);
+                uint sd = (uint)(1000 + i * 37); var m = new Match(League.Build((int)(sd % 10), sd), League.Build((int)((sd + 3) % 10), sd + 5), sd, human: -1); Tune(m);
                 for (int k = 0; k < 60 * 60 * 40 && m.Phase != Phase.Final; k++) { m.Tick(default, Dt); m.Events.Clear(); }
                 h[i] = m.StateHash(); pts[i] = m.Score.H + m.Score.A;
                 foreach (var kv in m.Stats.All) { var l = kv.Value; sacks[i] += l.Sacked; att[i] += l.Att; comp[i] += l.Comp; ints[i] += l.Int; car[i] += l.Car; ry[i] += l.RushYd; }

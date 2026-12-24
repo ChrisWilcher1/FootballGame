@@ -32,7 +32,9 @@ namespace FootballGame.Sim.Matches
         // blocking (offense) / engagement (defense)
         public Player BlockOn;              // offense: assigned man; defense: null
         public Player Eng;                  // the man he is locked up with
-        public double EngT, Shed;
+        public double Shed;                 // just off a block: nobody can block him for this long
+        public double BlkWin, BlkHold;      // the man being blocked: how far he has won it (free at 1), and seconds it takes at par
+        public Player BeatenBy; public double BeatenAt = -99;   // a blocker: the last man who got off his block, and when
 
         // defense
         public Job Job;

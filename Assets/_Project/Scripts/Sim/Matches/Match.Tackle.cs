@@ -55,6 +55,8 @@ namespace FootballGame.Sim.Matches
 
         /// <summary>Tackle tries and the ones that held, by a human-controlled tackler and by the CPU (tuning and tests).</summary>
         public int HumanTackles, HumanTacklesMade, CpuTackles, CpuTacklesMade;
+        /// <summary>Tackles made by a man still on a block (Phase 2; not reported through OnTackleTry, whose odds they don't use).</summary>
+        public int ArmTackles;
         /// <summary>Added to a tackle from behind (Dec 18).</summary>
         public double BehindAssist = 0.07;
 
@@ -73,9 +75,11 @@ namespace FootballGame.Sim.Matches
             var tacklers = car.Offense ? Def : Off;
             foreach (var d in tacklers)
             {
-                if (d.B.Down || d.Eng != null || d.TackleCd > 0 || d == car.WrapBy || d.Wrapping != null) continue;
+                if (d.B.Down || d.TackleCd > 0 || d == car.WrapBy || d.Wrapping != null) continue;
                 if (Fooled(d)) continue;   // Dec 20: still going for the kicker
                 double reach = (d.Lunge ? LungeReach : RunReach) + (IsHuman(d) && Human >= 0 ? 0.4 : 0);
+                // a man on a block gets one arm out when the runner goes right by him (Phase 2); a blocker doesn't tackle
+                if (d.Eng != null) { if (d.Eng.BlockOn != d || car.WrapBy != null || car.Imm > 0) continue; reach = RunReach; }
                 if (Dist(d, car) >= reach) continue;
                 // he's already wrapped up: the second man finishes it
                 if (car.WrapBy != null) { GangFinish(car, d); return; }
@@ -197,9 +201,17 @@ namespace FootballGame.Sim.Matches
             bool soft = timed && !diving && !hs;
             if (soft) cap = Math.Min(TackleTiming.WrapCap, cap + TackleTiming.CapBonus * earned);
             double final = soft ? TackleTiming.SoftCap(p, cap) : SimMath.Clamp(p, TackleTiming.MinOdds, cap);
-            bool ok = Rng.Next() < final;
+            bool arm = d.Eng != null;
+            if (arm)
+            {
+                // off a block: a fraction of the odds, and a miss is only a hand on him (no stagger, no broken tackle)
+                final *= BlockMath.ArmShare(d.BlkWin);
+                if (_blockRng.Next() >= final) return false;
+                Release(d); ArmTackles++;
+            }
+            bool ok = arm || Rng.Next() < final;
             if (hum) { HumanTackles++; if (ok) HumanTacklesMade++; } else { CpuTackles++; if (ok) CpuTacklesMade++; }
-            OnTackleTry?.Invoke(new TackleTry
+            if (!arm) OnTackleTry?.Invoke(new TackleTry
             {
                 Human = hum, Diving = diving, Made = ok, Tak = tak, Btk = btk, P = p, Cap = cap, Final = final, Soft = soft, OverCap = p > cap, AtMax = TackleTiming.AtMaximum(final), Quality = qt, Approach = Math.Cos(rel),
                 Timing = timing, HitStick = hs, LayOut = d.LayOut, Strip = strip, Move = mv,

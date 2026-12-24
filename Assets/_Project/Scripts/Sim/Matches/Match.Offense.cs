@@ -38,7 +38,7 @@ namespace FootballGame.Sim.Matches
 
             if (e.BlockOn != null || e.Eng != null) { BlockAI(e, dt); return; }
             bool lineman = e.Slot <= (int)OffRole.RG;
-            if (lineman) { PickUpRusher(e, dt); return; }
+            if (lineman) { IdleBlocker(e, dt); return; }
             if (e == QB)
             {
                 // after the throw or handoff: carry out the fake, then drift toward the ball
@@ -48,10 +48,8 @@ namespace FootballGame.Sim.Matches
             }
             if (car != null && car != QB) { Escort(e, car, dt); return; }
             if (Play.Type == PlayType.Run && e == O(OffRole.RB) && !Handed) { FollowRoute(e, dt, top * 0.85); return; }
-            // Dec 17 IQ pass 2: blitz pickup. Against four or more rushers the back reads it (Awareness) and stays in
-            // to pick up the free man instead of running his route.
-            if (IqPass && e == O(OffRole.RB) && Play.Type == PlayType.Pass && !Play.Screen && !Thrown && Ball.Holder == QB && PlayT < 1.6 && RbStays(e))
-            { PickUpRusher(e, dt); return; }
+            // Dec 17 IQ pass 2: blitz pickup. Against four or more rushers the back reads it (Awareness) and stays in;
+            // PlanBlocks gives him the man nobody else has, and with none to take he runs his route.
             FollowRoute(e, dt, top);
         }
 
@@ -444,6 +442,10 @@ namespace FootballGame.Sim.Matches
 
         // ================================================================ ball carrier
 
+        /// <summary>How much a man on a block counts when the runner looks for room: he can still reach out.</summary>
+        const double BlockedManWeight = 0.35;
+        /// <summary>How strongly the back keeps to the called hole until he reaches the line (the room he sees counts for more).</summary>
+        public double HolePull = 0.4;
         static readonly double[] Headings = { 0, -0.35, 0.35, -0.7, 0.7, -1.05, 1.05, -1.4, 1.4 };
 
         /// <summary>CPU ball carrier: picks the heading with the most room, upfield first; jukes a man in front of him.</summary>
@@ -458,19 +460,23 @@ namespace FootballGame.Sim.Matches
             var opp = e.Offense ? Def : Off;
             double bestSc = -1e9, bh = 0;
             double vis = Attr.ScanWeight(e.A, Ctx(e));
+            // behind the line on a called run he presses the hole it is blocked for, unless it is shut
+            bool press = Play != null && Play.Type == PlayType.Run && Handed && e == O(OffRole.RB) && Kick == KickKind.None && b.Z < Los;
+            double hole = press ? Math.Atan2(RunHole().X - b.X, Los + 1.5 - b.Z) : 0;
             foreach (double h in Headings)
             {
                 double hx = Math.Sin(h), hz = Math.Cos(h) * dir;
                 double sc = Math.Cos(h) * 1.0;
+                if (press) sc += HolePull * Math.Cos(h - hole);
                 foreach (var o in opp)
                 {
-                    if (o.B.Down || o.Eng != null) continue;
+                    if (o.B.Down) continue;
                     double rx = o.B.X - b.X, rz = o.B.Z - b.Z, d = SimMath.Hypot(rx, rz);
                     if (d > 12) continue;
                     double along = (rx * hx + rz * hz);
                     if (along < -1) continue;
                     double side = Math.Abs(rx * hz - rz * hx);
-                    sc -= Math.Exp(-side / 1.6) * (6 / (d + 1.5)) * SimMath.Lerp(0.7, 1.15, SimMath.Clamp(vis, 0, 1));
+                    sc -= Math.Exp(-side / 1.6) * (6 / (d + 1.5)) * SimMath.Lerp(0.7, 1.15, SimMath.Clamp(vis, 0, 1)) * (o.Eng != null ? BlockedManWeight : 1);
                 }
                 double nx = b.X + hx * 4;
                 if (Math.Abs(nx) > Field.HalfWidth - 1) sc -= 2.5 * (Math.Abs(nx) - Field.HalfWidth + 1);
@@ -526,7 +532,7 @@ namespace FootballGame.Sim.Matches
             if (tgt == null) { Move.MoveToward(b, car.B.X + (b.X > car.B.X ? 3 : -3), car.B.Z + (car.Offense ? 4 : -4), b.Caps.Top * 0.9, dt); return; }
             double mx = tgt.B.X + (car.B.X - tgt.B.X) * 0.25, mz = tgt.B.Z + (car.B.Z - tgt.B.Z) * 0.25;
             Move.MoveToward(b, mx, mz, b.Caps.Top, dt, 8);
-            if (Dist(e, tgt) < 1.15 && tgt.Shed <= 0) Engage(e, tgt, SimMath.Clamp(0.7 + Attr.RunDrive(e.A, tgt.A, Ctx(e)) * 0.25, 0.3, 1.4));
+            TryBlock(e, tgt, car.B.X, car.B.Z);
         }
 
         /// <summary>Chase a ball carrier (offense after a turnover, or anyone in pursuit): aim at the intercept point.</summary>
@@ -537,92 +543,6 @@ namespace FootballGame.Sim.Matches
             var ip = Contact.ContactMath.InterceptPoint(car.B.X, car.B.Z, car.B.Vx, car.B.Vz, b.X, b.Z, sp, 2);
             Move.MoveToward(b, ip.X, ip.Z, sp, dt, 9);
             if (Dist(e, car) < 1.8 && e.TackleCd <= 0 && !e.Lunge && car.Imm <= 0) StartLunge(e, car, false);
-        }
-
-        // ================================================================ blocking
-
-        void BlockAI(Player e, double dt)
-        {
-            var b = e.B;
-            var t = e.Eng ?? e.BlockOn;
-            if (t == null || t.B.Down || (e.Eng == null && t.Eng != null && t.Eng != e) || t.Shed > 0) { e.BlockOn = null; e.Eng = null; b.InContact = false; return; }
-            // pass protection: a lineman doesn't follow a man who drops into coverage
-            if (e.Eng != t && !t.Offense && t.Job.Type != JobType.Rush && Play.Type == PlayType.Pass && !Thrown && e.Slot <= (int)OffRole.RG) { e.BlockOn = null; return; }
-            var refP = Ball.Holder ?? QB;
-            double ux = refP.B.X - t.B.X, uz = refP.B.Z - t.B.Z, um = SimMath.Hypot(ux, uz);
-            if (um < 1e-6) { ux = 0; uz = -1; um = 1; }
-            ux /= um; uz /= um;
-            if (e.Eng == t)
-            {
-                // stay between the man and the ball, giving ground slowly
-                Move.MoveToward(b, t.B.X + ux * 0.85, t.B.Z + uz * 0.85, 2.2, dt, 5);
-                b.Face = Math.Atan2(t.B.X - b.X, t.B.Z - b.Z);
-                return;
-            }
-            Move.MoveToward(b, t.B.X + ux * 0.9, t.B.Z + uz * 0.9, b.Caps.Top, dt, 8);
-            if (Dist(e, t) < 1.3)
-            {
-                bool run = Play.Type == PlayType.Run || Handed;
-                double hold = run ? SimMath.Clamp(1.4 + Attr.RunDrive(e.A, t.A, Ctx(e)) * 0.6, 0.5, 3)
-                                  : Attr.PassHold(e.A, t.A, Rng.Next(), Ctx(e));
-                Engage(e, t, hold);
-            }
-        }
-
-        /// <summary>A lineman whose man is gone picks up the nearest free rusher heading for the passer.</summary>
-        void PickUpRusher(Player e, double dt)
-        {
-            var b = e.B;
-            Player best = null; double bk = 4.5;
-            foreach (var d in Def)
-            {
-                if (d.B.Down || d.Eng != null || d.Shed > 0 || d.Job.Type != JobType.Rush) continue;
-                double k = Dist(d, e);
-                if (k < bk) { bk = k; best = d; }
-            }
-            if (best != null) { e.BlockOn = best; BlockAI(e, dt); return; }
-            Move.MoveToward(b, SimMath.Lerp(b.X, QB.B.X, 0.3), Math.Max(QB.B.Z + 1.5, b.Z - 0.5), 2.5, dt);
-        }
-
-        void Engage(Player blocker, Player man, double hold)
-        {
-            blocker.Eng = man; man.Eng = blocker;
-            blocker.BlockOn = man;
-            man.EngT = hold;
-            blocker.B.InContact = true; man.B.InContact = true;
-            blocker.SetAct(Act.Block, 99);
-        }
-
-        void Release(Player man)
-        {
-            var bl = man.Eng;
-            man.Eng = null; man.B.InContact = false; man.Shed = 0.8;
-            if (bl != null)
-            {
-                bl.Eng = null; bl.BlockOn = null; bl.B.InContact = false;
-                if (bl.Act == Act.Block) bl.SetAct(Act.None, 0);
-            }
-        }
-
-        /// <summary>Engaged pairs: the man being blocked works toward the ball until his block time runs out.</summary>
-        void Engagements(double dt)
-        {
-            foreach (var p in All)
-            {
-                if (p.Eng == null || p.Eng.BlockOn != p) continue; // p is the man being blocked
-                var bl = p.Eng;
-                double rate = p.Offense ? 1 : 1;
-                if (IsHuman(p) && SimMath.Hypot(_inp[p.TeamIdx & 1].MoveX, _inp[p.TeamIdx & 1].MoveZ) > 0.5) rate = 1.5; // fighting the block
-                if (!p.Offense && p.Job.Type == JobType.Rush && !Handed && !Thrown && Play.Type == PlayType.Pass && Rng.Next() < dt / 2.6 * Attr.RushWin(p.A, bl.A, false, Ctx(p)))
-                {
-                    p.EngT = 0; // won with a move
-                    if (OffHuman) Emit(EvKind.Toast, "BEAT HIS MAN");
-                }
-                // the passer gets outside him: a rusher stops fighting the block and peels off to chase (contain)
-                if (!p.Offense && p.Job.Type == JobType.Rush && Ball.Holder == QB && !Thrown && !Handed && _qbRunT > 0.3 && Math.Abs(QB.B.X - p.B.X) > 2.5) rate += 2.0;
-                p.EngT -= dt * rate;
-                if (p.EngT <= 0 || bl.B.Down || p.B.Down) Release(p);
-            }
         }
     }
 }

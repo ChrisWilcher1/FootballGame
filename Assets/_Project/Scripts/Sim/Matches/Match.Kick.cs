@@ -868,13 +868,7 @@ namespace FootballGame.Sim.Matches
                 Escort(p, car, dt);
                 return;
             }
-            if (p.Eng != null)
-            {
-                // being blocked: work toward the returner
-                Move.MoveToward(b, car.B.X, car.B.Z, 0.9, dt, 4);
-                b.Face = Math.Atan2(p.Eng.B.X - b.X, p.Eng.B.Z - b.Z);
-                return;
-            }
+            if (p.Eng != null) return;   // being blocked: Engagements moves both men
             PursueCarrier(p, car, dt, false);
         }
 
