@@ -245,8 +245,9 @@ namespace FootballGame.Sim.Matches
 
         // ================================================================ wrap and drive
 
-        /// <summary>Contact lands but the runner still has his legs: he drags the tackler (or is driven back) for a beat.</summary>
-        void StartWrap(Player d, Player car, double ff, bool behind, bool armTackle, CarrierMove mv, bool strip)
+        /// <summary>Contact lands but the runner still has his legs: he drags the tackler (or is driven back) for a beat.
+        /// loose: how little of him the tackler has, 0 square in front to 1 an arm from the side or behind.</summary>
+        void StartWrap(Player d, Player car, double ff, bool behind, double loose, CarrierMove mv, bool strip)
         {
             var cb = car.B;
             double tak = Eff(d, Rating.TAK), btk = Eff(car, Rating.BTK), str = Eff(car, Rating.STR);
@@ -255,13 +256,13 @@ namespace FootballGame.Sim.Matches
             car.WrapDur = SimMath.Clamp(0.36 + 0.16 * ff + (str - tak) / 250, 0.3, 0.8) * (car == QB ? 0.75 : 1);
             double drive = SimMath.Clamp(WrapDrive + 0.1 * ff, 0.12, 0.5);
             car.WrapVx = cb.Vx * drive; car.WrapVz = cb.Vz * drive;
-            double brk = (armTackle ? 0.17 : 0.06) * SimMath.Clamp(1 + (btk - tak) / 40, 0.4, 2) * (car == QB ? 0.4 : 1) * (strip ? 2 : 1);
+            double brk = SimMath.Lerp(0.06, 0.17, loose) * SimMath.Clamp(1 + (btk - tak) / 40, 0.4, 2) * (car == QB ? 0.4 : 1) * (strip ? 2 : 1);
             car.WrapBreaks = Rng.Next() < brk;
             car.WrapBehind = behind; car.WrapStrip = strip; car.WrapMashed = false;
             car.WrapMove = (int)mv;
             double ox = d.B.X - cb.X, oz = d.B.Z - cb.Z, om = SimMath.Hypot(ox, oz);
-            if (om < 1e-6) { ox = -Math.Sin(cb.Face); oz = -Math.Cos(cb.Face); om = 1; }
-            car.WrapOx = ox / om * 0.78; car.WrapOz = oz / om * 0.78;
+            if (om < 1e-6) { ox = -Math.Sin(cb.Face); oz = -Math.Cos(cb.Face); }
+            car.WrapOx = ox; car.WrapOz = oz;   // where he is; WrapTick closes him up to WrapGap
             d.Lunge = false; d.Diving = false;
             d.SetAct(Act.Wrap, car.WrapDur + 0.3);
             car.SetAct(Act.Wrap, car.WrapDur + 0.3);
@@ -296,6 +297,9 @@ namespace FootballGame.Sim.Matches
             car.WrapT += dt;
             double u = SimMath.Clamp(car.WrapT / car.WrapDur, 0, 1), k = 1 - 0.6 * u;
             car.B.Vx = car.WrapVx * k; car.B.Vz = car.WrapVz * k;
+            // he pulls himself in to the runner instead of appearing against him
+            double gap = SimMath.Hypot(car.WrapOx, car.WrapOz), to = gap + SimMath.Clamp(WrapGap - gap, -WrapPull * dt, WrapPull * dt);
+            car.WrapOx *= to / gap; car.WrapOz *= to / gap;
             d.B.X = car.B.X + car.WrapOx; d.B.Z = car.B.Z + car.WrapOz;
             d.B.Vx = car.B.Vx; d.B.Vz = car.B.Vz;
             d.B.Face = Math.Atan2(-car.WrapOx, -car.WrapOz);
@@ -356,6 +360,8 @@ namespace FootballGame.Sim.Matches
             return SimMath.Clamp(f, 0, 0.6);
         }
 
+        /// <summary>How close the two stand in a wrap (yards), and how fast the tackler closes up to that (yards a second).</summary>
+        public double WrapGap = 0.78, WrapPull = 5;
         /// <summary>Share of his speed a wrapped runner keeps driving forward (before momentum).</summary>
         public double WrapDrive = 0.26;
         /// <summary>Share of fumbles the carrier smothers himself as he goes down (the offense keeps it, play over).</summary>

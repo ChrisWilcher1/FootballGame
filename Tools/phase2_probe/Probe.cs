@@ -275,9 +275,9 @@ static class Probe
     static void Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        // trial values, for tuning: any public number of the match, or of BlockMath / ContactMath, as Name=value
+        // trial values, for tuning: any public number of the match, or of BlockMath / ContactMath / ContactGeometry, as Name=value
         foreach (var x in a.Where(x => x.Contains('='))) { var kv = x.Split('='); Set1.Add((kv[0], double.Parse(kv[1]))); }
-        foreach (var (k, v) in Set1) foreach (var t in typeof(Match).Assembly.GetTypes().Where(t => t.Name == "BlockMath" || t.Name == "ContactMath")) t.GetField(k, BindingFlags.Public | BindingFlags.Static)?.SetValue(null, v);
+        foreach (var (k, v) in Set1) foreach (var t in typeof(Match).Assembly.GetTypes().Where(t => t.Name == "BlockMath" || t.Name == "ContactMath" || t.Name == "ContactGeometry")) t.GetField(k, BindingFlags.Public | BindingFlags.Static)?.SetValue(null, v);
         a = a.Where(x => !x.Contains('=')).ToArray();
         string what = a.Length > 0 ? a[0] : "all"; int n = a.Length > 1 ? int.Parse(a[1]) : 4000;
         bool all = what == "all";

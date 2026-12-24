@@ -24,6 +24,10 @@ namespace FootballGame.Sim.Contact
         public bool MoveTired;
         public double CAgi, CStr, TStr;
         public bool TSmall;        // a corner or safety
+        // Phase 2: the angle as a curve and not in three steps, with these counted too (false: the reference contest)
+        public bool Smooth;
+        public double Glance;      // 0 square into him, 1 flying past (ContactGeometry.Glance)
+        public double Help;        // the teammates around him, by where they are (instead of Helpers)
     }
 
     public struct TackleOutcome
@@ -41,6 +45,8 @@ namespace FootballGame.Sim.Contact
         public double TSpd, TWt, Approach, Tak, Btk;
         public int Helpers;
         public CarrierMove Move;
+        public bool Smooth;        // as in TackleInput
+        public double Glance, Help;
     }
 
     /// <summary>
@@ -64,11 +70,19 @@ namespace FootballGame.Sim.Contact
 
         public static double CeilingSlope = 0.005;
 
+        /// <summary>Phase 2 (Smooth only): what a point of Strength over the runner's is worth, what flying past him costs, and
+        /// what keeps the average tackle where it was. The contest is stretched by 1.4 after these.</summary>
+        public static double StrengthK = 0.0009, GlanceCost = 0.12, SmoothBase = 0.012;
+
         public static TackleOutcome TackleContest(in TackleInput o)
         {
             double a = o.Approach;
             bool head = a > 0.4, behind = a < -0.3;
-            double qa = o.Squared ? 1 : head ? 0.85 : behind ? 0.45 : 0.65;
+            // how much he is in front, behind and set: all or nothing in the reference, a slide from one to the other when Smooth
+            double front = o.Smooth ? ContactGeometry.Front(a) : head ? 1 : 0, rear = o.Smooth ? ContactGeometry.Rear(a) : behind ? 1 : 0;
+            double set = !o.Smooth ? (o.Squared ? 1 : 0) : o.Type == TackleType.Dive ? 0 : ContactGeometry.Set(o.TSpd);
+            double qa = 0.65 + 0.2 * front - 0.2 * rear;
+            qa += (1 - qa) * set * (o.Smooth ? front : 1);
             double qt = SimMath.Clamp(o.Qt, 0, 1);
             double S = 0.55 * qt + 0.45 * qa;
             double p = -0.05 + 1.0 * S;
@@ -76,11 +90,12 @@ namespace FootballGame.Sim.Contact
             double mt = o.TWt * Math.Max(0.5, o.TSpd), mc = o.CWt * Math.Max(0.5, o.CSpd);
             p += 0.08 * SimMath.Clamp(Math.Log(mt / mc, 2), -0.5, 1);
             var kind = behind ? TackleKind.Arm : TackleKind.Wrap;
-            if (o.Type == TackleType.Dive) { p += behind ? 0.04 : -0.08; kind = behind ? TackleKind.Ankle : TackleKind.Dive; }
+            if (o.Type == TackleType.Dive) { p += SimMath.Lerp(-0.08, 0.04, rear); kind = behind ? TackleKind.Ankle : TackleKind.Dive; }
             if (o.Type == TackleType.Hit) { p -= 0.1; kind = TackleKind.Hit; }
-            int help = Math.Min(3, o.Helpers);
+            double help = Math.Min(3, o.Smooth ? o.Help : o.Helpers);
             p += 0.12 * help;
-            if (help > 0) kind = TackleKind.Gang;
+            if (o.Smooth) p += SmoothBase + StrengthK * (o.TStr - o.CStr) - GlanceCost * o.Glance;
+            if (help >= 0.5) kind = TackleKind.Gang;
 
             double E = 0;
             bool wrong = false;
@@ -89,9 +104,9 @@ namespace FootballGame.Sim.Contact
                 bool sm = o.TStr >= o.CStr + 4, light = o.TSmall || o.TStr < o.CStr;
                 switch (o.Move)
                 {
-                    case CarrierMove.Juke: E = behind ? 0.1 : head ? (o.Squared ? 0.3 : 1) : 0.6; break;
-                    case CarrierMove.Spin: E = head ? 0.3 : 1; break;
-                    case CarrierMove.Stiff: E = o.Type == TackleType.Dive ? 0.2 : (!head || light) ? 0.9 : 0.4; break;
+                    case CarrierMove.Juke: E = 0.6 + front * (0.4 - 0.7 * set) - 0.5 * rear; break;
+                    case CarrierMove.Spin: E = 1 - 0.7 * front; break;
+                    case CarrierMove.Stiff: E = o.Type == TackleType.Dive ? 0.2 : light ? 0.9 : 0.9 - 0.5 * front; break;
                     case CarrierMove.Truck: E = head ? (light && !o.Squared ? 1 : o.Squared && sm ? 0.15 : 0.5) : 0.4; break;
                 }
                 bool agile = o.Move == CarrierMove.Juke || o.Move == CarrierMove.Spin;
@@ -99,8 +114,8 @@ namespace FootballGame.Sim.Contact
                 double tv = agile ? o.Tak : (o.Tak + o.TStr) / 2;
                 double rb = SimMath.Clamp(0.5 + (rv - tv) / 60, 0, 1);
                 wrong = E < 0.35;
-                if (wrong) p = p * 1.12 + 0.04;
-                else p *= 1 - E * (0.2 + 0.36 * rb) * (o.MoveTired ? 0.6 : 1);
+                double bad = p * 1.12 + 0.04, good = p * (1 - E * (0.2 + 0.36 * rb) * (o.MoveTired ? 0.6 : 1));
+                p = o.Smooth ? SimMath.Lerp(bad, good, SimMath.Clamp((E - 0.18) / 0.34, 0, 1)) : wrong ? bad : good;
             }
             p = SimMath.Clamp(0.5 + (p - 0.5) * 1.4, 0.03, 0.97);
             var why = o.Move != CarrierMove.None && !wrong ? TackleWhy.Move
@@ -118,9 +133,10 @@ namespace FootballGame.Sim.Contact
         {
             double pw = HitPower(o.TSpd, o.TWt, o.Approach, o.Tak);
             double p = 0.58 + 0.30 * SimMath.Clamp(pw, 0, 1.3) + (o.Tak - o.Btk + 4) / 130;
-            if (o.Approach < 0) p -= 0.25;
-            p += 0.08 * Math.Min(2, o.Helpers);
-            if (o.Move == CarrierMove.Juke && o.Approach > 0.4) p *= 0.5;
+            if (o.Smooth) p -= 0.25 * SimMath.Clamp(0.5 - o.Approach / 0.6, 0, 1) + GlanceCost * o.Glance;
+            else if (o.Approach < 0) p -= 0.25;
+            p += 0.08 * Math.Min(2, o.Smooth ? o.Help : o.Helpers);
+            if (o.Move == CarrierMove.Juke && (o.Smooth || o.Approach > 0.4)) p *= o.Smooth ? 1 - 0.5 * ContactGeometry.Front(o.Approach) : 0.5;
             else if (o.Move == CarrierMove.Spin) p *= 0.55;
             else if (o.Move == CarrierMove.Stiff || o.Move == CarrierMove.Truck) p *= 0.6;
             return (SimMath.Clamp(p, 0.05, 0.9), pw);

@@ -9,18 +9,18 @@ using UnityEngine.TestTools;
 namespace FootballGame.Tests
 {
     /// <summary>
-    /// The plan's Phase 4 gate, as Chris set it on Dec 14: ratings decide. A round robin of the eight league teams
-    /// (every pair home and away, eight times over: 448 CPU games, 112 a team; each team has its fixed roster) and each
+    /// The plan's Phase 4 gate, as Chris set it on Dec 14: ratings decide. A round robin of the ten league teams
+    /// (every pair home and away, 24 times over: 2,160 CPU games, 432 a team; each team has its fixed roster) and each
     /// team's win rate (ties count half). Better teams must win more (win rate rises with the team overall), but no
     /// team is unbeatable or hopeless: every team between 20% and 80%. The report is Logs/round_robin.txt.
     /// </summary>
     public class RoundRobinTests
     {
-        const int Rounds = 8;
+        const int Rounds = 24;   // Dec 24: 8 left 144 games a team, about 3.5 points of luck either way
 
-        // A UnityTest (yields between games) so the 30-minute Timeout is Unity's frame-based one: NUnit's Timeout on a
+        // A UnityTest (yields between games) so the 90-minute Timeout is Unity's frame-based one: NUnit's Timeout on a
         // plain [Test] runs it on a worker thread, which deadlocked the editor (Dec 15: the run never finished).
-        [UnityTest, Timeout(1800000)]
+        [UnityTest, Timeout(5400000)]
         public IEnumerator EveryTeamWinsAFairShare()
         {
             int n = League.Teams.Length;

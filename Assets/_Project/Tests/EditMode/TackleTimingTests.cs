@@ -231,7 +231,9 @@ namespace FootballGame.Tests
         {
             // measured on 4dea18a, the build before the early press was fixed: a good press has to come out the same
             var a = (Angle)from;
-            var was = new[] { new[] { 0.855, 0.908, 0.960 }, new[] { 0.841, 0.908, 0.960 }, new[] { 0.822, 0.911, 0.965 } }[(int)a];
+            // (Phase 2, milestone 2: the contact geometry under the timing changed, and with it 70 v 90 from the side, 0.841
+            // before, and from behind, 0.822, and 80 v 80 from behind, 0.911)
+            var was = new[] { new[] { 0.855, 0.908, 0.960 }, new[] { 0.848, 0.908, 0.960 }, new[] { 0.832, 0.913, 0.965 } }[(int)a];
             for (int i = 0; i < Matchups.Length; i++)
             {
                 var (tak, btk) = Matchups[i];
@@ -399,10 +401,12 @@ namespace FootballGame.Tests
             }
         }
 
+        // Phase 2, milestone 2: the angle is a curve now, so the odds before the ceiling moved, but not the tackles made
+        // (before: 0.9945806, 1.0491000, 0.9847806, 1.1191000, 0.9847806, 1.1191000)
         static readonly (Angle, bool, double, int)[] DiveBefore = 
         {
-            (Angle.Front, false, 0.9945806, 30), (Angle.Front, true, 1.0491000, 30), (Angle.Side, false, 0.9847806, 30),
-            (Angle.Side, true, 1.1191000, 30), (Angle.Rear, false, 0.9847806, 30), (Angle.Rear, true, 1.1191000, 30),
+            (Angle.Front, false, 1.0173617, 30), (Angle.Front, true, 1.0491000, 30), (Angle.Side, false, 0.9239226, 30),
+            (Angle.Side, true, 1.0702226, 30), (Angle.Rear, false, 1.0076233, 30), (Angle.Rear, true, 1.1191000, 30),
         };
 
         static bool RunDive(uint seed, Angle a, bool tackleFirst, out Match.TackleTry got)

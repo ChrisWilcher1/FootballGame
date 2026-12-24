@@ -19,6 +19,7 @@ namespace FootballGame.Sim.Matches
             // Soft: the odds bend toward Cap (a human's timed standing tackle), else they are cut off at it. OverCap: P was
             // above Cap. AtMax: Final is at the absolute maximum, TackleTiming.WrapCap
             public double Final; public bool Soft, OverCap, AtMax;
+            public double Glance, Help;   // Phase 2: see ContactGeometry
             // Quality and Timing are for a human's timed tries
             public double Cap, Quality, Approach; public TackleTimingKind Timing; public bool HitStick, LayOut, Strip; public CarrierMove Move;
         }
@@ -35,7 +36,7 @@ namespace FootballGame.Sim.Matches
             double dx = car.B.X + car.B.Vx * lead - b.X, dz = car.B.Z + car.B.Vz * lead - b.Z, m = SimMath.Hypot(dx, dz);
             if (m < 1e-6) m = 1;
             double lu = Math.Min(7 * ArcadeRules.SpeedScale, b.Speed + (layOut ? 3.8 : 3.2) * ArcadeRules.SpeedScale);
-            d.RunSpeed = b.Speed; d.LungeAt = PlayT;
+            d.RunSpeed = b.Speed; d.RunVx = b.Vx; d.RunVz = b.Vz; d.LungeAt = PlayT;
             b.Vx = dx / m * lu; b.Vz = dz / m * lu;
             b.Face = Math.Atan2(dx, dz);
             d.Lunge = true; d.Diving = dive; d.LayOut = layOut;
@@ -73,7 +74,8 @@ namespace FootballGame.Sim.Matches
             if (car == null || car.B.Down) return;
             if (car.SlideT >= 0 && !car.SlideLate) return;   // a QB who gave himself up in time can't be hit
             var tacklers = car.Offense ? Def : Off;
-            foreach (var d in tacklers)
+            InReach(tacklers, car);
+            foreach (var d in _reach)
             {
                 if (d.B.Down || d.TackleCd > 0 || d == car.WrapBy || d.Wrapping != null) continue;
                 if (Fooled(d)) continue;   // Dec 20: still going for the kicker
@@ -89,6 +91,25 @@ namespace FootballGame.Sim.Matches
                 if (AttemptTackle(d, car, dv)) return;
             }
         }
+
+        readonly System.Collections.Generic.List<Player> _reach = new System.Collections.Generic.List<Player>(7);
+
+        /// <summary>The men close enough to try him, best placed first: near, and in his way more than behind him. Between
+        /// equals the order of the roster decides, which used to decide it all.</summary>
+        void InReach(Player[] team, Player car)
+        {
+            _reach.Clear();
+            foreach (var d in team)
+            {
+                if (Dist(d, car) >= LungeReach + 0.4) continue;
+                double mine = Placement(d, car); int at = _reach.Count;
+                while (at > 0 && Placement(_reach[at - 1], car) > mine) at--;
+                _reach.Insert(at, d);
+            }
+        }
+
+        /// <summary>Yards from the runner, less up to a quarter yard for being in front of him (lower is better).</summary>
+        static double Placement(Player d, Player car) => Dist(d, car) - 0.25 * Math.Cos(Math.Atan2(d.B.X - car.B.X, d.B.Z - car.B.Z) - car.B.Face);
 
         /// <summary>Share of a carrier move's effect a quarterback gets (pocket passer / mobile QB); none after he's beaten a man with one.</summary>
         public double QbMoveShare = 0.4, QbMobileMoveShare = 0.65;
@@ -114,9 +135,20 @@ namespace FootballGame.Sim.Matches
             bool front = Math.Cos(rel) > 0.25, behind = Math.Cos(rel) < -0.3;
             double tak = Eff(d, Rating.TAK), btk = Eff(car, Rating.BTK);
             var mv = car.IsAct(Act.Juke) ? CarrierMove.Juke : car.IsAct(Act.Spin) ? CarrierMove.Spin : car.IsAct(Act.StiffArm) ? CarrierMove.Stiff : CarrierMove.None;
-            int helpers = 0;
+            int helpers = 0; double help = 0;
             var team = d.Offense ? Off : Def;
-            foreach (var o in team) if (o != d && !o.B.Down && o.Eng == null && Dist(o, car) < 1.7) helpers++;
+            double mx = db.X - cb.X, mz = db.Z - cb.Z, mm = Math.Max(1e-6, SimMath.Hypot(mx, mz));
+            foreach (var o in team)
+            {
+                if (o == d || o.B.Down || o.Eng != null) continue;
+                double k = Dist(o, car);
+                if (k < 1.7) helpers++;
+                help += ContactGeometry.Help(k, ((o.B.X - cb.X) * mx + (o.B.Z - cb.Z) * mz) / (mm * Math.Max(1e-6, k)));
+            }
+            double rear = ContactGeometry.Rear(Math.Cos(rel)), glance = Glance(d, car, db.Vx, db.Vz);
+            // a lunge goes at the man: leading him a little doesn't make a good line worse
+            double ranGlance = d.Lunge ? Glance(d, car, d.RunVx, d.RunVz) : glance;
+            if (d.Lunge) glance = Math.Min(glance, ranGlance);
             bool hum = IsHuman(d);
             bool strip = Stripping(d);
             double qt; bool passive = false;
@@ -147,7 +179,8 @@ namespace FootballGame.Sim.Matches
                 Type = diving ? TackleType.Dive : TackleType.Wrap, Tak = tak, Btk = btk,
                 TWt = d.A.Weight, CWt = car.A.Weight, TSpd = db.Speed / ArcadeRules.SpeedScale, CSpd = cb.Speed / ArcadeRules.SpeedScale, Helpers = helpers, Move = mv,
                 MoveTired = false, CAgi = Eff(car, Rating.AGI), CStr = Eff(car, Rating.STR), TStr = Eff(d, Rating.STR),
-                TSmall = d.Group == PositionGroup.CB || d.Group == PositionGroup.S
+                TSmall = d.Group == PositionGroup.CB || d.Group == PositionGroup.S,
+                Smooth = true, Glance = glance, Help = help
             };
             var odds = ContactMath.TackleContest(tin);
             // a quarterback's moves are a fraction of a back's (and one stiff arm a run is all he gets)
@@ -165,12 +198,13 @@ namespace FootballGame.Sim.Matches
             if (timed && d.Lunge && !hs && (timing == TackleTimingKind.Early || timing == TackleTimingKind.Mashed))
             {
                 var run = tin; run.TSpd = Math.Min(tin.TSpd, d.RunSpeed / ArcadeRules.SpeedScale);
-                if (behind) run.Type = TackleType.Wrap;
+                if (rear > 2.0 / 3) run.Type = TackleType.Wrap;   // from there on a dive helps
+                if (run.TSpd < tin.TSpd) run.Glance = ranGlance;   // nor does it straighten out a bad line
                 double was = odds.P, ran = ContactMath.TackleContest(run).P;
                 if (share < 1) { run.Move = CarrierMove.None; double r0 = ContactMath.TackleContest(run).P; ran = r0 + (ran - r0) * share; }
                 odds.P = ran + (was - ran) * TackleTiming.LungeCredit(qt);
             }
-            double help = timed ? TackleTiming.Bonus * earned : hum ? 0.12 : 0;
+            double assist = timed ? TackleTiming.Bonus * earned : hum ? 0.12 : 0;
             // hit stick: timed right, it is a real big hit (power from speed, weight and angle): it lands harder and
             // jars the ball loose more, but misses more from the side or behind and against a strong runner
             // Dec 23: badly timed it is still a hit stick, and misses more (it used to turn into a safe wrap)
@@ -178,11 +212,11 @@ namespace FootballGame.Sim.Matches
             double p;
             if (hs)
             {
-                var bh = ContactMath.BigHitOdds(new BigHitInput { TSpd = db.Speed / ArcadeRules.SpeedScale, TWt = d.A.Weight, Approach = Math.Cos(rel), Tak = tak, Btk = btk, Helpers = helpers, Move = mv });
+                var bh = ContactMath.BigHitOdds(new BigHitInput { TSpd = db.Speed / ArcadeRules.SpeedScale, TWt = d.A.Weight, Approach = Math.Cos(rel), Tak = tak, Btk = btk, Helpers = helpers, Move = mv, Smooth = true, Glance = glance, Help = help });
                 hitPow = bh.Power;
                 p = (bh.P + 0.08) * ArcadeRules.TackleMult - TackleTiming.HitStickLoss * (1 - qt) / (1 - TackleTiming.EarlyFloor);
             }
-            else p = (odds.P + help) * ArcadeRules.TackleMult;
+            else p = (odds.P + assist) * ArcadeRules.TackleMult;
             // Dec 19 (Chris): ratings must matter on both sides. On top of the reference contest's own TAK-BTK term
             // (golden-tested, /180), a second swing so 20 points of TAK over BTK, or the other way, moves the odds ~7%
             // Only where a human is in the tackle (his tackler or his carrier): CPU-vs-CPU it made the best roster win
@@ -191,7 +225,7 @@ namespace FootballGame.Sim.Matches
             if (car == QB && !Scramble && !Handed && !Thrown) p += 0.08;
             // Dec 18: a man who has run a carrier down from behind gets a hand on him more often (an ankle or a jersey);
             // chasing from behind was where tackling felt hardest
-            if (behind && !hs) p += BehindAssist;
+            if (!hs) p += BehindAssist * rear;
             if (car.SlideT >= 0) p += 0.15;   // a late slide: he's already going down
             if (timed && !hs && !diving && mv == CarrierMove.None) p = TackleTiming.Soften(p);
             if (strip) p *= StripTackleK;
@@ -214,7 +248,7 @@ namespace FootballGame.Sim.Matches
             if (!arm) OnTackleTry?.Invoke(new TackleTry
             {
                 Human = hum, Diving = diving, Made = ok, Tak = tak, Btk = btk, P = p, Cap = cap, Final = final, Soft = soft, OverCap = p > cap, AtMax = TackleTiming.AtMaximum(final), Quality = qt, Approach = Math.Cos(rel),
-                Timing = timing, HitStick = hs, LayOut = d.LayOut, Strip = strip, Move = mv,
+                Timing = timing, HitStick = hs, LayOut = d.LayOut, Strip = strip, Move = mv, Glance = glance, Help = help,
             });
             double ux = cb.X - db.X, uz = cb.Z - db.Z, um = SimMath.Hypot(ux, uz);
             if (um < 1e-6) um = 1;
@@ -232,7 +266,7 @@ namespace FootballGame.Sim.Matches
                 bool instant = big || hs || diving || sack || helpers >= 2 || car.SlideT >= 0 || car.DiveT >= 0 || cb.Speed < 1.6 * ArcadeRules.SpeedScale || ff < -0.25 || !WrapAndDrive;
                 if (!instant)
                 {
-                    StartWrap(d, car, ff, behind, !front || odds.Kind == TackleKind.Arm, mv, strip);
+                    StartWrap(d, car, ff, behind, 1 - ContactGeometry.Front(Math.Cos(rel)), mv, strip);
                     return true;
                 }
                 d.SetAct(Act.Tackle, 0.5);
@@ -269,6 +303,10 @@ namespace FootballGame.Sim.Matches
             Emit(EvKind.Toast, txt, cb.X, cb.Z);
             return false;
         }
+
+        /// <summary>How much of a glancing hit it is with the tackler moving like this (see <see cref="ContactGeometry.Glance"/>).</summary>
+        static double Glance(Player d, Player car, double vx, double vz) =>
+            ContactGeometry.Glance(car.B.X - d.B.X, car.B.Z - d.B.Z, (vx - car.B.Vx) / ArcadeRules.SpeedScale, (vz - car.B.Vz) / ArcadeRules.SpeedScale);
 
         /// <summary>Tells the player what his timing did to a tackle that broke.</summary>
         static string MissText(TackleTimingKind k) =>
