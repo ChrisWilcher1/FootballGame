@@ -86,34 +86,40 @@ namespace FootballGame.Tests
         [Test]
         public void QbSlideSpotsTheBallWhereItStarts()
         {
-            var m = new Match(League.Build(1, 5), League.Build(4, 14), 5, human: 0);
-            int clean = 0; double spot = 0; bool sliding = false, checkNext = false; int tries = 0;
-            for (int i = 0; i < 60 * 60 * 40 && m.Phase != Phase.Final && clean < 2; i++)
+            int clean = 0, tries = 0, games = 0;
+            for (uint seed = 5; seed < 17; seed++)   // some games have no clean slide in them, so look at twelve
             {
-                if (m.NeedConvChoice) m.ChooseConversion(false);
-                if (m.NeedOffenseCall) m.ChooseOffense("curl");
-                if (m.NeedDefenseCall) m.ChooseDefense("cover2");
-                var inp = default(MatchInput);
-                if (m.Phase == Phase.PreSnap && m.PhaseT > 0.6) inp.Snap = true;
-                else if (m.Phase == Phase.Live && m.HumanOnOffense && m.Kick == KickKind.None && m.Ball.Holder == m.QB)
+                var m = new Match(League.Build(1, 5), League.Build(4, 14), seed, human: 0);
+                double spot = 0; bool sliding = false, checkNext = false; int had = clean;
+                for (int i = 0; i < 60 * 60 * 40 && m.Phase != Phase.Final && clean < had + 2; i++)
                 {
-                    // run straight up the field and give himself up three yards past the line
-                    inp.MoveZ = 1; inp.Turbo = true;
-                    if (m.QB.B.Z > m.Los + 3 && m.QB.SlideT < 0) { inp.Slide = true; spot = m.QB.B.Z; sliding = true; tries++; }
+                    if (m.NeedConvChoice) m.ChooseConversion(false);
+                    if (m.NeedOffenseCall) m.ChooseOffense("curl");
+                    if (m.NeedDefenseCall) m.ChooseDefense("cover2");
+                    var inp = default(MatchInput);
+                    if (m.Phase == Phase.PreSnap && m.PhaseT > 0.6) inp.Snap = true;
+                    else if (m.Phase == Phase.Live && m.HumanOnOffense && m.Kick == KickKind.None && m.Ball.Holder == m.QB)
+                    {
+                        // run straight up the field and give himself up three yards past the line
+                        inp.MoveZ = 1; inp.Turbo = true;
+                        if (m.QB.B.Z > m.Los + 3 && m.QB.SlideT < 0) { inp.Slide = true; spot = m.QB.B.Z; sliding = true; tries++; }
+                    }
+                    bool wasLive = m.Phase == Phase.Live;
+                    m.Tick(inp, 1.0 / 60);
+                    foreach (var e in m.Events) if (e.Text == "LATE SLIDE!") sliding = false;
+                    if (wasLive && m.Phase != Phase.Live && sliding) { checkNext = m.LastEnd == End.Tackled; sliding = false; }
+                    if (checkNext && m.Phase == Phase.PreSnap && m.Kick != KickKind.None) checkNext = false;   // the half ended on the slide: a kickoff is next
+                    if (checkNext && m.Phase == Phase.PreSnap)
+                    {
+                        checkNext = false;
+                        if (m.HumanOnOffense && Math.Abs(m.Los - spot) < 0.75) clean++;
+                        else if (m.HumanOnOffense) Assert.Fail($"slide started at {spot:0.0}, next snap from {m.Los:0.0}");
+                    }
+                    m.Events.Clear();
                 }
-                bool wasLive = m.Phase == Phase.Live;
-                m.Tick(inp, 1.0 / 60);
-                foreach (var e in m.Events) if (e.Text == "LATE SLIDE!") sliding = false;
-                if (wasLive && m.Phase != Phase.Live && sliding) { checkNext = m.LastEnd == End.Tackled; sliding = false; }
-                if (checkNext && m.Phase == Phase.PreSnap && m.Kick != KickKind.None) checkNext = false;   // the half ended on the slide: a kickoff is next
-                if (checkNext && m.Phase == Phase.PreSnap)
-                {
-                    checkNext = false;
-                    if (m.HumanOnOffense && Math.Abs(m.Los - spot) < 0.75) clean++;
-                    else if (m.HumanOnOffense) Assert.Fail($"slide started at {spot:0.0}, next snap from {m.Los:0.0}");
-                }
-                m.Events.Clear();
+                if (clean > had) games++;
             }
+            TestContext.WriteLine($"{tries} slides, {clean} clean, in {games} of 12 games");
             Assert.Greater(tries, 0, "the QB got out and slid");
             Assert.GreaterOrEqual(clean, 1, "a clean slide is spotted where it started");
         }

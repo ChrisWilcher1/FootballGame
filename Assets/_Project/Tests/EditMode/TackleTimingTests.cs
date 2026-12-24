@@ -102,12 +102,12 @@ namespace FootballGame.Tests
         static MatchInput Hit(MatchInput i) { i.Action = true; i.HitStick = true; return i; }
         static MatchInput Strip(MatchInput i) { i.Pick = true; return i; }
 
-        Lab Many(Press p, Angle a = Angle.Front, double tak = 80, double btk = 80, Func<MatchInput, MatchInput> button = null, int n = 300, Action<Match> setup = null) => Many(Plan(p), a, tak, btk, button, n, setup);
+        Lab Many(Press p, Angle a = Angle.Front, double tak = 80, double btk = 80, Func<MatchInput, MatchInput> button = null, int n = 300, Action<Match> setup = null, uint first = 1) => Many(Plan(p), a, tak, btk, button, n, setup, first);
 
-        Lab Many(Func<int, bool> plan, Angle a = Angle.Front, double tak = 80, double btk = 80, Func<MatchInput, MatchInput> button = null, int n = 300, Action<Match> setup = null)
+        Lab Many(Func<int, bool> plan, Angle a = Angle.Front, double tak = 80, double btk = 80, Func<MatchInput, MatchInput> button = null, int n = 300, Action<Match> setup = null, uint first = 1)
         {
             var r = new Lab(); int made = 0, capped = 0;
-            for (uint s = 1; s <= n; s++)
+            for (uint s = first; s < first + n; s++)
             {
                 Assert.IsTrue(Run(s, a, tak, btk, null, 0, Tackle, out _, out int contact, out _), "he gets there");
                 Assert.IsTrue(Run(s, a, tak, btk, plan, contact, button ?? Tackle, out var t, out _, out bool fum, setup), "and with the press");
@@ -496,13 +496,17 @@ namespace FootballGame.Tests
             return t;
         }
 
-        [Test]
-        public void StripTimingMovesTheTackleNotTheFumble()
+        // 4,000 tackles a case: with 300 there are about 25 fumbles, and the ratio misses its range by luck
+        [TestCase(1u)]
+        [TestCase(100001u)]
+        [TestCase(200001u)]
+        public void StripTimingMovesTheTackleNotTheFumble(uint first)
         {
             // more fumbles than in the game, to measure them on few tackles
             Action<Match> loose = m => { m.FumbleBase = 0.05; m.FumbleFallOn = 0; };
             double Rate(Lab x) => x.Fumbles / (x.Made * x.N);
-            Lab wrap = Many(Press.Timed, setup: loose), good = Many(Press.Timed, button: Strip, setup: loose), early = Many(Press.Early, button: Strip, setup: loose);
+            const int n = 4000;
+            Lab wrap = Many(Press.Timed, n: n, setup: loose, first: first), good = Many(Press.Timed, button: Strip, n: n, setup: loose, first: first), early = Many(Press.Early, button: Strip, n: n, setup: loose, first: first);
             TestContext.WriteLine($"fumbles per tackle made: wrap {Rate(wrap):0.000}, strip timed {Rate(good):0.000}, strip early {Rate(early):0.000}; odds {wrap.Odds:0.000} {good.Odds:0.000} {early.Odds:0.000}");
             Assert.That(Rate(good) / Rate(wrap), Is.InRange(1.8, 4.5), "STRIP makes about three times the fumbles");
             Assert.AreEqual(Rate(good), Rate(early), 0.06, "however it was timed");

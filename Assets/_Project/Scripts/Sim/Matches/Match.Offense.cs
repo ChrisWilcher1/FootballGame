@@ -50,6 +50,12 @@ namespace FootballGame.Sim.Matches
             if (Play.Type == PlayType.Run && e == O(OffRole.RB) && !Handed) { FollowRoute(e, dt, top * 0.85); return; }
             // Dec 17 IQ pass 2: blitz pickup. Against four or more rushers the back reads it (Awareness) and stays in;
             // PlanBlocks gives him the man nobody else has, and with none to take he runs his route.
+            if (IqPass && Play.Fake == FakeKind.FieldGoal && e == O(OffRole.RB) && Play.Type == PlayType.Pass && !Thrown && Ball.Holder == QB && PlayT < 1.6 && RbStays(e))
+            {
+                // the kicker on the fake: he sets up in front of the holder and is the short throw, nobody's blocker
+                Move.MoveToward(b, SimMath.Lerp(b.X, QB.B.X, 0.3), Math.Max(QB.B.Z + 1.5, b.Z - 0.5), 2.5, dt);
+                return;
+            }
             FollowRoute(e, dt, top);
         }
 

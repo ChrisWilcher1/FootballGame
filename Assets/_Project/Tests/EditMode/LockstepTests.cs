@@ -359,7 +359,7 @@ namespace FootballGame.Tests
                     Assert.AreEqual(-1, a.DesyncTick); Assert.AreEqual(-1, b.DesyncTick);
                     Assert.AreEqual(Phase.Final, m.Phase, "the game ends"); Assert.AreEqual(Phase.Final, n.Phase, "on both phones");
                     Assert.AreEqual(m.Score.H, n.Score.H); Assert.AreEqual(m.Score.A, n.Score.A);
-                    Assert.AreNotEqual(m.Score.H, m.Score.A, "someone wins");
+                    Assert.IsTrue(m.Score.H != m.Score.A || m.Ot.Period > Match.OnlineOvertimes, "someone wins, or it is level after the last overtime");
                     Assert.Greater(m.Score.H + m.Score.A, 0, "points were scored");
                     Assert.AreEqual(-1, MatchSession.Replay(MatchLog.FromBytes(a.Session.Log.ToBytes())).firstBadTick, "the game replays from its log");
                     Assert.AreEqual(-1, MatchSession.Replay(MatchLog.FromBytes(b.Session.Log.ToBytes())).firstBadTick, "and from the other phone's log");

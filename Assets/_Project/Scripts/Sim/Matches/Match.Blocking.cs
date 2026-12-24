@@ -20,6 +20,8 @@ namespace FootballGame.Sim.Matches
         public double BeatenLag = 0.7;
         /// <summary>How hard a man who sheds a block throws the blocker aside (yards a second).</summary>
         public double ShedShove = 6;
+        /// <summary>How fast the man who sheds comes off the block toward the ball: he wins it going forward, not from a standstill.</summary>
+        public double ShedBurst = 3;
         /// <summary>What a blocker's present man is worth over a new one, so the plan doesn't flicker.</summary>
         const double Sticky = 0.5;
         const double PlanEvery = 0.1;
@@ -154,7 +156,8 @@ namespace FootballGame.Sim.Matches
             if (sell)
             {
                 // the line sells the kick: shoulder to shoulder on the men over it, and nobody looks for the extra rusher.
-                // The holder has to beat that man himself, which is what makes the fake a gamble against FG SAFE.
+                // The holder has to beat that man himself, which is what makes the fake a gamble against FG SAFE. The kicker
+                // isn't sent at the edge rusher either: he is the holder's short throw against FG BLOCK (OffenseAI).
                 O(OffRole.LG).BlockOn = D(DefRole.DT2);
                 O(OffRole.RG).BlockOn = O(OffRole.C).BlockOn = D(DefRole.DL);
             }
@@ -164,7 +167,7 @@ namespace FootballGame.Sim.Matches
                 if (e.B.Down || e.Eng != null || e == Ball.Holder) continue;
                 var r = e.ORole;
                 bool blocks = (IsLineman(e) && !sell) || (Play.Type == PlayType.Run && (r == OffRole.X || r == OffRole.Z))
-                    || (r == OffRole.RB && !run && IqPass && !Play.Screen && Phase == Phase.Live && Ball.Holder == QB && (PlayT < 1.6 || e.BlockOn != null) && RbStays(e));
+                    || (r == OffRole.RB && !run && !sell && IqPass && !Play.Screen && Phase == Phase.Live && Ball.Holder == QB && (PlayT < 1.6 || e.BlockOn != null) && RbStays(e));
                 if (blocks) _blockers[n++] = e;
             }
             if (n == 0) return;
@@ -239,7 +242,12 @@ namespace FootballGame.Sim.Matches
         void IdleBlocker(Player e, double dt)
         {
             var car = Ball.Holder; var b = e.B;
-            if (e.BeatenBy != null && PlayT - e.BeatenAt < BeatenLag) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
+            if (e.BeatenBy != null && PlayT - e.BeatenAt < BeatenLag)
+            {
+                Move.MoveToward(b, b.X, b.Z, 0, dt);
+                b.FaceAt = Math.Atan2(e.BeatenBy.B.X - b.X, e.BeatenBy.B.Z - b.Z);   // he looks at the man who threw him, not where he was thrown
+                return;
+            }
             if (car != null && car != e && car.Offense == e.Offense && (Kick != KickKind.None || RunBlocking) && (car != QB || Scramble)) { Escort(e, car, dt); return; }
             if (!e.Offense || !IsLineman(e)) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
             if (RunBlocking) { var g = BlockFor(); Move.MoveToward(b, g.X, Los + 3, b.Caps.Top * 0.8, dt, 8); return; }
@@ -259,7 +267,7 @@ namespace FootballGame.Sim.Matches
             e.Eng = t; t.Eng = e; e.BlockOn = t; t.BlockOn = null;
             t.BlkHold = BlockMath.Hold(BlockEdge(e, t), BlockIsRun, _blockRng.Next()) * (Kick == KickKind.None && t.B.Z > Los + 3 ? OpenFieldHold : 1);
             t.BlkWin = BlockMath.StartWin(inside, man - blk);
-            e.B.InContact = true; t.B.InContact = true;
+            e.B.InContact = true; t.B.InContact = true; e.B.FaceAt = null;
             e.SetAct(Act.Block, 99);
             return true;
         }
@@ -326,10 +334,15 @@ namespace FootballGame.Sim.Matches
                 {
                     bool rush = !p.Offense && p.Job.Type == JobType.Rush && !Handed && !Thrown && Play.Type == PlayType.Pass;
                     Release(p);
+                    double tx = g.X - p.B.X, tz = g.Z - p.B.Z, tm = Math.Max(1e-6, SimMath.Hypot(tx, tz));
+                    if (!hum)
+                    {
+                        double gain = ShedBurst - (p.B.Vx * tx + p.B.Vz * tz) / tm;
+                        if (gain > 0) { p.B.Vx += tx / tm * gain; p.B.Vz += tz / tm * gain; }
+                    }
                     if (!IsHuman(bl))
                     {
                         // thrown off to the side the man isn't going
-                        double tx = g.X - p.B.X, tz = g.Z - p.B.Z, tm = Math.Max(1e-6, SimMath.Hypot(tx, tz));
                         double side = (p.B.X - bl.B.X) * tz - (p.B.Z - bl.B.Z) * tx >= 0 ? 1 : -1;
                         bl.B.Vx = -tz / tm * side * ShedShove; bl.B.Vz = tx / tm * side * ShedShove;
                     }

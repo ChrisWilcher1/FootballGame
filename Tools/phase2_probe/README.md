@@ -8,6 +8,7 @@ Measures what blocking, the pass rush, coverage and contact do over many staged 
     dotnet /tmp/probe/probe.dll pass 8000       # passes: pressure and who it came from, separation, results, by call
     dotnet /tmp/probe/probe.dll ratings 8000    # the same with one group's ratings pushed low, even and high
     dotnet /tmp/probe/probe.dll pocket 8000     # a passer who never throws: how long he stays clean, by line ratings and rush
+    dotnet /tmp/probe/probe.dll why 8000        # why linemen block nobody on runs, and why never-blocked rushers got through
     dotnet /tmp/probe/probe.dll games 8000      # whole CPU games (n / 20 of them) and their hash
     dotnet /tmp/probe/probe.dll all 8000        # everything, about a minute on 4 cores
 

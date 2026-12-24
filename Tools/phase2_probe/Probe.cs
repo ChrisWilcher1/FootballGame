@@ -157,6 +157,67 @@ static class Probe
         }
     }
 
+    /// <summary>
+    /// Why a lineman is blocking nobody after the handoff on a run (a snap counts when one of them has 0.5 s of it, and goes
+    /// to what he was doing for most of that time), and why a rusher nobody blocked got to the passer.
+    /// </summary>
+    static string Why(int snaps, bool run)
+    {
+        string[] idleWhy = { "runner already past him", "just beaten, getting his balance back", "every defender ahead has a blocker", "free defender ahead, 4+ yd away", "free defender ahead within 4 yd" };
+        string[] rushWhy = { "a blocker was going for him but didn't get there", "no blocker sent, all three linemen had other men", "no blocker sent, a lineman had nobody" };
+        int games = Math.Max(10, snaps / 100), total = 0; var count = new int[run ? idleWhy.Length : rushWhy.Length]; double moving = 0, ticks = 0; var rushers = new int[8]; int byBack = 0; object gate = new object();
+        Parallel.For(0, games, g =>
+        {
+            uint seed = (uint)(1000 + g * 37); var m = new Match(League.Build((int)(seed % 10), seed), League.Build((int)((seed + 3) % 10), seed + 5), seed, new DrillMode { Kind = run ? DrillKind.Run : DrillKind.Pass, Reps = DrillMode.NoLimit }, human: 0);
+            Tune(m); var plays = Playbook.Plays.Where(p => (p.Type == PlayType.Run) == run && p.Id != "qbdraw" && p.Id != "fades").Select(p => p.Id).ToArray(); var rng = new Random((int)seed);
+            var why = new int[3, idleWhy.Length]; var lost = new double[3]; var was = new bool[3]; var blocked = new HashSet<Player>(); var sent = new HashSet<Player>(); int k0 = -1; bool hit = false; int done = 0;
+            for (int i = 0; i < 60 * 60 * 60 && done < snaps / games; i++)
+            {
+                if (m.Phase == Phase.PlayCall) { if (m.NeedOffenseCall) m.ChooseOffense(plays[rng.Next(plays.Length)]); m.ChooseDefense(DefenseCalls.Calls.Where(c => !c.Goal && c.Id != "prevent").ElementAt(rng.Next(11)).Id); }
+                var before = m.Phase; m.Tick(new MatchInput { Snap = true, Auto = true }, Dt); m.Events.Clear();
+                if (m.Phase == Phase.Live && before != Phase.Live) { Array.Clear(why, 0, why.Length); blocked.Clear(); sent.Clear(); hit = false; k0 = 0; for (int k = 0; k < 3; k++) { lost[k] = -9; was[k] = false; } }
+                if (k0 < 0) continue;
+                if (m.Phase != Phase.Live)
+                {
+                    done++; k0 = -1;
+                    lock (gate)
+                    {
+                        total++;
+                        if (run)
+                        {
+                            int worst = Enumerable.Range(0, 3).OrderByDescending(k => Enumerable.Range(0, idleWhy.Length).Sum(c => why[k, c])).First();
+                            if (Enumerable.Range(0, idleWhy.Length).Sum(c => why[worst, c]) > 30) count[Enumerable.Range(0, idleWhy.Length).OrderByDescending(c => why[worst, c]).First()]++;
+                        }
+                    }
+                    continue;
+                }
+                var h = m.Ball.Holder;
+                foreach (var o in m.Off) if (o.BlockOn != null) { sent.Add(o.BlockOn); if (o.Eng != null) blocked.Add(o.BlockOn); }
+                for (int k = 0; k < 3; k++) { var o = m.Off[k]; if (was[k] && o.Eng == null) lost[k] = m.PlayT; was[k] = o.Eng != null; }
+                if (run && m.Handed && h != null && h.Offense)
+                    for (int k = 0; k < 3; k++)
+                    {
+                        var o = m.Off[k]; if (o.B.Down || o.Eng != null || o.BlockOn != null) continue;
+                        var free = m.Def.Where(d => !d.B.Down && d.Eng == null && d.B.Z > h.B.Z - 0.5 && !m.Off.Any(b => b.BlockOn == d)).ToList();
+                        int c = h.B.Z > o.B.Z + 1 ? 0 : m.PlayT - lost[k] < 0.7 ? 1 : free.Count == 0 ? 2 : free.Min(d => D(d, o)) > 4 ? 3 : 4;
+                        why[k, c]++; lock (gate) { ticks++; if (o.B.Speed > 2) moving++; }
+                    }
+                if (!run && !hit && !m.Thrown && h == m.QB)
+                    foreach (var d in m.Def)
+                    {
+                        if (d.B.Down || d.Eng != null || D(d, h) >= 2.5) continue;
+                        hit = true; if (blocked.Contains(d) || d.Job.Type != JobType.Rush) break;
+                        bool spare = Enumerable.Range(0, 3).Any(k => m.Off[k].Eng == null && m.Off[k].BlockOn == null && !m.Off[k].B.Down && m.PlayT - lost[k] > 0.7);
+                        lock (gate) { count[sent.Contains(d) ? 0 : spare ? 2 : 1]++; rushers[m.Def.Count(x => x.Job.Type == JobType.Rush)]++; if (m.Off[4].BlockOn != null) byBack++; }
+                        break;
+                    }
+            }
+        });
+        int all = count.Sum(); var names = run ? idleWhy : rushWhy;
+        return $"{(run ? "IDLE LINEMAN" : "NEVER-BLOCKED RUSHER ON THE PASSER")}|n {total}|{100.0 * all / total:0.0}% of snaps|" + string.Join("|", names.Select((x, c) => $"{x} {100.0 * count[c] / total:0.0}%")) +
+            (run ? $"|running (over 2 yd/s) for {100 * moving / Math.Max(1, ticks):0}% of the idle time" : $"|rushers in those snaps: {string.Join(", ", rushers.Select((x, c) => (x, c)).Where(x => x.x > 0).Select(x => $"{x.c}: {100 * x.x / Math.Max(1, all)}%"))}|back was blocking somebody in {100 * byBack / Math.Max(1, all)}%");
+    }
+
     static (List<Snap> S, List<Try> T) Many(int snaps, bool run, string play = null, string call = null, Action<TeamInfo, TeamInfo> rate = null)
     {
         int games = Math.Max(10, snaps / 100); var r = new (List<Snap>, List<Try>)[games];
@@ -257,6 +318,7 @@ static class Probe
                 foreach (var calls in new[] { new[] { "zone", "cover2" }, new[] { "cover1", "rush3" }, new[] { "blitz", "sfire", "overload" } })
                     Console.WriteLine($"POCKET {nm,-20} {string.Join("/", calls),-22}|{Pocket(calls, n / 20, (h, w) => { if (o > 0) { Set(h.Offense, 0, 2, o, ol); Set(w.Defense, 0, 3, d, dl); } })}");
         }
+        if (all || what == "why") { Console.WriteLine(Why(n, true)); Console.WriteLine(Why(n, false)); }
         if (all || what == "games")
         {
             int gn = Math.Max(20, n / 20); var h = new ulong[gn]; var pts = new int[gn]; double[] sacks = new double[gn], att = new double[gn], comp = new double[gn], ints = new double[gn], car = new double[gn], ry = new double[gn];

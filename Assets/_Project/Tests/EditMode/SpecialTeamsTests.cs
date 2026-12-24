@@ -195,7 +195,7 @@ namespace FootballGame.Tests
                     int n = 0, made = 0; double gain = 0;
                     uint seed = 900;
                     var m = Vs(seed);
-                    while (n < 60)
+                    while (n < 240)   // 60 tries put a fake that converts 88% over the 95% line by luck
                     {
                         if (!ToCall(m)) { m = Vs(++seed); continue; }
                         m.SetSituation(4, los, los + 5);
