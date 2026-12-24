@@ -24,3 +24,4 @@ To measure another version of the simulation, add `-p:Sim=/path/to/its/Assets/_P
 - "Between": share of block time with the blocker on the ball's side of his man (within about 45 degrees).
 - "Runner past a blocked man untouched": the back came within a yard of a man on a block at least once, and that man, by the rules, can't try a tackle.
 - "Ball through a defender": a pass on its way crossed within 0.6 yards of a defender on his feet, at reachable height, before the catch point.
+- "Lineman blocking nobody": after the handoff, until the runner is more than a yard past him (Chris, Dec 24; target under 15% of runs). `why` still shows the time after that too.

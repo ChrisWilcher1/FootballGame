@@ -134,7 +134,7 @@ static class Probe
         }
         s.GhostPass = ghost.Count;
         if (m.Handed && h != null && h.Offense)
-            for (int k = 0; k < 3; k++) if (!m.Off[k].B.Down && m.Off[k].Eng == null && m.Off[k].BlockOn == null) idle[k]++;
+            for (int k = 0; k < 3; k++) if (!m.Off[k].B.Down && m.Off[k].Eng == null && m.Off[k].BlockOn == null && h.B.Z <= m.Off[k].B.Z + 1) idle[k]++;   // once the runner is past him there is nobody left to block
         if (s.Run && s.FreeAtLine < 0 && h != null && h != m.QB && h.Offense && h.B.Z >= m.Los)
         {
             s.FreeAtLine = m.Def.Count(d => !d.B.Down && d.Eng == null && D(d, h) < 7 && d.B.Z > h.B.Z - 0.5);
@@ -230,7 +230,7 @@ static class Probe
 
     static string RunLine(string name, List<Snap> s) =>
         $"{name,-22}|n {s.Count}|yds {s.Average(x => x.Gain):0.00}|median {s.Select(x => x.Gain).OrderBy(x => x).ElementAt(s.Count / 2):0.0}|stuffed {Pct(s, x => x.Gain <= 0.5):0.0}%|10+ {Pct(s, x => x.Gain >= 10):0.0}%|before contact {Avg(s.Select(x => x.BeforeContact)):0.00}" +
-        $"|free defenders near at the line {Avg(s.Where(x => x.FreeAtLine >= 0).Select(x => (double)x.FreeAtLine)):0.00}|on blocks {Avg(s.Where(x => x.FreeAtLine >= 0).Select(x => (double)x.BlockedAtLine)):0.00}|snaps with a lineman blocking nobody 0.5s+ {Pct(s, x => x.LinemenIdle > 0):0}%" +
+        $"|free defenders near at the line {Avg(s.Where(x => x.FreeAtLine >= 0).Select(x => (double)x.FreeAtLine)):0.00}|on blocks {Avg(s.Where(x => x.FreeAtLine >= 0).Select(x => (double)x.BlockedAtLine)):0.00}|snaps with a lineman blocking nobody 0.5s+ before the runner is past him {Pct(s, x => x.LinemenIdle > 0):0.0}%" +
         $"|block {s.Sum(x => x.BlockTime) / Math.Max(1, s.Sum(x => x.Blocks)):0.00}s, moved {s.Sum(x => x.BlockPush) / Math.Max(1, s.Sum(x => x.Blocks)):+0.00;-0.00}yd, between {100 * s.Sum(x => x.BlockInside) / Math.Max(1, s.Sum(x => x.BlockTicks)):0}%|runner past a blocked man untouched {Pct(s, x => x.GhostPass > 0):0}%|first try by: {Who(s)}|fumbles {Pct(s, x => x.Fumble):0.0}%";
 
     static string PassLine(string name, List<Snap> s)
