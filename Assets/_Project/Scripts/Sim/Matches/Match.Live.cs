@@ -71,6 +71,13 @@ namespace FootballGame.Sim.Matches
         static double Dist(Player a, Player b) => SimMath.Hypot(a.B.X - b.B.X, a.B.Z - b.B.Z);
         static double Dist(Player a, double x, double z) => SimMath.Hypot(a.B.X - x, a.B.Z - z);
 
+        /// <summary>The back was bumped off his path and is already running away from the passer: the ball goes now, not when he is four yards gone.</summary>
+        bool GoingBy(Player rb)
+        {
+            double dx = rb.B.X - QB.B.X, dz = rb.B.Z - QB.B.Z;
+            return PlayT > 0.3 && dx * dx + dz * dz < 2.2 * 2.2 && dx * rb.B.Vx + dz * rb.B.Vz > 1;
+        }
+
         void TickLive(double dt)
         {
             PlayT += dt;
@@ -112,7 +119,7 @@ namespace FootballGame.Sim.Matches
                     }
                     else if (_pitchDur > 0 && PlayT >= _pitchT0 + _pitchDur) Handoff(rb);
                 }
-                else if (Play.Id == "draw" ? PlayT > 0.75 : Dist(rb, QB) < 1.4 || PlayT > (Play.Form == "tight" ? 0.85 : 1.3)) Handoff(rb);
+                else if (Play.Id == "draw" ? PlayT > 0.75 : Dist(rb, QB) < 1.4 || GoingBy(rb) || PlayT > (Play.Form == "tight" ? 0.85 : 1.3)) Handoff(rb);
             }
             if (Ball.Holder == QB && Play.Type == PlayType.Pass && !Scramble && !Thrown && QB.B.Z > Los + 0.3)
             {

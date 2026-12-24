@@ -29,6 +29,7 @@ namespace FootballGame.Sim.Matches
             if (Returning) { Escort(d, car, dt); return; }
             if (Ball.Loose && !_looseIsPass) { Move.MoveToward(b, Ball.X, Ball.Z, top * 1.05, dt, 9); return; }
 
+            if (GoAround(d, dt)) return;
             var job = d.Job;
             bool rushing = job.Type == JobType.Rush;
             double react = Attr.React(d.A, Ctx(d));

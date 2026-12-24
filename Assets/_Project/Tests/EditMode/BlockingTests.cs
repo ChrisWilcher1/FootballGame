@@ -110,6 +110,54 @@ namespace FootballGame.Tests
             Assert.Greater(Math.Abs(At("toss") - At(Playbook.Flipped("toss", true))), 0.5);
         }
 
+        /// <summary>Dec 24, on film: the left guard ran across the pocket to the far edge rusher. The lineup plan aimed at whoever had the ball at the end of the last play.</summary>
+        [Test]
+        public void TheLineupPlanDoesNotDependOnTheLastPlay()
+        {
+            int crossed = 0, n = 0;
+            for (uint s = 1; s <= 12; s++)
+            {
+                var m = Drill(s, false);
+                foreach (var before in new[] { "verts", "screen", "curl" })
+                {
+                    Snap(m, before, "zone", true, () => { });
+                    int k = 0; Snap(m, "curl", "cover1", true, () =>
+                    {
+                        if (k++ > 0) return;
+                        n++;
+                        var men = m.Off.Take(3).OrderBy(e => e.B.X).Select(e => e.BlockOn).ToArray();
+                        for (int i = 0; i < 3; i++) if (men[i] == null || i > 0 && men[i].B.X < men[i - 1].B.X) { crossed++; break; }
+                    });
+                }
+            }
+            Assert.GreaterOrEqual(n, 30);
+            Assert.AreEqual(0, crossed, "each lineman has the rusher on his side");
+        }
+
+        [Test]
+        public void AManWhoShedsHisBlockGetsPastTheBlocker()
+        {
+            int sheds = 0, past = 0;
+            for (uint s = 1; s <= 24; s++)
+            {
+                var m = Drill(s, false);
+                var free = new Dictionary<Player, (Player Bl, double T)>(); var with = new Dictionary<Player, Player>();
+                Snap(m, "curl", "rush3", false, () =>
+                {
+                    foreach (var d in m.Def)
+                    {
+                        if (d.Eng != null) { with[d] = d.Eng; free.Remove(d); continue; }
+                        if (with.TryGetValue(d, out var bl)) { with.Remove(d); if (bl.BeatenBy == d) free[d] = (bl, m.PlayT); }
+                        if (!free.TryGetValue(d, out var f) || m.PlayT - f.T < 0.7) continue;
+                        free.Remove(d); sheds++;
+                        if (D(d, m.QB) < D(f.Bl, m.QB)) past++;
+                    }
+                });
+            }
+            TestContext.WriteLine($"past his blocker 0.7 s after shedding him: {past} of {sheds}");
+            Assert.Greater(sheds, 15); Assert.Greater(past, sheds * 0.7);
+        }
+
         [Test]
         public void ThreeLinemenPickUpThreeRushers()
         {
@@ -222,7 +270,7 @@ namespace FootballGame.Tests
                         double far = -99; bool hit = false;
                         m.OnTackleTry = _ => hit = true;
                         Snap(m, Runs[k++ % 6], Calls[(k * 7 + s) % Calls.Length], true, () => { if (!hit && m.Handed && m.Ball.Holder != null) far = m.Ball.Holder.B.Z - m.Los; });
-                        lock (Runs) { sum += Math.Min(far, 20); n++; if (far < 0.5) st++; }
+                        lock (Runs) { sum += SimMath.Clamp(far, -6, 20); n++; if (far < 0.5) st++; }
                     }
                 });
                 return (sum / n, st / (double)n);

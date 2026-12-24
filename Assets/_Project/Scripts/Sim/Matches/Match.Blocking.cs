@@ -16,6 +16,12 @@ namespace FootballGame.Sim.Matches
         /// <summary>The luck of each block. Its own stream, started from the game's at each lineup, so that how many blocks there
         /// were doesn't shift the dice of a tackle or a catch.</summary>
         SimRandom _blockRng = new SimRandom(1);
+        /// <summary>How long a blocker who lost his man is off balance, instead of sliding back in front of him.</summary>
+        public double BeatenLag = 0.7;
+        /// <summary>How hard a man who sheds a block throws the blocker aside (yards a second).</summary>
+        public double ShedShove = 6;
+        /// <summary>What a blocker's present man is worth over a new one, so the plan doesn't flicker.</summary>
+        const double Sticky = 0.5;
         const double PlanEvery = 0.1;
         double _planT;
         readonly Player[] _blockers = new Player[Roles.Count];
@@ -40,10 +46,13 @@ namespace FootballGame.Sim.Matches
             return (px, Los);
         }
 
+        /// <summary>Who the blocks are for. At the lineup the ball is still where the last play left it, so it's the passer until the snap.</summary>
+        Player BlockHolder => Phase == Phase.Live ? Ball.Holder : QB;
+
         /// <summary>What the blockers keep defenders away from: the hole before the handoff, the runner a step ahead, the passer, or a loose ball.</summary>
         (double X, double Z) BlockFor()
         {
-            var h = Ball.Holder;
+            var h = BlockHolder;
             if (h == null && (Ball.Loose || Thrown)) return (Ball.X, Ball.Z);
             if (Kick == KickKind.None && Play.Type == PlayType.Run && !Handed && (h == null || h == QB)) return RunHole();
             if (h == null) return (QB.B.X, QB.B.Z);
@@ -71,23 +80,39 @@ namespace FootballGame.Sim.Matches
 
         /// <summary>
         /// Where a blocker can first get in this man's way: along the path he is on (a blitzer's lane, then the ball).
-        /// False when he gets there first; the spot is then the last chance, next to the ball.
+        /// False when the man gets there first; the spot is then the last chance, next to the ball, and late is by how many
+        /// yards the blocker misses him.
         /// </summary>
-        bool MeetHim(Player e, Player t, double gx, double gz, out double x, out double z, out double time)
+        bool MeetHim(Player e, Player t, double gx, double gz, out double x, out double z, out double time, out double late)
         {
-            double sp = Math.Max(t.B.Speed, t.B.Caps.Top * 0.8), top = Math.Max(1, e.B.Caps.Top);
+            double top = Math.Max(1, e.B.Caps.Top);
+            // rusher and blocker both have to get going; everybody else is read as on the move already
+            bool start = t.Job.Type == JobType.Rush;
+            double ts = start ? t.B.Speed : Math.Max(t.B.Speed, t.B.Caps.Top * 0.8), es = start ? e.B.Speed : top;
+            late = 0;
             double vx = t.B.X, vz = t.B.Z;
             if (!t.Offense && Kick == KickKind.None && !Handed && !Scramble && !Thrown && t.Job.Blitz && !t.LaneDone) (vx, vz) = DefenseCalls.RushPoint(t.Job, t.LaneX, Los, QB.B.Z);
             double l1 = SimMath.Hypot(vx - t.B.X, vz - t.B.Z), l2 = SimMath.Hypot(gx - vx, gz - vz);
             x = t.B.X; z = t.B.Z;
             for (time = 0; time < 2; time += 0.1)
             {
-                double s = sp * time;
+                double s = Covers(ts, t.B.Caps.Top * (start ? 0.9 : 0.8), time);
                 if (s < l1) { x = SimMath.Lerp(t.B.X, vx, s / l1); z = SimMath.Lerp(t.B.Z, vz, s / l1); }
                 else { double k = l2 < 1e-6 ? 1 : Math.Min(1, (s - l1) / l2); x = SimMath.Lerp(vx, gx, k); z = SimMath.Lerp(vz, gz, k); if (k >= 1) break; }
-                if (Dist(e, x, z) <= 0.8 + top * Math.Max(0, time - 0.1)) return true;
+                if (Dist(e, x, z) <= 0.8 + Covers(es, top, time - 0.1)) return true;
             }
+            late = Math.Max(0, Dist(e, x, z) - 0.8 - Covers(es, top, time - 0.1));
             return false;
+        }
+
+        /// <summary>Yards a man covers in this time from his speed now, getting up to his top speed.</summary>
+        static double Covers(double speed, double top, double time)
+        {
+            const double accel = 8;
+            if (time <= 0) return 0;
+            if (speed >= top - 1e-9) return speed * time;
+            double up = (top - speed) / accel;
+            return time < up ? speed * time + accel * time * time / 2 : (speed + top) / 2 * up + top * (time - up);
         }
 
         /// <summary>
@@ -108,7 +133,7 @@ namespace FootballGame.Sim.Matches
             if (d.B.Down || d.Eng != null || d.Shed > 0 || d.Wrapping != null) return 0;
             double k = Dist(d, gx, gz);
             if (!run) return RushSeen(d) ? 10 + 12 * Math.Exp(-k / 5) : 0;
-            var h = Ball.Holder;
+            var h = BlockHolder;
             if (h != null && h != QB && h.Offense && d.B.Z < h.B.Z - 1) return 0;   // the runner is already by him
             double danger = 12 * Math.Exp(-k / 7);
             // before the handoff a man already coming is in the backfield long before a linebacker reads the run
@@ -152,12 +177,12 @@ namespace FootballGame.Sim.Matches
                 for (int i = 0; i < n; i++)
                 {
                     var e = _blockers[i]; double w = 0;
-                    if (threat > 0 && !(e.BeatenBy == d && PlayT - e.BeatenAt < NoRelock))
+                    if (threat > 0 && !JustLost(e, d))
                     {
-                        bool meets = MeetHim(e, d, g.X, g.Z, out _, out _, out double tm);
-                        w = meets ? threat + 3 - tm * 3 : threat * 0.25 - 1;
+                        bool meets = MeetHim(e, d, g.X, g.Z, out _, out _, out double tm, out double late);
+                        w = meets ? threat + 3 - tm * 3 : threat * 0.25 - 1 - late * 0.3;
                         if (!IsLineman(e) && e.ORole != OffRole.RB && d.DRole <= DefRole.OLBL) w -= 6;   // a receiver doesn't take on the front
-                        if (e.BlockOn == d) w += 1.5;
+                        if (e.BlockOn == d) w += Sticky;
                     }
                     _worth[i * nd + j] = w;
                 }
@@ -191,7 +216,9 @@ namespace FootballGame.Sim.Matches
         /// <summary>A man who just beat a blocker can't be picked straight back up by him.</summary>
         public const double NoRelock = 2.5;
         /// <summary>A block downfield holds this share of one at the line: there is room to go around it.</summary>
-        public double OpenFieldHold = 0.6;
+        public double OpenFieldHold = 0.3;
+
+        bool JustLost(Player bl, Player man) => (bl.BeatenBy == man && PlayT - bl.BeatenAt < NoRelock) || (man.Beat == bl && PlayT - man.BeatAt < NoRelock);
 
         void BlockAI(Player e, double dt)
         {
@@ -200,7 +227,7 @@ namespace FootballGame.Sim.Matches
             if (t == null || t.B.Down || t.Eng != null || t.Shed > 0) { e.BlockOn = null; IdleBlocker(e, dt); return; }
             var g = BlockFrom(t, BlockFor());
             if (TryBlock(e, t, g.X, g.Z)) return;
-            bool meets = MeetHim(e, t, g.X, g.Z, out double x, out double z, out _);
+            bool meets = MeetHim(e, t, g.X, g.Z, out double x, out double z, out _, out _);
             // a yard to the ball's side of where they meet, so he arrives in the way and not alongside
             double ux = g.X - x, uz = g.Z - z, um = Math.Max(1e-6, SimMath.Hypot(ux, uz)), k = meets ? Math.Min(0.6, um) : 0;
             x += ux / um * k; z += uz / um * k;
@@ -212,6 +239,7 @@ namespace FootballGame.Sim.Matches
         void IdleBlocker(Player e, double dt)
         {
             var car = Ball.Holder; var b = e.B;
+            if (e.BeatenBy != null && PlayT - e.BeatenAt < BeatenLag) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
             if (car != null && car != e && car.Offense == e.Offense && (Kick != KickKind.None || RunBlocking) && (car != QB || Scramble)) { Escort(e, car, dt); return; }
             if (!e.Offense || !IsLineman(e)) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
             if (RunBlocking) { var g = BlockFor(); Move.MoveToward(b, g.X, Los + 3, b.Caps.Top * 0.8, dt, 8); return; }
@@ -223,7 +251,7 @@ namespace FootballGame.Sim.Matches
         {
             if (Dist(e, t) >= BlockMath.Reach || t.Shed > 0 || t.Eng != null || e.Eng != null) return false;
             if (t.Wrapping != null || t.WrapBy != null || e.Wrapping != null || e.WrapBy != null) return false;   // already on the runner: too late
-            if (e.BeatenBy == t && PlayT - e.BeatenAt < NoRelock) return false;
+            if (JustLost(e, t)) return false;
             double inside = InTheWay(e, t, gx, gz);
             if (inside < BlockMath.EngageCos) return false;
             double dx = e.B.X - t.B.X, dz = e.B.Z - t.B.Z, m = Math.Max(1e-6, SimMath.Hypot(dx, dz));
@@ -251,9 +279,29 @@ namespace FootballGame.Sim.Matches
             var bl = man.Eng;
             man.Eng = null; man.B.InContact = false; man.Shed = 0.8;
             if (bl == null) return;
-            bl.BeatenBy = man; bl.BeatenAt = PlayT;
+            bl.BeatenBy = man; bl.BeatenAt = PlayT; man.Beat = bl; man.BeatAt = PlayT;
             bl.Eng = null; bl.BlockOn = null; bl.B.InContact = false;
             if (bl.Act == Act.Block) bl.SetAct(Act.None, 0);
+        }
+
+        /// <summary>
+        /// He has beaten his man, who is still standing between him and the ball: he goes around the shoulder he is on
+        /// instead of pushing him all the way there. False once the way is clear.
+        /// </summary>
+        bool GoAround(Player d, double dt)
+        {
+            if (d.Shed <= 0) return false;
+            foreach (var bl in Off)
+            {
+                if (bl.BeatenBy != d || bl.B.Down || PlayT - bl.BeatenAt > 0.8 || Dist(d, bl) > 1.5) continue;
+                var g = BlockFrom(d, BlockFor());
+                if (InTheWay(bl, d, g.X, g.Z) < 0.45) return false;
+                double ux = g.X - d.B.X, uz = g.Z - d.B.Z, um = Math.Max(1e-6, SimMath.Hypot(ux, uz)); ux /= um; uz /= um;
+                double side = (d.B.X - bl.B.X) * uz - (d.B.Z - bl.B.Z) * ux >= 0 ? 1 : -1;   // the side of him he is on, seen toward the ball
+                Move.MoveToward(d.B, bl.B.X + uz * side * 1.3 + ux, bl.B.Z - ux * side * 1.3 + uz, d.B.Caps.Top, dt, 9);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Every block, once a tick: the man works to the ball side, the blocker slides with him and drives him (or is
@@ -278,6 +326,13 @@ namespace FootballGame.Sim.Matches
                 {
                     bool rush = !p.Offense && p.Job.Type == JobType.Rush && !Handed && !Thrown && Play.Type == PlayType.Pass;
                     Release(p);
+                    if (!IsHuman(bl))
+                    {
+                        // thrown off to the side the man isn't going
+                        double tx = g.X - p.B.X, tz = g.Z - p.B.Z, tm = Math.Max(1e-6, SimMath.Hypot(tx, tz));
+                        double side = (p.B.X - bl.B.X) * tz - (p.B.Z - bl.B.Z) * tx >= 0 ? 1 : -1;
+                        bl.B.Vx = -tz / tm * side * ShedShove; bl.B.Vz = tx / tm * side * ShedShove;
+                    }
                     if (rush && OffHuman) Emit(EvKind.Toast, "BEAT HIS MAN");
                     continue;
                 }

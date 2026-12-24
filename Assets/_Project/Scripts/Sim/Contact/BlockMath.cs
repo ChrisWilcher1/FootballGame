@@ -12,7 +12,7 @@ namespace FootballGame.Sim.Contact
     public static class BlockMath
     {
         /// <summary>Seconds an even matchup holds on a pass and on a run, and how many rating points halve (or double) it.</summary>
-        public static double PassHold = 1.8, RunHold = 2.6, PassHalf = 15, RunHalf = 21;
+        public static double PassHold = 1.3, RunHold = 2.6, PassHalf = 15, RunHalf = 21;
         /// <summary>Yards a second an even matchup is moved off the ball on a run, and driven back at the passer on a pass.</summary>
         public static double RunDrive = 1.3, PassDrive = -1.0;
         /// <summary>The worst luck on a pass block, as a share of the par time: he is beaten off the snap.</summary>

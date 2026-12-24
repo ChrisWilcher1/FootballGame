@@ -35,6 +35,7 @@ namespace FootballGame.Sim.Matches
         public double Shed;                 // just off a block: nobody can block him for this long
         public double BlkWin, BlkHold;      // the man being blocked: how far he has won it (free at 1), and seconds it takes at par
         public Player BeatenBy; public double BeatenAt = -99;   // a blocker: the last man who got off his block, and when
+        public Player Beat; public double BeatAt = -99;         // a man who was blocked: the last blocker he beat, and when
 
         // defense
         public Job Job;
