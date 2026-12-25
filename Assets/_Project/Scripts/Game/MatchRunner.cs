@@ -490,7 +490,7 @@ namespace FootballGame.Game
                 case ControlMode.DefenseBallInAir: Tips.Show(_hud, "pick", "Ball in the air: SWAT knocks it down, PICK goes for the interception (riskier)."); break;
                 case ControlMode.Carrier: Tips.Show(_hud, "dive", "DIVE stretches for the goal line or the first down. You go down where you land."); break;
                 case ControlMode.Returner: Tips.Show(_hud, "fair", "Tap FAIR CATCH to call for it. Catch it in the end zone and you can run it out; stand still there to take a knee."); break;
-                case ControlMode.Coverage: Tips.Show(_hud, "cover", "Covering the kick: steer your man, or SWITCH to the one closest to the ball."); break;
+                case ControlMode.Coverage: Tips.Show(_hud, "cover", "Covering the kick: steer your man, or SWITCH to the one closest to the ball.", true); break;
                 case ControlMode.Blocker: Tips.Show(_hud, "takeball", "Your team has the ball: block for him, or TAKE BALL to run it yourself."); break;
             }
         }
