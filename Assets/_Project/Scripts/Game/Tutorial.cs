@@ -19,7 +19,7 @@ namespace FootballGame.Game
             public Match M;
             public ControlPresses Presses;
             public ControlMode Mode;
-            public bool Turbo, ViewHeld, KickAiming;
+            public bool Turbo, ViewHeld, KickAiming, KickPointed;
             /// <summary>Good reps since the step began (field goals made in the kicking lesson).</summary>
             public int GoodSinceStep;
             /// <summary>Seconds the current condition has held (sprinting, for the sprint steps).</summary>
@@ -113,9 +113,11 @@ namespace FootballGame.Game
                 Name = "KICKING", Blurb = "POWER, AIM AND\nSPLIT THE UPRIGHTS", Kind = DrillKind.Kick, Los = 82,
                 Steps = new[]
                 {
-                    new Step { Head = "SET THE POWER", Text = "Pick FIELD GOAL, then put your thumb on KICK and pull back the way the arrow points. The further you pull, the harder the kick.", Ring = new[] { "kick" },
+                    new Step { Head = "POINT THE KICK", Text = "Pick FIELD GOAL, then drag left or right anywhere on the field. The line shows where the kick is headed. Leave it between the posts.",
+                               Done = p => p.KickPointed },
+                    new Step { Head = "SET THE POWER", Text = "Now put your thumb on KICK and pull back the way the arrow points. The further you pull, the harder the kick.", Ring = new[] { "kick" },
                                Done = p => p.KickAiming },
-                    new Step { Head = "AIM AND KICK", Text = "While you hold it, slide left or right to aim at the posts, then let go. (A quick tap kicks it for you.)", Ring = new[] { "kick" },
+                    new Step { Head = "LET IT GO", Text = "Let go to kick. Slide left or right first if the aim needs a touch more. (A quick tap kicks it for you.)", Ring = new[] { "kick" },
                                Done = p => p.Presses.KickGo || (p.Mode == ControlMode.Kick && p.Presses.Snap) },
                     new Step { Head = "SPLIT THE UPRIGHTS", Text = "Make one. A strong pull is best, not all the way back: watch where the marker says it will land.", Ring = new[] { "kick" },
                                Done = p => p.GoodSinceStep > 0 },
@@ -192,7 +194,7 @@ namespace FootballGame.Game
             var s = Current;
             var p = new Tutorial.Probe
             {
-                M = _m, Presses = presses, Mode = _ctl.Mode, Turbo = _ctl.Turbo, ViewHeld = _ctl.ViewHeld, KickAiming = _ctl.KickAiming,
+                M = _m, Presses = presses, Mode = _ctl.Mode, Turbo = _ctl.Turbo, ViewHeld = _ctl.ViewHeld, KickAiming = _ctl.KickAiming, KickPointed = _ctl.KickPointed,
                 GoodSinceStep = _m.Drill != null ? _m.Drill.Good - _goodAtStep : 0,
             };
             bool done = s.Done(p);
@@ -214,7 +216,7 @@ namespace FootballGame.Game
             StepIndex++;
             _held = 0f;
             _goodAtStep = _m.Drill != null ? _m.Drill.Good : 0;
-            // a play under way counts for nothing in the next step: the kick that finished AIM AND KICK is pressed before
+            // a play under way counts for nothing in the next step: the kick that finished LET IT GO is pressed before
             // the snap, so a step that changes pre-snap waits for that play too
             _rebase = _m.Phase == Phase.Live || _m.Phase == Phase.PreSnap;
             if (StepIndex >= Lesson.Steps.Length)

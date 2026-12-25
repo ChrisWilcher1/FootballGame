@@ -50,6 +50,41 @@ namespace FootballGame.Tests
             Assert.AreEqual(Match.KickSweetMax, MatchControls.KickSweetMax, 1e-6);
         }
 
+        /// <summary>Dec 25: the kick is pointed before the pull; a pull that isn't quite straight keeps the direction.</summary>
+        [Test]
+        public void Kicking_ACrookedPullKeepsTheDirection()
+        {
+            Assert.AreEqual(0f, MatchControls.KickSlideDeg(9f, 7f));
+            Assert.AreEqual(0f, MatchControls.KickSlideDeg(-9f, 7f));
+            Assert.AreEqual(3f, MatchControls.KickSlideDeg(31f, 7f), 1e-4f, "a real slide still fine-tunes");
+            Assert.AreEqual(-3f, MatchControls.KickSlideDeg(-31f, 7f), 1e-4f);
+        }
+
+        [Test]
+        public void Kicking_TheDirectionStaysUntilTheKick()
+        {
+            var go = new GameObject("ctl");
+            try
+            {
+                var c = go.AddComponent<MatchControls>();
+                c.PointKick(8f);
+                Assert.AreEqual(0f, c.KickAimDeg, "nothing to point outside a kick");
+                c.SetMode(ControlMode.Kick);
+                Assert.IsFalse(c.KickPointed);
+                c.PointKick(8f);
+                c.SetMode(ControlMode.Kick);
+                Assert.IsTrue(c.KickPointed);
+                Assert.AreEqual(8f, c.KickAimDeg, 1e-4f);
+                c.PointKick(-90f);
+                Assert.AreEqual(-c.KickMaxAimDeg, c.KickAimDeg, 1e-4f, "no further than the kick can go");
+                c.SetMode(ControlMode.Hidden);
+                c.SetMode(ControlMode.Kick);
+                Assert.IsFalse(c.KickPointed);
+                Assert.AreEqual(0f, c.KickAimDeg, "the next kick starts straight");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
         [Test]
         public void AssistLevels_ReachTheSim()
         {

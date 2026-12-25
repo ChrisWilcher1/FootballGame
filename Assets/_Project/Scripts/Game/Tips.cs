@@ -25,14 +25,14 @@ namespace FootballGame.Game
         /// <summary>The tutorial is teaching: its coach card does the talking, so the tips wait (and aren't used up).</summary>
         public static bool Suppressed;
 
-        public static bool Show(MatchHud hud, string id, string text)
+        public static bool Show(MatchHud hud, string id, string text, bool side = false)
         {
             if (Suppressed || !On || hud == null || hud.TipShowing) return false;
             int n = PlayerPrefs.GetInt(Prefix + id, 0);
             if (n >= TimesEach) return false;
             PlayerPrefs.SetInt(Prefix + id, n + 1);
             PlayerPrefs.Save();
-            hud.Tip("COACH TIP", text);
+            hud.Tip("COACH TIP", text, side: side);
             return true;
         }
     }
