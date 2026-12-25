@@ -451,11 +451,13 @@ namespace FootballGame.Game
             else cf.Body.Hit(common, 0.35f, 0.35f, 0.2f, 0.1f);
             if (big) return;
             tf.Body.Hit(common + n * 0.4f, 0.6f, 0.85f, 0.25f, 0.9f);
+            bool hug = _held != null && _held.Tackler == tk && _held.Runner == cf.I;
+            if (hug) tf.Body.Hug(cf.Body);          // his arms are round him already
             // arms round him: far hip and near thigh, whichever hand is nearer to each; a shoulder in his side
             bool lh = (tf.Body.P[FallingBody.HaL] - cf.Body.P[FallingBody.HipL]).sqrMagnitude < (tf.Body.P[FallingBody.HaL] - cf.Body.P[FallingBody.HipR]).sqrMagnitude;
             const float hold = 0.9f;
-            Grab(tf.Body, FallingBody.HaL, cf.Body, !first ? FallingBody.Spine : lh ? FallingBody.HipL : FallingBody.HipR, hold);
-            Grab(tf.Body, FallingBody.HaR, cf.Body, lh ? FallingBody.HipR : FallingBody.HipL, hold);
+            if (!hug) Grab(tf.Body, FallingBody.HaL, cf.Body, !first ? FallingBody.Spine : lh ? FallingBody.HipL : FallingBody.HipR, hold);
+            if (!hug) Grab(tf.Body, FallingBody.HaR, cf.Body, lh ? FallingBody.HipR : FallingBody.HipL, hold);
             {
                 bool nearL = (tf.Body.P[FallingBody.ShL] - cf.Body.P[FallingBody.Spine]).sqrMagnitude < (tf.Body.P[FallingBody.ShR] - cf.Body.P[FallingBody.Spine]).sqrMagnitude;
                 _world.Grips.Add(new BodyWorld.Grip { A = tf.Body, JointA = nearL ? FallingBody.ShL : FallingBody.ShR, B = cf.Body, JointB = FallingBody.Spine, Until = 0.45f, Reach = 0.27f, Strength = 0.8f });

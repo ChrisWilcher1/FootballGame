@@ -59,7 +59,7 @@ namespace FootballGame.Presentation.Players
         /// <summary>Start from the rig's pose now. vel: his speed over the ground (m/s).</summary>
         public void Begin(PlayerRig r, Vector3 vel, float variation, bool ball)
         {
-            _rig = r; _var = variation; Ball = ball; T = 0f; Tone = 1f; Landing = 0f; Landed = false; _down = 0f; PlaneDir = 0; Leash = 1.3f;
+            _rig = r; _var = variation; _hug = null; Ball = ball; T = 0f; Tone = 1f; Landing = 0f; Landed = false; _down = 0f; PlaneDir = 0; Leash = 1.3f;
             Read(r, P);
             _spineLocal = r.Torso.localPosition;
             for (int i = 0; i < N; i++) { W[i] = 1f / Kg[i]; if (P[i].y < Radius[i]) P[i].y = Radius[i]; Prev[i] = P[i] - vel * BodyWorld.H; }
@@ -89,6 +89,16 @@ namespace FootballGame.Presentation.Players
                 _muscles[2].Local = new Vector3(0.27f, 0.12f, -0.03f);
                 _muscles[3].Local = new Vector3(0.18f, 0.2f, 0.24f);
             }
+        }
+
+        // the man he has his arms round, and where on him they are
+        FallingBody _hug; readonly Vector3[] _hugAt = new Vector3[4];
+
+        /// <summary>He goes down with both arms still locked round this man: they stay where they are on him until the two land or are torn apart.</summary>
+        public void Hug(FallingBody man)
+        {
+            _hug = man; man.Frames(out _, out var q, out _, out var o); q = Quaternion.Inverse(q);
+            for (int i = 0; i < 4; i++) _hugAt[i] = q * (P[_muscles[i].Joint] - o);
         }
 
         /// <summary>A man on his feet, for the falling ones to hit.</summary>
@@ -193,6 +203,13 @@ namespace FootballGame.Presentation.Players
             // hit with the ball, he clamps down on it until he lands, then lets the left one go
             if (T <= h * 1.5f) _bothHands = Ball;
             float clamp = _bothHands ? 1f - Mathf.SmoothStep(0f, 1f, (T - 0.55f) / 0.2f) : 0f;
+            Quaternion hugQ = Quaternion.identity; Vector3 hugO = Vector3.zero; float hug = 0f;
+            if (_hug != null)
+            {
+                _hug.Frames(out _, out hugQ, out _, out hugO);
+                hug = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Max((T - 0.45f) / 0.2f, _down / 0.12f));
+                if (hug <= 0f) _hug = null;
+            }
             for (int i = 0; i < _muscles.Length; i++)
             {
                 var m = _muscles[i];
@@ -211,6 +228,12 @@ namespace FootballGame.Presentation.Players
                     want = Vector3.Lerp(want, P[sh] + fall * (reach * 0.6f) + Vector3.down * reach, brc);
                     if (want.y < 0.06f) want.y = 0.06f;      // to the turf, never pushing himself up off it
                     kk = 1f - Mathf.Exp(-Mathf.Lerp(tone, 26f, brc) * h);
+                }
+                if (hug > 0f && i < 4)
+                {
+                    Vector3 at = hugO + hugQ * _hugAt[i], hand = hugO + hugQ * _hugAt[i | 1];
+                    float on = hug * (1f - Mathf.Clamp01(((hand - P[i < 2 ? ShL : ShR]).magnitude - 0.62f) / 0.15f));   // pulled out of reach, he lets go
+                    want = Vector3.Lerp(want, at, on); kk = Mathf.Lerp(kk, 1f - Mathf.Exp(-60f * h), on);
                 }
                 if (!ballArm) want.y = Mathf.Max(want.y, Radius[m.Joint]);   // nobody pushes a hand or a knee into the turf
                 Vector3 d = (want - P[m.Joint]) * kk;

@@ -51,6 +51,20 @@ namespace FootballGame.Presentation.Players
             fore.localRotation = Quaternion.Slerp(fore.localRotation, Quaternion.Euler(-bend, 0f, 0f), weight);
         }
 
+        /// <summary>How far his wrist gets from his shoulder.</summary>
+        public static float Reach(PlayerRig r, bool left) => Mathf.Max(0.2f, (left ? r.ForearmL : r.ForearmR).localPosition.magnitude) + Forearm - 0.01f;
+
+        /// <summary>Where <see cref="Arm"/> puts the elbow for this wrist and pole.</summary>
+        public static Vector3 Elbow(PlayerRig r, bool left, Vector3 target, Vector3 pole)
+        {
+            Vector3 s = (left ? r.ArmL : r.ArmR).position, d = target - s;
+            float ua = Mathf.Max(0.2f, (left ? r.ForearmL : r.ForearmR).localPosition.magnitude), len = Mathf.Clamp(d.magnitude, 0.08f, ua + Forearm - 0.01f);
+            Vector3 dir = d.sqrMagnitude > 1e-8f ? d.normalized : Vector3.down, n = pole - dir * Vector3.Dot(pole, dir);
+            n = n.sqrMagnitude < 1e-6f ? Vector3.down : n.normalized;
+            float cos = Mathf.Clamp((ua * ua + len * len - Forearm * Forearm) / (2f * ua * len), -1f, 1f);
+            return s + (dir * cos + n * Mathf.Sqrt(1f - cos * cos)) * ua;
+        }
+
         public const float Shin = 0.41f;        // knee to ankle
 
         /// <summary>The ball under his right arm: nose in the palm, the back point in the crook of the elbow, against the ribs. Before

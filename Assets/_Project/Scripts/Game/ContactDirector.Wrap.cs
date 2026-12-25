@@ -20,10 +20,11 @@ namespace FootballGame.Game
             public float Hand = 1f;                 // which way his head goes (+1: to his right of the runner)
             public Vector3 Push;                    // the way the tackler was moving (flat, length 0 to 1)
             public Vector3 Slip, SlipV;             // how far the pair has been carried by the hit, and how fast
+            public readonly float[] Round = { -1f, -1f }; public float Dt;   // how far round the runner each arm is, in degrees
             public readonly Walker TacklerFeet = new Walker(), RunnerFeet = new Walker();
         }
 
-        Grip _grip;
+        Grip _grip, _held;
         Vector3[] _free = new Vector3[0];           // every man's speed before he was in a wrap
 
         /// <summary>Two feet that carry a man wherever contact takes him: one stays exactly where it stands while the other steps.</summary>
@@ -105,11 +106,12 @@ namespace FootballGame.Game
                 int j = m.All.IndexOf(tk);
                 if (j >= 0 && views[j] != null && views[j].Rig != null) { c = i; t = j; }
             }
+            _held = c < 0 ? _grip : null;           // it ended just now: if they go down, his arms are still round him
             if (c < 0) _grip = null;
             else
             {
                 if (_grip == null || _grip.Runner != c || _grip.Tackler != t) _grip = Grab(m, views, t, c);
-                _grip.T += dt;
+                _grip.T += dt; _grip.Dt = dt;
                 // the speed the hit left them with wears off over a stride, and stays where it took them
                 _grip.Slip += _grip.SlipV * dt; _grip.SlipV *= Mathf.Exp(-11f * dt);
                 views[c].transform.position += _grip.Slip; views[t].transform.position += _grip.Slip;
@@ -181,20 +183,47 @@ namespace FootballGame.Game
             if (room > 0f) tkv.transform.position += side * (g.Hand * Mathf.Min(room, 0.2f) * w);
 
             // ---- arms right round him, elbows wide, the hands meeting on the far side
-            Vector3 far = waist - dir * 0.15f + side * (g.Hand * 0.07f);
-            Quaternion kt = k.Torso.rotation;
             bool lSide = Vector3.Dot(k.ArmL.position - k.ArmR.position, side) > 0f;
+            Vector3 low = c.Pelvis.position, high = c.Torso.position + c.Torso.up * 0.25f;
             for (int s = 0; s < 2; s++)
             {
                 bool left = s == 0; float sd = left == lSide ? 1f : -1f;
-                Vector3 to = far + side * (sd * 0.07f) + up * (left ? 0.05f : -0.03f);
-                ContactIK.Arm(k, left, to, side * sd + dir * 0.15f + Vector3.down * 0.25f, w);
+                Vector3 hold = Vector3.Lerp(low, high, 0.48f) + up * (left ? 0.04f : -0.04f), pole = side * sd + dir * 0.1f + Vector3.down * 0.3f;
+                float round = Round(k, left, hold, dir, side * sd, pole, low, high);
+                g.Round[s] = g.Round[s] < 0f ? round : Mathf.MoveTowards(g.Round[s], round, 400f * g.Dt);
+                ContactIK.Arm(k, left, OnHim(hold, dir, side * sd, g.Round[s]), pole, w);
             }
             // his free hand (the other has the ball) pushes down on the helmet when he can get to it
             Vector3 helmet = k.Head.position + k.Head.up * 0.14f - dir * 0.02f;
             float can = 1f - Seg((helmet - c.ArmL.position).magnitude, 0.5f, 0.62f);
             ContactIK.Arm(c, true, helmet, c.Torso.rotation * new Vector3(-1f, -0.4f, -0.5f), can * Seg(g.T, 0.06f, 0.2f) * 0.85f * w);
         }
+
+        const float Trunk = 0.17f;              // from a man's spine to the outside of his jersey, with a hand on it
+
+        /// <summary>The spot on his jersey this many degrees round him (0 faces the tackler, 180 is the far side).</summary>
+        static Vector3 OnHim(Vector3 middle, Vector3 dir, Vector3 side, float degrees) =>
+            middle + (dir * Mathf.Cos(degrees * Mathf.Deg2Rad) + side * Mathf.Sin(degrees * Mathf.Deg2Rad)) * Trunk;
+
+        /// <summary>How far round the runner this arm goes (degrees) lying against him: as far as it can reach without the forearm cutting through him.</summary>
+        static float Round(PlayerRig k, bool left, Vector3 middle, Vector3 dir, Vector3 side, Vector3 pole, Vector3 low, Vector3 high)
+        {
+            float best = 90f, most = -1f; Vector3 shoulder = (left ? k.ArmL : k.ArmR).position;
+            for (float a = 170f; a >= 50f; a -= 5f)
+            {
+                Vector3 hand = OnHim(middle, dir, side, a);
+                if ((hand - shoulder).magnitude > ContactIK.Reach(k, left)) continue;
+                Vector3 elbow = ContactIK.Elbow(k, left, hand, pole);
+                float clear = 9f;
+                for (int i = 1; i <= 5; i++) clear = Mathf.Min(clear, FromSpine(Vector3.Lerp(elbow, hand, i / 5f), low, high));
+                clear = Mathf.Min(clear, FromSpine(Vector3.Lerp(shoulder, elbow, 0.6f), low, high));
+                if (clear >= Trunk - 0.02f) return a;
+                if (clear > most) { most = clear; best = a; }
+            }
+            return best;
+        }
+
+        static float FromSpine(Vector3 p, Vector3 low, Vector3 high) => (p - Vector3.Lerp(low, high, Mathf.Clamp01(Vector3.Dot(p - low, high - low) / (high - low).sqrMagnitude))).magnitude;
 
         /// <summary>After everything else has moved them: both men stand on feet that don't slide.</summary>
         void WrapFeet(MatchPlayerView[] views, float dt)
