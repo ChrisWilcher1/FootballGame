@@ -27,10 +27,16 @@ public static class Wraps
         }
     }
 
+    static float FromHim(PlayerRig t, PlayerRig c, int L)
+    {
+        Transform f = L == 0 ? t.ForearmL : t.ForearmR; Vector3 w = f.position + f.rotation * new Vector3(0, -ContactIK.Forearm, 0), lo = c.Pelvis.position, hi = c.Torso.position + c.Torso.up * 0.25f;
+        return (w - Vector3.Lerp(lo, hi, Mathf.Clamp01(Vector3.Dot(w - lo, hi - lo) / (hi - lo).sqrMagnitude))).magnitude;
+    }
+
     public static void Run(uint seed, int games, bool each)
     {
         var slide = new[] { new List<float>(), new List<float>() }; var air = new int[2]; int frames = 0, wraps = 0;
-        var bend = new List<float>(); var hand = new List<float>(); var pitch = new List<float>(); var chest = new List<float>(); var jump = new List<float>(); var under = new List<float>(); var into = new List<float>(); var fallHand = new List<float>(); var fallBend = new List<float>(); var twist = new List<float>(); int thru = 0;
+        var bend = new List<float>(); var hand = new List<float>(); var pitch = new List<float>(); var chest = new List<float>(); var jump = new List<float>(); var under = new List<float>(); var into = new List<float>(); var fallHand = new List<float>(); var fallBend = new List<float>(); var spring = new[] { new List<float>(), new List<float>() }; var gap = new float[2]; var twist = new List<float>(); int thru = 0;
         var worst = new SortedDictionary<string, List<(float V, string At)>>();
         void Bad(string what, float v, string at) { if (!worst.TryGetValue(what, out var l)) worst[what] = l = new List<(float V, string At)>(); l.Add((v, at)); }
         for (int g = 0; g < games; g++)
@@ -63,6 +69,13 @@ public static class Wraps
                         Transform f = L == 0 ? T.ForearmL : T.ForearmR; Vector3 w = f.position + f.rotation * new Vector3(0, -ContactIK.Forearm, 0);
                         fallHand.Add((w - Vector3.Lerp(lo, hi, Mathf.Clamp01(Vector3.Dot(w - lo, hi - lo) / (hi - lo).sqrMagnitude))).magnitude); fallBend.Add(Vector3.Angle(f.up, (L == 0 ? T.ArmL : T.ArmR).up));
                     }
+                }
+                // how much further from him each hand got in this one frame: the first of the fall, and those after it
+                if (hc >= 0 && since <= 10)
+                {
+                    float most = -9f; int at = s.M.TickNo;
+                    for (int L = 0; L < 2; L++) { float d = FromHim(s.Views[ht].Rig, s.Views[hc].Rig, L); most = Mathf.Max(most, d - gap[L]); gap[L] = d; }
+                    if (since > 0 && s.M.All[hc].B.Down) { spring[since == 1 ? 0 : 1].Add(most); if (since == 1) Bad("a hand springs off him as they go down", most, $"{seed + (uint)g * 101}:{at}"); }
                 }
                 if (by == null || h.B.Down) { if (car != null && each) { mine.Sort(); Console.WriteLine($"{seed + (uint)g * 101} {start} {how} frames {s.M.TickNo - start} tackler foot {(mine.Count == 0 ? 0 : mine[mine.Count / 2]):0.0} yd/s"); } car = null; continue; }
                 int c = s.M.All.IndexOf(h), t = s.M.All.IndexOf(by); var R = new[] { s.Views[t].Rig, s.Views[c].Rig };
@@ -116,6 +129,7 @@ public static class Wraps
         for (int m = 0; m < 2; m++) Console.WriteLine($"{(m == 0 ? "tackler" : "runner ")} standing foot, yd/s: {F(slide[m])}; over 1 yd/s in {100.0 * slide[m].Count(v => v > 1f) / Math.Max(1, slide[m].Count):0}% of frames; both feet off the grass {100.0 * air[m] / Math.Max(1, frames):0}%");
         Console.WriteLine($"tackler's hands on the runner: both {100.0 * hand.Count(v => v > 1.5f) / Math.Max(1, frames):0}%, one {100.0 * hand.Count(v => v == 1f) / Math.Max(1, frames):0}%, none {100.0 * hand.Count(v => v == 0f) / Math.Max(1, frames):0}%\nelbow bend: {F(bend)}; nearly straight (<25) {100.0 * bend.Count(v => v < 25f) / Math.Max(1, bend.Count):0}%\ntackler's chest from upright: {F(pitch)}\nrunner's chest from upright: {F(twist)}\nchest to chest (m): {F(chest)}; under 0.25 {thru} frames\nhips' change of speed in one frame (m/s): {F(jump)}\nlowest ankle (m): {F(under)}");
         Console.WriteLine($"forearm to the runner's spine (m): {F(into)}; under 0.10 {100.0 * into.Count(v => v < 0.1f) / Math.Max(1, into.Count):0}%\nfirst 0.25 s of the fall: hand to his spine {F(fallHand)}, still on him {100.0 * fallHand.Count(v => v < 0.36f) / Math.Max(1, fallHand.Count):0}%; elbow bend {F(fallBend)}, nearly straight {100.0 * fallBend.Count(v => v < 25f) / Math.Max(1, fallBend.Count):0}%");
+        Console.WriteLine($"a hand's move away from him in one frame (m): first of the fall {F(spring[0])}, over 0.08 in {spring[0].Count(v => v > 0.08f)} of {spring[0].Count}; the next nine {F(spring[1])}");
         Console.WriteLine("worst, one a wrap (seed:tick+frames after the hit), and the level one frame in a hundred passes");
         foreach (var w in worst)
         {

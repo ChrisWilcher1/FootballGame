@@ -92,7 +92,7 @@ namespace FootballGame.Presentation.Players
         }
 
         // the man he has his arms round, and where on him they are
-        FallingBody _hug; readonly Vector3[] _hugAt = new Vector3[4];
+        FallingBody _hug; internal bool Holds(FallingBody man) => _hug == man; readonly Vector3[] _hugAt = new Vector3[4];
 
         /// <summary>He goes down with both arms still locked round this man: they stay where they are on him until the two land or are torn apart.</summary>
         public void Hug(FallingBody man)
@@ -266,7 +266,7 @@ namespace FootballGame.Presentation.Players
             // joints that only bend one way
             Vector3 hf = hipQ * Vector3.forward, cf = chestQ * Vector3.forward;
             Hinge(HipL, KnL, AnL, hf); Hinge(HipR, KnR, AnR, hf);
-            Hinge(ShL, ElL, HaL, -cf); Hinge(ShR, ElR, HaR, -cf);
+            Hinge(ShL, ElL, HaL, -cf, 1f - hug); Hinge(ShR, ElR, HaR, -cf, 1f - hug);   // (round another man his elbows point out to the sides)
             // a spine folds forward a long way and back only a little
             float lean = Vector3.Dot(P[Neck] - P[Spine], hf), len = (P[Neck] - P[Spine]).magnitude;
             float over = lean < -0.3f * len ? lean + 0.3f * len : lean > 0.6f * len ? lean - 0.6f * len : 0f;
@@ -351,11 +351,11 @@ namespace FootballGame.Presentation.Players
             P[a] += d * W[a]; P[b] -= d * W[b];
         }
 
-        void Hinge(int a, int j, int b, Vector3 outward)
+        void Hinge(int a, int j, int b, Vector3 outward, float strength = 1f)
         {
             Vector3 mid = (P[a] + P[b]) * 0.5f; float s = Vector3.Dot(P[j] - mid, outward);
             if (s >= 0.01f) return;
-            Vector3 c = outward * ((0.01f - s) * 0.5f / (W[j] + 0.25f * (W[a] + W[b])));
+            Vector3 c = outward * ((0.01f - s) * 0.5f * strength / (W[j] + 0.25f * (W[a] + W[b])));
             Nudge(j, c * W[j]); Nudge(a, c * (-0.5f * W[a])); Nudge(b, c * (-0.5f * W[b]));
         }
 
@@ -427,6 +427,8 @@ namespace FootballGame.Presentation.Players
             new Cap(FallingBody.ShR, FallingBody.ElR, 0.06f), new Cap(FallingBody.ElL, FallingBody.HaL, 0.05f), new Cap(FallingBody.ElR, FallingBody.HaR, 0.05f),
         };
 
+        const int Arms = 8;          // the first of the four arm capsules
+
         public readonly List<FallingBody> Falling = new List<FallingBody>();
         public readonly List<FallingBody> Standing = new List<FallingBody>();
         /// <summary>A hand (or shoulder) holding on to a point of another man: joint of A held near joint of B.</summary>
@@ -472,10 +474,11 @@ namespace FootballGame.Presentation.Players
         static void Collide(FallingBody a, FallingBody b, float give = 0f)
         {
             if ((a.P[FallingBody.Spine] - b.P[FallingBody.Spine]).sqrMagnitude > 4.4f) return;
+            bool aHolds = a.Holds(b), bHolds = b.Holds(a);   // arms lying round a man aren't pushed off his jersey
             for (int i = 0; i < Caps.Length; i++)
                 for (int j = 0; j < Caps.Length; j++)
                 {
-                    var ca = Caps[i]; var cb = Caps[j]; float r = ca.R + cb.R;
+                    var ca = Caps[i]; var cb = Caps[j]; float r = ca.R + cb.R - (aHolds && i >= Arms || bHolds && j >= Arms ? 0.05f : 0f);
                     Vector3 a0 = a.P[ca.A], a1 = a.P[ca.B], b0 = b.P[cb.A], b1 = b.P[cb.B];
                     // quick reject before the exact test
                     float reach = r + ca.Half + cb.Half; Vector3 mid = (a0 + a1 - b0 - b1) * 0.5f;
