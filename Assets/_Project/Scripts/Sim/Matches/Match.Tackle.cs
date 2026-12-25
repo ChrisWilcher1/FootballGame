@@ -35,7 +35,7 @@ namespace FootballGame.Sim.Matches
             double dx = car.B.X + car.B.Vx * lead - b.X, dz = car.B.Z + car.B.Vz * lead - b.Z, m = SimMath.Hypot(dx, dz);
             if (m < 1e-6) m = 1;
             double lu = Math.Min(7 * ArcadeRules.SpeedScale, b.Speed + (layOut ? 3.8 : 3.2) * ArcadeRules.SpeedScale);
-            d.RunSpeed = b.Speed; d.LungeAt = PlayT;
+            d.RunSpeed = b.Speed; d.LungeAt = PlayT; d.Press.Clear();
             b.Vx = dx / m * lu; b.Vz = dz / m * lu;
             b.Face = Math.Atan2(dx, dz);
             d.Lunge = true; d.Diving = dive; d.LayOut = layOut;
@@ -113,13 +113,16 @@ namespace FootballGame.Sim.Matches
             int helpers = 0;
             var team = d.Offense ? Off : Def;
             foreach (var o in team) if (o != d && !o.B.Down && o.Eng == null && Dist(o, car) < 1.7) helpers++;
-            bool hum = IsHuman(d);
+            // a man the human sent in and then switched away from is still judged by that press, not as a CPU tackler
+            bool left = !IsHuman(d) && d.Lunge && !d.LayOut && d.Press.Live(PlayT);
+            bool hum = IsHuman(d) || left;
+            var at = left ? d.Press : _attempts[d.TeamIdx & 1];
             bool strip = Stripping(d);
             double qt; bool passive = false;
             bool timed = hum && !d.LayOut;
             var timing = TackleTimingKind.None;
             // hit stick (more below): keeps its own timing and odds
-            bool hs = timed && !diving && _attempts[d.TeamIdx & 1].Live(PlayT) && _hitSticks[d.TeamIdx & 1] && PlayT - _pressTs[d.TeamIdx & 1] < TackleTiming.PressLife;
+            bool hs = timed && !diving && at.Live(PlayT) && (left ? d.PressHit : _hitSticks[d.TeamIdx & 1]) && PlayT - (left ? d.PressT : _pressTs[d.TeamIdx & 1]) < TackleTiming.PressLife;
             double headStart = 0;
             if (timed && d.Lunge && !hs)
             {
@@ -130,7 +133,6 @@ namespace FootballGame.Sim.Matches
             }
             if (timed)
             {
-                ref var at = ref _attempts[d.TeamIdx & 1];
                 if (at.Live(PlayT)) qt = TackleTiming.Quality(at.Age(PlayT), headStart, at.Repeats, ContactMath.TackleWindow(tak, btk) + TackleTiming.WindowSlack, out timing);
                 else { qt = TackleTiming.NoPress; passive = true; }   // running into him still wraps more often than not (arcade assist)
             }

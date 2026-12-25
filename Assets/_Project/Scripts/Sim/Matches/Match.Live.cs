@@ -66,7 +66,12 @@ namespace FootballGame.Sim.Matches
         }
 
         /// <summary>The human took another man: the press was the old one's.</summary>
-        void DropPress() { _pressT = -99; _attempts[CxSide].Clear(); }
+        void DropPress()
+        {
+            _pressT = -99; _attempts[CxSide].Clear();
+            // back on a man who is still in the lunge he was sent on: it is still that press
+            if (Ctrl != null && Ctrl.Lunge && Ctrl.Press.Live(PlayT)) { _attempts[CxSide] = Ctrl.Press; _pressT = Ctrl.PressT; _hitStick = Ctrl.PressHit; }
+        }
 
         static double Dist(Player a, Player b) => SimMath.Hypot(a.B.X - b.B.X, a.B.Z - b.B.Z);
         static double Dist(Player a, double x, double z) => SimMath.Hypot(a.B.X - x, a.B.Z - z);
@@ -231,6 +236,7 @@ namespace FootballGame.Sim.Matches
                 if (k < HumanWrapReach) StartLunge(Ctrl, tc, false);
                 else if (k < 3.3 && away > 2.5) StartLunge(Ctrl, tc, true);
             }
+            if (Ctrl.Lunge && !Ctrl.LayOut) { Ctrl.Press = _attempts[CxSide]; Ctrl.PressT = _pressT; Ctrl.PressHit = _hitStick; }
         }
 
         /// <summary>
