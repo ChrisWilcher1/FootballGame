@@ -28,8 +28,18 @@ namespace FootballGame.Tests
             ("outs", "rush3"), ("toss", "zone")
         };
 
+        /// <summary>Deep passes (milestone 4), into Logs/phase2_deep. The dice are the first ones on which the passer throws 16+ yards, whatever comes of it.</summary>
+        static readonly (string Play, string Call)[] DeepClips = { ("post", "cover2"), ("verts", "cover1"), ("verts", "man"), ("post", "zone"), ("dagger", "rush3") };
+        static readonly int[] DeepDice = { 1, 2, 0, 2, 1 };
+
         [UnityTest, Timeout(1800000)]
-        public IEnumerator FilmTheSnaps()
+        public IEnumerator FilmTheSnaps() => Film(Dir, Clips, clip => 9100 + clip * 37 + (clip == 8 ? 1 : 0), 8);
+
+        [UnityTest, Timeout(1800000)]
+        public IEnumerator FilmTheDeepBalls() => Film(Dir + "_deep", DeepClips, clip => 9500 + clip * 37 + DeepDice[clip], -1);
+
+        /// <summary>Films the clips. fastQb: the clip whose passer gets 88 speed, or -1.</summary>
+        static IEnumerator Film(string Dir, (string Play, string Call)[] Clips, System.Func<int, int> dice, int fastQb)
         {
             if (Directory.Exists(Dir)) Directory.Delete(Dir, true);
             Directory.CreateDirectory(Dir);
@@ -63,8 +73,8 @@ namespace FootballGame.Tests
                             dir = $"{Dir}/{clip + 1:00}_{Clips[clip].Play}_v_{Clips[clip].Call}";
                             Directory.CreateDirectory(dir);
                         }
-                        if (clip == 8) m.QB.A.Ratings.Set(FootballGame.Sim.Players.Rating.SPD, 88);
-                        m.Rng.Seed((uint)(9100 + clip * 37 + (clip == 8 ? 1 : 0)));   // the same dice on both versions, whatever happened before
+                        if (clip == fastQb) m.QB.A.Ratings.Set(FootballGame.Sim.Players.Rating.SPD, 88);
+                        m.Rng.Seed((uint)dice(clip));   // the same dice on both versions, whatever happened before
                         m.ChooseOffense(Clips[clip].Play); m.ChooseDefense(Clips[clip].Call);
                         continue;
                     }
