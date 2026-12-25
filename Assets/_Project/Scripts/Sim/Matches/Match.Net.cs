@@ -14,7 +14,7 @@ namespace FootballGame.Sim.Matches
         /// 5: an early press gains nothing from its lunge (Dec 24). 6: nor does one timed just short of no press.
         /// 7: blocking (Phase 2, Dec 24). 8: tackle geometry (Phase 2, Dec 24).
         /// </summary>
-        public const int RulesVersion = 8;
+        public const int RulesVersion = 9;
 
         /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position and velocity,

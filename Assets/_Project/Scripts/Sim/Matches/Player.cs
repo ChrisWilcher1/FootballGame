@@ -33,6 +33,7 @@ namespace FootballGame.Sim.Matches
         public Player BlockOn;              // offense: assigned man; defense: null
         public Player Eng;                  // the man he is locked up with
         public double Shed;                 // just off a block: nobody can block him for this long
+        public RushMove Move; public double MoveSide;   // a rusher on a block: how he means to beat it, and toward which side (+1 = larger x)
         public double BlkWin, BlkHold;      // the man being blocked: how far he has won it (free at 1), and seconds it takes at par
         public Player BeatenBy; public double BeatenAt = -99;   // a blocker: the last man who got off his block, and when
         public Player Beat; public double BeatAt = -99;         // a man who was blocked: the last blocker he beat, and when
@@ -46,6 +47,7 @@ namespace FootballGame.Sim.Matches
         public double BeatT, BeatAntT;      // lost a step: still running the old way / not yet anticipating again
         public double BeatVx, BeatVz;       // the way he was running when the receiver broke
         public bool LaneDone; public double LaneX;   // Dec 18: a blitzer's lane (x at the snap) and whether he has turned to the passer
+        public RunRole Role;                // Phase 2: his part in stopping a runner (PlanPursuit)
         public bool BiteRolled; public double BiteT = -1;   // Dec 17: bit on a rolling passer (one roll per play)
         public Player ZoneTgt;              // the receiver a zone defender is on
         public double ZoneSwT = -99;        // when he picked that receiver up

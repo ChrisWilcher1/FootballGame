@@ -27,7 +27,7 @@ static class Probe
         public double Gain, BeforeContact = double.NaN, PressureT = double.NaN, ThrowT = double.NaN, SepThrow = double.NaN, SepCatch = double.NaN, Air;
         public double BlockTime, BlockPush, BlockInside, BlockTicks;
         public string By = "";   // the man who got there first (pressure on a pass, the first try at a tackle on a run): never blocked, off a block, or not a rusher
-        public int Overlap, Jumps; public double MaxJump;
+        public string At5; public int Overlap, Jumps; public double MaxJump;
     }
 
     sealed class Try { public double Approach, Closing, Tak, Btk, TWt, CWt, P; public bool Made, Move, Dive; public int Near; }
@@ -133,6 +133,11 @@ static class Probe
             else if (start.TryGetValue(man, out var at)) { End(m, s, man, at); start.Remove(man); }
         }
         s.GhostPass = ghost.Count;
+        if (s.Run && s.At5 == null && h != null && h.Offense && m.Handed && h.B.Z > m.Los + 5)
+        {
+            var f5 = m.Def.Where(d => !d.B.Down && d.Eng == null && d.B.Z > h.B.Z).ToList();
+            s.At5 = $"{Math.Min(3, f5.Count)} ahead, tries so far {Math.Min(2, s.Tries)}, {(Math.Abs(h.B.X - m.Bx) > 8 ? "wide" : "inside")}";
+        }
         if (m.Handed && h != null && h.Offense)
             for (int k = 0; k < 3; k++) if (!m.Off[k].B.Down && m.Off[k].Eng == null && m.Off[k].BlockOn == null && h.B.Z <= m.Off[k].B.Z + 1) idle[k]++;   // once the runner is past him there is nobody left to block
         if (s.Run && s.FreeAtLine < 0 && h != null && h != m.QB && h.Offense && h.B.Z >= m.Los)
@@ -284,6 +289,8 @@ static class Probe
         if (all || what == "run")
         {
             var (s, t) = Many(n, true); Console.WriteLine(RunLine("RUN", s)); Console.WriteLine(Contact(s, t));
+            var past = s.Where(x => x.At5 != null).ToList(); Console.WriteLine($"  got past 5 yards {Pct(s, x => x.At5 != null):0.0}%, of those 10+ {Pct(past, x => x.Gain >= 10):0}%, 25+ {Pct(past, x => x.Gain >= 25):0}%");
+            foreach (var g in past.GroupBy(x => x.At5).OrderByDescending(x => x.Count())) Console.WriteLine($"    {g.Key}: {100.0 * g.Count() / past.Count:0}% of them, 10+ {Pct(g.ToList(), x => x.Gain >= 10):0}%, 25+ {Pct(g.ToList(), x => x.Gain >= 25):0}%");
             foreach (var g in s.GroupBy(x => x.Play).OrderBy(x => x.Key)) Console.WriteLine(RunLine("  " + g.Key, g.ToList()));
             foreach (var g in s.GroupBy(x => x.Rushers).OrderBy(x => x.Key)) Console.WriteLine(RunLine($"  {g.Key} rushers", g.ToList()));
             foreach (var g in s.GroupBy(x => x.Call).OrderBy(x => x.Key)) Console.WriteLine(RunLine("  v " + g.Key, g.ToList()));

@@ -85,6 +85,8 @@ namespace FootballGame.Sim.Matches
                 }
             }
 
+            if (KeysRun(d)) { FitRun(d, dt); return; }
+
             // play action: underneath defenders step up to the run fake, deep ones freeze a beat; better
             // readers (Awareness) recover sooner
             if (Play.PlayAction && car == QB && !Thrown && !rushing)
@@ -198,23 +200,27 @@ namespace FootballGame.Sim.Matches
             if (passRush)
             {
                 if (LaneStep(d, car, dt)) return;
-                double k = Dist(d, car);
-                tx = car.B.X; tz = car.B.Z;
-                if (d.Job.Contain && k > 2.5) tx += Math.Sign(b.X - car.B.X) * 1.2;
+                RushAim(d, car, out tx, out tz);
             }
             else
             {
                 // take a deeper angle than the straight intercept: plan for him to be a step faster than he is now,
                 // and a defender already downfield never turns back toward the line (no over-pursuit, no cutback lane)
                 double cs = SimMath.Hypot(car.B.Vx, car.B.Vz);
+                bool fake = Play.Fake != FakeKind.None;   // the kick fakes keep the pursuit they were balanced with
+                double look = fake ? 2 : PursuitT;
                 // Dec 17: a man already behind the carrier (relative to where he's running) doesn't plan for a faster
                 // carrier, and one who can't win the race (no intercept inside 2 s) no longer aims 2 s down the
                 // carrier's path, which had him running alongside or away; he closes on a short lead instead
                 bool behind = cs > 0.5 && (b.X - car.B.X) * car.B.Vx + (b.Z - car.B.Z) * car.B.Vz < 0;
                 double k = cs > 0.5 && !behind ? 1.15 : 1;
-                var ip = ContactMath.InterceptPoint(car.B.X, car.B.Z, car.B.Vx * k, car.B.Vz * k, b.X, b.Z, sp, 2);
+                // a runner going sideways will turn up the field: the farther away a man is, the more he runs to where that
+                // will be. Aiming at the sideways run put the far-side men a step behind him all the way down the field.
+                double cvx = car.B.Vx, cvz = car.B.Vz, turn = fake ? 0 : TurnUp * SimMath.Clamp((Dist(d, car) - 4) / 6, 0, 1), up = car.Offense ? cs : -cs;
+                if (!behind && turn > 0 && cvz * up < up * up) { cvx *= 1 - turn; cvz = SimMath.Lerp(cvz, up, turn); }
+                var ip = ContactMath.InterceptPoint(car.B.X, car.B.Z, cvx * k, cvz * k, b.X, b.Z, sp, look);
                 tx = ip.X; tz = ip.Z;
-                if (ip.T >= 1.999 || behind)
+                if (ip.T >= look - 0.001 || behind)
                 {
                     double lead = SimMath.Clamp(Dist(d, car) / Math.Max(1, sp) * 0.45, 0.12, 0.55);
                     tx = car.B.X + car.B.Vx * lead; tz = car.B.Z + car.B.Vz * lead;
@@ -224,8 +230,9 @@ namespace FootballGame.Sim.Matches
                 {
                     tz = car.Offense ? Math.Max(tz, car.B.Z + 1.2) : Math.Min(tz, car.B.Z - 1.2);
                     // squeeze toward his line rather than chase across the field
-                    tx = SimMath.Lerp(tx, car.B.X, 0.35);
+                    tx = SimMath.Lerp(tx, car.B.X, fake ? 0.35 : 0);
                 }
+                if (car.Offense) KeepRole(d, car, ref tx, ref tz, ref sp);
             }
             Move.MoveToward(b, tx, tz, sp, dt, 9);
             if (!IsHuman(d) && Dist(d, car) < WrapReach && d.TackleCd <= 0 && car.Imm <= 0 && d.Wrapping == null && !(car.SlideT >= 0 && !car.SlideLate)) StartLunge(d, car, false);

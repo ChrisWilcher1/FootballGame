@@ -1,4 +1,5 @@
 using System;
+using FootballGame.Sim.Core;
 using FootballGame.Sim.Matches;
 using FootballGame.Sim.Teams;
 using NUnit.Framework;
@@ -69,12 +70,16 @@ namespace FootballGame.Tests
                 m.Tick(inp, Dt);
                 var after = m.CtrlOf(0);
                 if (after == before) { m.Events.Clear(); continue; }
+                double landX = m.Ball.Fl?.Ex ?? after.B.X, landZ = m.Ball.Fl?.Ez ?? after.B.Z, was = SimMath.Hypot(after.B.X - landX, after.B.Z - landZ);
                 Assert.IsTrue(m.StickLatchedFor(0), "the stick that chased the QB is latched for the new man");
                 // the new man plays the ball, not the old stick: he doesn't run back toward the line of scrimmage
                 for (int k = 0; k < 20 && m.Phase == Phase.Live && m.CtrlOf(0) == after; k++) m.Tick(new MatchInput { MoveZ = -1 }, Dt);
                 Assert.IsTrue(m.StickLatchedFor(0) || m.Phase != Phase.Live, "holding the same way keeps the latch");
                 if (m.Phase == Phase.Live && !after.B.Down && after.Eng == null && !after.Lunge)
-                    Assert.Greater(after.B.Vz, -3.0, "he isn't sprinting the QB's way");
+                {
+                    // coming up fast is right when the ball is coming down in front of him (it was, once the plays before it changed)
+                    if (SimMath.Hypot(after.B.X - landX, after.B.Z - landZ) > was - 0.5) Assert.Greater(after.B.Vz, -3.0, "he isn't sprinting the QB's way");
+                }
                 // move the stick to the side: control comes straight back
                 if (m.Phase == Phase.Live) { m.Tick(new MatchInput { MoveX = 1 }, Dt); Assert.IsFalse(m.StickLatchedFor(0), "a new direction takes him back"); }
                 tested = true;

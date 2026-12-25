@@ -234,7 +234,7 @@ namespace FootballGame.Sim.Matches
             _blockBy = null; _blocked = false;
             Kick = k;
             PlayT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
-            _readInit = false; _rbRead = 0; _qbTuck = false; _tuckRolled = false;
+            _readInit = false; _rbRead = 0; _qbTuck = false; ResetPocket();
             _ret = false; _kicked = false; _fgGood = false; _fgCalled = false; _fairCatch = false; _held = false; _fielded = false; _kickAt = -1; _fgText = null;
             _fairAsk = false; _ezCpuKneel = false; _ezStill = 0;
             _kPow = -1; _kAim = 0;

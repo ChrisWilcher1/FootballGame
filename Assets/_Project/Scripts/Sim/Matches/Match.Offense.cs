@@ -180,6 +180,7 @@ namespace FootballGame.Sim.Matches
             if (_qbTuck) { QbTakeOff(e, dt); return; }
             if (Play.PlayAction && t < PaMeshEnd) PlayActionFake(e, dt);
             else if (t < 1.05 || (Play.PlayAction && t < 1.45)) Move.MoveToward(b, dropX, dropZ, (Play.PlayAction ? 5.4 : 4.8) * Rules.ArcadeRules.SpeedScale, dt);
+            else if (PocketStep(e, pr, pres, dt)) { }
             else if (pr != null && prD < 3.8) Move.MoveToward(b, b.X + (b.X > pr.B.X ? 3 : -3), Math.Min(Los - 1.5, b.Z + 0.5), 4.2 * Rules.ArcadeRules.SpeedScale, dt);
             else Move.MoveToward(b, b.X, b.Z, 0, dt);
 
@@ -245,7 +246,8 @@ namespace FootballGame.Sim.Matches
                 if (i < idx && !late && pres < 0.5) sc -= 0.55;
                 if (sc > bestSc) { bestSc = sc; best = w; }
             }
-            if (best == null && !_tuckRolled && WantsToRun(e, t, pres)) { _qbTuck = true; return; }
+            // nobody open, or only a throw he would force under the rush: legs first if he has them and there is room
+            if ((best == null || bestSc < need + RunOver(pres)) && WantsToRun(e, t)) { _qbTuck = true; return; }
             if (best != null) Fire(best);
             else if (pres > 0.6 && t > 1.6)
             {
@@ -254,47 +256,6 @@ namespace FootballGame.Sim.Matches
                 else if (Rng.Next() < SimMath.Clamp((iq - 45) / 50, 0.2, 0.9)) ThrowAway();
             }
             else if (any != null && t > 4.2) Fire(any);
-        }
-
-        // ================================================================ scrambling (Dec 18)
-
-        bool _qbTuck, _tuckRolled;
-
-        /// <summary>
-        /// A CPU passer with legs takes off when nobody is open and the pocket is closing (or he has held it a long
-        /// time) and there is room in front of him. The faster he is, the more often: never for a pocket passer
-        /// (speed 68 and below), about half the time at 78, nearly always at 88+. One decision a play.
-        /// </summary>
-        bool WantsToRun(Player qb, double t, double pres)
-        {
-            double k = SimMath.Clamp((Eff(qb, Rating.SPD) - 68) / 20, 0, 1);
-            if (k <= 0) return false;
-            if (!((pres > 0.45 && t > 1.4) || t > 2.6)) return false;
-            if (BestLane(qb, out _) < 2.6) return false;
-            _tuckRolled = true;
-            return Rng.Next() < 0.15 + 0.7 * k;
-        }
-
-        /// <summary>Room in front of the passer: the most space any of five lanes has from the nearest free defender.</summary>
-        double BestLane(Player qb, out double laneX)
-        {
-            double best = -1; laneX = qb.B.X;
-            for (int i = -2; i <= 2; i++)
-            {
-                double x = SimMath.Clamp(qb.B.X + i * 2.5, -Field.HalfWidth + 1, Field.HalfWidth - 1), z = Los + 1.5;
-                double m = 99;
-                foreach (var d in Def) { if (d.B.Down || d.Eng != null) continue; m = Math.Min(m, SimMath.Hypot(d.B.X - x, d.B.Z - z)); }
-                m -= Math.Abs(i) * 0.25;   // straight ahead is quicker
-                if (m > best) { best = m; laneX = x; }
-            }
-            return best;
-        }
-
-        /// <summary>Runs for the best lane past the line; once he crosses it he is a ball carrier (SCRAMBLE).</summary>
-        void QbTakeOff(Player qb, double dt)
-        {
-            BestLane(qb, out double lx);
-            Move.MoveToward(qb.B, lx, Los + 4, qb.B.Caps.Top, dt, 9);
         }
 
         // ================================================================ play action

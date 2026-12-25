@@ -137,7 +137,7 @@ namespace FootballGame.Sim.Matches
             }
             else if (Ball.Holder != QB) _qbRunT = 0;
 
-            if (PlayT >= _planT) { PlanBlocks(); _planT = PlayT + PlanEvery; }
+            if (PlayT >= _planT) { PlanBlocks(); PlanPursuit(); _planT = PlayT + PlanEvery; }
             var car = Ball.Holder;
             foreach (var p in Off) { if (IsHuman(p)) InSide(p.TeamIdx, () => HumanMove(p, dt)); else OffenseAI(p, dt); }
             foreach (var d in Def) { if (IsHuman(d)) InSide(d.TeamIdx, () => HumanMove(d, dt)); else DefenseAI(d, dt); }

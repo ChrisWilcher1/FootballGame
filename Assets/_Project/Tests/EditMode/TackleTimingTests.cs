@@ -36,6 +36,9 @@ namespace FootballGame.Tests
                 if (m.Phase == Phase.Live && m.Ball.Holder != null && m.Ball.Holder.Offense && m.Ball.Holder != m.QB && m.Handed) break;
             }
             Assert.AreEqual(Phase.Live, m.Phase, "a run is under way");
+            // the same man makes every one of these tackles, whoever the defense would have given the player on this snap
+            if (m.CtrlOf(0).DRole != DefRole.DT2) m.Tick(new MatchInput { Select = (int)DefRole.DT2 + 1 }, Dt);
+            Assert.AreEqual(DefRole.DT2, m.CtrlOf(0).DRole); Assert.AreEqual(Phase.Live, m.Phase);
             car = m.Ball.Holder; me = m.CtrlOf(0);
             int k = 0;
             foreach (var p in m.All)
@@ -401,12 +404,14 @@ namespace FootballGame.Tests
             }
         }
 
+        // milestone 3: Stage gives every layout to the same man now, so four values moved by up to 0.004;
+        // both versions give exactly these (a7aff56 with this Stage was measured for it)
         // Phase 2, milestone 2: the angle is a curve now, so the odds before the ceiling moved, but not the tackles made
         // (before: 0.9945806, 1.0491000, 0.9847806, 1.1191000, 0.9847806, 1.1191000)
         static readonly (Angle, bool, double, int)[] DiveBefore = 
         {
-            (Angle.Front, false, 1.0173617, 30), (Angle.Front, true, 1.0491000, 30), (Angle.Side, false, 0.9239226, 30),
-            (Angle.Side, true, 1.0702226, 30), (Angle.Rear, false, 1.0076233, 30), (Angle.Rear, true, 1.1191000, 30),
+            (Angle.Front, false, 1.0188606, 30), (Angle.Front, true, 1.0491000, 30), (Angle.Side, false, 0.9278920, 30),
+            (Angle.Side, true, 1.0741920, 30), (Angle.Rear, false, 1.0091200, 30), (Angle.Rear, true, 1.1191000, 30),
         };
 
         static bool RunDive(uint seed, Angle a, bool tackleFirst, out Match.TackleTry got)

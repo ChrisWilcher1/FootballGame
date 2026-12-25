@@ -149,7 +149,9 @@ namespace FootballGame.Sim.Matches
         /// the same rusher while another comes free, and a lineman with nobody in front of him climbs to a linebacker.</summary>
         void PlanBlocks()
         {
-            if (Kick != KickKind.None || Returning || (Ball.Loose && !_looseIsPass)) return;
+            if (Kick != KickKind.None) return;
+            // at the lineup the ball is still where the last play left it (an interception, a fumble): that isn't this play's
+            if (Phase == Phase.Live && (Returning || (Ball.Loose && !_looseIsPass))) return;
             bool run = RunBlocking;
             if (!run && Thrown) return;
             bool sell = !run && Play.Fake == FakeKind.FieldGoal;
@@ -267,6 +269,7 @@ namespace FootballGame.Sim.Matches
             e.Eng = t; t.Eng = e; e.BlockOn = t; t.BlockOn = null;
             t.BlkHold = BlockMath.Hold(BlockEdge(e, t), BlockIsRun, _blockRng.Next()) * (Kick == KickKind.None && t.B.Z > Los + 3 ? OpenFieldHold : 1);
             t.BlkWin = BlockMath.StartWin(inside, man - blk);
+            PickMove(t, e);
             e.B.InContact = true; t.B.InContact = true; e.B.FaceAt = null;
             e.SetAct(Act.Block, 99);
             return true;
@@ -355,13 +358,15 @@ namespace FootballGame.Sim.Matches
                 double edge = BlockEdge(bl, p), drive = BlockMath.Drive(edge, bl.A.Weight - p.A.Weight, BlockIsRun, p.BlkWin);
                 double ux = g.X - p.B.X, uz = g.Z - p.B.Z, um = Math.Max(1e-6, SimMath.Hypot(ux, uz));
                 ux /= um; uz /= um;
+                MoveAim(p, bl, um, ref ux, ref uz);
                 double vx = dx * drive, vz = dz * drive;
                 if (hum) { double sm = Math.Max(1, SimMath.Hypot(sx, sz)); vx += sx / sm * p.B.Caps.Top * 0.3; vz += sz / sm * p.B.Caps.Top * 0.3; }
                 else
                 {
                     // sideways, around the blocker toward the ball
                     double c = ux * dx + uz * dz, lx = ux - c * dx, lz = uz - c * dz, lm = SimMath.Hypot(lx, lz);
-                    if (lm > 0.05) { double w = BlockMath.Work(Eff(p, Rating.AGI), edge) * Math.Min(1, lm * 2); vx += lx / lm * w; vz += lz / lm * w; }
+                    if (lm > 0.05) { double w = BlockMath.Work(Eff(p, Rating.AGI), edge) * Math.Min(1, lm * 2) * (p.Move == RushMove.Power ? PowerWork : 1); vx += lx / lm * w; vz += lz / lm * w; }
+                    if (p.Move == RushMove.Power) { vx -= dx * PowerDrive; vz -= dz * PowerDrive; }
                 }
                 Move.Drive(p.B, vx, vz, dt, 6);
                 p.B.Face = Math.Atan2(-dx, -dz);
