@@ -153,18 +153,20 @@ namespace FootballGame.Tests
                 if (words[0].x < card[0].x || words[2].x > card[2].x || words[0].y < card[0].y || words[2].y > card[2].y) { _fail = tag + ": the coach tip's words stay on its card"; yield break; }
                 _log.AppendLine(tag + ": coach tip fits its card");
             }
+            float start = ctl.KickAimDeg;
+            if (kind == KickKind.FieldGoal && start < 2f) { _fail = $"{tag}: from the right hash the line starts straight ahead, not at the posts ({start:0.0} deg)"; yield break; }
             // the left thumb points it: out to the right, and for the field goal back to the posts
             Vector2 a = new Vector2(W * 0.3f, H * 0.5f), b = a + new Vector2(70f * pt, 0f);
             yield return Drag(1, a, b, 0.35f);
             Shot(tag + "_b_pointed_right");
             float right = ctl.KickAimDeg;
-            if (kind == KickKind.FieldGoal) yield return Drag(1, b, a + new Vector2(6f * pt, 0f), 0.35f, false);
+            if (kind == KickKind.FieldGoal) yield return Drag(1, b, a + new Vector2((6f - start * ctl.KickPtPerDeg) * pt, 0f), 0.35f, false);
             else yield return Drag(1, b, a - new Vector2(70f * pt, 0f), 0.35f, false);
             Shot(tag + "_c_pointed_back");
-            Touch(1, TouchPhase.Ended, kind == KickKind.FieldGoal ? a + new Vector2(6f * pt, 0f) : a - new Vector2(70f * pt, 0f));
+            Touch(1, TouchPhase.Ended, kind == KickKind.FieldGoal ? a + new Vector2((6f - start * ctl.KickPtPerDeg) * pt, 0f) : a - new Vector2(70f * pt, 0f));
             yield return null; yield return null;
             float held = ctl.KickAimDeg;
-            if (right < 3f) { _fail = $"{tag}: a drag to the right points the kick right (got {right:0.0} deg)"; yield break; }
+            if (right < start + 3f) { _fail = $"{tag}: a drag to the right points the kick right (got {right:0.0} deg)"; yield break; }
             if (kind == KickKind.FieldGoal ? Mathf.Abs(held) > 1f : held > -3f) { _fail = $"{tag}: the drag back turns it back ({held:0.0} deg)"; yield break; }
             yield return Wait(1.3f);
             Shot(tag + "_d_thumb_off_pull_hint");

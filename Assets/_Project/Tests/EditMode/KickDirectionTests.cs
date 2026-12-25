@@ -13,7 +13,7 @@ namespace FootballGame.Tests
         static Match Game(uint seed) => new Match(League.Build(1, seed), League.Build(6, seed + 5), seed, Difficulty.Pro, 0);
 
         /// <summary>Plays on until the human's side is about to make this kick.</summary>
-        static bool ToKick(Match m, KickKind kind)
+        static bool ToKick(Match m, KickKind kind, double bx = 3.0)
         {
             for (int t = 0; t < 60 * 60 * 10 && m.Phase != Phase.Final; t++)
             {
@@ -22,7 +22,7 @@ namespace FootballGame.Tests
                 if (m.NeedOffenseCall)
                 {
                     if (kind == KickKind.Punt) { m.SetSituation(4, 40, 46, 0); m.ChooseOffense("punt"); }
-                    else if (kind == KickKind.FieldGoal) { m.SetSituation(4, 72, 77, 3.0); m.ChooseOffense("fg"); }
+                    else if (kind == KickKind.FieldGoal) { m.SetSituation(4, 72, 77, bx); m.ChooseOffense("fg"); }
                     else m.ChooseOffense("slant");
                 }
                 if (m.NeedDefenseCall) m.ChooseDefense(DefenseCalls.Calls[0].Id);
@@ -55,7 +55,19 @@ namespace FootballGame.Tests
             Assert.Greater(kicked, 2);
         }
 
-        /// <summary>From the hash the line starts between the posts; pointed 6 degrees off, the kick misses that side.</summary>
+        /// <summary>Chris (Dec 25): you line a field goal up yourself. Straight ahead from the hash heads for the upright, not the middle.</summary>
+        [TestCase(-3.0)]
+        [TestCase(0.0)]
+        [TestCase(3.0)]
+        public void FieldGoalStraightAheadGoesStraight(double bx)
+        {
+            var m = Game(3);
+            Assert.IsTrue(ToKick(m, KickKind.FieldGoal, bx));
+            Assert.AreEqual(bx, m.PredictKick(0.85, m.StraightKickAim).X, 0.01);
+            Assert.LessOrEqual(Math.Abs(m.StraightKickAim), m.MaxKickAim);
+        }
+
+        /// <summary>From the hash aim 0 is between the posts; pointed 6 degrees off, the kick misses that side.</summary>
         [Test]
         public void FieldGoalStartsOnThePostsAndCanBePointedOff()
         {

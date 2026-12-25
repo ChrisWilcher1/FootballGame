@@ -479,7 +479,7 @@ namespace FootballGame.Game
                     else Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button for a lofted pass. Hold it for a bullet (drag while holding to place it).");
                     break;
                 case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense3", "Tap any defender to take him. Hold ZOOM OUT to see every defender's job. Let go of the stick and he plays his assignment."); break;
-                case ControlMode.Kick: Tips.Show(_hud, "kick", "Drag left or right on the field to point the kick. Then pull back on KICK for power and let go. A quick tap kicks it for you.", true); break;
+                case ControlMode.Kick: Tips.Show(_hud, "kick", "Drag left or right on the field to point the kick. Then pull back on KICK for power and let go. Field goals start straight ahead: line them up.", true); break;
                 case ControlMode.Defense:
                     if (!Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit. STRIP rips at the ball, but he breaks more tackles."))
                         Tips.Show(_hud, "divetackle", "DIVE lays out at the runner from a few yards away. Get a hand on him and he's down; miss and you're on the turf.");
@@ -590,6 +590,12 @@ namespace FootballGame.Game
             {
                 float d = Mathf.DeltaAngle(BaseYaw, _cam.CurrentYaw);
                 if (Mathf.Abs(d) > 0.5f) { var v = Quaternion.Euler(0f, d, 0f) * new Vector3(s.x, 0f, s.y); s = new Vector2(v.x, v.z); }
+            }
+            // sit on a kick until it goes by itself and it still goes where the line points
+            if (_ctl.Mode == ControlMode.Kick && _m.Phase == Phase.PreSnap && _m.PhaseT > Match.SnapLimit - 0.25 && !p.KickGo && _ctl.KickUsesLine && !OnlineAutopilot)
+            {
+                p.KickGo = true; p.KickAim = _ctl.KickAimDeg;
+                p.KickPower = _ctl.KickAiming ? _ctl.KickPower : MatchControls.KickTapPower;
             }
             return new MatchInput
             {
@@ -976,7 +982,6 @@ namespace FootballGame.Game
             if (aimKick)
             {
                 _ctl.KickMaxAimDeg = (float)_m.MaxKickAim;
-                _ctl.KickTapPoints = _m.Kick != KickKind.FieldGoal;
                 var k = _m.PredictKick(_ctl.KickAiming ? _ctl.KickPower : MatchControls.KickTapPower, _ctl.KickAimDeg * KickAimSign());
                 var spot = World(k.X, k.Z, _m.Kick == KickKind.FieldGoal ? 3.3 : 0.05);   // field goal: the crossbar
                 _ctl.ShowKickAt(_camera.WorldToScreenPoint(spot), true, k.Carries);
@@ -1739,6 +1744,9 @@ namespace FootballGame.Game
                 _ctl.AudibleOn = aud;
                 if (_ctl.Mode == ControlMode.Kick && mode != ControlMode.Kick) _hud.HideTip();   // the KICK tip was left over the camera swing
                 _ctl.SetMode(mode);
+                _ctl.KickLineUp = _m.Kick == KickKind.FieldGoal;
+                // you line a field goal up yourself (the camera is behind the kicker, so screen right is the sim's +x)
+                if (mode == ControlMode.Kick) _ctl.StartKickLine((float)_m.StraightKickAim);
                 CoachTip(mode);
                 // the first few times he has the ball or is chasing it, say how turbo works
                 if ((mode == ControlMode.Carrier || mode == ControlMode.Defense) && !_turboHinted)

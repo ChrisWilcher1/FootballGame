@@ -388,8 +388,17 @@ namespace FootballGame.Game
         float _kickSlide;
         /// <summary>Sideways drift during the pull that doesn't turn the kick (points).</summary>
         public const float KickSlideDeadPt = 10f;
-        /// <summary>A tap on KICK goes where the player pointed it (punts and kickoffs). Off for a field goal: the automatic kick aims itself.</summary>
-        public bool KickTapPoints;
+        /// <summary>A field goal has to be lined up: a tap goes where the line points even if he never moved it. (A punt or kickoff
+        /// he never pointed is kicked automatically.)</summary>
+        public bool KickLineUp;
+        /// <summary>A kick that isn't pulled goes where the line points, not where the automatic kick would.</summary>
+        public bool KickUsesLine => KickLineUp || KickPointed;
+
+        /// <summary>Where the line starts on this kick (degrees, + = screen right), before the player moves it.</summary>
+        public void StartKickLine(float deg)
+        {
+            if (Mode == ControlMode.Kick && !KickPointed) KickPointDeg = deg;
+        }
         /// <summary>Power of a tapped kick that goes where it was pointed, and of the aim line before the pull.</summary>
         public const float KickTapPower = 0.85f;
 
@@ -448,7 +457,7 @@ namespace FootballGame.Game
         {
             if (f.Fired || Mode != ControlMode.Kick) { KickAiming = false; return; }
             f.Fired = true;
-            if (!f.Aiming && KickTapPoints && KickPointed) { _p.KickGo = true; _p.KickPower = KickTapPower; _p.KickAim = KickAimDeg; Haptics.Light(); }   // tap: a good kick where he pointed it
+            if (!f.Aiming && KickUsesLine) { _p.KickGo = true; _p.KickPower = KickTapPower; _p.KickAim = KickAimDeg; Haptics.Light(); }   // tap: a good kick where he pointed it
             else if (!f.Aiming) { _p.Snap = true; Haptics.Light(); }                 // tap: automatic kick
             else if (!f.Cancel) { _p.KickGo = true; _p.KickPower = KickPower; _p.KickAim = KickAimDeg; Haptics.Heavy(); }
             KickAiming = false; KickPower = 0; _kickSlide = 0;
