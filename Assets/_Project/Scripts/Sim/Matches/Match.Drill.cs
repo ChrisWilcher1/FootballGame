@@ -1,4 +1,5 @@
 using System;
+using FootballGame.Sim.Core;
 using FootballGame.Sim.Players;
 using FootballGame.Sim.Rules;
 using FootballGame.Sim.Teams;
@@ -65,6 +66,7 @@ namespace FootballGame.Sim.Matches
                 // the kicking drill (tutorial): 4th down in range, so the field goal is on the card
                 Poss = DrillOffense; Los = Drill.Los; Down = 4;
                 FirstDown = ArcadeRules.FirstDownLine(Los);
+                Bx = Drill.Rep % 2 == 0 ? Field.HashHalf : -Field.HashHalf;   // from a hash, one side then the other: there's something to line up
                 Conv = ConvType.None; ConvPending = false;
                 BeginPlayCall();
                 return;

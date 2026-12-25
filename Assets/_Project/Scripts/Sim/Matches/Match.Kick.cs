@@ -101,6 +101,9 @@ namespace FootballGame.Sim.Matches
             }
             return (Ball.X, Ball.Z, false);
         }
+        /// <summary>The field goal aim that sends the ball straight up the field from where it's spotted (degrees; 0 aims at the
+        /// middle of the posts). A person's kick starts here (Chris, Dec 25): from a hash it has to be lined up.</summary>
+        public double StraightKickAim => Kick == KickKind.FieldGoal ? Math.Atan2(Bx, 110 - (Los - 7)) * 180 / Math.PI : 0;
         double _kickAt = -1;
         string _fgText;
 

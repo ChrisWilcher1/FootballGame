@@ -113,11 +113,11 @@ namespace FootballGame.Game
                 Name = "KICKING", Blurb = "POWER, AIM AND\nSPLIT THE UPRIGHTS", Kind = DrillKind.Kick, Los = 82,
                 Steps = new[]
                 {
-                    new Step { Head = "POINT THE KICK", Text = "Pick FIELD GOAL, then drag left or right anywhere on the field. The line shows where the kick is headed. Leave it between the posts.",
+                    new Step { Head = "POINT THE KICK", Text = "Pick FIELD GOAL, then drag left or right anywhere on the field. The line starts straight ahead. From the side of the field, swing it between the posts.",
                                Done = p => p.KickPointed },
                     new Step { Head = "SET THE POWER", Text = "Now put your thumb on KICK and pull back the way the arrow points. The further you pull, the harder the kick.", Ring = new[] { "kick" },
                                Done = p => p.KickAiming },
-                    new Step { Head = "LET IT GO", Text = "Let go to kick. Slide left or right first if the aim needs a touch more. (A quick tap kicks it for you.)", Ring = new[] { "kick" },
+                    new Step { Head = "LET IT GO", Text = "Let go to kick. Slide left or right first if the aim needs a touch more. (A quick tap kicks it where the line points.)", Ring = new[] { "kick" },
                                Done = p => p.Presses.KickGo || (p.Mode == ControlMode.Kick && p.Presses.Snap) },
                     new Step { Head = "SPLIT THE UPRIGHTS", Text = "Make one. A strong pull is best, not all the way back: watch where the marker says it will land.", Ring = new[] { "kick" },
                                Done = p => p.GoodSinceStep > 0 },
