@@ -7,7 +7,7 @@ Runs the real match and the real contact code (ContactDirector, FallingBody, Pla
     ./film.sh 11 18461 hit.mp4                                       # one of them as a video and a sheet of stills
     /tmp/contact_preview/bin/contact_preview stats 11 1              # how falls behave over a whole game
     /tmp/contact_preview/bin/contact_preview wraps 11 6 | tail       # wrap tackles: feet, hands, lean (add "each" for one line a wrap)
-    /tmp/contact_preview/bin/contact_preview hold 11 1 | tail -1    # every frame drawn twice, the second with no time passing (hit-stop): nobody may move
+    /tmp/contact_preview/bin/contact_preview hold 11 1 | tail -1    # every frame drawn twice, the second with no time passing (coach cam, audible, pause): nobody may move
     /tmp/contact_preview/bin/contact_preview drop 200                # bodies thrown at the turf: all must end up lying
     /tmp/contact_preview/bin/contact_preview trace 11 18461 4 5      # one man's joints, every 5 ticks
 

@@ -102,7 +102,7 @@ public sealed class Stage
         Contacts.Tick(M, Views, Ball, Time.deltaTime);
         if (Hold)
         {
-            // a hit can hold the picture still: drawn again with no time passing, nobody may move
+            // the game can hold the picture still: drawn again with no time passing, nobody may move
             var before = new Vector3[14 * 15]; var one = new Vector3[15];
             for (int i = 0; i < 14; i++) { FallingBody.Read(Views[i].Rig, one); one.CopyTo(before, i * 15); }
             float dt = Time.deltaTime; Time.deltaTime = 0f;

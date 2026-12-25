@@ -123,6 +123,7 @@ namespace FootballGame.Game
             WrapFeet(views, dt);
             double began = Time.realtimeSinceStartupAsDouble;
             Bodies(m, views, dt);
+            GrabFromTheTurf(views);
             float cost = (float)(Time.realtimeSinceStartupAsDouble - began) * 1000f;
             TotalMs += cost; Frames++; if (cost > 2f) Slow++; if (cost > WorstMs) WorstMs = cost;
             RememberPoses(views); Record(views);

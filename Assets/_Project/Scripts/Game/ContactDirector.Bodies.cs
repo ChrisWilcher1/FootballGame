@@ -71,7 +71,7 @@ namespace FootballGame.Game
             if (_rawAt.Length != views.Length) { _rawAt = new Vector3[views.Length]; _absorb = new Vector3[views.Length]; _rawOn = new bool[views.Length]; }
             if (dt <= 0f)
             {
-                // a hit holds the picture still: what is still being eased in stays where it was
+                // the picture is held still (coach cam, an audible): what is still being eased in stays where it was
                 for (int i = 0; i < views.Length; i++) if (_rawOn[i] && views[i] != null && !views[i].Puppet && FallOf(i) == null) views[i].transform.position += _absorb[i];
                 return;
             }

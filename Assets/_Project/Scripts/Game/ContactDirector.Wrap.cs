@@ -203,6 +203,7 @@ namespace FootballGame.Game
             for (int q = 0; q < 2; q++)
             {
                 bool tk = q == 0; int i = tk ? _grip.Tackler : _grip.Runner; var feet = tk ? _grip.TacklerFeet : _grip.RunnerFeet;
+                if (FallOf(i) != null) { feet.On = false; continue; }   // still getting up: Rise has his legs
                 var v = views[i]; var r = v.Rig;
                 Vector3 at = Ground(r.Pelvis.position), fwd = Ground(r.Pelvis.forward).normalized;
                 if (!feet.On)
@@ -211,7 +212,7 @@ namespace FootballGame.Game
                     _wrapAt[q] = at; _wrapV[q] = Vector3.zero;
                     if (i < _drawn.Length && _drawn[i]) _wrapAt[q] = Ground(_hipWas[i]);
                 }
-                // (while a hit holds the picture still, his feet hold too)
+                // (while the picture is held still, his feet hold too)
                 if (dt > 0f) { _wrapV[q] = Vector3.Lerp(_wrapV[q], Vector3.ClampMagnitude((at - _wrapAt[q]) / dt, 8f), 1f - Mathf.Exp(-25f * dt)); _wrapAt[q] = at; }
                 Vector3 vel = _wrapV[q];
                 // the tackler pushes from behind his hips; the runner's feet are under him
@@ -220,6 +221,27 @@ namespace FootballGame.Game
                 for (int k = 4; k < 8; k++) _limbWas[i * 8 + k] = _j[k + 3].localRotation;
             }
         }
+        /// <summary>A tackler who grabbed the runner before he was off the turf himself: he hangs on to whatever he can reach,
+        /// a leg first and the waist as he comes up, instead of getting to his feet with his arms in the air.</summary>
+        void GrabFromTheTurf(MatchPlayerView[] views)
+        {
+            if (_grip == null || FallOf(_grip.Tackler) == null) return;
+            var k = views[_grip.Tackler].Rig; var c = views[_grip.Runner].Rig;
+            Vector3 sh = (k.ArmL.position + k.ArmR.position) * 0.5f, dir = Ground(sh - c.Pelvis.position);
+            dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : -Ground(c.Pelvis.forward).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, dir), waist = Vector3.Lerp(c.Pelvis.position, c.Torso.position, 0.6f);
+            Transform thigh = (c.ShinL.position - sh).sqrMagnitude < (c.ShinR.position - sh).sqrMagnitude ? c.ThighL : c.ThighR, knee = thigh == c.ThighL ? c.ShinL : c.ShinR;
+            float up = Mathf.InverseLerp(knee.position.y, waist.y, sh.y + 0.1f);
+            Vector3 on = up < 0.6f ? Vector3.Lerp(knee.position, thigh.position, up / 0.6f) : Vector3.Lerp(thigh.position, waist, (up - 0.6f) / 0.4f);
+            float w = Seg(_grip.T, 0f, 0.15f), round = Mathf.Lerp(0.08f, 0.15f, up);
+            bool lSide = Vector3.Dot(k.ArmL.position - k.ArmR.position, side) > 0f;
+            for (int s = 0; s < 2; s++)
+            {
+                float sd = (s == 0) == lSide ? 1f : -1f;
+                ContactIK.Arm(k, s == 0, on - dir * round + side * (sd * 0.07f), side * sd + Vector3.down * 0.3f, w);
+            }
+        }
+
         readonly Vector3[] _wrapAt = new Vector3[2], _wrapV = new Vector3[2];
         Vector3[] _ankleWas = new Vector3[0];
     }
