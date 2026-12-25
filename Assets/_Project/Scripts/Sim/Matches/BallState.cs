@@ -6,6 +6,7 @@ namespace FootballGame.Sim.Matches
     public sealed class Flight
     {
         public double Sx, Sz, Sy, Ex, Ez, Ix, Iz, T, t, H, T0;
+        public double Wind; // seconds the throwing motion took before the ball left
         public Player Tgt;
         public AttributeModel.ThrowType Type;
         public bool Away; // thrown away out of bounds
@@ -37,6 +38,6 @@ namespace FootballGame.Sim.Matches
         public bool HasLead;
         public bool HasAim;             // a placed touch pass: AimX/AimZ in yards from the auto spot
         public double AimX, AimZ;
-        public double Delay;
+        public double Delay, Wound;
     }
 }

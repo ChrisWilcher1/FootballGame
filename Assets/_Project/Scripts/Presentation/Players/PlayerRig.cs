@@ -162,7 +162,7 @@ namespace FootballGame.Presentation.Players
             _pitch = Damp(_pitch, pose == Pose.Pitch ? 1f : 0f, 20f, dt);
             _kick = Damp(_kick, pose == Pose.Kick ? 1f : 0f, 22f, dt);
             _hold = Damp(_hold, pose == Pose.Hold ? 1f : 0f, 9f, dt);
-            _slide = Damp(_slide, pose == Pose.Slide ? 1f : 0f, 14f, dt);
+            _slide = Damp(_slide, pose == Pose.Slide ? 1f : 0f, pose == Pose.Slide ? 14f : 4.5f, dt);
             _sad = Damp(_sad, pose == Pose.Dejected ? 1f : 0f, 3f, dt);
             _juke = Damp(_juke, pose == Pose.Juke ? Mathf.Sin(Mathf.Clamp01(poseT) * Mathf.PI) * dir : 0f, 25f, dt);
             float accelLean = Mathf.Clamp(ctx.Accel * 1.6f, -8f, 10f);

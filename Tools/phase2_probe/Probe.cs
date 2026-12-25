@@ -23,7 +23,7 @@ static class Probe
     {
         public string Play, Call, Result = "";
         public bool Run, Sack, Pressure, Thrown, Complete, Int, Pbu, Drop, Td, Scramble, Fumble;
-        public int Rushers, Tries, Made, FreeAtLine = -1, BlockedAtLine, LinemenIdle, Blocks, BlocksWonByRush, GhostPass, ThroughDefender, FlightN;
+        public int Rushers, Tries, Made, FreeAtLine = -1, BlockedAtLine, LinemenIdle, Blocks, BlocksWonByRush, GhostPass, ThroughDefender, ThroughReady, FlightN;
         public double Gain, BeforeContact = double.NaN, PressureT = double.NaN, ThrowT = double.NaN, SepThrow = double.NaN, SepCatch = double.NaN, Air;
         public double BlockTime, BlockPush, BlockInside, BlockTicks;
         public string By = "";   // the man who got there first (pressure on a pass, the first try at a tackle on a run): never blocked, off a block, or not a rusher
@@ -150,7 +150,7 @@ static class Probe
         // the ball goes through a defender's reach on its way (not at the catch) and nothing happens
         var f = m.Ball.Fl;
         if (f != null && !f.Away && m.Ball.Y < 2.7 && f.t / f.T > 0.12 && SimMath.Hypot(m.Ball.X - f.Ex, m.Ball.Z - f.Ez) > 1.8)
-            foreach (var d in m.Def) if (!d.B.Down && SimMath.Hypot(d.B.X - m.Ball.X, d.B.Z - m.Ball.Z) < 0.6) through.Add(d);
+            foreach (var d in m.Def) if (!d.B.Down && SimMath.Hypot(d.B.X - m.Ball.X, d.B.Z - m.Ball.Z) < 0.6) { through.Add(d); if (d.Eng == null && m.PlayT - f.T0 > 0.35) s.ThroughReady = 1; }
         s.ThroughDefender = through.Count;
         for (int i = 0; i < 14; i++)
         {
@@ -242,7 +242,7 @@ static class Probe
     {
         var t = s.Where(x => x.Thrown).ToList();
         return $"{name,-22}|n {s.Count}|yds {s.Average(x => x.Gain):0.00}|comp {Pct(t, x => x.Complete):0.0}%|int {Pct(t, x => x.Int):0.0}%|broken up {Pct(t, x => x.Pbu):0.0}%|drop {Pct(t, x => x.Drop):0.0}%|sack {Pct(s, x => x.Sack):0.0}%|pressure {Pct(s, x => x.Pressure):0.0}% at {Avg(s.Select(x => x.PressureT)):0.00}s, by: {Who(s)}|throw at {Avg(t.Select(x => x.ThrowT)):0.00}s" +
-        $"|sep throw {Avg(t.Select(x => x.SepThrow)):0.00}, catch {Avg(t.Select(x => x.SepCatch)):0.00}|air {t.Average(x => x.Air):0.0}|ball through a defender {Pct(t, x => x.ThroughDefender > 0):0.0}%|scramble {Pct(s, x => x.Scramble):0.0}%|block {s.Sum(x => x.BlockTime) / Math.Max(1, s.Sum(x => x.Blocks)):0.00}s, between {100 * s.Sum(x => x.BlockInside) / Math.Max(1, s.Sum(x => x.BlockTicks)):0}%";
+        $"|sep throw {Avg(t.Select(x => x.SepThrow)):0.00}, catch {Avg(t.Select(x => x.SepCatch)):0.00}|air {t.Average(x => x.Air):0.0}|ball through a defender {Pct(t, x => x.ThroughDefender > 0):0.0}% (free and 0.35 s after the throw {Pct(t, x => x.ThroughReady > 0):0.0}%)|scramble {Pct(s, x => x.Scramble):0.0}%|block {s.Sum(x => x.BlockTime) / Math.Max(1, s.Sum(x => x.Blocks)):0.00}s, between {100 * s.Sum(x => x.BlockInside) / Math.Max(1, s.Sum(x => x.BlockTicks)):0}%";
     }
 
     static string Contact(List<Snap> s, List<Try> t)

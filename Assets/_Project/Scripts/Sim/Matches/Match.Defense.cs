@@ -40,7 +40,7 @@ namespace FootballGame.Sim.Matches
             var fl = Ball.Fl;
             if (fl != null && !fl.Away && !rushing)
             {
-                double see = react + AirReactAdd + FindBallDelay(d) + Math.Max(0, d.BeatT);
+                double see = react + AirReactAdd - ReadsThrow(d, fl) + FindBallDelay(d) + Math.Max(0, d.BeatT);
                 if (PlayT - fl.T0 > see)
                 {
                     var g = DefenseCalls.FlightGuess(fl.Ex, fl.Ez, fl.t, fl.T, Eff(d, Rating.AWR), d.NoiseX, d.NoiseZ);
@@ -325,7 +325,7 @@ namespace FootballGame.Sim.Matches
         /// of zone reaction time it takes to pick up a new receiver. DeepLean: how far a deep zone leans to the receiver.
         /// AirSpeed / AirReactAdd: speed and extra reaction (seconds) breaking on a thrown ball.
         /// </summary>
-        public double ManGapScale = 13, ManGapMax = 2.8, ZoneLeashK = 0.3, ZoneSwK = 1.0, DeepLean = 0.55, AirSpeed = 0.97, AirReactAdd = 0.1;
+        public double ManGapScale = 13, ManGapMax = 2.8, ZoneLeashK = 0.5, ZoneSwK = 1.0, DeepLean = 0.75, AirSpeed = 0.97, AirReactAdd = 0.1;
 
         /// <summary>Man coverage (jobTarget "man"): inside leverage, a cushion, anticipation from Awareness, a reaction lag on the break.</summary>
         void CoverMan(Player d, double dt)
@@ -409,15 +409,17 @@ namespace FootballGame.Sim.Matches
                 double sc = (job.Deep ? -w.B.Z : dd) - (w == d.ZoneTgt ? 1.5 : 0);   // stick with the man he has
                 if (sc < bk) { bk = sc; best = w; }
             }
+            bool fake = Play.Fake != FakeKind.None;   // the kick fakes keep the coverage they were balanced with
+            bool help = best == null && !job.Deep && !fake && (best = Uncovered(d, lm.X, lm.Z, RR + ZoneHelp)) != null;
             double react = Attr.ZoneReact(d.A, Ctx(d));
-            if (best != d.ZoneTgt) { d.ZoneTgt = best; d.ZoneSwT = PlayT; }
+            if (best != d.ZoneTgt) { d.ZoneTgt = best; d.ZoneSwT = PlayT; d.SeenVx = d.SeenVz = 0; }
             double tx = lm.X, tz = lm.Z;
             if (best != null && PlayT > react && PlayT - d.ZoneSwT > react * ZoneSwK)
             {
                 if (job.Deep)
                 {
                     // over the top, but a deep third or half keeps leaning on his landmark
-                    tx = SimMath.Lerp(lm.X, best.B.X, DeepLean); tz = Math.Max(lm.Z - (DeepHelp ? 0 : 3), best.B.Z + 2.5);
+                    tx = SimMath.Lerp(lm.X, best.B.X, fake ? 0.55 : DeepLean); tz = Math.Max(fake || job.Zone == ZoneSpot.DeepM ? lm.Z : MatchDepth(d, best, lm.Z, react, dt), best.B.Z + 2.5);
                     // a vertical closing on his depth: turn and run with him (no more backpedaling while he runs by)
                     if (DeepHelp && best.B.Vz > 4 && best.B.Z > b.Z - 5)
                     {
@@ -429,8 +431,10 @@ namespace FootballGame.Sim.Matches
                 else
                 {
                     // underneath: between the receiver and the passer, on a leash around his spot
-                    tx = SimMath.Lerp(lm.X, best.B.X, 0.6); tz = SimMath.Lerp(lm.Z, best.B.Z, 0.6);
-                    double leash = SimMath.Clamp(zr * ZoneLeashK, 3.5, 7);
+                    double px = best.B.X, pz = best.B.Z, close = fake ? 0.6 : ZoneClose;
+                    if (!fake) LaneSpot(d, best, react, dt, out px, out pz);
+                    tx = SimMath.Lerp(lm.X, px, close); tz = SimMath.Lerp(lm.Z, pz, close);
+                    double leash = SimMath.Clamp(zr * (fake ? 0.3 : ZoneLeashK), 3.5, fake ? 7 : ZoneLeashMax) + (help ? ZoneHelp * 0.6 : 0);
                     // seam carry: a receiver running vertical through a hook/curl zone with nobody deep over him is
                     // carried up to 6 yards past the landmark before he's passed off
                     if (IqPass && best.B.Vz > 4 && best.B.Z > b.Z && GoesDeep(best) && !DeepOver(best)) { tz = Math.Max(tz, Math.Min(best.B.Z + 1, lm.Z + 6)); leash += 4; }

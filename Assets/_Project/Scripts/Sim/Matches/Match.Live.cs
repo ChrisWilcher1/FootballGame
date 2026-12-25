@@ -102,7 +102,7 @@ namespace FootballGame.Sim.Matches
 
             if (PThrow != null && Ball.Holder == QB)
             {
-                PThrow.Delay -= dt;
+                PThrow.Delay -= dt; PThrow.Wound += dt;
                 if (PThrow.Delay <= 0) ReleasePass();
             }
             if (Play.Type == PlayType.Run && !Handed && Ball.Holder == QB)

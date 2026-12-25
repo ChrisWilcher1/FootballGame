@@ -22,7 +22,7 @@ namespace FootballGame.Sim.Matches
             p.WrapBy = null; p.Wrapping = null; p.WrapT = 0; p.WrapDur = 0; p.WrapBreaks = false; p.WrapBehind = false; p.WrapMashed = false; p.WrapStrip = false;
             p.SlideT = -1; p.SlideLate = false; p.DiveT = -1; p.JamBy = null; p.JamKind = 0; p.JamSide = 0; p.JamDur = 0;
             p.SeenVx = 0; p.SeenVz = 0; p.FlightId = -1;
-            p.BreakN = 0; p.BreakDa = 0; p.SeenBreakN = 0; p.BeatT = 0; p.BeatAntT = 0; p.BeatVx = 0; p.BeatVz = 0; p.ZoneTgt = null; p.ZoneSwT = -99; p.BiteRolled = false; p.BiteT = -1; p.LaneDone = false; p.LaneX = 0; p.Role = RunRole.Chase;
+            p.BreakN = 0; p.BreakDa = 0; p.SeenBreakN = 0; p.BeatT = 0; p.BeatAntT = 0; p.BeatVx = 0; p.BeatVz = 0; p.ZoneTgt = null; p.ZoneSwT = -99; p.BiteRolled = false; p.TipT0 = -1; p.BiteT = -1; p.LaneDone = false; p.LaneX = 0; p.Role = RunRole.Chase;
             p.Act = Act.None; p.ActT = 0;
         }
 
@@ -45,6 +45,7 @@ namespace FootballGame.Sim.Matches
             _readInit = false; _qbTuck = false; ResetPocket();   // the passer's reads are per play (they were only ever set up on the first pass play)
             StatsReset();
             _blockRng = new SimRandom(Rng.State ^ 0x9E3779B9u);
+            _tipRng = new SimRandom(Rng.State ^ 0x5BD1E995u);
             PlayT = 0; _planT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
             Flip = Rng.Next() < 0.5 ? -1 : 1;
             if (_humanFlip != 0) Flip = _humanFlip;   // a human's call lines up the way its card is drawn (FLIP mirrors it)

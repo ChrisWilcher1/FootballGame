@@ -123,15 +123,16 @@ namespace FootballGame.Sim.Matches
         /// who can't stop in time goes past him on the side he is already on.</summary>
         void PullOff(Player d, Player car, double dt)
         {
-            const double Room = 1.8, Brake = 14;
+            const double Brake = 14;
             var b = d.B;
-            double dx = b.X - car.B.X, dz = b.Z - car.B.Z, k = Math.Max(0.01, SimMath.Hypot(dx, dz));
-            double sp = Math.Sqrt(2 * Brake * Math.Max(0, k - Room));
+            double dx = b.X - car.B.X, dz = b.Z - car.B.Z, k = Math.Max(0.01, SimMath.Hypot(dx, dz)), room = 1.8;
+            foreach (var o in All) if (o != d && o != car && !o.B.Down && Dist(o, car) < k) room += 0.7;   // the later ones stay farther back, no crowd over him
+            double sp = Math.Sqrt(2 * Brake * Math.Max(0, k - room));
             if (sp < 0.5) { Move.MoveToward(b, b.X, b.Z, 0, dt, 9); return; }
             // the open side: where he would pass him if he ran on
             double v = b.Speed, side = v > 1 ? Math.Sign(-dx * b.Vz + dz * b.Vx) : 1;
             if (side == 0) side = 1;
-            double ex = car.B.X + dx / k * Room, ez = car.B.Z + dz / k * Room;
+            double ex = car.B.X + dx / k * room, ez = car.B.Z + dz / k * room;
             if (v > 1) { ex += -b.Vz / v * side * -1.2; ez += b.Vx / v * side * -1.2; }
             Move.MoveToward(b, ex, ez, Math.Min(b.Caps.Top, sp), dt, 9);
         }

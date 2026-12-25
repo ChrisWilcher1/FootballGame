@@ -486,6 +486,7 @@ namespace FootballGame.Sim.Matches
         void Escort(Player e, Player car, double dt)
         {
             var b = e.B;
+            if (car.SlideT > SlideSeen && !car.SlideLate) { PullOff(e, car, dt); return; }
             var opp = car.Offense ? Def : Off;
             Player tgt = null; double best = 9;
             foreach (var o in opp)

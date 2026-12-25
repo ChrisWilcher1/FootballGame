@@ -155,7 +155,11 @@ public static class Preview
         if (clip)
         {
             var q = Stage.Film(); double when = double.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture);
-            while (q.Clip < seed || q.M.Phase != Phase.Live || q.M.PlayT < when) q.Step(false);
+            while (q.Clip < seed || q.M.Phase != Phase.Live || q.M.PlayT < when)
+            {
+                q.Step(false);
+                if (q.Clip > seed) { Console.Error.WriteLine("that play is over before then"); return 1; }
+            }
             at = q.M.TickNo;
         }
         else at = int.Parse(a[2]);

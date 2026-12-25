@@ -75,7 +75,7 @@ namespace FootballGame.Sim.Matches
             px = SimMath.Clamp(px, -Field.HalfWidth - 2, Field.HalfWidth + 2);
             pz = Math.Min(pz, back + 1.5);   // a miss can land just past the end line, not in the seats
             Ball.Holder = null;
-            Ball.Fl = new Flight { Sx = sx, Sz = sz, Sy = 2.1, Ex = px, Ez = pz, Ix = px0 + lx, Iz = pz0 + lz, T = TT, t = 0, H = ContactMath.ArcHeight(TT), Tgt = r, T0 = PlayT, Type = pt.Type };
+            Ball.Fl = new Flight { Sx = sx, Sz = sz, Sy = 2.1, Ex = px, Ez = pz, Ix = px0 + lx, Iz = pz0 + lz, T = TT, t = 0, H = ContactMath.ArcHeight(TT), Tgt = r, T0 = PlayT, Type = pt.Type, Wind = pt.Wound };
             Target = r;
             if (OffHuman) _ctrl[Poss] = r;
             if (AutoSwitchOnThrow) AutoSwitchToSpot(px, pz);
@@ -100,6 +100,7 @@ namespace FootballGame.Sim.Matches
                 Ball.Spin += dt * 16; Ball.RotZ = Ball.Spin;
                 // a kickoff or a field goal tumbles end over end (a punt spirals like a pass)
                 if (f.Kick && Kick != KickKind.Punt) { Ball.RotX = -f.t * 11; Ball.RotZ = 0; }
+                if (u < 1 && TipTick(f)) return;
                 if (u >= 1) { if (f.Kick || f.Snap) ResolveKickFlight(f); else ResolveFlight(f); }
                 return;
             }
