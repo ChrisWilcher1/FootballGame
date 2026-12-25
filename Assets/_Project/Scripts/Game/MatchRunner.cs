@@ -461,6 +461,7 @@ namespace FootballGame.Game
             BallInHands();
             UpdateHud();
             _passTarget?.Tick(_m, PassTargetView.On && !_attract && !CpuOnly && !Autoplay && !Replaying && !_cutting);
+            _passTarget?.TickBall(_ball.transform.position, _camera, high);
             TickTurboMeter();
             if (_coachCam) { _ctl.VisibleButtonRects(_tagBlockers); _coverage?.Draw(_m, _camera, _views, _ctl.PointPx, _tagBlockers); }
             StarTag();
@@ -807,7 +808,7 @@ namespace FootballGame.Game
                     var shift = new Vector3(to.x - Mathf.Clamp(to.x, -6f, 6f), 0f, Mathf.Min(0f, near - 11f));
                     float ease = Mathf.SmoothStep(0f, 1f, (float)bs.Fl.t / 0.8f);
                     f += turn * shift * ease;
-                    up = Mathf.Lerp(up, (float)bs.Y * Y * 0.75f, ease);
+                    up = Mathf.Lerp(up, (float)bs.Y * Y * 0.85f, ease);
                     zoom = Mathf.Max(zoom, 1.35f);
                 }
                 // on defense, keep the whole play in view: pull out and lean the frame toward your man

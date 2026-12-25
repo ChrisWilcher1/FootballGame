@@ -22,8 +22,11 @@ namespace FootballGame.Game
         // Dec 20: ice blue, not gold: gold is your own man's marker and the two ran together at the catch
         static readonly Color Ice = new Color(0.45f, 0.88f, 1f);
 
-        readonly Transform _root;
-        readonly Material _mat;
+        /// <summary>Radius of the ring around a high kick, as a share of its distance from the camera: about the same size on the screen at any height.</summary>
+        public const float BallRingPerMeter = 0.018f;
+
+        readonly Transform _root, _ballRing;
+        readonly Material _mat, _ballMat;
         readonly Func<double, double, double, Vector3> _world;
         readonly float _y;
 
@@ -49,6 +52,38 @@ namespace FootballGame.Game
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
             go.SetActive(false);
+            // the same ring again, upright around the ball while a kick is high
+            var bgo = new GameObject("KickBallRing", typeof(MeshFilter), typeof(MeshRenderer));
+            bgo.transform.SetParent(parent, false);
+            _ballRing = bgo.transform;
+            bgo.GetComponent<MeshFilter>().sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
+            _ballMat = new Material(_mat);
+            var br = bgo.GetComponent<MeshRenderer>();
+            br.sharedMaterial = _ballMat;
+            br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            br.receiveShadows = false;
+            bgo.SetActive(false);
+        }
+
+        /// <summary>The ring around the ball is up (for tests and captures).</summary>
+        public bool BallRingVisible => _ballRing.gameObject.activeSelf;
+
+        /// <summary>
+        /// Dec 25: a kick 20 yards up is a brown speck against the stands and the towers, so it wears a ring in the color of
+        /// its landing spot, facing the camera. high = 0 (near the ground, off) to 1. Call after Tick: it shows with the landing ring.
+        /// </summary>
+        public void TickBall(Vector3 ball, Camera cam, float high)
+        {
+            bool on = Visible && high > 0.02f && cam != null;
+            if (_ballRing.gameObject.activeSelf != on) _ballRing.gameObject.SetActive(on);
+            if (!on) return;
+            Vector3 to = cam.transform.position - ball;
+            _ballRing.position = ball;
+            _ballRing.rotation = Quaternion.FromToRotation(Vector3.up, to);
+            _ballRing.localScale = Vector3.one * (to.magnitude * BallRingPerMeter);
+            var c = Ice; c.a = 0.95f * high;
+            _ballMat.color = c;
+            if (_ballMat.HasProperty("_BaseColor")) _ballMat.SetColor("_BaseColor", c);
         }
 
         /// <summary>A forward pass in the air (not a kick, a long snap or a throw-away)?</summary>

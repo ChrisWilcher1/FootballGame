@@ -59,6 +59,7 @@ namespace FootballGame.Tests
             Assert.IsTrue(b.z > 0 && b.x > 0f && b.x < 1f && b.y > 0f && b.y < 1f, $"{who}: the ball is in the picture: {b}");
             var ring = typeof(MatchRunner).GetField("_passTarget", NP).GetValue(runner);
             Assert.IsTrue((bool)ring.GetType().GetProperty("Visible").GetValue(ring), who + ": the landing ring is up");
+            Assert.IsTrue((bool)ring.GetType().GetProperty("BallRingVisible").GetValue(ring), who + ": the ball in the air is ringed");
         }
 
         [UnityTest, Timeout(1800000)]
