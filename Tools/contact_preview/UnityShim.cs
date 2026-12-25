@@ -77,6 +77,8 @@ namespace UnityEngine
         public static float Dot(Vector3 a, Vector3 b) => a.x * b.x + a.y * b.y + a.z * b.z;
         public static Vector3 Cross(Vector3 a, Vector3 b) => new Vector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
         public static float Distance(Vector3 a, Vector3 b) => (a - b).magnitude;
+        public static float SignedAngle(Vector3 a, Vector3 b, Vector3 axis) => Angle(a, b) * (Dot(axis, Cross(a, b)) < 0f ? -1f : 1f);
+        public static Vector3 RotateTowards(Vector3 a, Vector3 b, float rad, float len) { float at = Angle(a, b) * Mathf.Deg2Rad; Vector3 ax = Cross(a, b); return at < 1e-5f || ax.sqrMagnitude < 1e-12f ? a : Quaternion.AngleAxis(Mathf.Min(rad, at) * Mathf.Rad2Deg, ax.normalized) * a; }
         public static float Angle(Vector3 a, Vector3 b) { float d = Mathf.Sqrt(a.sqrMagnitude * b.sqrMagnitude); return d < 1e-15f ? 0 : Mathf.Acos(Mathf.Clamp(Dot(a, b) / d, -1, 1)) * Mathf.Rad2Deg; }
         public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a + (b - a) * Mathf.Clamp01(t);
         public static Vector3 LerpUnclamped(Vector3 a, Vector3 b, float t) => a + (b - a) * t;
@@ -206,3 +208,9 @@ namespace UnityEngine
     public static class Debug { public static void Log(object o) => Console.WriteLine(o); public static void LogWarning(object o) => Console.WriteLine(o); }
 }
 namespace UnityEngine.Rendering { public enum IndexFormat { UInt16, UInt32 } }
+
+namespace FootballGame.Game
+{
+    /// <summary>The preview keeps no gameplay log.</summary>
+    static class GameplayLog { public static void Note(string what, params UnityEngine.Transform[] who) { } }
+}

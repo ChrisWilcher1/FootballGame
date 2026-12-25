@@ -290,13 +290,14 @@ namespace FootballGame.Game
 
         void Record(MatchPlayerView[] views)
         {
-            if (_drawn.Length != views.Length) { _drawn = new bool[views.Length]; _hipWas = new Vector3[views.Length]; _rotWas = new Quaternion[views.Length * 11]; }
+            if (_drawn.Length != views.Length) { _drawn = new bool[views.Length]; _ankleWas = new Vector3[views.Length * 2]; _hipWas = new Vector3[views.Length]; _rotWas = new Quaternion[views.Length * 11]; }
             for (int i = 0; i < views.Length; i++)
             {
                 var v = views[i];
                 _drawn[i] = v != null && v.Rig != null && !v.Puppet;
                 if (!_drawn[i]) continue;
                 Joints(v.Rig, _j); _hipWas[i] = v.Rig.Pelvis.position;
+                _ankleWas[i * 2] = ContactIK.Ankle(v.Rig, true); _ankleWas[i * 2 + 1] = ContactIK.Ankle(v.Rig, false);
                 for (int k = 0; k < 11; k++) _rotWas[i * 11 + k] = _j[k].rotation;
             }
         }

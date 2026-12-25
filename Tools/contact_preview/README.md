@@ -2,10 +2,11 @@
 
 Runs the real match and the real contact code (ContactDirector, FallingBody, PlayerAnimator, the player mesh) without Unity, on .NET 8, and draws it in software. For tuning tackles; it is not the game's look.
 
-    dotnet build
+    dotnet build                                                     # needs the .NET 8 SDK; -p:Scripts=<folder> builds it on another version
     /tmp/contact_preview/bin/contact_preview list 11                 # the hits in game seed 11, by tick
     ./film.sh 11 18461 hit.mp4                                       # one of them as a video and a sheet of stills
     /tmp/contact_preview/bin/contact_preview stats 11 1              # how falls behave over a whole game
+    /tmp/contact_preview/bin/contact_preview wraps 11 6 | tail       # wrap tackles: feet, hands, lean (add "each" for one line a wrap)
     /tmp/contact_preview/bin/contact_preview drop 200                # bodies thrown at the turf: all must end up lying
     /tmp/contact_preview/bin/contact_preview trace 11 18461 4 5      # one man's joints, every 5 ticks
 

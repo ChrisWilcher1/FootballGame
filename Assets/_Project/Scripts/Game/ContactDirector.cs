@@ -37,7 +37,7 @@ namespace FootballGame.Game
         public void Reset()
         {
             foreach (var v in _forced) if (v != null) v.ForceDown = v.ForceUp = false;
-            _forced.Clear(); _pairs.Clear(); _engT.Clear();
+            _forced.Clear(); _pairs.Clear(); _engT.Clear(); _grip = null;
             ResetBodies();
             Cleared = true;
         }
@@ -105,7 +105,7 @@ namespace FootballGame.Game
 
             Catch(m, views, ball);
             StiffArms(m, views);
-            Wraps(m, views);
+            Wraps(m, views, dt);
             Jams(m, views);
             foreach (var c in m.All)
             {
@@ -120,6 +120,7 @@ namespace FootballGame.Game
             }
             _viewsNow = views;
             NoJumps(views, dt);
+            WrapFeet(views, dt);
             double began = Time.realtimeSinceStartupAsDouble;
             Bodies(m, views, dt);
             float cost = (float)(Time.realtimeSinceStartupAsDouble - began) * 1000f;
@@ -584,61 +585,7 @@ namespace FootballGame.Game
         }
 
 
-        // ------------------------------------------------------------ wrap and drive, press jam (Dec 16)
-
-        /// <summary>Wrap-and-drive: the tackler's arms locked around the runner's waist, his shoulder in the hip and his
-        /// body pitched into him; the runner low and leaning, legs still churning, the free hand shoving at the tackler's
-        /// shoulder pad. The pair is pulled to a believable spacing so nobody stands inside anybody.</summary>
-        static void Wraps(Match m, MatchPlayerView[] views)
-        {
-            for (int i = 0; i < m.All.Count; i++)
-            {
-                var car = m.All[i];
-                var tk = car.WrapBy;
-                if (tk == null || car.B.Down || views[i] == null || views[i].Rig == null) continue;
-                int j = m.All.IndexOf(tk);
-                if (j < 0 || views[j] == null || views[j].Rig == null) continue;
-                PoseWrap(views[j], views[i], (float)(car.WrapT / System.Math.Max(0.05, car.WrapDur)));
-            }
-        }
-
-        static void PoseWrap(MatchPlayerView tkv, MatchPlayerView carv, float u)
-        {
-            Rig(tkv, out var k); Rig(carv, out var c);
-            float w = Seg(u, 0f, 0.25f);
-            Vector3 cf = carv.transform.forward; cf.y = 0f; cf = cf.sqrMagnitude > 1e-4f ? cf.normalized : Vector3.forward;
-            Vector3 cr = Vector3.Cross(Vector3.up, cf);
-            Vector3 rel = tkv.transform.position - carv.transform.position; rel.y = 0f;
-            float sgn = Vector3.Dot(rel, cr) >= 0f ? 1f : -1f;          // the side of the runner he hit
-            float ahead = Mathf.Clamp(Vector3.Dot(rel, cf), -0.3f, 0.3f);
-            // his shoulder in the runner's hip, head across the side, body beside (not in front of) the runner so the
-            // runner's driving legs clear him: about 0.56 m out to the side, a little ahead or behind where he hit
-            Vector3 want = carv.transform.position + cr * (0.56f * sgn) + cf * ahead;
-            tkv.transform.position = Vector3.Lerp(tkv.transform.position, want, w);
-            Vector3 waist = Vector3.Lerp(c.Pelvis.position, c.Torso.position, 0.35f);
-            Vector3 look = waist - tkv.transform.position; look.y = 0f;
-            if (look.sqrMagnitude > 1e-4f) tkv.transform.rotation = Quaternion.Slerp(tkv.transform.rotation, Quaternion.LookRotation(look.normalized), w);
-            Vector3 dir = look.sqrMagnitude > 1e-4f ? -look.normalized : cr * sgn;   // runner -> tackler
-            // the runner: low pad level, leaning into the drive, legs still churning
-            float churn = Mathf.Sin(Time.time * 15f) * 4f;
-            c.Pelvis.localPosition += Vector3.down * (0.06f * w);
-            c.Torso.localRotation = c.Torso.localRotation * Quaternion.Euler((14f + churn) * w, 10f * sgn * w, 0f);
-            // the tackler (driving block posture): chest up into him, sinking a little as he's dragged
-            k.Torso.localRotation = k.Torso.localRotation * Quaternion.Euler((2f + 6f * u) * w, 0f, 0f);
-            k.Pelvis.localPosition += Vector3.down * (0.05f * u * w);
-            // both arms locked round the far side of the waist
-            Vector3 back = waist - dir * 0.06f + Vector3.down * 0.02f, side = Vector3.Cross(Vector3.up, dir).normalized;
-            Vector3 h1 = back + side * 0.2f, h2 = back - side * 0.2f;   // one hand round the belly, one round the small of his back
-            bool lFirst = (k.ArmL.position - h1).sqrMagnitude < (k.ArmL.position - h2).sqrMagnitude;
-            ContactIK.Arm(k, true, lFirst ? h1 : h2, k.Torso.rotation * new Vector3(-1f, -0.2f, -0.4f), w);
-            ContactIK.Arm(k, false, lFirst ? h2 : h1, k.Torso.rotation * new Vector3(1f, -0.2f, -0.4f), w);
-            // the runner's free hand (the one on the tackler's side, if it isn't carrying the ball) shoves at his shoulder pad
-            if (sgn < 0f)
-            {
-                Vector3 pad = Vector3.Lerp(k.ArmL.position, k.ArmR.position, 0.5f) + Vector3.up * 0.06f;
-                ContactIK.Arm(c, true, pad, c.Torso.rotation * new Vector3(-1f, -0.4f, -0.5f), w * 0.85f);
-            }
-        }
+        // ------------------------------------------------------------ press jam (Dec 16); the wrap is in ContactDirector.Wrap.cs
 
         /// <summary>Press jam at the line. The corner's two hands punch into the receiver's chest plate (or into air on a
         /// whiff); the receiver answers with his release: a club-and-swim through a hand fight, a jolt back then a rip
@@ -755,7 +702,7 @@ namespace FootballGame.Game
             ContactIK.Arm(r, leftArm, tgt, pole, Seg(u, t0 - 0.08f, t0 + 0.05f) * (1f - Seg(u, 0.9f, 1f)) * on);
         }
 
-        public static void PoseWrapPair(MatchPlayerView tk, MatchPlayerView car, float u) => PoseWrap(tk, car, u);
+        public static void PoseWrapPair(MatchPlayerView tk, MatchPlayerView car, float u) => PoseWrap(tk, car, u, new Grip());
 
         // ---- entry points for the editor's contact sheet (Editor/ContactSnapshots), which poses two bodies without a match
         public static void PoseBlock(MatchPlayerView ol, MatchPlayerView dl, float t) => Block(ol, dl, t);
