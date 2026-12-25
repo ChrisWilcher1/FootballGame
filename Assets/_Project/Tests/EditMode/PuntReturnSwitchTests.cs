@@ -95,6 +95,11 @@ namespace FootballGame.Tests
             Run(m, held, 20);
             Assert.IsTrue(m.StickLatchedFor(0), "held the same way: still the old man's push");
             Assert.Greater(man.B.Vz, 1, "he drops back to set up the return, as he would on his own");
+            Run(m, default, 3);
+            double x0 = man.B.X;
+            Run(m, held, 30);
+            Assert.IsFalse(m.StickLatchedFor(0), "letting go clears it");
+            Assert.Greater(man.B.X, x0 + 1, "and the same push now steers him");
             return true;
         });
 

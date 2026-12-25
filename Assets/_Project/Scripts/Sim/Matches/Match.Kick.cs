@@ -291,7 +291,7 @@ namespace FootballGame.Sim.Matches
             }
 
             // who the human has: the returner when receiving, a cover man when kicking off or punting
-            _ctrl[0] = _ctrl[1] = null;
+            _ctrl[0] = _ctrl[1] = null; _latchOn[0] = _latchOn[1] = false;   // no stick latch left over from the last play
             if (OffHuman) _ctrl[Poss] = k == KickKind.Kickoff ? Returner : k == KickKind.Punt ? O(OffRole.X) : QB;
             if (DefHuman) _ctrl[1 - Poss] = k == KickKind.Punt ? Returner : D(DefRole.LB);
             // Dec 20: a human on defense gets the same beat as on a normal play to read it and check into a block or safe call
@@ -483,6 +483,21 @@ namespace FootballGame.Sim.Matches
         /// <summary>The human is steering this cover man (stick pushed); let go and he runs his lane again.</summary>
         bool Steering(Player p) => _kicked && IsHuman(p) && p != Returner && SimMath.Hypot(_inp[p.TeamIdx & 1].MoveX, _inp[p.TeamIdx & 1].MoveZ) >= 0.15;
 
+        /// <summary>
+        /// Dec 25: a man of the return team the human switched to is his to steer while the kick is in the air (a stick
+        /// still held from the last man doesn't count). False: he sets up the return on his own.
+        /// </summary>
+        bool SteerReturnMan(Player p, double dt)
+        {
+            if (!_kicked || !IsHuman(p) || p == Returner) return false;
+            bool latched = false;   // looked at with the stick at rest too: letting go is what clears it
+            InSide(p.TeamIdx, () => latched = StickLatched(_in.MoveX, _in.MoveZ, SimMath.Hypot(_in.MoveX, _in.MoveZ)));
+            if (latched || !Steering(p)) return false;
+            p.B.FaceAt = null;
+            InSide(p.TeamIdx, () => HumanMove(p, dt));
+            return true;
+        }
+
         /// <summary>Move toward a spot while facing a fixed direction (a blocker giving ground, a returner settling under it).</summary>
         void MoveFacing(Player p, double x, double z, double sp, double face, double dt)
         {
@@ -608,13 +623,7 @@ namespace FootballGame.Sim.Matches
             {
                 var b = d.B;
                 if (d == Returner) { MoveFacing(d, lx, lz, b.Caps.Top * 0.95, Math.PI, dt); continue; }
-                // Dec 25: a man the human switched to is his to steer (a stick still held from the last man doesn't count)
-                if (Steering(d))
-                {
-                    bool latched = false;
-                    InSide(d.TeamIdx, () => latched = StickLatched(_in.MoveX, _in.MoveZ, SimMath.Hypot(_in.MoveX, _in.MoveZ)));
-                    if (!latched) { b.FaceAt = null; InSide(d.TeamIdx, () => HumanMove(d, dt)); k++; continue; }
-                }
+                if (SteerReturnMan(d, dt)) { k++; continue; }
                 // the return team peels back to set up in front of the returner
                 double wx = lx + (k % 2 == 0 ? -1 : 1) * (3 + k * 1.5), wz = lz - 10 - (k % 3) * 2.5;
                 k++;
