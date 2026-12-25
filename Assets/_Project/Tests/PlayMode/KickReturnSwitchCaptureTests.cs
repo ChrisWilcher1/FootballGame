@@ -41,6 +41,15 @@ namespace FootballGame.Tests
             typeof(MatchControls).GetMethod("Fire", NP).Invoke(ctl, new[] { b });
         }
 
+        /// <summary>The man the human controls is on the screen, clear of its edges.</summary>
+        void InPicture(MatchRunner runner, Match m, string who)
+        {
+            var views = (IList)typeof(MatchRunner).GetField("_views", NP).GetValue(runner);
+            var v = Camera.main.WorldToViewportPoint(((Component)views[m.All.IndexOf(m.Ctrl)]).transform.position);
+            _log.AppendLine($"{who}: {m.Ctrl.Label} at {v.x:0.00}, {v.y:0.00} of the screen");
+            Assert.IsTrue(v.z > 0 && v.x > 0.03f && v.x < 0.97f && v.y > 0.05f && v.y < 0.95f, $"{who} is in the picture: {v}");
+        }
+
         [UnityTest, Timeout(1800000)]
         public IEnumerator SwitchOnPuntAndKickoffReturns()
         {
@@ -54,28 +63,36 @@ namespace FootballGame.Tests
             {
                 MatchRunner.Autoplay = false;
                 GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Online = false; GameSetup.Practice = -1;
-                MatchRunner.SeedOverride = 24680;
-                yield return SceneManager.LoadSceneAsync("Match");
-                yield return null; yield return null;
-                var runner = Object.FindFirstObjectByType<MatchRunner>();
-                var hud = Get<MatchHud>(runner, "_hud");
-                var ctl = Get<MatchControls>(runner, "_ctl");
+                MatchRunner runner = null; MatchHud hud = null; MatchControls ctl = null;
                 var press = typeof(MatchControls).GetField("_p", NP);
-                int punts = 0, kickoffs = 0;
-                float t0 = Time.realtimeSinceStartup, wait = 0f;
+                int punts = 0, kickoffs = 0, seed = 24680, calls = 0;
+                float t0 = Time.realtimeSinceStartup, wait = 0f, liveT = 0f;
                 Phase last = Phase.Final;
                 bool done = false;
                 while (Time.realtimeSinceStartup - t0 < 900f && (punts < 1 || kickoffs < 1))
                 {
+                    if (runner == null || Get<Match>(runner, "_m").Phase == Phase.Final)
+                    {
+                        // a first game, or another one: not every game has a CPU punt
+                        Time.timeScale = 1f;
+                        GameSetup.Started = true;
+                        MatchRunner.SeedOverride = (uint)seed++;
+                        yield return SceneManager.LoadSceneAsync("Match");
+                        yield return null; yield return null;
+                        runner = Object.FindFirstObjectByType<MatchRunner>();
+                        hud = Get<MatchHud>(runner, "_hud"); ctl = Get<MatchControls>(runner, "_ctl");
+                        last = Phase.Final;
+                    }
                     yield return null;
                     var m = Get<Match>(runner, "_m");
-                    if (m.Phase != last) { last = m.Phase; wait = 0f; done = false; }
-                    if (m.Phase == Phase.Final) break;
+                    if (m.Phase != last) { last = m.Phase; wait = 0f; liveT = 0f; done = false; }
+                    if (m.Phase == Phase.Final) continue;
+                    if (m.Phase == Phase.Live) liveT += Time.deltaTime;
                     if (m.NeedConvChoice) { m.ChooseConversion(false); continue; }
                     if (m.NeedOffenseCall || m.NeedDefenseCall)
                     {
                         if (!hud.MenuOpen || (wait += Time.unscaledDeltaTime) < 0.5f) continue;
-                        if (m.NeedOffenseCall) Call(runner, "OnOffensePick", m.CanPunt ? "punt" : "dive");
+                        if (m.NeedOffenseCall) Call(runner, "OnOffensePick", m.CanPunt ? "punt" : calls++ % 2 == 0 ? "dive" : "curl");
                         else
                         {
                             Call(runner, "CallDefense", DefenseCalls.Calls[0].Id);
@@ -90,15 +107,17 @@ namespace FootballGame.Tests
                     {
                         done = true;
                         string n = punt ? "punt" : "kickoff";
-                        yield return Wait(0.4f);
+                        yield return Wait(1.2f);
                         Assert.AreSame(m.Returner, m.Ctrl, n + ": he starts as the returner");
                         if (punt) Assert.IsNotNull(Button(ctl, "fair"), "FAIR CATCH is still there");
+                        InPicture(runner, m, n + " returner");
                         Shot(n + "_1_before");
                         Tap(ctl, "switch");
-                        yield return Wait(0.15f);
+                        yield return Wait(0.6f);
                         var man = m.Ctrl;
                         Assert.AreNotSame(m.Returner, man, n + ": SWITCH took a blocker");
                         Assert.AreEqual(ControlMode.Coverage, ctl.Mode, n + ": SWITCH and nothing that doesn't work");
+                        InPicture(runner, m, n + " blocker");
                         Shot(n + "_2_switched");
                         _log.AppendLine($"{n}: {m.Returner.Label} -> {man.Label}, mode {ctl.Mode}");
                         while (m.Phase == Phase.Live && m.Ball.Fl != null) yield return null;
@@ -112,6 +131,7 @@ namespace FootballGame.Tests
                     var p = (ControlPresses)press.GetValue(ctl);
                     if (ctl.Mode == ControlMode.Kick) { p.KickGo = true; p.KickPower = 0.85f; p.KickAim = 0; }
                     else if (ctl.Mode == ControlMode.PreSnapOffense && m.PhaseT > 0.8) p.Snap = true;
+                    else if (ctl.Mode == ControlMode.Quarterback && liveT > 1.9f) p.Pass1 = true;
                     press.SetValue(ctl, p);
                 }
                 _log.AppendLine($"punts {punts} kickoffs {kickoffs} in {Time.realtimeSinceStartup - t0:0}s");
