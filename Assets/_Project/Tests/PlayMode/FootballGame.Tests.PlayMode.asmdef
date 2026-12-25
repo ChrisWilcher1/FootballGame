@@ -5,6 +5,7 @@
         "FootballGame.Sim",
         "FootballGame.Game",
         "FootballGame.Presentation",
+        "Unity.InputSystem",
         "Unity.Services.Core",
         "Unity.Services.Authentication",
         "UnityEngine.TestRunner",

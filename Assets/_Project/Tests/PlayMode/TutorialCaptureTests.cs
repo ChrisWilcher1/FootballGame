@@ -232,7 +232,8 @@ namespace FootballGame.Tests
                     case ControlMode.Kick:
                         if (m.PhaseT > 1.0)
                         {
-                            if (s == 0) ctl.KickAimHold = true;
+                            if (s == 0) { if (shotDone || stepT > 2f) ctl.PointKick(2f); }
+                            else if (s == 1) { ctl.PointKick(0f); ctl.KickAimHold = true; }
                             else if (!pressed && m.PhaseT > 1.6) { pressed = true; ctl.KickAimHold = false; q.KickGo = true; q.KickPower = 0.86f; q.KickAim = 0f; }
                         }
                         break;
@@ -246,7 +247,7 @@ namespace FootballGame.Tests
             if (!coach.Complete) _fail = $"lesson {k + 1} ({lesson.Name}) gets through every step (stopped at step {coach.StepIndex + 1})";
             else if (m.Phase != Phase.Final) _fail = $"lesson {k + 1} ends";
             else if (!hud.MenuOpen) _fail = $"lesson {k + 1}: the finish cards show";
-            else if (lesson.Kind == DrillKind.Kick && plays < 2) _fail = "kicking: SPLIT THE UPRIGHTS needs its own kick (the AIM AND KICK kick counted for it)";
+            else if (lesson.Kind == DrillKind.Kick && plays < 2) _fail = "kicking: SPLIT THE UPRIGHTS needs its own kick (the LET IT GO kick counted for it)";
             _log.AppendLine($"lesson {k + 1} {lesson.Name}: complete {coach.Complete}, {coach.StepIndex + 1}/{lesson.Steps.Length} steps, {plays} plays, {m.Drill.Rep} reps, {Time.realtimeSinceStartup - t0:0}s, final {m.Phase == Phase.Final}, cards {hud.MenuOpen}");
         }
 
