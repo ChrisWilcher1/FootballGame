@@ -408,10 +408,11 @@ namespace FootballGame.Tests
         // both versions give exactly these (a7aff56 with this Stage was measured for it)
         // Phase 2, milestone 2: the angle is a curve now, so the odds before the ceiling moved, but not the tackles made
         // (before: 0.9945806, 1.0491000, 0.9847806, 1.1191000, 0.9847806, 1.1191000)
+        // Dec 25: a dive no longer loses speed at a full run, so from the side he arrives faster (before: 0.9278920, 1.0741920)
         static readonly (Angle, bool, double, int)[] DiveBefore = 
         {
-            (Angle.Front, false, 1.0188606, 30), (Angle.Front, true, 1.0491000, 30), (Angle.Side, false, 0.9278920, 30),
-            (Angle.Side, true, 1.0741920, 30), (Angle.Rear, false, 1.0091200, 30), (Angle.Rear, true, 1.1191000, 30),
+            (Angle.Front, false, 1.0188606, 30), (Angle.Front, true, 1.0491000, 30), (Angle.Side, false, 0.9398440, 30),
+            (Angle.Side, true, 1.0749710, 30), (Angle.Rear, false, 1.0091200, 30), (Angle.Rear, true, 1.1191000, 30),
         };
 
         static bool RunDive(uint seed, Angle a, bool tackleFirst, out Match.TackleTry got)

@@ -29,7 +29,10 @@ namespace FootballGame.Sim.Matches
 
         /// <summary>A deep third or half: yards he keeps over a receiver still running up the field, and over one he has seen
         /// stop or break; and the least depth he gives up to come down on him.</summary>
-        public double DeepStem = 5, DeepSquat = 2.8, DeepLeast = 7;
+        public double DeepStem = 5, DeepSquat = 2.8, DeepLeast = 7, DeepHold = 3;
+
+        /// <summary>Yards the middle safety keeps over the deepest receiver: he turns and runs before he is run by.</summary>
+        public double MiddleCushion = 7;
 
         /// <summary>How deep a deep defender on the outside plays: over the receiver in his part of the field, not on a spot 15
         /// yards off with nobody near it. The man in the middle stays home, so there is still help over the top.</summary>
@@ -37,7 +40,40 @@ namespace FootballGame.Sim.Matches
         {
             d.SeenVz += (w.B.Vz - d.SeenVz) * Math.Min(1, dt / Math.Max(0.05, react));
             double over = SimMath.Lerp(DeepSquat, DeepStem, SimMath.Clamp((d.SeenVz - 1) / 4, 0, 1));
-            return Math.Min(home, Math.Max(Los + DeepLeast, w.B.Z + over));
+            double z = Math.Min(home, Math.Max(Los + DeepLeast, w.B.Z + over));
+            // he gives no ground up to a man coming at him: coming down is for one he has seen stop or break
+            return d.SeenVz > DeepHold ? Math.Max(z, Math.Min(home, d.B.Z)) : z;
+        }
+
+        /// <summary>How far the middle safety leaves the middle, and how many yards shallower than the deepest receiver another
+        /// one still counts as a threat to get behind him.</summary>
+        public double MiddleLean = 0.6, ThreatDepth = 6;
+
+        /// <summary>The one man over the top plays between the receivers who can beat him, not on top of the first one: leaning
+        /// all the way to one side left the other a free run at the end zone.</summary>
+        double MiddleOfThreats(Player deepest)
+        {
+            double lo = deepest.B.X, hi = lo;
+            foreach (var role in Roles.Eligible)
+            {
+                var w = Off[(int)role];
+                if (w.B.Down || w.Route.Count == 0 || w.BlockOn != null || w.B.Z < Los + 3 || w.B.Z < deepest.B.Z - ThreatDepth || w.B.Vz < 3) continue;
+                lo = Math.Min(lo, w.B.X); hi = Math.Max(hi, w.B.X);
+            }
+            return (lo + hi) / 2;
+        }
+
+        /// <summary>Yards downfield from which a pass is a deep ball every deep or man defender on that side sprints with.</summary>
+        public double DeepBall = 16;
+
+        /// <summary>A deep ball is up and he has seen it: whoever has the man it goes to, and the deep defenders, run flat out
+        /// with the receiver, who is sprinting too.</summary>
+        bool RunsWithDeepBall(Player d)
+        {
+            var f = Ball.Fl;
+            if (f.Kick || f.Snap || f.Away || Kick != KickKind.None || Play.Fake != FakeKind.None || f.Ez < Los + DeepBall) return false;
+            if (PlayT - f.T0 < Attr.React(d.A, Ctx(d)) + FindBallDelay(d)) return false;
+            return d.Job.Deep || d.Job.Type == JobType.Man && f.Tgt != null && d.Job.On == f.Tgt.ORole;
         }
 
         /// <summary>The nearest receiver no other defender has, within reach of this spot, or null.</summary>

@@ -263,6 +263,50 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void DivingFromBehindGainsGround()
+        {
+            // Chris's playtest, Dec 25: a dive from behind never got there. A person chases a back who is running flat out, both
+            // equally fast, and lays out from three yards back
+            int dives = 0, reached = 0, slower = 0;
+            for (uint s = 1; s <= 30; s++)
+            {
+                var h = League.Build((int)(s % 10), s); var a = League.Build((int)((s + 3) % 10), s + 5);
+                foreach (var p in h.Defense) p.Athlete.Ratings.Set(Rating.SPD, 82);
+                foreach (var p in a.Offense) p.Athlete.Ratings.Set(Rating.SPD, 82);
+                var m = new Match(h, a, s, human: 0);
+                Player r = null, me = null; bool dived = false, tried = false, done = false; double from = 0, best = 0;
+                m.OnTackleTry = t => { if (t.Human && dived) tried = true; };
+                for (int i = 0; i < 60 * 60 * 8 && !done; i++)
+                {
+                    if (m.Phase == Phase.PlayCall) { if (m.NeedConvChoice) m.ChooseConversion(false); if (m.NeedOffenseCall) m.ChooseOffense("dive"); if (m.NeedDefenseCall) m.ChooseDefense("cover1"); }
+                    var inp = new MatchInput { Snap = true, Auto = true };
+                    if (m.Phase == Phase.Live && m.Kick == KickKind.None && m.DefHuman && !m.OffHuman && m.Los < 60)
+                    {
+                        if (r == null && m.Handed && m.Ball.Holder != null && m.Ball.Holder.Offense)
+                        {
+                            r = m.Ball.Holder; me = m.CtrlOf(0);
+                            foreach (var p in m.All) if (p != r && p != me) { p.B.X = p.B.X < 0 ? -24 : 24; p.B.Z = m.Los - 14; p.B.Vx = p.B.Vz = 0; p.Eng = null; p.BlockOn = null; }
+                            me.Eng = null; me.BlockOn = null; me.B.Down = false;
+                            r.B.X = 0; r.B.Z = m.Los + 4; r.B.Vx = 0; r.B.Vz = r.B.Caps.Top; me.B.X = 0; me.B.Z = r.B.Z - 2.9; me.B.Vx = 0; me.B.Vz = r.B.Vz;
+                        }
+                        if (r != null)
+                        {
+                            inp = new MatchInput { MoveZ = 1, Turbo = true };
+                            if (!dived && D(r, me) <= 3) { inp.Dive = true; dived = true; from = me.B.Speed; dives++; }
+                            else if (dived) best = Math.Max(best, me.B.Speed);
+                        }
+                    }
+                    bool live = m.Phase == Phase.Live;
+                    m.Tick(inp, Dt); m.Events.Clear();
+                    if (r != null && (dived && !me.Lunge || live && m.Phase != Phase.Live)) done = true;
+                }
+                if (dived) { if (tried) reached++; if (best <= from) slower++; }
+            }
+            TestContext.WriteLine($"{dives} dives from up to three yards behind: {reached} reached him, {slower} were no faster than running");
+            Assert.Greater(dives, 15); Assert.AreEqual(0, slower); Assert.Greater(reached / (double)dives, 0.6);
+        }
+
+        [Test]
         public void TheLastManTakesAnAngleThatGetsHimThere()
         {
             // a runner loose down one sideline, the safety in the middle of the field and as fast as he is

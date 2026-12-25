@@ -28,6 +28,9 @@ namespace FootballGame.Sim.Matches
 
         public double LayOutTime = 0.55, DiveMissStun = 1.4;
 
+        /// <summary>Yards a second a lunge adds to a man already at a full run: with the DIVE button, and with TACKLE (a computer tackler only keeps his speed).</summary>
+        public double DiveBurst = 3.5, LungeBurst = 1.5;
+
         void StartLunge(Player d, Player car, bool dive, bool layOut = false)
         {
             var b = d.B;
@@ -36,6 +39,8 @@ namespace FootballGame.Sim.Matches
             double dx = car.B.X + car.B.Vx * lead - b.X, dz = car.B.Z + car.B.Vz * lead - b.Z, m = SimMath.Hypot(dx, dz);
             if (m < 1e-6) m = 1;
             double lu = Math.Min(7 * ArcadeRules.SpeedScale, b.Speed + (layOut ? 3.8 : 3.2) * ArcadeRules.SpeedScale);
+            // never slower than he was running (the limit used to brake a man at full speed); DIVE always throws him forward
+            lu = Math.Max(lu, b.Speed + (layOut ? DiveBurst : IsHuman(d) ? LungeBurst : 0));
             d.RunSpeed = b.Speed; d.RunVx = b.Vx; d.RunVz = b.Vz; d.LungeAt = PlayT;
             b.Vx = dx / m * lu; b.Vz = dz / m * lu;
             b.Face = Math.Atan2(dx, dz);

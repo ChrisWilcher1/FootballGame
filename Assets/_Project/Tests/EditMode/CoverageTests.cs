@@ -94,6 +94,32 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void NobodyRunsFreeBehindTheSafety()
+        {
+            // Chris's playtest, Dec 25: receivers kept getting behind the safeties. Deep routes against the calls with a deep defender:
+            // how often a receiver is past everyone, with nobody within two yards of him, as the ball gets there
+            int thrown = 0, free = 0;
+            for (uint s = 1; s <= 40; s++)
+            {
+                var m = Drill(s);
+                foreach (var play in new[] { "verts", "post", "flood7", "dagger" })
+                {
+                    Flight f = null; bool counted = false;
+                    Snap(m, play, new[] { "zone", "cover1", "cover2", "rush3", "man" }[(int)(s % 5)], _ =>
+                    {
+                        if (f == null && m.Ball.Fl != null && m.Ball.Fl.Tgt != null && !m.Ball.Fl.Away) f = m.Ball.Fl;
+                        if (f == null || counted || m.Ball.Fl == f) return;
+                        counted = true; thrown++;
+                        var w = f.Tgt;
+                        if (w.B.Z > m.Los + 8 && Near(m, w) > 2 && !m.Def.Any(d => !d.B.Down && d.B.Z > w.B.Z && Math.Abs(d.B.X - w.B.X) < 9)) free++;
+                    });
+                }
+            }
+            TestContext.WriteLine($"{thrown} throws on deep plays, {free} to a man running free behind everyone");
+            Assert.Greater(thrown, 100); Assert.LessOrEqual(free, thrown * 0.05);
+        }
+
+        [Test]
         public void PassingIsNeitherAutomaticNorHopeless()
         {
             (double Comp, double Int) Run(double rating)

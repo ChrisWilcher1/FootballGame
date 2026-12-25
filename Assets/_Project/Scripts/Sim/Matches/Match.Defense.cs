@@ -412,16 +412,16 @@ namespace FootballGame.Sim.Matches
             bool fake = Play.Fake != FakeKind.None;   // the kick fakes keep the coverage they were balanced with
             bool help = best == null && !job.Deep && !fake && (best = Uncovered(d, lm.X, lm.Z, RR + ZoneHelp)) != null;
             double react = Attr.ZoneReact(d.A, Ctx(d));
-            if (best != d.ZoneTgt) { d.ZoneTgt = best; d.ZoneSwT = PlayT; d.SeenVx = d.SeenVz = 0; }
+            if (best != d.ZoneTgt) { d.ZoneTgt = best; d.ZoneSwT = PlayT; d.SeenVx = 0; d.SeenVz = job.Deep && best != null ? Math.Max(DeepHold + 1, best.B.Vz) : 0; }   // (a deep man takes it for a deep route until he sees otherwise)
             double tx = lm.X, tz = lm.Z;
             if (best != null && PlayT > react && PlayT - d.ZoneSwT > react * ZoneSwK)
             {
                 if (job.Deep)
                 {
                     // over the top, but a deep third or half keeps leaning on his landmark
-                    tx = SimMath.Lerp(lm.X, best.B.X, fake ? 0.55 : DeepLean); tz = Math.Max(fake || job.Zone == ZoneSpot.DeepM ? lm.Z : MatchDepth(d, best, lm.Z, react, dt), best.B.Z + 2.5);
+                    tx = job.Zone == ZoneSpot.DeepM && !fake ? SimMath.Lerp(lm.X, MiddleOfThreats(best), MiddleLean) : SimMath.Lerp(lm.X, best.B.X, fake ? 0.55 : DeepLean); tz = Math.Max(fake || job.Zone == ZoneSpot.DeepM ? lm.Z : MatchDepth(d, best, lm.Z, react, dt), best.B.Z + (job.Zone == ZoneSpot.DeepM && !fake ? MiddleCushion : 2.5));
                     // a vertical closing on his depth: turn and run with him (no more backpedaling while he runs by)
-                    if (DeepHelp && best.B.Vz > 4 && best.B.Z > b.Z - 5)
+                    if (DeepHelp && best.B.Vz > 4 && best.B.Z > b.Z - (job.Zone == ZoneSpot.DeepM && !fake ? MiddleCushion : 5))
                     {
                         b.Pedal = false;
                         double ddx = tx - b.X, ddz = tz - b.Z, dm = SimMath.Hypot(ddx, ddz);
