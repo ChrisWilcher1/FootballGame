@@ -21,7 +21,7 @@ namespace FootballGame.Tests
         enum Angle { Front, Side, Rear }
         enum Press { None, Timed, Early, Late, Mash5, Mash8, Hold }
 
-        struct Lab { public double Quality, Odds, Raw, Ceiling, Made, Capped, Max; public int N, Fumbles; public TackleTimingKind Kind; public double Approach; public bool HitStick; }
+        struct Lab { public double Quality, Odds, Raw, Ceiling, Made, Capped, Max; public int N, Fumbles; public TackleTimingKind Kind; public double Approach; public bool HitStick, Diving; }
 
         // ---------------------------------------------------------------- the lab
 
@@ -53,6 +53,8 @@ namespace FootballGame.Tests
             return m;
         }
 
+        Act _move = Act.None;   // what the runner is doing the whole way in
+        bool _turns;            // chased from behind, he turns side-on just before contact
         double _lead = 0.35;   // how far ahead of the runner he steers (seconds)
 
         /// <summary>One staged tackle. pressAt says whether to press on the tick that is this many before the no-press contact.</summary>
@@ -65,8 +67,10 @@ namespace FootballGame.Tests
             for (int i = 1; i <= 300 && !have && m.Phase == Phase.Live; i++)
             {
                 car.MoveCd = 9;   // no jukes: only the tackle is on trial
+                if (_move != Act.None) car.SetAct(_move, 1);
                 car.B.Vx = 0; car.B.Vz = angle == Angle.Rear ? 4 : 5; car.B.Face = 0;
                 double lead = angle == Angle.Rear ? 0 : _lead, dx = car.B.X - me.B.X, dz = car.B.Z + car.B.Vz * lead - me.B.Z, d = SimMath.Hypot(dx, dz);
+                if (_turns && d < 1.7) car.B.Face = Math.PI / 2;
                 var inp = new MatchInput { MoveX = dx / d, MoveZ = dz / d };
                 if (pressAt != null && pressAt(contact - i)) inp = button(inp);
                 m.Tick(inp, Dt);
@@ -111,7 +115,7 @@ namespace FootballGame.Tests
             {
                 Assert.IsTrue(Run(s, a, tak, btk, null, 0, Tackle, out _, out int contact, out _), "he gets there");
                 Assert.IsTrue(Run(s, a, tak, btk, plan, contact, button ?? Tackle, out var t, out _, out bool fum, setup), "and with the press");
-                r.N++; r.Odds += t.Final; r.Raw += t.P; r.Ceiling += t.Cap; r.Approach += t.Approach; r.Quality += t.Quality; r.Kind = t.Timing; r.HitStick = t.HitStick;
+                r.N++; r.Odds += t.Final; r.Raw += t.P; r.Ceiling += t.Cap; r.Approach += t.Approach; r.Quality += t.Quality; r.Kind = t.Timing; r.HitStick = t.HitStick; r.Diving = t.Diving;
                 if (t.Made) made++; if (t.OverCap) capped++; if (t.AtMax) r.Max++; if (fum) r.Fumbles++;
             }
             r.Odds /= r.N; r.Raw /= r.N; r.Ceiling /= r.N; r.Max /= r.N; r.Approach /= r.N; r.Quality /= r.N; r.Made = made / (double)r.N; r.Capped = capped / (double)r.N;
@@ -279,6 +283,36 @@ namespace FootballGame.Tests
             }
             finally { _lead = 0.35; }
             Assert.Greater(close, 0, "some come just short of no press");
+        }
+
+        [Test]
+        public void NorDoesItAgainstAMove([Values] AngleOf from, [Values(Act.StiffArm, Act.Juke, Act.Spin)] Act move) => NeverBeatsNoPress((Angle)from, move, false);
+
+        [Test]
+        public void NorWhenAManChasedTurnsAtTheEnd([Values(Act.StiffArm, Act.Juke, Act.Spin)] Act move) => NeverBeatsNoPress(Angle.Rear, move, true);
+
+        void NeverBeatsNoPress(Angle a, Act move, bool turns)
+        {
+            // Dec 25: a lunge from farther out is a short dive, and a dive goes under a stiff arm
+            int dives = 0;
+            _lead = 0; _move = move; _turns = turns;
+            try
+            {
+                foreach (var (tak, btk) in new[] { (70.0, 90.0), (80, 80), (95, 82) })
+                {
+                    double none = Many(Press.None, a, tak, btk, n: 1).Odds;
+                    foreach (var hold in new[] { false, true })
+                        for (int k = 14; k <= 60; k++)
+                        {
+                            var x = Many(t => t == k || hold && t < k && (k - t) % 10 == 0, a, tak, btk, n: 1);
+                            if (x.Quality > TackleTiming.NoPress || x.Kind == TackleTimingKind.Late) continue;
+                            if (x.Diving) dives++;
+                            Assert.LessOrEqual(x.Odds, none + 1e-9, $"{a}, {move}, {tak} v {btk}: pressed {k} ticks early{(hold ? " and tapped" : "")}, {x.Kind}, dive {x.Diving}");
+                        }
+                }
+            }
+            finally { _lead = 0.35; _move = Act.None; _turns = false; }
+            if (a == Angle.Rear) Assert.Greater(dives, 0, "some were short dives");
         }
 
         [Test]

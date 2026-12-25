@@ -163,10 +163,17 @@ namespace FootballGame.Sim.Matches
             if (timed && d.Lunge && !hs && (timing == TackleTimingKind.Early || timing == TackleTimingKind.Mashed))
             {
                 var run = tin; run.TSpd = Math.Min(tin.TSpd, d.RunSpeed / ArcadeRules.SpeedScale);
-                if (behind) run.Type = TackleType.Wrap;
-                double was = odds.P, ran = ContactMath.TackleContest(run).P;
-                if (share < 1) { run.Move = CarrierMove.None; double r0 = ContactMath.TackleContest(run).P; ran = r0 + (ran - r0) * share; }
+                double was = odds.P, ran = AsRun(run);
+                // a dive is surer than a wrap from behind, and under a stiff arm: none of that for a bad press
+                if (diving) { run.Type = TackleType.Wrap; ran = Math.Min(ran, AsRun(run)); }
                 odds.P = ran + (was - ran) * TackleTiming.LungeCredit(qt);
+            }
+            double AsRun(TackleInput o)
+            {
+                double all = ContactMath.TackleContest(o).P;
+                if (share >= 1) return all;
+                o.Move = CarrierMove.None; double plain = ContactMath.TackleContest(o).P;
+                return plain + (all - plain) * share;
             }
             double help = timed ? TackleTiming.Bonus * earned : hum ? 0.12 : 0;
             // hit stick: timed right, it is a real big hit (power from speed, weight and angle): it lands harder and
