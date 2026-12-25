@@ -476,7 +476,7 @@ namespace FootballGame.Game
                     else Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button for a lofted pass. Hold it for a bullet (drag while holding to place it).");
                     break;
                 case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense3", "Tap any defender to take him. Hold ZOOM OUT to see every defender's job. Let go of the stick and he plays his assignment."); break;
-                case ControlMode.Kick: Tips.Show(_hud, "kick", "Drag left or right on the field to point the kick. Then pull back on KICK for power and let go. A quick tap kicks it for you."); break;
+                case ControlMode.Kick: Tips.Show(_hud, "kick", "Drag left or right on the field to point the kick. Then pull back on KICK for power and let go. A quick tap kicks it for you.", true); break;
                 case ControlMode.Defense:
                     if (!Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit. STRIP rips at the ball, but he breaks more tackles."))
                         Tips.Show(_hud, "divetackle", "DIVE lays out at the runner from a few yards away. Get a hand on him and he's down; miss and you're on the turf.");
@@ -566,15 +566,17 @@ namespace FootballGame.Game
             {
                 var h = _m.Ball.Holder;
                 if (h != null) _turned = !h.Offense;
-                else if (_m.Kick == KickKind.Punt && _m.Kicked && !_m.Ball.Loose) _turned = true;
+                else if (_m.Kick == KickKind.Punt && _m.Kicked && !_m.Ball.Loose && !_m.HumanKicks) _turned = true;
             }
             else if (_m.Phase != Phase.Dead) _turned = false;
             return _turned;
         }
 
-        /// <summary>Dec 25: your own kickoff is seen from behind the kicker until it's off the tee (the camera sat with the
-        /// receivers, so you couldn't see where you were aiming), then it swings around as it does on a punt.</summary>
-        bool BehindTheTee => _m.Kick == KickKind.Kickoff && _m.HumanKicks && !_m.Kicked && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.Live);
+        /// <summary>Dec 25: your own kickoff is seen from behind the kicker until somebody fields it (the camera sat with the
+        /// receivers, so you couldn't see where you were aiming or watch it go there), then it swings around. Your own punt
+        /// waits for the catch too.</summary>
+        bool BehindTheTee => _m.Kick == KickKind.Kickoff && _m.HumanKicks && !_ownKickFielded && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.Live || _m.Phase == Phase.Dead);
+        bool _ownKickFielded;
 
         MatchInput BuildInput(ControlPresses p)
         {
@@ -742,8 +744,11 @@ namespace FootballGame.Game
             {
                 Vector3 f;
                 float zoom = 1f, up = 0f, lift = 1f;
-                if (BehindTheTee) { f = World(0, _m.Los + 4); zoom = 1.15f; up = 3f; }
-                else if (_m.Phase == Phase.PreSnap && _m.Kick == KickKind.FieldGoal && _m.HumanKicks) { f = World(_m.Bx, _m.Los - 5); zoom = 1.1f; up = 4f; }   // the kicker and the posts he aims at
+                if (_m.Phase == Phase.PreSnap) _ownKickFielded = false;
+                else if (_m.Kicked && _m.Ball.Holder != null) _ownKickFielded = true;
+                if (BehindTheTee && !_m.Kicked) { f = World(0, _m.Los + 4); zoom = 1.15f; up = 3f; }
+                else if (_m.Phase == Phase.PreSnap && _m.Kick == KickKind.FieldGoal && _m.HumanKicks) { f = World(_m.Bx, _m.Los - 5.5); zoom = 1.2f; up = 7f; }   // the kicker and the whole posts
+                else if (_m.Phase == Phase.PreSnap && _m.Kick == KickKind.Punt && _m.HumanKicks) { f = World(_m.Bx, _m.Los - 8); zoom = 1.15f; up = 2f; }
                 else if ((_m.Phase == Phase.PreSnap || (_m.Phase == Phase.Live && !_m.Kicked)) && _m.Kick == KickKind.Kickoff) { f = World(0, _m.Los - 8); zoom = 1.25f; }
                 else if (_m.Phase == Phase.PreSnap && _m.LooksLike == KickKind.Punt) { f = World(_m.Bx, _m.Los - 6); zoom = 1.05f; }
                 else if (_coachCam) { f = World(_m.Bx * 0.4, _m.Los + 7); zoom = CoachZoom; lift = CoachLift; }   // Dec 18: the whole defense from up high
@@ -758,6 +763,14 @@ namespace FootballGame.Game
                 {
                     f = World(bs.Holder.B.X, bs.Holder.B.Z);
                     zoom = bs.Holder.B.Breakaway ? 1.12f : bs.Holder == _m.QB && !_m.Thrown && !_m.Handed ? 0.95f : 1.02f;
+                }
+                else if (bs.Fl != null && bs.Fl.Kick && _m.HumanKicks && _m.Kick != KickKind.FieldGoal)
+                {
+                    // your own kickoff or punt climbs over 20 yards: trail it and look up at it, so you watch it go where you pointed it
+                    double back = _m.Kick == KickKind.Kickoff ? 14 : -14;   // a kickoff flies toward the receivers' own goal
+                    f = World(bs.X, bs.Z + back);
+                    zoom = 1.3f;
+                    up = Mathf.Max(3f, (float)bs.Y * Y * 1.4f);
                 }
                 else if (bs.Fl != null)
                 {
@@ -992,7 +1005,7 @@ namespace FootballGame.Game
             if (_fastForward) hint = _m.HumanUnit == 0 ? "YOUR DEFENSE IS ON THE FIELD" : "YOUR OFFENSE HAS THE BALL";
             if (Replaying || _cutting) hint = "";   // the replay and the drive tracker have the screen
             if (_tutorial != null) hint = "";   // the tutorial's coach card says what to do (the hint line ran under it)
-            _hud.Hint(hint);
+            _hud.Hint(hint, _ctl.Mode == ControlMode.Kick);
         }
 
         void UpdateMenus()

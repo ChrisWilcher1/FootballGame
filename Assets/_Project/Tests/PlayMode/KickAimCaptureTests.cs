@@ -171,19 +171,31 @@ namespace FootballGame.Tests
             float sign = Camera.main.WorldToScreenPoint(new Vector3((m.Poss == 1 ? -1f : 1f) * 5f, 0f, (float)(m.Poss == 1 ? 100 - m.Los : m.Los) * 0.9144f)).x >= W * 0.5f ? 1f : -1f;
             var want = m.PredictKick(power, aim * sign);
             Touch(2, TouchPhase.Ended, pull);
-            float t = 0f; bool s1 = false, s2 = false; string over = "";
+            float t = 0f; bool s1 = false, s2 = false, s3 = false; string over = "";
             while (t < 12f && (m.Phase == Phase.PreSnap || m.Phase == Phase.Live))
             {
                 yield return null;
                 t += Time.unscaledDeltaTime;
                 if (!m.Kicked) continue;
-                if (!s1) { s1 = true; yield return Wait(0.35f); Shot(tag + "_f_in_the_air"); }
-                else if (!s2) { s2 = true; yield return Wait(0.9f); Shot(tag + "_g_later"); }
+                if (!s1) { s1 = true; yield return Wait(0.35f); Shot(tag + "_f_in_the_air"); BallOnScreen(m, tag); }
+                else if (!s2) { s2 = true; yield return Wait(0.9f); Shot(tag + "_g_later"); BallOnScreen(m, tag); }
+                else if (!s3 && kind != KickKind.FieldGoal && m.Ball.Holder != null) { s3 = true; yield return Wait(0.8f); Shot(tag + "_h_fielded"); }
             }
+            if (_fail != null) yield break;
             if (!s1) { _fail = tag + ": letting go kicks it"; yield break; }
             over = m.ResultText;
             _log.AppendLine($"{tag}: pointed {held:0.0} deg, power {power:0.00}, headed for x {want.X:0.0} z {want.Z:0.0}, came down x {m.KickLandX:0.0} z {m.KickLandZ:0.0}, blocked {m.Blocked}, {over}");
             if (kind != KickKind.FieldGoal && !m.Blocked && Mathf.Abs((float)(m.KickLandX - want.X)) > 3.5f) _fail = $"{tag}: it comes down where it was pointed (x {m.KickLandX:0.0}, wanted {want.X:0.0})";
+        }
+
+        /// <summary>While the kick is in the air the ball is in the picture, so you see it go where you pointed it.</summary>
+        void BallOnScreen(Match m, string tag)
+        {
+            if (m.Ball.Fl == null || !m.Ball.Fl.Kick) return;
+            bool flip = m.Poss == 1;
+            var v = Camera.main.WorldToViewportPoint(new Vector3((float)(flip ? -m.Ball.X : m.Ball.X), (float)m.Ball.Y, (float)(flip ? 100 - m.Ball.Z : m.Ball.Z)) * 0.9144f);
+            _log.AppendLine($"{tag}: ball at {v.x:0.00}, {v.y:0.00} of the picture");
+            if (v.z < 0 || v.x < 0 || v.x > 1 || v.y < 0 || v.y > 1) _fail = $"{tag}: the ball stays in the picture while it flies ({v.x:0.00}, {v.y:0.00}, {v.z:0.0})";
         }
 
         void Touch(int id, TouchPhase phase, Vector2 at) => InputSystem.QueueStateEvent(_screen, new TouchState { touchId = id, phase = phase, position = at });

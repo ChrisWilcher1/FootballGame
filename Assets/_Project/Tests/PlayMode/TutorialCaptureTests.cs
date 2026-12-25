@@ -233,7 +233,7 @@ namespace FootballGame.Tests
                         if (m.PhaseT > 1.0)
                         {
                             if (s == 0) { if (shotDone || stepT > 2f) ctl.PointKick(2f); }
-                            else if (s == 1) { ctl.PointKick(0f); ctl.KickAimHold = true; }
+                            else if (s == 1) { ctl.PointKick(0f); if (shotDone || stepT > 2f) ctl.KickAimHold = true; }
                             else if (!pressed && m.PhaseT > 1.6) { pressed = true; ctl.KickAimHold = false; q.KickGo = true; q.KickPower = 0.86f; q.KickAim = 0f; }
                         }
                         break;
@@ -254,7 +254,7 @@ namespace FootballGame.Tests
         static bool StepButtonUp(MatchControls ctl, TutorialCoach coach)
         {
             var ring = coach.Current?.Ring;
-            if (ring == null) return true;
+            if (ring == null) return coach.Lesson.Kind != DrillKind.Kick || ctl.Mode == ControlMode.Kick;
             foreach (var key in ring)
                 if (key == "stick" ? ctl.StickScreenRect(out _) : ctl.ButtonScreenRect(key, out _)) return true;
             return false;

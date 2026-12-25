@@ -235,8 +235,12 @@ namespace FootballGame.Game
         }
         Image _hintPlate;
         /// <summary>The coach's one-line tip, on a dark plate so it reads over yard numbers and name tags.</summary>
-        public void Hint(string text)
+        /// <param name="high">Up at the top edge, clear of the kick's aim line and its marker.</param>
+        public void Hint(string text, bool high = false)
         {
+            var at = (RectTransform)_hint.transform.parent;
+            float ay = high ? 0.965f : 0.79f;
+            if (at.anchorMin.y != ay) { at.anchorMin = new Vector2(at.anchorMin.x, ay); at.anchorMax = new Vector2(at.anchorMax.x, ay); }
             if (_hint.text == text) return;
             _hint.text = text;
             if (_hintPlate == null)

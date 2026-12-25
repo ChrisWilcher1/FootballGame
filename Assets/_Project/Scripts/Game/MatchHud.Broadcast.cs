@@ -61,23 +61,28 @@ namespace FootballGame.Game
 
         // ------------------------------------------------------------ coach tips
 
-        RectTransform _tip;
+        RectTransform _tip, _tipEdge;
         Text _tipHead, _tipText;
         float _tipT;
 
         /// <summary>A short coach tip over the bottom of the screen for a few seconds.</summary>
-        public void Tip(string head, string text, float secs = 4.5f)
+        /// <param name="side">A narrower card at the top left, off the middle of the field (a kick's aim line runs there).</param>
+        public void Tip(string head, string text, float secs = 4.5f, bool side = false)
         {
             if (_tip == null)
             {
                 _tip = Img(_canvas.transform, "CoachTip", _round, new Color(0.05f, 0.07f, 0.12f, 0.93f));
-                UiKit.Place(_tip, new Vector2(0.5f, 0f), new Vector2(0, 440), new Vector2(1100, 118));   // above the hint line, the SKIP button (lower right, up to y 234) and the big action button
-                var edge = Img(_tip, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(10, 118), new Vector2(0f, 0.5f));
+                _tipEdge = Img(_tip, "Edge", _round, Gold);
                 _tipHead = TextAt(_tip, new Vector2(0f, 1f), new Vector2(34, -10), new Vector2(1040, 36), 24, TextAnchor.UpperLeft, new Vector2(0f, 1f), FontStyle.BoldAndItalic);
                 _tipHead.color = Gold;
                 _tipText = TextAt(_tip, new Vector2(0f, 0f), new Vector2(34, 12), new Vector2(1040, 64), 30, TextAnchor.MiddleLeft, new Vector2(0f, 0f));
                 _tipText.resizeTextForBestFit = true; _tipText.resizeTextMinSize = 18; _tipText.resizeTextMaxSize = 30;
             }
+            float h = side ? 210f : 118f, w = side ? 600f : 1100f;
+            if (side) UiKit.Place(_tip, new Vector2(0f, 1f), new Vector2(36, -120), new Vector2(w, h), new Vector2(0f, 1f));
+            else UiKit.Place(_tip, new Vector2(0.5f, 0f), new Vector2(0, 440), new Vector2(w, h));   // above the hint line, the SKIP button (lower right, up to y 234) and the big action button
+            UiKit.Place(_tipEdge, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(10, h), new Vector2(0f, 0.5f));
+            _tipText.rectTransform.sizeDelta = new Vector2(w - 60f, h - 54f);
             _tipHead.text = head; _tipText.text = text;
             _tipT = secs;
             _tip.SetAsLastSibling();
