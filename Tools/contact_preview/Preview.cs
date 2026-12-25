@@ -18,6 +18,7 @@ public sealed class Stage
     const float Y = 0.9144f;
     public Match M; public MatchPlayerView[] Views; public Transform Ball = new GameObject("ball").transform;
     public ContactDirector Contacts = new ContactDirector();
+    public static bool Hold; public static float HoldMoved, HoldWrap; public static int HoldOver; public static string HoldAt, HoldAny;
     public int Linger; float _crook = 1f; int _called; int _poss = -1; Phase _last; readonly bool[] _lying = new bool[14]; readonly float[] _lieYaw = new float[14];
     public List<(EvKind Kind, string Text, double Power)> Events = new List<(EvKind, string, double)>();
 
@@ -99,6 +100,16 @@ public sealed class Stage
         if (!draw) return;
         foreach (var v in Views) v.Draw(1f);
         Contacts.Tick(M, Views, Ball, Time.deltaTime);
+        if (Hold)
+        {
+            // a hit can hold the picture still: drawn again with no time passing, nobody may move
+            var before = new Vector3[14 * 15]; var one = new Vector3[15];
+            for (int i = 0; i < 14; i++) { FallingBody.Read(Views[i].Rig, one); one.CopyTo(before, i * 15); }
+            float dt = Time.deltaTime; Time.deltaTime = 0f;
+            foreach (var v in Views) v.Draw(1f);
+            Contacts.Tick(M, Views, Ball, 0f); Time.deltaTime = dt;
+            for (int i = 0; i < 14; i++) { FallingBody.Read(Views[i].Rig, one); for (int k = 0; k < 15; k++) { float d = (one[k] - before[i * 15 + k]).magnitude; if (d > 0.05f && M.Phase == Phase.Live) HoldOver++; if (d > HoldMoved && M.Phase == Phase.Live) { HoldMoved = d; HoldAny = $"tick {M.TickNo} man {i} joint {k} down={M.All[i].B.Down} act={M.All[i].Act}"; } if ((M.All[i].WrapBy != null || M.All[i].Wrapping != null) && d > HoldWrap) { HoldWrap = d; HoldAt = $"tick {M.TickNo} man {i} joint {k}"; } } }
+        }
         if (M.Ball.Holder != null) { _crook = M.Ball.Holder == M.QB && M.Phase == Phase.Live && !M.Thrown && !M.Handed && !M.Scramble ? 0f : Mathf.Min(1f, _crook + Time.deltaTime / 0.4f); var r = Views[M.All.IndexOf(M.Ball.Holder)].Rig; ContactIK.Tucked(r, _crook, out var at, out _); Ball.position = at; }
     }
 }
@@ -115,6 +126,7 @@ public static class Preview
         if (a[0] == "drop") { DropTest.Run((int)seed); return 0; }
         if (a[0] == "trace") { if (a.Length > 4) Trace.Every = int.Parse(a[4]); Trace.Run(seed, int.Parse(a[2]), int.Parse(a[3])); return 0; }
         if (a[0] == "stats") { Stats.Run(seed, int.Parse(a[2])); return 0; }
+        if (a[0] == "hold") { Stage.Hold = true; Wraps.Run(seed, int.Parse(a[2]), false); Console.WriteLine($"drawn again with no time passing: most any joint moved {Stage.HoldMoved:0.000} m ({Stage.HoldAny}), {Stage.HoldOver} joints over 0.05; in a wrap {Stage.HoldWrap:0.000} m ({Stage.HoldAt})"); return 0; }
         if (a[0] == "wraps") { Wraps.Run(seed, int.Parse(a[2]), a.Length > 3); return 0; }
         int at = int.Parse(a[2]); float pre = Arg(a, 4, 0.5f), post = Arg(a, 5, 1.8f); int w = (int)Arg(a, 6, 640), h = (int)Arg(a, 7, 360), cam = (int)Arg(a, 8, 0);
         var s = new Stage(seed); var r = new Raster(w, h, "/tmp/contact_preview/parts.raw");

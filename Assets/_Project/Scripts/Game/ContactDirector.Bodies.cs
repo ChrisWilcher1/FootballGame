@@ -69,7 +69,12 @@ namespace FootballGame.Game
         {
             Limbs(views, dt);
             if (_rawAt.Length != views.Length) { _rawAt = new Vector3[views.Length]; _absorb = new Vector3[views.Length]; _rawOn = new bool[views.Length]; }
-            if (dt <= 0f) return;
+            if (dt <= 0f)
+            {
+                // a hit holds the picture still: what is still being eased in stays where it was
+                for (int i = 0; i < views.Length; i++) if (_rawOn[i] && views[i] != null && !views[i].Puppet && FallOf(i) == null) views[i].transform.position += _absorb[i];
+                return;
+            }
             for (int i = 0; i < views.Length; i++)
             {
                 var v = views[i];
@@ -129,7 +134,7 @@ namespace FootballGame.Game
         {
             int n = m.All.Count;
             if (_vel.Length != n) { _vel = new Vector3[n]; _lean = new Vector3[n]; _leanV = new Vector3[n]; _lift = new float[n]; _stand = new FallingBody[n]; }
-            if (!Physical || dt <= 0f) return;
+            if (!Physical) return;   // (dt 0, the picture held still: the lean he has stays on)
             for (int i = 0; i < n; i++)
             {
                 var p = m.All[i]; var v = views[i];

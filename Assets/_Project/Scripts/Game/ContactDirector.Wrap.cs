@@ -151,7 +151,7 @@ namespace FootballGame.Game
 
             // ---- the runner: hips knocked the way he was hit, chest over the shoulder in his ribs, still running
             float hit = Mathf.Exp(-g.T * 7f) * w, square = 1f - g.Glance;
-            Vector3 lean = carv.transform.forward * 0.55f + dir * (0.25f + 0.5f * hit * square);
+            Vector3 lean = carv.transform.forward * 0.55f + dir * (0.25f + 0.5f * hit * square) - side * (0.3f * g.Hand);   // over the shoulder, so away from the head
             float spin = Mathf.Sign(Vector3.Dot(dir, carv.transform.right) + 0.001f) * g.Glance * Seg(g.T, 0f, 0.25f);
             c.Pelvis.position += (-dir * (0.05f + 0.07f * hit) * square + Vector3.down * (0.09f + 0.05f * late)) * w;
             Turn(c.Pelvis, up, spin * 24f * w); Turn(c.Torso, up, spin * 16f * w);
@@ -174,9 +174,14 @@ namespace FootballGame.Game
             Vector3 waist = Vector3.Lerp(c.Pelvis.position, c.Torso.position, 0.6f), chest = (k.ArmL.position + k.ArmR.position) * 0.5f;
             Vector3 want = waist + dir * 0.27f + side * (g.Hand * 0.13f);
             tkv.transform.position += Ground(want - chest) * w;
+            // his helmet goes beside the runner's ribs, not into them
+            Vector3 skull = k.Head.position + k.Head.up * 0.14f, spine = Vector3.Lerp(c.Pelvis.position, c.Torso.position + c.Torso.up * 0.4f, Mathf.InverseLerp(c.Pelvis.position.y, c.Torso.position.y + c.Torso.up.y * 0.4f, skull.y));
+            Vector3 clear = Ground(skull - spine); float across = Vector3.Dot(clear, side) * g.Hand, along = Vector3.Dot(clear, dir);
+            float room = Mathf.Sqrt(Mathf.Max(0f, 0.25f * 0.25f - along * along)) - across;
+            if (room > 0f) tkv.transform.position += side * (g.Hand * Mathf.Min(room, 0.2f) * w);
 
             // ---- arms right round him, elbows wide, the hands meeting on the far side
-            Vector3 far = waist - dir * 0.17f;
+            Vector3 far = waist - dir * 0.15f + side * (g.Hand * 0.07f);
             Quaternion kt = k.Torso.rotation;
             bool lSide = Vector3.Dot(k.ArmL.position - k.ArmR.position, side) > 0f;
             for (int s = 0; s < 2; s++)
@@ -194,7 +199,7 @@ namespace FootballGame.Game
         /// <summary>After everything else has moved them: both men stand on feet that don't slide.</summary>
         void WrapFeet(MatchPlayerView[] views, float dt)
         {
-            if (_grip == null || dt <= 0f) return;
+            if (_grip == null) return;
             for (int q = 0; q < 2; q++)
             {
                 bool tk = q == 0; int i = tk ? _grip.Tackler : _grip.Runner; var feet = tk ? _grip.TacklerFeet : _grip.RunnerFeet;
@@ -206,8 +211,9 @@ namespace FootballGame.Game
                     _wrapAt[q] = at; _wrapV[q] = Vector3.zero;
                     if (i < _drawn.Length && _drawn[i]) _wrapAt[q] = Ground(_hipWas[i]);
                 }
-                Vector3 vel = Vector3.ClampMagnitude((at - _wrapAt[q]) / dt, 8f);
-                _wrapAt[q] = at; _wrapV[q] = Vector3.Lerp(_wrapV[q], vel, 1f - Mathf.Exp(-25f * dt)); vel = _wrapV[q];
+                // (while a hit holds the picture still, his feet hold too)
+                if (dt > 0f) { _wrapV[q] = Vector3.Lerp(_wrapV[q], Vector3.ClampMagnitude((at - _wrapAt[q]) / dt, 8f), 1f - Mathf.Exp(-25f * dt)); _wrapAt[q] = at; }
+                Vector3 vel = _wrapV[q];
                 // the tackler pushes from behind his hips; the runner's feet are under him
                 feet.Tick(r, at - fwd * (tk ? 0.32f : 0.02f), vel, fwd, tk ? 0.17f : 0.14f, tk ? 0.14f : 0.12f, tk ? 0.2f : 0.17f, 1f, dt);
                 Joints(r, _j);
