@@ -12,9 +12,9 @@ namespace FootballGame.Sim.Matches
         /// tapes and match logs carry it. Raise it with every change to what the simulation does.
         /// 1: up to Dec 22. 2: tackle timing (Dec 23). 3: a soft cap on a human's tackle odds (Dec 23). 4: that cap starts lower and levels off at the old ceiling.
         /// 5: an early press gains nothing from its lunge (Dec 24). 6: nor does one timed just short of no press.
-        /// 7 to 10: Phase 2, on its own branch. 11: a lunge keeps its press when the human switches away (Dec 25).
+        /// 7 to 12: other branches. 20: a lunge keeps its press when the human switches away (Dec 25).
         /// </summary>
-        public const int RulesVersion = 11;
+        public const int RulesVersion = 20;
 
         /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position and velocity,
