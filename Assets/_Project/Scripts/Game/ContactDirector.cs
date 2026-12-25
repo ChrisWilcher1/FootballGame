@@ -104,6 +104,7 @@ namespace FootballGame.Game
             }
 
             Catch(m, views, ball);
+            Lane(m, views, ball);
             StiffArms(m, views);
             Wraps(m, views, dt);
             Jams(m, views);
@@ -529,6 +530,24 @@ namespace FootballGame.Game
             Vector3 late = ball.position - toward.normalized * 0.12f;     // a beat behind the ball
             ContactIK.Arm(k, left, late, k.Torso.rotation * new Vector3(left ? -1f : 1f, -0.3f, -0.5f), w * 0.9f);
             return true;
+        }
+
+        /// <summary>A pass goes by a free defender within reach: the near arm goes out for it, whether he gets it or not.
+        /// Not before he has had time to see it, and never past the length of his arm.</summary>
+        void Lane(Match m, MatchPlayerView[] views, Transform ball)
+        {
+            var f = m.Ball.Fl;
+            if (f == null || f.Kick || f.Snap || f.Away || m.PlayT - f.T0 < 0.3) return;
+            for (int j = 0; j < m.All.Count; j++)
+            {
+                var d = m.All[j];
+                if (d.Offense || d.B.Down || d.Eng != null || Busy(j) || views[j] == null || views[j].Rig == null) continue;
+                Rig(views[j], out var k);
+                float gap = Vector3.Distance(k.Torso.position + Vector3.up * 0.25f, ball.position), w = 1f - Mathf.Clamp01((gap - 0.9f) / 1.6f);
+                if (w <= 0f || Vector3.Dot(ball.position - k.Torso.position, k.Torso.forward) < -0.3f) continue;
+                bool left = (k.ArmL.position - ball.position).sqrMagnitude < (k.ArmR.position - ball.position).sqrMagnitude;
+                ContactIK.Arm(k, left, ball.position, k.Torso.rotation * new Vector3(left ? -1f : 1f, -0.3f, -0.5f), w * 0.9f);
+            }
         }
 
         /// <summary>Breakup: the defender's hand goes through the spot where the ball was knocked loose and follows through.</summary>

@@ -101,7 +101,7 @@ namespace FootballGame.Sim.Matches
                 if (_tipRng.Next() >= p) continue;
                 if (_tipRng.Next() < SimMath.Clamp(TipCatch * _intMult + (Eff(d, Rating.CTH) - 60) / 150, 0.05, 0.6)) { Ball.Fl = null; Interception(d); return true; }
                 Ball.Fl = null;
-                StatPassDefended("BROKEN UP", f.Tgt, d); LoosePass("BROKEN UP");
+                StatPassDefended("BROKEN UP", f.Tgt, d); LoosePass("BROKEN UP", d);
                 return true;
             }
             return false;

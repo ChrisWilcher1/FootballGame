@@ -168,7 +168,10 @@ public static class Preview
         var s = begin(); var r = new Raster(w, h, "/tmp/contact_preview/parts.raw");
         while (s.M.TickNo < at) { s.Step(s.M.TickNo > at - 900); }
         // where the contact is, from the first pass; then play it again and film
-        int who = s.M.Ball.Holder != null ? s.M.All.IndexOf(s.M.Ball.Holder) : 0; Vector3 c = s.Views[who].transform.position, fw = s.Views[who].Velocity; fw.y = 0;
+        int who = s.M.Ball.Holder != null ? s.M.All.IndexOf(s.M.Ball.Holder) : 0;
+        if (s.M.Ball.Holder == null)   // in the air or loose: the man nearest the ball
+            for (int k = 1; k < 14; k++) if ((s.Views[k].transform.position - s.Ball.position).magnitude < (s.Views[who].transform.position - s.Ball.position).magnitude) who = k;
+        Vector3 c = s.Views[who].transform.position, fw = s.Views[who].Velocity; fw.y = 0;
         fw = fw.magnitude > 0.5f ? fw.normalized : Vector3.forward; Vector3 side = Vector3.Cross(Vector3.up, fw);
         s = begin(); if (!clip) s.Linger = 90;
         while (s.M.TickNo < at - pre * 60) s.Step(s.M.TickNo > at - 900);

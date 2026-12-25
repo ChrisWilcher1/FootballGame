@@ -208,7 +208,7 @@ namespace FootballGame.Sim.Matches
                         if (r < 0.88 + (Eff(ud, Rating.MCV) - 70) / 300 - Math.Max(0, reach - 1.4) * 0.15)
                         {
                             StatPassDefended("SWATTED!", rec, ud);
-                            LoosePass("SWATTED!"); return;
+                            LoosePass("SWATTED!", ud); return;
                         }
                         skip = ud;   // got a finger on nothing: the catch is played as if he weren't there
                     }
@@ -234,7 +234,7 @@ namespace FootballGame.Sim.Matches
                     double edge = pc - Attr.CatchChance(rec.A, mode, bulletClose, null, Ctx(rec)) + SimMath.Clamp((Dist(dfd, px, pz) - Dist(rec, px, pz)) * 0.05, -0.06, 0.06) - racPen;
                     if (human && cm == 2) edge += 0.05;   // secures it through the contact
                     if (r < pInt - edge * 0.3) { Interception(dfd); return; }
-                    if (r < pInt + 0.47 - (Eff(rec, Rating.CTH) - 72) / 180 - edge) { StatPassDefended("BROKEN UP", rec, dfd); LoosePass("BROKEN UP"); return; }
+                    if (r < pInt + 0.47 - (Eff(rec, Rating.CTH) - 72) / 180 - edge) { StatPassDefended("BROKEN UP", rec, dfd); LoosePass("BROKEN UP", dfd); return; }
                 }
                 else if (Rng.Next() > pc) { StatPassDefended("DROPPED!", rec, null); LoosePass("DROPPED!"); return; }
                 if (!ArcadeRules.CatchInBounds(rec.B.X, rec.B.Z, Field.HalfWidth)) { LoosePass("OUT OF BOUNDS"); return; }
@@ -263,10 +263,16 @@ namespace FootballGame.Sim.Matches
             Ball.Holder = p; p.B.Carrying = true; _possT = PlayT;
         }
 
-        void LoosePass(string txt)
+        /// <summary>by: the defender whose hand knocked it away, so it comes off that hand and not straight down.</summary>
+        void LoosePass(string txt, Player by = null)
         {
             Ball.Loose = true; _looseIsPass = true; Ball.LooseT = 0;
             Ball.Vx = Rng.Range(-2, 2); Ball.Vy = 2.5; Ball.Vz = Rng.Range(-1, 3);
+            if (by != null)
+            {
+                double dx = Ball.X - by.B.X, dz = Ball.Z - by.B.Z, k = Math.Max(0.2, SimMath.Hypot(dx, dz));
+                Ball.Vx += dx / k * 8; Ball.Vz += dz / k * 8; Ball.Vy = 1.5;
+            }
             Emit(EvKind.Big, txt, Ball.X, Ball.Z);
         }
 

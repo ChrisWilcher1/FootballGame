@@ -698,12 +698,20 @@ namespace FootballGame.Game
         {
             if (_coasting.Count == 0) return;
             float edge = (float)(Sim.Core.Field.HalfWidth + Sim.Core.Field.SidelineRunoff) * 0.9144f;
+            // a quarterback who slid and wasn't touched: everyone gives him room to get up
+            var h = m.Ball.Holder; int si = h != null && h.SlideT >= 0 && !h.B.Down ? m.All.IndexOf(h) : -1;
+            var slid = si >= 0 && views[si] != null && views[si].Rig != null ? views[si] : null;
             foreach (var v in _coasting)
             {
                 if (!v.Coasting) continue;
                 if (v.Puppet) { v.StopCoast(); continue; }
                 float sp = v.CoastVel.magnitude;
                 if (Mathf.Abs(v.CoastPos.x) > edge) { v.CoastPos.x = Mathf.Sign(v.CoastPos.x) * edge; v.CoastVel.x = 0f; }
+                if (slid != null && v != slid)
+                {
+                    Vector3 d = v.CoastPos - Ground(slid.Rig.Torso.position); float dist = d.magnitude;
+                    if (dist < 1.8f && dist > 1e-3f) { v.CoastVel += d / dist * ((1.8f - dist) * 14f * dt) - v.CoastVel * Mathf.Min(1f, 3f * dt); sp = Mathf.Max(sp, 1.8f); }
+                }
                 foreach (var f in _falls)
                 {
                     if (f.UpT >= 0f) continue;
