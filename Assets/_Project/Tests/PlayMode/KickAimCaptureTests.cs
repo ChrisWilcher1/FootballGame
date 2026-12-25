@@ -143,6 +143,16 @@ namespace FootballGame.Tests
             string tag = kind.ToString().ToLowerInvariant();
             float pt = ctl.PointPx;
             Shot(tag + "_a_ready");
+            var hud = Object.FindFirstObjectByType<MatchHud>();
+            var tipText = typeof(MatchHud).GetField("_tipText", NP).GetValue(hud) as Component;
+            if (hud.TipShowing)
+            {
+                var card = new Vector3[4]; var words = new Vector3[4];
+                ((RectTransform)typeof(MatchHud).GetField("_tip", NP).GetValue(hud)).GetWorldCorners(card);
+                ((RectTransform)tipText.transform).GetWorldCorners(words);
+                if (words[0].x < card[0].x || words[2].x > card[2].x || words[0].y < card[0].y || words[2].y > card[2].y) { _fail = tag + ": the coach tip's words stay on its card"; yield break; }
+                _log.AppendLine(tag + ": coach tip fits its card");
+            }
             // the left thumb points it: out to the right, and for the field goal back to the posts
             Vector2 a = new Vector2(W * 0.3f, H * 0.5f), b = a + new Vector2(70f * pt, 0f);
             yield return Drag(1, a, b, 0.35f);

@@ -282,7 +282,7 @@ namespace FootballGame.Game
                         _models[t, unit, slot] = v;
                         go.SetActive(false);
                     }
-            _ball = MakeBall();
+            _ball = MakeBall(); _ballScale = _ball.transform.localScale;
             _focus = new GameObject("CameraFocus").transform;
             _focus.SetParent(transform, false);
 
@@ -452,6 +452,9 @@ namespace FootballGame.Game
             foreach (var v in _views) v.Draw(a);
             Footsteps();
             _ball.Draw(a);
+            // your own kick high in the air is far from the camera: draw the ball bigger up there, its true size at the ends
+            float high = PassTargetView.IsOwnKickInAir(_m) && !Replaying ? Mathf.Clamp01(_ball.transform.position.y / 8f) : 0f;
+            _ball.transform.localScale = _ballScale * (1f + 1.5f * high);
             _contacts.Tick(_m, _views, _ball.transform, _bodyDt);
             if (!Replaying) _td.Tick(_m, _views, _cam, Time.deltaTime, _contacts.OnTurf);
             if (_td.Active) _celeT = Mathf.Max(_celeT, _td.Remaining);
@@ -577,6 +580,7 @@ namespace FootballGame.Game
         /// waits for the catch too.</summary>
         bool BehindTheTee => _m.Kick == KickKind.Kickoff && _m.HumanKicks && !_ownKickFielded && (_m.Phase == Phase.PreSnap || _m.Phase == Phase.Live || _m.Phase == Phase.Dead);
         bool _ownKickFielded;
+        Vector3 _ballScale = Vector3.one;
 
         MatchInput BuildInput(ControlPresses p)
         {
@@ -746,8 +750,8 @@ namespace FootballGame.Game
                 float zoom = 1f, up = 0f, lift = 1f;
                 if (_m.Phase == Phase.PreSnap) _ownKickFielded = false;
                 else if (_m.Kicked && _m.Ball.Holder != null) _ownKickFielded = true;
-                if (BehindTheTee && !_m.Kicked) { f = World(0, _m.Los + 4); zoom = 1.15f; up = 3f; }
-                else if (_m.Phase == Phase.PreSnap && _m.Kick == KickKind.FieldGoal && _m.HumanKicks) { f = World(_m.Bx, _m.Los - 5.5); zoom = 1.2f; up = 7f; }   // the kicker and the whole posts
+                if (BehindTheTee && !_m.Kicked) { f = World(0, _m.Los + 4); zoom = 1.15f; up = 4f; }
+                else if (_m.Phase == Phase.PreSnap && _m.Kick == KickKind.FieldGoal && _m.HumanKicks) { f = World(_m.Bx, _m.Los - 6); zoom = 1.25f; up = 10f; }   // the kicker and the whole posts
                 else if (_m.Phase == Phase.PreSnap && _m.Kick == KickKind.Punt && _m.HumanKicks) { f = World(_m.Bx, _m.Los - 8); zoom = 1.15f; up = 2f; }
                 else if ((_m.Phase == Phase.PreSnap || (_m.Phase == Phase.Live && !_m.Kicked)) && _m.Kick == KickKind.Kickoff) { f = World(0, _m.Los - 8); zoom = 1.25f; }
                 else if (_m.Phase == Phase.PreSnap && _m.LooksLike == KickKind.Punt) { f = World(_m.Bx, _m.Los - 6); zoom = 1.05f; }

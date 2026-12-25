@@ -82,7 +82,7 @@ namespace FootballGame.Game
             if (side) UiKit.Place(_tip, new Vector2(0f, 1f), new Vector2(36, -120), new Vector2(w, h), new Vector2(0f, 1f));
             else UiKit.Place(_tip, new Vector2(0.5f, 0f), new Vector2(0, 440), new Vector2(w, h));   // above the hint line, the SKIP button (lower right, up to y 234) and the big action button
             UiKit.Place(_tipEdge, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(10, h), new Vector2(0f, 0.5f));
-            _tipText.rectTransform.sizeDelta = new Vector2(w - 60f, h - 54f);
+            ((RectTransform)_tipText.transform.parent).sizeDelta = new Vector2(w - 60f, h - 54f);   // the label fills its holder
             _tipHead.text = head; _tipText.text = text;
             _tipT = secs;
             _tip.SetAsLastSibling();
