@@ -764,6 +764,16 @@ namespace FootballGame.Game
                     up = (float)bs.Y * Y * 0.6f;
                 }
                 else f = World(bs.X, bs.Z);
+                // Dec 25: your return man (the returner or a blocker you switched to) stays in the picture while the kick is in
+                // the air. The frame rides with the ball; when that leaves him behind the camera or off the side it comes to him.
+                if (_m.Human >= 0 && _m.Phase == Phase.Live && _m.Kicked && bs.Fl != null && bs.Fl.Kick && _m.Ctrl != null
+                    && (_m.Kick == KickKind.Kickoff ? _m.Ctrl.Offense : _m.Kick == KickKind.Punt && !_m.Ctrl.Offense))
+                {
+                    var turn = Quaternion.Euler(0f, BaseYaw + (TurnAround() ? 180f : 0f), 0f);
+                    var to = Quaternion.Inverse(turn) * (World(_m.Ctrl.B.X, _m.Ctrl.B.Z) - f);   // how far ahead of the frame's middle, and to the side
+                    var shift = new Vector3(to.x - Mathf.Clamp(to.x, -6f, 6f), 0f, Mathf.Min(0f, to.z - 6f));
+                    f += turn * shift * Mathf.SmoothStep(0f, 1f, (float)bs.Fl.t / 0.8f);
+                }
                 // on defense, keep the whole play in view: pull out and lean the frame toward your man
                 if (DefenseView && _m.Phase == Phase.Live && _m.Kick == KickKind.None && _m.Ctrl != null && !_m.Ctrl.B.Down)
                 {
