@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>contact_preview</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <BaseIntermediateOutputPath>/tmp/contact_preview/obj/</BaseIntermediateOutputPath>
+    <OutputPath>/tmp/contact_preview/bin/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Optimize>true</Optimize>
+    <Scripts Condition="'$(Scripts)' == ''">../../Assets/_Project/Scripts</Scripts>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="$(Scripts)/Sim/**/*.cs" />
+    <Compile Include="$(Scripts)/Game/ContactDirector*.cs" />
+    <Compile Include="$(Scripts)/Presentation/Players/*.cs" Exclude="$(Scripts)/Presentation/Players/Dances.cs" />
+  </ItemGroup>
+</Project>
