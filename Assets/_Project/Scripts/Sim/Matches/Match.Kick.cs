@@ -444,7 +444,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>Before anyone fields the kick: the scripted part of a kick play.</summary>
         void KickPre(double dt)
         {
-            if (_kicked) for (int s = 0; s < 2 && Phase == Phase.Live; s++) if (SideHuman(s) && !_inp[s].Auto) InSide(s, HumanKickButtons);
+            if (_kicked || Kick == KickKind.Punt) for (int s = 0; s < 2 && Phase == Phase.Live; s++) if (SideHuman(s) && !_inp[s].Auto) InSide(s, HumanKickButtons);
             switch (Kick)
             {
                 case KickKind.Kickoff: KickoffPre(dt); break;
@@ -460,16 +460,20 @@ namespace FootballGame.Sim.Matches
 
         /// <summary>
         /// Once the ball is in the air: the cover team's human can SWITCH (or tap a man) and steer his man; the punt
-        /// returner's human can wave for the fair catch.
+        /// returner's human can wave for the fair catch. Dec 25 (Chris): the punt return team can SWITCH too, from the
+        /// snap on; before, the button did nothing until somebody fielded the ball.
         /// </summary>
         void HumanKickButtons()
         {
             if (Ctrl == null) return;
-            if (Kick == KickKind.Punt && Ctrl == Returner && !Ctrl.Offense)
+            if (Kick == KickKind.Punt && !Ctrl.Offense)
             {
-                if (_in.Catch == 2 && !_fairAsk) { _fairAsk = true; Emit(EvKind.Toast, "FAIR CATCH CALL", Ctrl.B.X, Ctrl.B.Z); }
+                if (_kicked && Ctrl == Returner && _in.Catch == 2 && !_fairAsk) { _fairAsk = true; Emit(EvKind.Toast, "FAIR CATCH CALL", Ctrl.B.X, Ctrl.B.Z); }
+                else if (_in.Select > 0) SelectDefender(_in.Select - 1);
+                else if (_in.Switch) SwitchPlayer();
                 return;
             }
+            if (!_kicked) return;
             bool covering = Kick == KickKind.Kickoff ? !Ctrl.Offense : Kick == KickKind.Punt && Ctrl.Offense;
             if (!covering) return;
             if (_in.Select > 0 && !Ctrl.Offense) SelectDefender(_in.Select - 1);
@@ -604,6 +608,13 @@ namespace FootballGame.Sim.Matches
             {
                 var b = d.B;
                 if (d == Returner) { MoveFacing(d, lx, lz, b.Caps.Top * 0.95, Math.PI, dt); continue; }
+                // Dec 25: a man the human switched to is his to steer (a stick still held from the last man doesn't count)
+                if (Steering(d))
+                {
+                    bool latched = false;
+                    InSide(d.TeamIdx, () => latched = StickLatched(_in.MoveX, _in.MoveZ, SimMath.Hypot(_in.MoveX, _in.MoveZ)));
+                    if (!latched) { b.FaceAt = null; InSide(d.TeamIdx, () => HumanMove(d, dt)); k++; continue; }
+                }
                 // the return team peels back to set up in front of the returner
                 double wx = lx + (k % 2 == 0 ? -1 : 1) * (3 + k * 1.5), wz = lz - 10 - (k % 3) * 2.5;
                 k++;
@@ -791,7 +802,9 @@ namespace FootballGame.Sim.Matches
             if (Kick == KickKind.Kickoff && lz < 0 && !IsHuman(r)) _ezCpuKneel = lz < -3.5;
             if (Kick == KickKind.Punt)
             {
-                if (IsHuman(r)) _fairCatch = _fairAsk;   // his call: no automatic fair catch for the human
+                // his call: no automatic fair catch for the human, also when he switched to a blocker (Dec 25: the CPU's
+                // caution waved off nearly every return the moment he took another man). A wave before the switch stands.
+                if (IsHuman(r) || DefHuman && IsHuman(_ctrl[1 - Poss])) _fairCatch = _fairAsk;
                 else
                 {
                     // a cover man closing on him as it comes down: he waves for the fair catch

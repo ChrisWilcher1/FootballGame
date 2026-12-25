@@ -10,7 +10,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 namespace FootballGame.Game
 {
     public enum ControlMode { Hidden, PreSnapOffense, PreSnapDefense, Quarterback, Carrier, Defense, OffenseNoBall, Kick, Receiver, DefenseBallInAir, Route, QbRunner,
-        /// <summary>Dec 17: a punt is coming down to you (FAIR CATCH); your team kicked and you cover (SWITCH); your team has the ball and you block for it (TAKE BALL).</summary>
+        /// <summary>Dec 17: a punt is coming down to you (FAIR CATCH, SWITCH); your team kicked and you cover, or you block for the punt returner (SWITCH); your team has the ball and you block for it (TAKE BALL).</summary>
         Returner, Coverage, Blocker }
 
     /// <summary>Presses since the runner last read them (a frame can hold zero or several sim ticks).</summary>
@@ -190,7 +190,7 @@ namespace FootballGame.Game
                 case ControlMode.Carrier: show.Add("juke"); show.Add("spin"); show.Add("stiff"); show.Add("dive"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Defense: show.Add("tackle"); show.Add("switch"); show.Add("strip"); show.Add("dive"); if (classic) show.Add("turbo"); break;   // Dec 18: DIVE lays out at the carrier
                 case ControlMode.QbRunner: show.Add("juke"); show.Add("slide"); show.Add("stiff"); show.Add("dive"); if (classic) show.Add("turbo"); break;
-                case ControlMode.Returner: show.Add("fair"); if (classic) show.Add("turbo"); break;
+                case ControlMode.Returner: show.Add("fair"); show.Add("switch"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Coverage: show.Add("switch"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Blocker: show.Add("take"); if (classic) show.Add("turbo"); break;
                 case ControlMode.DefenseBallInAir: show.Add("tackle"); show.Add("switch"); show.Add("pick"); if (classic) show.Add("turbo"); break;
@@ -696,7 +696,8 @@ namespace FootballGame.Game
             Add("audible", "AUDIBLE", new Color(1f, 0.8f, 0.18f), Slot.C, ControlArt.Circle);
             // Dec 18: the coach cam, where DIVE sits (slot D: never shown with it)
             Add("view", "ZOOM\nOUT", new Color(0.35f, 0.7f, 1f), Slot.D, ControlArt.Circle);
-            Add("fair", "FAIR\nCATCH", new Color(0.85f, 0.85f, 0.85f), Slot.B, ControlArt.Circle);
+            // Dec 25: SWITCH keeps its usual spot (B) on a punt return, so tapping through the men never waves for a fair catch
+            Add("fair", "FAIR\nCATCH", new Color(0.3f, 0.85f, 0.4f), Slot.A, ControlArt.Circle);
             Add("take", "TAKE\nBALL", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
             Add("high", "HIGH\nPOINT", new Color(0.25f, 0.75f, 1f), Slot.A, ControlArt.Circle);
             Add("secure", "SECURE", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
