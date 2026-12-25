@@ -111,7 +111,7 @@ namespace FootballGame.Tests
         {
             var (m, ev) = RunGame(4242);
             Assert.AreEqual(Phase.Final, m.Phase);
-            int att = 0, comp = 0, rec = 0, tgt = 0, pyd = 0, recyd = 0, ptd = 0, rectd = 0, ints = 0, dints = 0, car = 0, tkl = 0, sacks = 0, sacked = 0, rtd = 0;
+            int att = 0, comp = 0, rec = 0, tgt = 0, pyd = 0, recyd = 0, ptd = 0, rectd = 0, ints = 0, dints = 0, car = 0, tkl = 0, sacks = 0, sacked = 0, rtd = 0, runs = 0;
             foreach (var kv in m.Stats.All)
             {
                 var s = kv.Value;
@@ -128,8 +128,10 @@ namespace FootballGame.Tests
             Assert.AreEqual(ptd, rectd, "every TD pass has a TD catch");
             Assert.AreEqual(ints, dints, "every interception thrown is one caught");
             Assert.AreEqual(sacks, sacked);
-            // the arcade game is pass-first: about four runs a game across both teams (balance report), so one is enough
-            Assert.GreaterOrEqual(car, 1, "runs");
+            // the arcade game is pass-first: about four runs a game across both teams, and none at all in about one game in
+            // fifty, so runs are counted over four games
+            for (uint seed = 1; seed <= 3; seed++) foreach (var kv in RunGame(seed).Item1.Stats.All) runs += kv.Value.Car;
+            Assert.GreaterOrEqual(runs + car, 4, "runs");
             // seed 4242 is a short game (about 16 passes): most catches and runs still end in a tackle
             Assert.GreaterOrEqual(tkl, comp + car - ptd - rtd - 4, "tackles");
             Assert.LessOrEqual(ptd + rtd, tds, "offensive TDs never exceed touchdowns scored");
