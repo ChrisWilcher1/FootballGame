@@ -104,7 +104,7 @@ namespace FootballGame.Game
             }
 
             Catch(m, views, ball);
-            Lane(m, views, ball);
+            Lane(m, views, ball, dt);
             StiffArms(m, views);
             Wraps(m, views, dt);
             Jams(m, views);
@@ -532,23 +532,33 @@ namespace FootballGame.Game
             return true;
         }
 
-        /// <summary>A pass goes by a free defender within reach: the near arm goes out for it, whether he gets it or not.
-        /// Not before he has had time to see it, and never past the length of his arm.</summary>
-        void Lane(Match m, MatchPlayerView[] views, Transform ball)
+        /// <summary>A pass goes by a free defender within reach: the near arm goes up to where it will pass him, whether he
+        /// gets it or not. Not before he has had time to see it, and never past the length of his arm.</summary>
+        void Lane(Match m, MatchPlayerView[] views, Transform ball, float dt)
         {
+            const float Early = 0.2f, Late = 0.12f, Wide = 1.7f;
             var f = m.Ball.Fl;
-            if (f == null || f.Kick || f.Snap || f.Away || m.PlayT - f.T0 < 0.3) return;
+            if (f == null || f.Kick || f.Snap || f.Away) { _laneOf = null; return; }
+            if (_laneOf != f) { _laneOf = f; _laneAt = ball.position; _laneVel = Vector3.zero; }
+            if (dt > 1e-5f) { _laneVel = (ball.position - _laneAt) / dt; _laneAt = ball.position; }   // no time passing (a pause): the ball keeps the speed it had
+            Vector3 vel = _laneVel;
+            if (vel.sqrMagnitude < 4f || m.PlayT - f.T0 < 0.3) return;
             for (int j = 0; j < m.All.Count; j++)
             {
                 var d = m.All[j];
                 if (d.Offense || d.B.Down || d.Eng != null || Busy(j) || views[j] == null || views[j].Rig == null) continue;
                 Rig(views[j], out var k);
-                float gap = Vector3.Distance(k.Torso.position + Vector3.up * 0.25f, ball.position), w = 1f - Mathf.Clamp01((gap - 0.9f) / 1.6f);
-                if (w <= 0f || Vector3.Dot(ball.position - k.Torso.position, k.Torso.forward) < -0.3f) continue;
-                bool left = (k.ArmL.position - ball.position).sqrMagnitude < (k.ArmR.position - ball.position).sqrMagnitude;
-                ContactIK.Arm(k, left, ball.position, k.Torso.rotation * new Vector3(left ? -1f : 1f, -0.3f, -0.5f), w * 0.9f);
+                Vector3 chest = k.Torso.position + Vector3.up * 0.25f;
+                float t = Vector3.Dot(chest - ball.position, vel) / vel.sqrMagnitude;      // until it is level with him; below 0 it has gone by
+                if (t > Early || t < -Late) continue;
+                Vector3 at = ball.position + vel * Mathf.Max(0f, t);
+                float w = (1f - Mathf.Clamp01((Vector3.Distance(chest, at) - 1.1f) / (Wide - 1.1f))) * (t > 0f ? 1f - Seg(t, 0.06f, Early) : 1f - Seg(-t, 0f, Late));
+                if (w <= 0f || Vector3.Dot(at - k.Torso.position, k.Torso.forward) < -0.3f) continue;
+                bool left = (k.ArmL.position - at).sqrMagnitude < (k.ArmR.position - at).sqrMagnitude;
+                ContactIK.Arm(k, left, at, k.Torso.rotation * new Vector3(left ? -1f : 1f, -0.3f, -0.5f), w * 0.9f);
             }
         }
+        Flight _laneOf; Vector3 _laneAt, _laneVel;
 
         /// <summary>Breakup: the defender's hand goes through the spot where the ball was knocked loose and follows through.</summary>
         static bool Swat(Pair p, MatchPlayerView dv, Transform ball)

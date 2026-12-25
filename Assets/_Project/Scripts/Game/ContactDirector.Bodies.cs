@@ -710,7 +710,7 @@ namespace FootballGame.Game
                 if (slid != null && v != slid)
                 {
                     Vector3 d = v.CoastPos - Ground(slid.Rig.Torso.position); float dist = d.magnitude;
-                    if (dist < 1.8f && dist > 1e-3f) { v.CoastVel += d / dist * ((1.8f - dist) * 14f * dt) - v.CoastVel * Mathf.Min(1f, 3f * dt); sp = Mathf.Max(sp, 1.8f); }
+                    if (dist < 2.1f && dist > 1e-3f) { v.CoastVel += d / dist * ((2.1f - dist) * 14f * dt) - v.CoastVel * Mathf.Min(1f, 3f * dt); sp = Mathf.Max(sp, 1.8f); }
                 }
                 foreach (var f in _falls)
                 {

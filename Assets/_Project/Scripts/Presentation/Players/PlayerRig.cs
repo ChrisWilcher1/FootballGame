@@ -47,7 +47,7 @@ namespace FootballGame.Presentation.Players
     {
         readonly PlayerRig _r;
         float _diveT; float _phase, _down, _lean, _bank, _crouch, _throw, _catch, _lunge, _dive, _block, _spinYaw, _carry, _passer, _cele, _sad, _idleT;
-        float _stance0, _stance1, _stance2, _headYaw, _headPitch, _juke, _pedal, _run, _fake, _pitch, _kick, _hold, _slide;
+        float _stance0, _stance1, _stance2, _headYaw, _headPitch, _juke, _pedal, _run, _fake, _pitch, _kick, _hold, _slide, _slideUp;
         // falls and get-ups: a real fall accelerates (gravity) toward the side he was moving, lands with a small
         // bounce, and getting up goes through a knee instead of a plank swinging upright
         bool _wasDown, _diveLanded; float _diveZ; float _fallT, _riseT = 9f, _fallPitchDir = 1f, _fallRollDir, _lieAngle, _jolt;
@@ -162,7 +162,9 @@ namespace FootballGame.Presentation.Players
             _pitch = Damp(_pitch, pose == Pose.Pitch ? 1f : 0f, 20f, dt);
             _kick = Damp(_kick, pose == Pose.Kick ? 1f : 0f, 22f, dt);
             _hold = Damp(_hold, pose == Pose.Hold ? 1f : 0f, 9f, dt);
-            _slide = Damp(_slide, pose == Pose.Slide ? 1f : 0f, pose == Pose.Slide ? 14f : 4.5f, dt);
+            if (pose == Pose.Slide) { _slide = Damp(_slide, 1f, 14f, dt); _slideUp = _slide; }
+            else if (_slideUp > 0f) { _slideUp = Mathf.Max(0f, _slideUp - dt / 0.75f); _slide = Ease(_slideUp); }   // up off the turf in three quarters of a second
+            else _slide = 0f;
             _sad = Damp(_sad, pose == Pose.Dejected ? 1f : 0f, 3f, dt);
             _juke = Damp(_juke, pose == Pose.Juke ? Mathf.Sin(Mathf.Clamp01(poseT) * Mathf.PI) * dir : 0f, 25f, dt);
             float accelLean = Mathf.Clamp(ctx.Accel * 1.6f, -8f, 10f);
