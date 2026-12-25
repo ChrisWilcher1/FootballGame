@@ -12,7 +12,7 @@ namespace FootballGame.Sim.Matches
         void Place(Player p, double x, double z, double face)
         {
             var b = p.B;
-            b.X = x; b.Z = z; b.Vx = 0; b.Vz = 0; b.Face = face; b.Down = false; b.InContact = false; b.Carrying = false;
+            b.X = x; b.Z = z; b.Vx = 0; b.Vz = 0; b.Face = face; b.Down = false; b.Low = false; b.InContact = false; b.Carrying = false;
             b.Pedal = false; b.FaceAt = null; b.Gait = 0;
             Move.RefreshCaps(b);
             Move.ResetForSnap(b);

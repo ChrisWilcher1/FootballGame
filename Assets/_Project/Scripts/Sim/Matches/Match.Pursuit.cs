@@ -23,6 +23,8 @@ namespace FootballGame.Sim.Matches
         /// <summary>Seconds ahead a pursuer looks for a place to cut the runner off, and how much of a sideways run a far one
         /// expects to turn up the field (0 to 1).</summary>
         public double PursuitT = 4, TurnUp = 0.7;
+        /// <summary>The most seconds down the runner's path that a man still in front of him aims when he can't win the race.</summary>
+        public double LongLead = 1.8;
         /// <summary>The edge man: the least yards outside the runner to be given the job (a little inside counts), the yards he
         /// keeps outside him, and the seconds of the runner's sideways speed he adds. All fade out as he closes.</summary>
         public double ForceFrom = -0.5, ForceOut = 1.6, ForceLead = 0.3;

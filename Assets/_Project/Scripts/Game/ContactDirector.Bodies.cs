@@ -436,8 +436,12 @@ namespace FootballGame.Game
                 if (big)
                 {
                     // the match calls it a stride early: they close that last stride at full speed, and then it lands
-                    _blow = new Blow { Runner = cf, Tackler = tf, Pop = Mathf.Clamp(closing / 8f, 0.7f, 1.3f), Dir = n, On = true };
-                    tf.Body.Hit(vt.normalized * Mathf.Max(vt.magnitude, 6f) + Vector3.up * 0.8f, 1f, 1f, 0.6f, 1f);
+                    _blow = new Blow { Runner = cf, Tackler = tf, Pop = Mathf.Clamp(closing / 8f, 0.7f, 1.3f), Dir = n, Along = (common - n * Vector3.Dot(common, n)), On = true };
+                    // a man crossing in front bends that stride into the runner: straight on, he would fly past without touching him
+                    float meet = Mathf.Clamp(Vector3.Dot(Ground(cf.Body.P[FallingBody.Spine] - tf.Body.P[FallingBody.Neck]), n) / closing, 0.05f, BlowReach);
+                    Vector3 to = Ground(cf.Body.P[FallingBody.Spine] + vc * meet - tf.Body.P[FallingBody.Neck]);
+                    Vector3 way = to.magnitude > 0.05f ? Vector3.RotateTowards(vt.normalized, to.normalized, 40f * Mathf.Deg2Rad, 0f) : vt.normalized;
+                    tf.Body.Hit(way * Mathf.Clamp(to.magnitude / meet, 4f, Mathf.Max(vt.magnitude, 6f)) + Vector3.up * 0.8f, 1f, 1f, 0.6f, 1f);
                     GameplayLog.Note("tackle_big", views[cf.I].transform);
                 }
                 else
@@ -464,8 +468,10 @@ namespace FootballGame.Game
             }
         }
 
-        struct Blow { public Fall Runner, Tackler; public float Pop, T; public Vector3 Dir; public bool On; }
+        struct Blow { public Fall Runner, Tackler; public float Pop, T; public Vector3 Dir, Along; public bool On; }
         Blow _blow;
+        /// <summary>The longest the last stride of a big hit takes (seconds).</summary>
+        const float BlowReach = 0.2f;
 
         /// <summary>A big hit lands the moment they meet: caught high and stopped cold, the runner's chest goes back and his feet leave the turf.</summary>
         void Land(float dt)
@@ -474,15 +480,15 @@ namespace FootballGame.Game
             _blow.T += dt;
             var c = _blow.Runner.Body; var t = _blow.Tackler.Body;
             Vector3 gap = Ground(c.P[FallingBody.Spine] - t.P[FallingBody.Neck]);
-            if (Vector3.Dot(gap, _blow.Dir) > 0.34f && _blow.T < 0.14f) return;
+            if (Vector3.Dot(gap, _blow.Dir) > 0.34f && _blow.T < BlowReach) return;
             _blow.On = false;
-            Vector3 n = _blow.Dir; float pop = _blow.Pop;
-            c.Hit(n * (3.4f * pop) + Vector3.up * 1.5f, 1f, 0f, 0f, 0f);
-            c.Hit(n * (5.6f * pop) + Vector3.up * 1.0f, 0f, 1f, 0f, 0.4f);
-            c.Hit(n * 1.0f + Vector3.up * 2.2f, 0f, 0f, 0.9f, 0f);
+            Vector3 n = _blow.Dir, al = _blow.Along; float pop = _blow.Pop;   // al: a hit from the side takes them both off that way too
+            c.Hit(al * 0.4f + n * (3.4f * pop) + Vector3.up * 1.5f, 1f, 0f, 0f, 0f);
+            c.Hit(al * 0.75f + n * (5.6f * pop) + Vector3.up * 1.0f, 0f, 1f, 0f, 0.4f);
+            c.Hit(al * 0.2f + n * 1.0f + Vector3.up * 2.2f, 0f, 0f, 0.9f, 0f);
             // the tackler's hips and shoulders run on through him, so he comes down on top instead of being left standing there
-            t.Hit(n * (3.3f * pop), 0.9f, 0f, 0.5f, 0f);
-            t.Hit(n * (4.6f * pop) + Vector3.down * 0.5f, 0f, 0.95f, 0f, 0.7f);
+            t.Hit(al * 0.5f + n * (3.3f * pop), 0.9f, 0f, 0.5f, 0f);
+            t.Hit(al * 0.6f + n * (4.6f * pop) + Vector3.down * 0.5f, 0f, 0.95f, 0f, 0.7f);
             Clasp(t, c);
         }
 

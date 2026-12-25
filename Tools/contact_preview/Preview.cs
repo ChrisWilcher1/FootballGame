@@ -1,6 +1,7 @@
 // Plays a CPU game with the real simulation and the real presentation code and films contact.
 //   dotnet run -- list  <seed>                      the tackles in a game (tick, who, text)
 //   dotnet run -- film  <seed> <tick> <out.rgb> [secs before] [secs after] [w] [h] [cam 0 side,1 broadcast,2 end,3 ahead and across]
+//   dotnet run -- clip  <1-10> <play second> <out.rgb> [secs before] ...   the same for a snap of Phase2FilmTests
 //   dotnet run -- stats <seed> <games>              how bodies move through contact, in numbers
 using System;
 using System.Collections.Generic;
@@ -22,11 +23,32 @@ public sealed class Stage
     public int Linger; float _crook = 1f; int _called; int _poss = -1; Phase _last; readonly bool[] _lying = new bool[14]; readonly float[] _lieYaw = new float[14];
     public List<(EvKind Kind, string Text, double Power)> Events = new List<(EvKind, string, double)>();
 
-    public Stage(uint seed)
+    public Stage(uint seed) : this(new Match(League.Build(0, seed), League.Build((int)(seed % 7) + 1, seed + 5), seed, human: -1)) { }
+
+    Stage(Match m)
     {
-        M = new Match(League.Build(0, seed), League.Build((int)(seed % 7) + 1, seed + 5), seed, human: -1);
+        M = m;
         Views = Enumerable.Range(0, 14).Select(i => Make(i)).ToArray();
         Push(true);
+    }
+
+    static readonly (string Play, string Call)[] Clips = { ("power", "rush3"), ("zone", "cover1"), ("counter", "cover2"), ("toss", "firezone"), ("power", "blitz"), ("curl", "rush3"), ("curl", "cover1"), ("curl", "overload"), ("outs", "rush3"), ("toss", "zone") };
+    int _clip = -1; bool _film;
+    /// <summary>The ten fixed snaps of Phase2FilmTests, on the same dice.</summary>
+    public static Stage Film()
+    {
+        const uint seed = 4242;
+        return new Stage(new Match(League.Build(0, seed ^ 0x51u), League.Build(7, seed ^ 0xA7u), seed, new DrillMode { Kind = DrillKind.Run, Reps = 10 }, FootballGame.Sim.Players.Difficulty.Pro, -1)) { _film = true };
+    }
+    /// <summary>The snap on the field now, from 1 (0 before the first).</summary>
+    public int Clip => _clip + 1;
+
+    void Call()
+    {
+        if (++_clip >= Clips.Length) return;
+        if (_clip == 8) M.QB.A.Ratings.Set(FootballGame.Sim.Players.Rating.SPD, 88);
+        M.Rng.Seed((uint)(9100 + _clip * 37 + (_clip == 8 ? 1 : 0)));
+        M.ChooseOffense(Clips[_clip].Play); M.ChooseDefense(Clips[_clip].Call);
     }
 
     static MatchPlayerView Make(int i)
@@ -93,6 +115,7 @@ public sealed class Stage
     {
         // a person takes a moment to call a play; the CPU does it at once
         if (M.Phase != Phase.PlayCall) _called = 0;
+        if (_film && M.Phase == Phase.PlayCall) Call();
         if (M.Phase != Phase.PlayCall || _called++ >= Linger) M.Tick(default, 1.0 / 60);
         Events.Clear(); foreach (var e in M.Events) Events.Add((e.Kind, e.Text, e.Power)); M.Events.Clear();
         Push(false);
@@ -128,13 +151,22 @@ public static class Preview
         if (a[0] == "stats") { Stats.Run(seed, int.Parse(a[2])); return 0; }
         if (a[0] == "hold") { Stage.Hold = true; Wraps.Run(seed, int.Parse(a[2]), false); Console.WriteLine($"drawn again with no time passing: most any joint moved {Stage.HoldMoved:0.000} m ({Stage.HoldAny}), {Stage.HoldOver} joints over 0.05; in a wrap {Stage.HoldWrap:0.000} m ({Stage.HoldAt})"); return 0; }
         if (a[0] == "wraps") { Wraps.Run(seed, int.Parse(a[2]), a.Length > 3); return 0; }
-        int at = int.Parse(a[2]); float pre = Arg(a, 4, 0.5f), post = Arg(a, 5, 1.8f); int w = (int)Arg(a, 6, 640), h = (int)Arg(a, 7, 360), cam = (int)Arg(a, 8, 0);
-        var s = new Stage(seed); var r = new Raster(w, h, "/tmp/contact_preview/parts.raw");
+        bool clip = a[0] == "clip"; int at;
+        if (clip)
+        {
+            var q = Stage.Film(); double when = double.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture);
+            while (q.Clip < seed || q.M.Phase != Phase.Live || q.M.PlayT < when) q.Step(false);
+            at = q.M.TickNo;
+        }
+        else at = int.Parse(a[2]);
+        Func<Stage> begin = () => clip ? Stage.Film() : new Stage(seed);
+        float pre = Arg(a, 4, 0.5f), post = Arg(a, 5, 1.8f); int w = (int)Arg(a, 6, 640), h = (int)Arg(a, 7, 360), cam = (int)Arg(a, 8, 0);
+        var s = begin(); var r = new Raster(w, h, "/tmp/contact_preview/parts.raw");
         while (s.M.TickNo < at) { s.Step(s.M.TickNo > at - 900); }
         // where the contact is, from the first pass; then play it again and film
         int who = s.M.Ball.Holder != null ? s.M.All.IndexOf(s.M.Ball.Holder) : 0; Vector3 c = s.Views[who].transform.position, fw = s.Views[who].Velocity; fw.y = 0;
         fw = fw.magnitude > 0.5f ? fw.normalized : Vector3.forward; Vector3 side = Vector3.Cross(Vector3.up, fw);
-        s = new Stage(seed) { Linger = 90 };
+        s = begin(); if (!clip) s.Linger = 90;
         while (s.M.TickNo < at - pre * 60) s.Step(s.M.TickNo > at - 900);
         using var o = File.Create(a[3]);
         for (int i = 0; i < (pre + post) * 60; i++)

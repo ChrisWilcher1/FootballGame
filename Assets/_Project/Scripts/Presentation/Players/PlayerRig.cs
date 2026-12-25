@@ -273,7 +273,7 @@ namespace FootballGame.Presentation.Players
             thighR = Mathf.Lerp(thighR, 8f, _hold); kneeR = Mathf.Lerp(kneeR, 98f, _hold);
             // QB slide, feet first: the body leans back about 55 degrees off the turf, the lead leg out straight along the
             // ground, the trail leg tucked under it (the angles are relative to the tilted root)
-            thighL = Mathf.Lerp(thighL, -34f, _slide); kneeL = Mathf.Lerp(kneeL, 6f, _slide);
+            thighL = Mathf.Lerp(thighL, -22f, _slide); kneeL = Mathf.Lerp(kneeL, 6f, _slide);
             thighR = Mathf.Lerp(thighR, -12f, _slide); kneeR = Mathf.Lerp(kneeR, 105f, _slide);
             // the ankles work through the stride: flat under the body, pushing off the toes, cocked as the knee drives
             float runOnly = _run * (1f - _down) * (1f - _dive) * (1f - _lunge) * (1f - _block) * (1f - _slide) * (1f - _kick) * (1f - _hold) * (1f - _throw) * (1f - Mathf.Clamp01(_stance0 + _stance1 + _stance2)) * (1f - rising);

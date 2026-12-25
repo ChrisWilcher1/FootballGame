@@ -197,6 +197,7 @@ namespace FootballGame.Sim.Matches
             var b = d.B;
             double sp = b.Caps.Top;
             double tx, tz;
+            if (car.SlideT >= 0 && !car.SlideLate && !IsHuman(d)) { if (car.SlideT > SlideSeen) { PullOff(d, car, dt); return; } }
             if (passRush)
             {
                 if (LaneStep(d, car, dt)) return;
@@ -219,10 +220,16 @@ namespace FootballGame.Sim.Matches
                 double cvx = car.B.Vx, cvz = car.B.Vz, turn = fake ? 0 : TurnUp * SimMath.Clamp((Dist(d, car) - 4) / 6, 0, 1), up = car.Offense ? cs : -cs;
                 if (!behind && turn > 0 && cvz * up < up * up) { cvx *= 1 - turn; cvz = SimMath.Lerp(cvz, up, turn); }
                 var ip = ContactMath.InterceptPoint(car.B.X, car.B.Z, cvx * k, cvz * k, b.X, b.Z, sp, look);
+                // nobody catches a man who gets a step faster still; the last man out in the middle then has to plan for the
+                // man he sees, or he runs flat across the field and arrives behind him
+                if (!fake && k > 1 && ip.T >= look - 0.001) ip = ContactMath.InterceptPoint(car.B.X, car.B.Z, cvx, cvz, b.X, b.Z, sp, look);
                 tx = ip.X; tz = ip.Z;
                 if (ip.T >= look - 0.001 || behind)
                 {
                     double lead = SimMath.Clamp(Dist(d, car) / Math.Max(1, sp) * 0.45, 0.12, 0.55);
+                    // a man still in front of him who can't quite win the race cuts him off as deep as it takes to get there with
+                    // him: the runner's burst won't last (short of that he crossed the field and arrived two yards behind)
+                    if (!behind && !fake && (b.Z - car.B.Z) * (car.Offense ? 1 : -1) > 1.5) lead = Math.Max(lead, Math.Min(LongLead, Dist(d, car) / Math.Max(1, sp) * 0.9));
                     tx = car.B.X + car.B.Vx * lead; tz = car.B.Z + car.B.Vz * lead;
                 }
                 double ahead = car.Offense ? b.Z - car.B.Z : car.B.Z - b.Z;     // + = the defender is between him and the goal

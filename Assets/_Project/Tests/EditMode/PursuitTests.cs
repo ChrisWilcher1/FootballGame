@@ -233,5 +233,57 @@ namespace FootballGame.Tests
             TestContext.WriteLine($"always running: avg {g.Average():0.0}, median {g.OrderBy(v => v).ElementAt(g.Count / 2):0.0}");
             Assert.Less(g.Average(), 7);
         }
+
+        [Test]
+        public void ASlideEndsTheChase()
+        {
+            // a person scrambles and slides with the defense closing in: they pull up, and nobody shoves him along the turf
+            int slides = 0, close = 0, bent = 0;
+            for (uint s = 1; s <= 40; s++)
+            {
+                var m = Drill(s, false, (h, a) => h.Offense[(int)OffRole.QB].Athlete.Ratings.Set(Rating.SPD, 88));
+                foreach (var call in new[] { "zone", "cover1" })
+                {
+                    double side = s % 2 == 0 ? 1 : -1, x = 0, z = 0, dir = 0; bool seen = false, over = false, turned = false;
+                    Snap(m, "curl", call, () =>
+                    {
+                        var q = m.QB;
+                        if (q.SlideT < 0 || q.SlideLate) return;
+                        if (!seen) { seen = true; x = q.B.X; z = q.B.Z; dir = Math.Atan2(q.B.Vx, q.B.Vz); return; }
+                        double off = Math.Abs((q.B.X - x) * Math.Cos(dir) - (q.B.Z - z) * Math.Sin(dir));
+                        if (off > 0.25) turned = true;
+                        if (q.SlideT > 0.45 && m.Def.Any(d => !d.B.Down && D(d, q) < 1.5 && d.B.Speed > 4)) over = true;
+                    }, () => m.PlayT < 0.9 ? new MatchInput() : m.Scramble && m.QB.B.Z > m.Los + 1 && m.Def.Any(d => !d.B.Down && d.Eng == null && D(d, m.QB) < 4)
+                        ? new MatchInput { MoveZ = 1, Slide = true } : new MatchInput { MoveX = side, MoveZ = 0.7 });
+                    if (seen) { slides++; if (over) close++; if (turned) bent++; }
+                }
+            }
+            TestContext.WriteLine($"{slides} slides: a defender still running over him {close}, pushed off his line {bent}");
+            Assert.Greater(slides, 15); Assert.LessOrEqual(bent, slides / 20); Assert.LessOrEqual(close, slides / 10);
+        }
+
+        [Test]
+        public void TheLastManTakesAnAngleThatGetsHimThere()
+        {
+            // a runner loose down one sideline, the safety in the middle of the field and as fast as he is
+            int n = 0, met = 0;
+            for (uint s = 1; s <= 20; s++)
+            {
+                var m = Drill(s, true); bool set = false, there = false; Player r = null, f = null;
+                Snap(m, "toss", "cover1", () =>
+                {
+                    if (!set && m.Handed && m.Ball.Holder != null && m.Ball.Holder.Offense)
+                    {
+                        set = true; r = m.Ball.Holder; f = m.D(DefRole.S);
+                        foreach (var d in m.Def) if (d != f) { d.B.X = 20; d.B.Z = m.Los - 12; d.B.Vx = d.B.Vz = 0; }
+                        r.B.X = -17; r.B.Z = m.Los + 2; r.B.Vx = 0; r.B.Vz = r.B.Caps.Top; f.B.X = -2; f.B.Z = m.Los + 17; f.B.Vx = f.B.Vz = 0;
+                    }
+                    if (set && r != null && f.B.Z > r.B.Z - 0.5 && D(r, f) < 2.5) there = true;
+                });
+                if (set) { n++; if (there) met++; }
+            }
+            TestContext.WriteLine($"safety in front of the runner {met} of {n}");
+            Assert.Greater(n, 15); Assert.Greater(met / (double)n, 0.7);
+        }
     }
 }

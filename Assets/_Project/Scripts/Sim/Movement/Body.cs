@@ -27,6 +27,7 @@ namespace FootballGame.Sim.Movement
         // ---- state flags (more arrive with contact, blocking and the ball in Phase 2) ----
         public bool Carrying;       // has the ball
         public bool Down;           // on the ground
+        public bool Low;            // sliding feet first: others step round him, nobody shoves him along
         public bool InContact;      // engaged in a block, wrapped up or mid-move: blended steering instead of free steering
         public double AccelScale = 1;
 

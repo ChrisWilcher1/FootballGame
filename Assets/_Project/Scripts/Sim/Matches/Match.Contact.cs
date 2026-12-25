@@ -110,9 +110,30 @@ namespace FootballGame.Sim.Matches
                 if (d.B.Down || d.Eng != null) continue;
                 if (Dist(d, c) < 1.35 || d.Lunge && Dist(d, c) < 2.2) { c.SlideLate = true; break; }
             }
+            c.B.Low = true;
             c.SetAct(Act.Slide, SlideTime + 0.6);
             c.MoveCd = 9;
             Emit(EvKind.Toast, c.SlideLate ? "LATE SLIDE!" : "QB SLIDES", c.B.X, c.B.Z);
+        }
+
+        /// <summary>How long into the slide a defender sees it and starts to pull up (seconds).</summary>
+        const double SlideSeen = 0.12;
+
+        /// <summary>A quarterback has given himself up: the chase is off. A defender brakes to stop short of him, and one
+        /// who can't stop in time goes past him on the side he is already on.</summary>
+        void PullOff(Player d, Player car, double dt)
+        {
+            const double Room = 1.8, Brake = 14;
+            var b = d.B;
+            double dx = b.X - car.B.X, dz = b.Z - car.B.Z, k = Math.Max(0.01, SimMath.Hypot(dx, dz));
+            double sp = Math.Sqrt(2 * Brake * Math.Max(0, k - Room));
+            if (sp < 0.5) { Move.MoveToward(b, b.X, b.Z, 0, dt, 9); return; }
+            // the open side: where he would pass him if he ran on
+            double v = b.Speed, side = v > 1 ? Math.Sign(-dx * b.Vz + dz * b.Vx) : 1;
+            if (side == 0) side = 1;
+            double ex = car.B.X + dx / k * Room, ez = car.B.Z + dz / k * Room;
+            if (v > 1) { ex += -b.Vz / v * side * -1.2; ez += b.Vx / v * side * -1.2; }
+            Move.MoveToward(b, ex, ez, Math.Min(b.Caps.Top, sp), dt, 9);
         }
 
         /// <summary>The slide in motion: he loses his speed over about a yard and a half; then the whistle at the start spot.</summary>

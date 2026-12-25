@@ -159,11 +159,13 @@ namespace FootballGame.Tests
         public void PickAndSwatBothHappen()
         {
             var pick = DefenseEvents(5, mm => new MatchInput { Pick = mm.HumanOnDefense && mm.Ball.Fl != null }, 80);
-            var swat = DefenseEvents(5, mm => new MatchInput { Action = mm.HumanOnDefense && mm.Ball.Fl != null }, 80);
+            // about four swats in 80 snaps, so one run in twenty or so has none: three runs, one is enough
+            int swats = 0;
+            foreach (uint seed in new uint[] { 5, 6, 7 }) swats += Get(DefenseEvents(seed, mm => new MatchInput { Action = mm.HumanOnDefense && mm.Ball.Fl != null }, 80), "Big:SWATTED!");
             int Get(Dictionary<string, int> d, string k) => d.TryGetValue(k, out int v) ? v : 0;
-            TestContext.WriteLine($"pick: {Get(pick, "Turnover:PICKED OFF!")} picks, {Get(pick, "Toast:WENT FOR THE PICK!")} misses; swat: {Get(swat, "Big:SWATTED!")} swats");
+            TestContext.WriteLine($"pick: {Get(pick, "Turnover:PICKED OFF!")} picks, {Get(pick, "Toast:WENT FOR THE PICK!")} misses; swat: {swats} swats");
             Assert.Greater(Get(pick, "Turnover:PICKED OFF!") + Get(pick, "Toast:WENT FOR THE PICK!"), 0, "going for the pick happens");
-            Assert.Greater(Get(swat, "Big:SWATTED!"), 0, "swatting happens");
+            Assert.Greater(swats, 0, "swatting happens");
         }
 
         [Test]

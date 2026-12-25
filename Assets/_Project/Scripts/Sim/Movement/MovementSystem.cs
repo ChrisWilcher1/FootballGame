@@ -183,6 +183,13 @@ namespace FootballGame.Sim.Movement
                     var r = Steering.Collide(ToCollision(a), ToCollision(b));
                     if (!r.HasValue) continue;
                     var c = r.Value;
+                    if (a.Low != b.Low)
+                    {
+                        // the man still up gives way to the one on the turf
+                        if (a.Low) { b.X += c.Bx * 2; b.Z += c.Bz * 2; b.Vx += c.Bvx; b.Vz += c.Bvz; }
+                        else { a.X += c.Ax * 2; a.Z += c.Az * 2; a.Vx += c.Avx; a.Vz += c.Avz; }
+                        continue;
+                    }
                     if (a.Team == b.Team)
                     {
                         c.Avx *= TeammateMomentum; c.Avz *= TeammateMomentum;
