@@ -444,7 +444,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>Before anyone fields the kick: the scripted part of a kick play.</summary>
         void KickPre(double dt)
         {
-            if (_kicked || Kick == KickKind.Punt) for (int s = 0; s < 2 && Phase == Phase.Live; s++) if (SideHuman(s) && !_inp[s].Auto) InSide(s, HumanKickButtons);
+            if (_kicked || Kick != KickKind.FieldGoal) for (int s = 0; s < 2 && Phase == Phase.Live; s++) if (SideHuman(s) && !_inp[s].Auto) InSide(s, HumanKickButtons);
             switch (Kick)
             {
                 case KickKind.Kickoff: KickoffPre(dt); break;
@@ -471,6 +471,14 @@ namespace FootballGame.Sim.Matches
                 if (_kicked && Ctrl == Returner && _in.Catch == 2 && !_fairAsk) { _fairAsk = true; Emit(EvKind.Toast, "FAIR CATCH CALL", Ctrl.B.X, Ctrl.B.Z); }
                 else if (_in.Select > 0) SelectDefender(_in.Select - 1);
                 else if (_in.Switch) SwitchPlayer();
+                return;
+            }
+            if (Kick == KickKind.Kickoff && Ctrl.Offense)
+            {
+                // the kickoff return team, the same way
+                var was = Ctrl;
+                if (_in.Switch) SwitchPlayer();
+                if (Ctrl != was) LatchStick();
                 return;
             }
             if (!_kicked) return;
@@ -536,6 +544,7 @@ namespace FootballGame.Sim.Matches
             {
                 var b = o.B;
                 if (o == Returner) { MoveFacing(o, lx, lz, b.Caps.Top * 0.95, 0, dt); continue; }
+                if (SteerReturnMan(o, dt)) continue;
                 if (o == QB) { MoveFacing(o, lx * 0.6, lz + 6, 6.5, 0, dt); continue; }
                 double wz = lz + (o.Slot <= (int)OffRole.RG ? 17 : 12);
                 MoveFacing(o, b.X * 0.97, wz, 6.2, 0, dt);

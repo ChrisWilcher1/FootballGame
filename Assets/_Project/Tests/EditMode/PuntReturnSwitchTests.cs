@@ -122,5 +122,34 @@ namespace FootballGame.Tests
             Assert.GreaterOrEqual(caught, 2, "a punt was returned");
             Assert.GreaterOrEqual(waved, 2, "a wave was honoured");
         }
+
+        /// <summary>The same on a kickoff return: SWITCH in the air, steer him, and the returner is yours at the catch.</summary>
+        [Test]
+        public void KickoffReturnsWorkTheSameWay()
+        {
+            int kicks = 0, returns = 0;
+            for (uint g = 0; g < 30 && (kicks < 4 || returns < 2); g++)
+            {
+                uint seed = 300 + g * 13;
+                var m = new Match(League.Build(1, seed), League.Build(6, seed + 5), seed, human: 0);
+                for (int t = 0; t < 60 * 20 && !(m.Phase == Phase.Live && m.Kicked); t++) { m.Tick(default, Dt); m.Events.Clear(); }
+                if (m.Kick != KickKind.Kickoff || m.Poss != 0 || m.Ball.Fl == null) continue;   // the human kicked this one
+                Assert.AreSame(m.Returner, m.Ctrl);
+                m.Tick(new MatchInput { MoveX = 1, Switch = true }, Dt);
+                var man = m.Ctrl;
+                Assert.AreNotSame(m.Returner, man, "SWITCH takes a blocker");
+                Assert.IsTrue(man.Offense, "on the return team");
+                Assert.IsTrue(m.StickLatchedFor(0), "a stick still held doesn't send him off");
+                Run(m, default, 5);
+                double dir = man.B.X > 0 ? -1 : 1, x0 = man.B.X;
+                Run(m, new MatchInput { MoveX = dir }, 45);
+                Assert.Greater((man.B.X - x0) * dir, 2.5, "he runs the way the stick is pushed");
+                kicks++;
+                Run(m, default, 60 * 8);
+                if (m.Phase == Phase.Live && m.Ball.Holder == m.Returner) { Assert.AreSame(m.Returner, m.Ctrl, "the ball is his to run"); returns++; }
+            }
+            Assert.GreaterOrEqual(kicks, 4, "enough CPU kickoffs to check");
+            Assert.GreaterOrEqual(returns, 2, "some were returned");
+        }
     }
 }

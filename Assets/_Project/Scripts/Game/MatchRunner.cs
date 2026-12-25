@@ -486,8 +486,8 @@ namespace FootballGame.Game
                 case ControlMode.DefenseBallInAir: Tips.Show(_hud, "pick", "Ball in the air: SWAT knocks it down, PICK goes for the interception (riskier)."); break;
                 case ControlMode.Carrier: Tips.Show(_hud, "dive", "DIVE stretches for the goal line or the first down. You go down where you land."); break;
                 case ControlMode.Returner: Tips.Show(_hud, "fair2", "Tap FAIR CATCH to call for it, or SWITCH to a blocker. Catch it in the end zone and you can run it out; stand still there to take a knee."); break;
-                case ControlMode.Coverage when _m.Kick == KickKind.Punt && _m.Ctrl != null && !_m.Ctrl.Offense:
-                    Tips.Show(_hud, "puntblock", "Setting up the return: steer your blocker, or SWITCH to another man. You take over the returner when he catches it."); break;
+                case ControlMode.Coverage when _m.Ctrl != null && (_m.Kick == KickKind.Punt ? !_m.Ctrl.Offense : _m.Kick == KickKind.Kickoff && _m.Ctrl.Offense):
+                    Tips.Show(_hud, "kickreturn", "Setting up the return: SWITCH picks a blocker and the stick steers him. You take over the returner when he catches it."); break;
                 case ControlMode.Coverage: Tips.Show(_hud, "cover", "Covering the kick: steer your man, or SWITCH to the one closest to the ball."); break;
                 case ControlMode.Blocker: Tips.Show(_hud, "takeball", "Your team has the ball: block for him, or TAKE BALL to run it yourself."); break;
             }
@@ -1699,7 +1699,7 @@ namespace FootballGame.Game
                     else if (pass && !c.Offense) mode = ControlMode.DefenseBallInAir;                   // swat it or go for the pick
                     else if (car != null && car.Offense != c.Offense) mode = ControlMode.Defense;   // tackle the man with the ball
                     else if (car != null && car != c && !car.B.Down && (!c.Offense || _m.Kick == KickKind.Kickoff)) mode = ControlMode.Blocker;   // a pick or a return: block, or TAKE BALL
-                    else if (car == null && _m.Kicked && (_m.Kick == KickKind.Kickoff ? !c.Offense : _m.Kick == KickKind.Punt && (c.Offense || fl != null && fl.Kick))) mode = ControlMode.Coverage;   // covering the kick, or blocking for the punt returner: SWITCH
+                    else if (car == null && _m.Kicked && (_m.Kick == KickKind.Kickoff ? !c.Offense || fl != null && fl.Kick : _m.Kick == KickKind.Punt && (c.Offense || fl != null && fl.Kick))) mode = ControlMode.Coverage;   // covering the kick, or on the return team: SWITCH
                     else if (c.Offense && c != _m.QB && car == _m.QB && !_m.Thrown && _m.Play.Type == PlayType.Pass && _m.Kick == KickKind.None) mode = ControlMode.Route;   // call for the ball
                     else mode = c.Offense ? ControlMode.OffenseNoBall : ControlMode.Defense;
                 }
