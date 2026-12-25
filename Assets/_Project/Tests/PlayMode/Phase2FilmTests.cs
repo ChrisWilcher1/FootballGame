@@ -12,9 +12,9 @@ using UnityEngine.TestTools;
 namespace FootballGame.Tests
 {
     /// <summary>
-    /// Phase 2: films eight fixed snaps (same calls, same seeds, CPU on both sides) from the broadcast camera, so the same
-    /// clips can be made on two versions of the game and laid side by side. Silent. The calls were picked before anything
-    /// was filmed. Writes Logs/phase2/NN_play_v_call/0000.jpg at 30 frames a second and Logs/phase2/report.txt.
+    /// Phase 2: films ten fixed snaps (same calls, same seeds, CPU on both sides) from the broadcast camera, so the same
+    /// clips can be made on two versions of the game and laid side by side. Silent. The first eight calls were picked before
+    /// anything was filmed. Writes Logs/phase2/NN_play_v_call/0000.jpg at 30 frames a second and Logs/phase2/report.txt.
     /// </summary>
     public class Phase2FilmTests
     {
@@ -23,7 +23,9 @@ namespace FootballGame.Tests
         static readonly (string Play, string Call)[] Clips =
         {
             ("power", "rush3"), ("zone", "cover1"), ("counter", "cover2"), ("toss", "firezone"), ("power", "blitz"),
-            ("curl", "rush3"), ("curl", "cover1"), ("curl", "overload")
+            ("curl", "rush3"), ("curl", "cover1"), ("curl", "overload"),
+            // milestone 3 (the practice drill stops at ten): a passer with 88 speed on dice picked because he scrambles, and a toss chased by a zone
+            ("outs", "rush3"), ("toss", "zone")
         };
 
         [UnityTest, Timeout(1800000)]
@@ -61,7 +63,8 @@ namespace FootballGame.Tests
                             dir = $"{Dir}/{clip + 1:00}_{Clips[clip].Play}_v_{Clips[clip].Call}";
                             Directory.CreateDirectory(dir);
                         }
-                        m.Rng.Seed((uint)(9100 + clip * 37));   // the same dice on both versions, whatever happened before
+                        if (clip == 8) m.QB.A.Ratings.Set(FootballGame.Sim.Players.Rating.SPD, 88);
+                        m.Rng.Seed((uint)(9100 + clip * 37 + (clip == 8 ? 1 : 0)));   // the same dice on both versions, whatever happened before
                         m.ChooseOffense(Clips[clip].Play); m.ChooseDefense(Clips[clip].Call);
                         continue;
                     }
