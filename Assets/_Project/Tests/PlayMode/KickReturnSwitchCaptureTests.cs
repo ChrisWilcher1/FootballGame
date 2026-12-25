@@ -48,6 +48,17 @@ namespace FootballGame.Tests
             var v = Camera.main.WorldToViewportPoint(((Component)views[m.All.IndexOf(m.Ctrl)]).transform.position);
             _log.AppendLine($"{who}: {m.Ctrl.Label} at {v.x:0.00}, {v.y:0.00} of the screen");
             Assert.IsTrue(v.z > 0 && v.x > 0.03f && v.x < 0.97f && v.y > 0.05f && v.y < 0.95f, $"{who} is in the picture: {v}");
+            if (m.Returner != null)
+            {
+                var rv = Camera.main.WorldToViewportPoint(((Component)views[m.All.IndexOf(m.Returner)]).transform.position);
+                Assert.IsTrue(rv.z > 0 && rv.y > 0.05f, $"{who}: the returner stays in the picture: {rv}");
+            }
+            var ball = (Component)typeof(MatchRunner).GetField("_ball", NP).GetValue(runner);
+            var b = Camera.main.WorldToViewportPoint(ball.transform.position);
+            _log.AppendLine($"  ball at {b.x:0.00}, {b.y:0.00}, {ball.transform.position.y:0.0} m up, drawn {ball.transform.localScale.y:0.00}");
+            Assert.IsTrue(b.z > 0 && b.x > 0f && b.x < 1f && b.y > 0f && b.y < 1f, $"{who}: the ball is in the picture: {b}");
+            var ring = typeof(MatchRunner).GetField("_passTarget", NP).GetValue(runner);
+            Assert.IsTrue((bool)ring.GetType().GetProperty("Visible").GetValue(ring), who + ": the landing ring is up");
         }
 
         [UnityTest, Timeout(1800000)]

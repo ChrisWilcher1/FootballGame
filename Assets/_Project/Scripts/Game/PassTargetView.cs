@@ -59,10 +59,15 @@ namespace FootballGame.Game
         public static bool IsOwnKickInAir(Match m) =>
             m != null && m.Phase == Phase.Live && m.HumanKicks && m.Kick != KickKind.FieldGoal && m.Ball.Fl != null && m.Ball.Fl.Kick && m.Ball.Holder == null;
 
+        /// <summary>Dec 25: a kickoff or punt coming down to your return team: the same ring shows where.</summary>
+        public static bool IsKickToYouInAir(Match m) =>
+            m != null && m.Phase == Phase.Live && m.Kicked && m.Ball.Fl != null && m.Ball.Fl.Kick && m.Ball.Holder == null
+            && (m.Kick == KickKind.Kickoff ? m.HumanOnOffense : m.Kick == KickKind.Punt && m.HumanOnDefense);
+
         /// <summary>Per frame. show = the setting is on and this is a game a person is playing (not attract, not a replay).</summary>
         public void Tick(Match m, bool show)
         {
-            bool on = show && (IsPassInAir(m) || IsOwnKickInAir(m));
+            bool on = show && (IsPassInAir(m) || IsOwnKickInAir(m) || IsKickToYouInAir(m));
             if (_root.gameObject.activeSelf != on) _root.gameObject.SetActive(on);
             if (!on) return;
             var f = m.Ball.Fl;

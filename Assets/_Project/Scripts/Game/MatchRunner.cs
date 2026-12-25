@@ -452,8 +452,8 @@ namespace FootballGame.Game
             foreach (var v in _views) v.Draw(a);
             Footsteps();
             _ball.Draw(a);
-            // your own kick high in the air is far from the camera: draw the ball bigger up there, its true size at the ends
-            float high = PassTargetView.IsOwnKickInAir(_m) && !Replaying ? Mathf.Clamp01(_ball.transform.position.y / 8f) : 0f;
+            // a kick high in the air (yours, or one coming down to you) is far from the camera: draw the ball bigger up there, its true size at the ends
+            float high = (PassTargetView.IsOwnKickInAir(_m) || PassTargetView.IsKickToYouInAir(_m)) && !Replaying ? Mathf.Clamp01(_ball.transform.position.y / 8f) : 0f;
             _ball.transform.localScale = _ballScale * (1f + 1.5f * high);
             _contacts.Tick(_m, _views, _ball.transform, _bodyDt);
             if (!Replaying) _td.Tick(_m, _views, _cam, Time.deltaTime, _contacts.OnTurf);
@@ -489,9 +489,9 @@ namespace FootballGame.Game
                 case ControlMode.Receiver: Tips.Show(_hud, "catch", "The ball is coming to you: HIGH POINT over a defender, SECURE to hold on, IN STRIDE to keep running."); break;
                 case ControlMode.DefenseBallInAir: Tips.Show(_hud, "pick", "Ball in the air: SWAT knocks it down, PICK goes for the interception (riskier)."); break;
                 case ControlMode.Carrier: Tips.Show(_hud, "dive", "DIVE stretches for the goal line or the first down. You go down where you land."); break;
-                case ControlMode.Returner: Tips.Show(_hud, "fair2", "Tap FAIR CATCH to call for it, or SWITCH to a blocker. Catch it in the end zone and you can run it out; stand still there to take a knee."); break;
+                case ControlMode.Returner: Tips.Show(_hud, "fair2", "Tap FAIR CATCH to call for it, or SWITCH to a blocker. Catch it in the end zone and you can run it out; stand still there to take a knee.", true); break;
                 case ControlMode.Coverage when _m.Ctrl != null && (_m.Kick == KickKind.Punt ? !_m.Ctrl.Offense : _m.Kick == KickKind.Kickoff && _m.Ctrl.Offense):
-                    Tips.Show(_hud, "kickreturn", "Setting up the return: SWITCH picks a blocker and the stick steers him. You take over the returner when he catches it."); break;
+                    Tips.Show(_hud, "kickreturn", "Setting up the return: SWITCH picks a blocker and the stick steers him. You take over the returner when he catches it.", true); break;
                 case ControlMode.Coverage: Tips.Show(_hud, "cover", "Covering the kick: steer your man, or SWITCH to the one closest to the ball.", true); break;
                 case ControlMode.Blocker: Tips.Show(_hud, "takeball", "Your team has the ball: block for him, or TAKE BALL to run it yourself."); break;
             }
@@ -791,13 +791,18 @@ namespace FootballGame.Game
                 else f = World(bs.X, bs.Z);
                 // Dec 25: your return man (the returner or a blocker you switched to) stays in the picture while the kick is in
                 // the air. The frame rides with the ball; when that leaves him behind the camera or off the side it comes to him.
-                if (_m.Human >= 0 && _m.Phase == Phase.Live && _m.Kicked && bs.Fl != null && bs.Fl.Kick && _m.Ctrl != null
-                    && (_m.Kick == KickKind.Kickoff ? _m.Ctrl.Offense : _m.Kick == KickKind.Punt && !_m.Ctrl.Offense))
+                // The returner stays in it too, and the camera looks up far enough to keep the ball under the top edge.
+                if (PassTargetView.IsKickToYouInAir(_m) && _m.Ctrl != null)
                 {
                     var turn = Quaternion.Euler(0f, BaseYaw + (TurnAround() ? 180f : 0f), 0f);
                     var to = Quaternion.Inverse(turn) * (World(_m.Ctrl.B.X, _m.Ctrl.B.Z) - f);   // how far ahead of the frame's middle, and to the side
-                    var shift = new Vector3(to.x - Mathf.Clamp(to.x, -6f, 6f), 0f, Mathf.Min(0f, to.z - 6f));
-                    f += turn * shift * Mathf.SmoothStep(0f, 1f, (float)bs.Fl.t / 0.8f);
+                    float near = to.z;
+                    if (_m.Returner != null) near = Mathf.Min(near, (Quaternion.Inverse(turn) * (World(_m.Returner.B.X, _m.Returner.B.Z) - f)).z);
+                    var shift = new Vector3(to.x - Mathf.Clamp(to.x, -6f, 6f), 0f, Mathf.Min(0f, near - 11f));
+                    float ease = Mathf.SmoothStep(0f, 1f, (float)bs.Fl.t / 0.8f);
+                    f += turn * shift * ease;
+                    up = Mathf.Lerp(up, (float)bs.Y * Y * 0.75f, ease);
+                    zoom = Mathf.Max(zoom, 1.35f);
                 }
                 // on defense, keep the whole play in view: pull out and lean the frame toward your man
                 if (DefenseView && _m.Phase == Phase.Live && _m.Kick == KickKind.None && _m.Ctrl != null && !_m.Ctrl.B.Down)
