@@ -17,7 +17,7 @@ namespace FootballGame.Sim.Players
     /// The player attribute impact system: the one place where a rating becomes a gameplay number.
     /// Gameplay code asks "how fast", "how long to read", "how likely" and never does rating math itself.
     /// Pure: no dice. Callers roll with <see cref="SimRandom"/>.
-    /// Effective rating = rating + difficulty offset - fatigue drop - injury drop, clamped to 20..99.
+    /// Effective rating = rating - fatigue drop - injury drop, clamped to 20..99.
     /// </summary>
     public sealed class AttributeModel
     {
@@ -26,7 +26,8 @@ namespace FootballGame.Sim.Players
 
         public AttributeModel(AttributeConfig config = null) { Config = config ?? new AttributeConfig(); }
 
-        private DifficultyTuning D => Config.For(Difficulty);
+        /// <summary>The level the CPU opponent plays at.</summary>
+        public DifficultyTuning D => Config.For(Difficulty);
 
         private static double Round(double v) => Math.Floor(v + 0.5); // JavaScript Math.round
 
@@ -75,11 +76,10 @@ namespace FootballGame.Sim.Players
         // JavaScript "x || d": a missing or zero rating uses the default
         private static double Or(double? v, double d) => v.HasValue && v.Value != 0 ? v.Value : d;
 
-        /// <summary>Effective rating after difficulty (CPU only), fatigue and injury.</summary>
+        /// <summary>Effective rating after fatigue and injury.</summary>
         public double Eff(Athlete p, Rating k, in AttrContext ctx = default)
         {
             double r = Raw(p, k);
-            if (ctx.Cpu) r += D.Rating;
             double fk = k switch
             {
                 Rating.SPD => Config.FatigueSpd,
@@ -137,13 +137,13 @@ namespace FootballGame.Sim.Players
         public double Recognize(Athlete p, in AttrContext ctx = default)
         {
             double r = Eff(p, Rating.AWR, ctx) + (ctx.Cpu ? D.Read : 0) + ctx.Bonus;
-            return Lin(SimMath.Clamp(r, 35, 99), Config.Recognize);
+            return Lin(SimMath.Clamp(r, 35, 99), Config.Recognize) * (ctx.Cpu ? D.React : 1);
         }
 
         public double React(Athlete p, in AttrContext ctx = default) => Lin(Eff(p, Rating.RCT, ctx), Config.React) * (ctx.Cpu ? D.React : 1);
 
         public double ZoneReact(Athlete p, in AttrContext ctx = default) =>
-            Lin(SimMath.Clamp(Eff(p, Rating.ZCV, ctx) + (ctx.Cpu ? D.Read : 0) + ctx.Bonus, 25, 99), Config.ZoneReact);
+            Lin(SimMath.Clamp(Eff(p, Rating.ZCV, ctx) + (ctx.Cpu ? D.Read : 0) + ctx.Bonus, 25, 99), Config.ZoneReact) * (ctx.Cpu ? D.React : 1);
 
         public double ZoneRange(Athlete p, in AttrContext ctx = default) =>
             Lin(SimMath.Clamp(Eff(p, Rating.ZCV, ctx) + ctx.Bonus, 25, 99), Config.ZoneRange);
@@ -157,7 +157,7 @@ namespace FootballGame.Sim.Players
         }
 
         public double Noise(Athlete p, in AttrContext ctx = default) =>
-            Lin(SimMath.Clamp(Eff(p, Rating.AWR, ctx) + (ctx.Cpu ? D.Read : 0) + ctx.Bonus, 35, 99), Config.Noise) * (ctx.Cpu ? D.Noise : 1);
+            Lin(SimMath.Clamp(Eff(p, Rating.AWR, ctx) + (ctx.Cpu ? D.Read : 0) + ctx.Bonus, 35, 99), Config.Noise);
 
         public double Misread(Athlete p, double disguise = 1, in AttrContext ctx = default) =>
             SimMath.Clamp(Lin(SimMath.Clamp(Eff(p, Rating.AWR, ctx) + (ctx.Cpu ? D.Read : 0) + ctx.Bonus, 35, 99), Config.Misread) * disguise, 0.01, 0.6);

@@ -15,8 +15,9 @@ namespace FootballGame.Sim.Matches
         /// 7: blocking (Phase 2, Dec 24). 8: tackle geometry (Phase 2, Dec 24).
         /// 9: pursuit, pass rush, scrambles. 10: coverage and passes (Phase 2, Dec 25). 11, 12: other branches.
         /// 20: a lunge keeps its press when the human switches away (Dec 25). 21: that and Phase 2 together, balance (Dec 25).
+        /// 22: Rookie and All-Pro opponents think slower and faster (Dec 26); Pro plays as in 21.
         /// </summary>
-        public const int RulesVersion = 21;
+        public const int RulesVersion = 22;
 
         /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position and velocity,

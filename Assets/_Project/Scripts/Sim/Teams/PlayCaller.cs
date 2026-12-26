@@ -106,14 +106,15 @@ namespace FootballGame.Sim.Teams
         }
 
         /// <summary>The CPU's call: a weighted draw over the playbook with the match's random number.</summary>
-        public static string CpuCall(CallSituation s, OffScheme k, double roll)
+        public static string CpuCall(CallSituation s, OffScheme k, double roll, Func<PlayCat, double> lean = null)
         {
+            double W(OffPlay p) => Weight(p, s, k) * (lean != null ? lean(p.Cat) : 1);
             double total = 0;
-            foreach (var p in Playbook.Plays) total += Weight(p, s, k);
+            foreach (var p in Playbook.Plays) total += W(p);
             double x = roll * total;
             foreach (var p in Playbook.Plays)
             {
-                x -= Weight(p, s, k);
+                x -= W(p);
                 if (x < 0) return p.Id;
             }
             return "slant";

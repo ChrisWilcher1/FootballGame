@@ -188,7 +188,7 @@ namespace FootballGame.Sim.Matches
             // and some see it sooner than others (his read noise for the play)
             return t + d.NoiseX * 0.35 + (Call != null && Call.St == StMode.Block ? 0.15 : 0);
         }
-        double SpyRead(Player d) => 0.25 + SimMath.Lerp(0.35, 0.05, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1));
+        double SpyRead(Player d) => (0.25 + SimMath.Lerp(0.35, 0.05, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1))) * Level(d).React;
 
         double _possT; // when the current carrier got the ball (catch / handoff)
         double _qbRunT; // how long the passer has been on the move behind the line
@@ -298,7 +298,7 @@ namespace FootballGame.Sim.Matches
             double facing = (Math.Sin(b.Face) * qx + Math.Cos(b.Face) * qz) / qm;   // 1 = looking right at the passer
             if (facing > 0.2) return 0;
             double aw = SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1);
-            return SimMath.Lerp(0.5, 0.18, aw) * SimMath.Clamp((0.2 - facing) / 1.0, 0.3, 1);
+            return Level(d).React * SimMath.Lerp(0.5, 0.18, aw) * SimMath.Clamp((0.2 - facing) / 1.0, 0.3, 1);
         }
 
         /// <summary>

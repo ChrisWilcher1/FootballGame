@@ -63,21 +63,22 @@ namespace FootballGame.Game
             var vs = Txt(_root, new Vector2(0.5f, 0.5f), new Vector2(0, -5), new Vector2(200, 140), 96, FontStyle.BoldAndItalic);
             vs.text = "VS"; vs.color = Gold;
 
-            // difficulty
+            // difficulty: the opponent's level, named so nobody takes it for a setting of their own
+            var dl = Txt(_root, new Vector2(0.5f, 0f), new Vector2(-480, 215), new Vector2(190, 56), 28, FontStyle.BoldAndItalic); dl.text = "DIFFICULTY";
             string[] names = { "ROOKIE", "PRO", "ALL-PRO" };
             for (int i = 0; i < 3; i++)
             {
                 int k = i;
                 var b = Img(_root, "Diff" + i, _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
-                UiKit.Place(b, new Vector2(0.5f, 0f), new Vector2(-170 + (i - 1) * 250, 215), new Vector2(240, 66));   // one centered row with HALF
+                UiKit.Place(b, new Vector2(0.5f, 0f), new Vector2(-65 + (i - 1) * 210, 215), new Vector2(200, 66));   // one centered row with HALF
                 var img = b.GetComponent<Image>(); img.raycastTarget = true;
                 b.gameObject.AddComponent<Button>().onClick.AddListener(() => { GameSetup.Difficulty = (Difficulty)k; Refresh(); });
-                var t = Txt(b, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(220, 56), 30, FontStyle.BoldAndItalic); t.text = names[i];
+                var t = Txt(b, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(184, 56), 30, FontStyle.BoldAndItalic); t.text = names[i];
                 _diff[i] = img;
             }
             // half length for quick games (O5)
             var half = Img(_root, "Half", _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
-            UiKit.Place(half, new Vector2(0.5f, 0f), new Vector2(390, 215), new Vector2(300, 66));
+            UiKit.Place(half, new Vector2(0.5f, 0f), new Vector2(425, 215), new Vector2(300, 66));
             half.GetComponent<Image>().raycastTarget = true;
             _half = Txt(half, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280, 56), 26, FontStyle.BoldAndItalic);
             half.gameObject.AddComponent<Button>().onClick.AddListener(() =>
