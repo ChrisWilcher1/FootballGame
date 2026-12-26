@@ -331,7 +331,7 @@ namespace FootballGame.Sim.Matches
 
         /// <summary>How fast an off man must have seen his receiver come upfield before he backs up, and
         /// how many yards over him he then keeps at least.</summary>
-        public double GiveGround = 4, BackUp = 1.5;
+        public double GiveGround = 2, BackUp = 2.2;
 
         /// <summary>Man coverage (jobTarget "man"): inside leverage, a cushion, anticipation from Awareness, a reaction lag on the break.</summary>
         void CoverMan(Player d, double dt)
