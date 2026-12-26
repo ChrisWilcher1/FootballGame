@@ -1,13 +1,14 @@
 # Economy simulator
 
 A standalone model of Coins, XP, upgrades, Ranked leagues and tournaments. It reads nothing from the game and the game
-reads nothing from it. No live economy exists yet: Chris approves the balance first.
+reads nothing from it. `settings/recommended.json` was approved by Chris on Dec 26, 2026. No live economy exists yet; it comes in
+its own phase of the team mode.
 
 | File | What |
 | --- | --- |
 | `economy.js` | The whole model. Runs in Node and in a browser. Seeded, so a run can be repeated exactly. |
 | `settings/framework.json` | Chris's framework of Dec 26, 2026, with the gaps filled by the assumptions below. |
-| `settings/recommended.json` | The proposed adjustment. |
+| `settings/recommended.json` | The approved balance. |
 | `economy-simulator.html` | The simulator as a page. Open it in any browser. |
 | `run.js` | 5 player types x 4 play styles, 400 owners each, plus a 1,000-owner player base. Writes `results/`. |
 | `exploits.js` | Measures win trading, tournament snowballing, cheap upgrades and other loopholes. |
