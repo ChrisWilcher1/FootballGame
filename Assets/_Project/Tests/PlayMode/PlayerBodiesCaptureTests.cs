@@ -94,7 +94,7 @@ namespace FootballGame.Tests
                 }
                 if (clip < 0 || ended) continue;
                 if (m.Phase == Phase.Live) { ms += took; timed++; }
-                if (!posed && m.Phase == Phase.PreSnap && m.PhaseT > 0.9) { posed = true; Stills(dir, low); }
+                if (!posed && m.Phase == Phase.PreSnap && m.PhaseT > 0.9) { posed = true; Stills(dir, low, m); }
                 bool roll = m.Phase == Phase.PreSnap ? m.PhaseT > 0.7 : m.Phase == Phase.Live ? m.PlayT < 8 : m.PhaseT < 1.2;
                 if (roll)
                 {
@@ -121,19 +121,19 @@ namespace FootballGame.Tests
         }
 
         // models are made team by team, offense then defense, seven to a unit, and only the units on the field are active
-        static void Stills(string dir, Camera cam)
+        static void Stills(string dir, Camera cam, Match m)
         {
             var men = Object.FindObjectsByType<MatchPlayerView>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             foreach (var home in new[] { true, false })
                 foreach (var g in new[] { PositionGroup.OL, PositionGroup.DL, PositionGroup.QB, PositionGroup.LB, PositionGroup.WR, PositionGroup.CB })
                 {
-                    var team = FootballGame.Sim.Teams.League.Teams[home ? GameSetup.Home : GameSetup.Away];
+                    var team = m.Teams[home ? 0 : 1];
                     foreach (var unit in new[] { team.Offense, team.Defense })
                         foreach (var spot in unit)
                         {
                             if (spot.Group != g) continue;
                             MatchPlayerView who = null;
-                            foreach (var v in men) if (v.name == $"{team.Abbr} {spot.Number}") who = v;
+                            foreach (var v in men) if (v.name == $"{team.Style.Abbr} {spot.Number}") who = v;
                             if (who == null) continue;
                             foreach (int side in new[] { 1, -1 })
                             {

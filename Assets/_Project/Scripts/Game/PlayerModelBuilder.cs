@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using FootballGame.Game.Art;
 using FootballGame.Presentation.Players;
+using FootballGame.Sim.Players;
 using FootballGame.Sim.Teams;
 using UnityEngine;
 
@@ -130,9 +131,8 @@ namespace FootballGame.Game
         public Material BodyMaterial(PlayerMeshAsset a, int tone)
         {
             if (_body.TryGetValue((a, tone), out var m) && m != null) return m;
-            var parts = a.Parts.GetPixels32(); var skin = a.Skin.GetPixels32();
-            var det = a.Detail != null && a.Detail.width == a.Parts.width && a.Detail.height == a.Parts.height ? a.Detail.GetPixels32() : null;
-            int W = a.Parts.width, H = a.Parts.height, w = W / 2, h = H / 2;
+            var parts = a.Parts; var skin = a.Skin; var det = a.Detail;
+            int W = a.MapSize, w = W / 2, h = w;
             Color t = SkinTones[tone];
             var src = new Color32(158, 94, 66, 255);   // mean of the model's skin texels
             float kr = t.r * 255f / src.r, kg = t.g * 255f / src.g, kb = t.b * 255f / src.b;
@@ -267,10 +267,11 @@ namespace FootballGame.Game
             rig.Head = Pivot("Head", rig.Torso, new Vector3(0, neck.y - spine.y, 0));
             rig.Tone = tone >= 0 ? tone % Uniform.ToneCount : Uniform.ToneFor(skinSeed * 31 + number);
             PlayerSkin.Build(go, rig, a, u.BodyMaterial(a, rig.Tone));
-            var chest = go.GetComponentInChildren<SkinnedMeshRenderer>().bones[a.Index("Spine01")];
+            var body = go.GetComponentInChildren<SkinnedMeshRenderer>();
+            var chest = body.bones[a.Index("Spine01")];
             float cy = J("Spine01").y;
             if (a.Numbers != null)
-                foreach (var m in NumberMeshes(a)) Decal(chest, u.NumberMaterial(number), m);
+                foreach (var m in a.NumberMeshes()) SkinnedNumber(body, u.NumberMaterial(number), m);
             else
             {
                 Number(chest, u.NumberMaterial(number), new Vector3(0, 1.31f - cy, 0.152f), 180f, 0.22f);
@@ -279,47 +280,16 @@ namespace FootballGame.Game
             return go;
         }
 
-        static readonly Dictionary<PlayerMeshAsset, Mesh[]> _numberMeshes = new Dictionary<PlayerMeshAsset, Mesh[]>();
-
-        /// <summary>The number squares shaped to this body's chest and back, in the chest bone's space (made once per body).</summary>
-        static Mesh[] NumberMeshes(PlayerMeshAsset a)
-        {
-            if (_numberMeshes.TryGetValue(a, out var done) && done[0] != null) return done;
-            Vector3 bone = a.Rest[a.Index("Spine01")];
-            var all = new Mesh[a.Numbers.Length];
-            for (int k = 0; k < all.Length; k++)
-            {
-                var p = a.Numbers[k];
-                int w = p.N + 1;
-                var pos = new Vector3[w * w]; var uv = new Vector2[w * w]; var tris = new int[p.N * p.N * 6];
-                for (int row = 0; row < w; row++)
-                    for (int col = 0; col < w; col++)
-                    {
-                        float x = (float)col / p.N, y = 1f - (float)row / p.N;
-                        pos[row * w + col] = new Vector3((x - 0.5f) * p.Width, p.Y + (y - 0.5f) * p.Height, p.Z[row * w + col]) - bone;
-                        uv[row * w + col] = new Vector2(p.Front ? 1f - x : x, y);   // read from in front of him, his right is on the left
-                    }
-                int t = 0;
-                for (int row = 0; row < p.N; row++)
-                    for (int col = 0; col < p.N; col++)
-                    {
-                        int i = row * w + col, r = i + 1, d = i + w, e = d + 1;
-                        if (p.Front) { tris[t++] = i; tris[t++] = d; tris[t++] = r; tris[t++] = r; tris[t++] = d; tris[t++] = e; }
-                        else { tris[t++] = i; tris[t++] = r; tris[t++] = d; tris[t++] = r; tris[t++] = e; tris[t++] = d; }
-                    }
-                var m = new Mesh { name = "Number", vertices = pos, uv = uv, triangles = tris };
-                m.RecalculateNormals(); m.RecalculateBounds();
-                all[k] = m;
-            }
-            return _numberMeshes[a] = all;
-        }
-
-        static void Decal(Transform parent, Material m, Mesh mesh)
+        /// <summary>A number that bends with the jersey: the same bones as the body, its own small mesh.</summary>
+        static void SkinnedNumber(SkinnedMeshRenderer body, Material m, Mesh mesh)
         {
             var g = new GameObject("Number");
-            g.transform.SetParent(parent, false);
-            g.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r = g.AddComponent<MeshRenderer>();
+            g.transform.SetParent(body.transform.parent, false);
+            var r = g.AddComponent<SkinnedMeshRenderer>();
+            r.sharedMesh = mesh;
+            r.bones = body.bones; r.rootBone = body.rootBone; r.localBounds = body.localBounds;
+            r.quality = body.quality;
+            r.updateWhenOffscreen = false;
             r.sharedMaterial = m;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = true;

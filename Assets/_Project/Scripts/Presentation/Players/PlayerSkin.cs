@@ -21,13 +21,15 @@ namespace FootballGame.Presentation.Players
         public int[] Parents;
         public Vector3[] Rest;
         public Mesh Mesh;
-        public Texture2D Parts, Skin;   // part map (R = part * 32, G = cloth shade) and skin texels
+        public Color32[] Parts, Skin;   // part map (R = part * 32, G = cloth shade) and skin texels; only read to paint uniforms, so not kept as textures
+        /// <summary>Width and height of the maps, texels.</summary>
+        public int MapSize;
         /// <summary>
         /// Dec 21 detail map (same UV layout, baked offline by Tools/player_detail): R = ambient occlusion, G = trim id * 16
         /// (1 helmet stripe, 2 stripe edge, 3 trim A band/collar, 4 trim B band, 5 pants stripe, 6 pants stripe edge,
         /// 8/9 helmet logo right/left), B,A = the logo decal's x,y (-1..1) on the helmet sides. Null on old data.
         /// </summary>
-        public Texture2D Detail;
+        public Color32[] Detail;
 
         /// <summary>Tangent-space folds, seams and pads (same UV layout). Null on the old body.</summary>
         public Texture2D Normal;
@@ -63,19 +65,31 @@ namespace FootballGame.Presentation.Players
             PlayerMeshAsset a;
             try { a = Parse(data.bytes); }
             catch (System.Exception e) { Debug.LogWarning("Player model failed to load: " + e.Message); return null; }
-            a.Parts = LoadTex(parts.bytes, false);
-            a.Skin = LoadTex(skin.bytes, true);
+            a.Parts = Pixels(parts.bytes, out a.MapSize);
+            a.Skin = Pixels(skin.bytes, out _);
             var detail = Resources.Load<TextAsset>(file + "_detail");
-            if (detail != null) a.Detail = LoadTex(detail.bytes, false);
+            if (detail != null) a.Detail = Pixels(detail.bytes, out _);
+            if (a.Detail != null && a.Detail.Length != a.Parts.Length) a.Detail = null;
             var normal = Resources.Load<TextAsset>(file + "_normal");
-            if (normal != null) a.Normal = LoadTex(normal.bytes, false, true);
+            if (normal != null) a.Normal = Drawn(normal.bytes);
             return _cached[k] = a;
         }
 
-        static Texture2D LoadTex(byte[] png, bool srgb, bool drawn = false)   // drawn: goes to the screen as it is, so with mips and no copy kept
+        static Color32[] Pixels(byte[] png, out int size)
         {
-            var t = new Texture2D(2, 2, TextureFormat.RGBA32, drawn, !srgb);
-            t.LoadImage(png, drawn);
+            var t = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            t.LoadImage(png, false);
+            var px = t.GetPixels32();
+            size = t.width;
+            if (Application.isPlaying) Object.Destroy(t); else Object.DestroyImmediate(t);
+            return px;
+        }
+
+        // goes to the screen as it is: linear, with mips, no copy kept
+        static Texture2D Drawn(byte[] png)
+        {
+            var t = new Texture2D(2, 2, TextureFormat.RGBA32, true, true);
+            t.LoadImage(png, true);
             return t;
         }
 
@@ -137,6 +151,101 @@ namespace FootballGame.Presentation.Players
         }
 
         public int Index(string name) => System.Array.IndexOf(Names, name);
+
+        Mesh[] _numberMeshes;
+
+        /// <summary>
+        /// The number squares, in model space and skinned like the jersey under them: every point takes the blend of bones of the
+        /// spot of cloth it covers, so a number stays just outside the jersey however he bends (made once per body).
+        /// </summary>
+        public Mesh[] NumberMeshes()
+        {
+            if (_numberMeshes != null && _numberMeshes.Length > 0 && _numberMeshes[0] != null) return _numberMeshes;
+            var body = Mesh.vertices; var weights = Mesh.boneWeights; var tris = Mesh.triangles;
+            _numberMeshes = new Mesh[Numbers.Length];
+            for (int k = 0; k < Numbers.Length; k++) _numberMeshes[k] = NumberMesh(Numbers[k], body, weights, tris);
+            return _numberMeshes;
+        }
+
+        Mesh NumberMesh(Patch p, Vector3[] body, BoneWeight[] weights, int[] bodyTris)
+        {
+            int w = p.N + 1;
+            float outward = p.Front ? 1f : -1f, x0 = -0.5f * p.Width, y0 = p.Y + 0.5f * p.Height, dx = p.Width / p.N, dy = p.Height / p.N;
+            var pos = new Vector3[w * w]; var uv = new Vector2[w * w]; var bw = new BoneWeight[w * w]; var depth = new float[w * w];
+            for (int i = 0; i < pos.Length; i++)
+            {
+                int col = i % w, row = i / w;
+                pos[i] = new Vector3(x0 + col * dx, y0 - row * dy, p.Z[i]);
+                float x = (float)col / p.N;
+                uv[i] = new Vector2(p.Front ? 1f - x : x, 1f - (float)row / p.N);   // read from in front of him, his right is on the left
+                depth[i] = float.MinValue;
+            }
+            // the outermost piece of cloth in line with each point
+            for (int t = 0; t < bodyTris.Length; t += 3)
+            {
+                int ia = bodyTris[t], ib = bodyTris[t + 1], ic = bodyTris[t + 2];
+                Vector3 a = body[ia], b = body[ib], c = body[ic];
+                int c0 = Mathf.Max(0, Mathf.CeilToInt((Mathf.Min(a.x, Mathf.Min(b.x, c.x)) - x0) / dx)), c1 = Mathf.Min(p.N, Mathf.FloorToInt((Mathf.Max(a.x, Mathf.Max(b.x, c.x)) - x0) / dx));
+                int r0 = Mathf.Max(0, Mathf.CeilToInt((y0 - Mathf.Max(a.y, Mathf.Max(b.y, c.y))) / dy)), r1 = Mathf.Min(p.N, Mathf.FloorToInt((y0 - Mathf.Min(a.y, Mathf.Min(b.y, c.y))) / dy));
+                if (c0 > c1 || r0 > r1) continue;
+                float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+                if (Mathf.Abs(area) < 1e-9f) continue;
+                for (int row = r0; row <= r1; row++)
+                    for (int col = c0; col <= c1; col++)
+                    {
+                        int i = row * w + col;
+                        float qx = pos[i].x, qy = pos[i].y;
+                        float u = ((b.x - qx) * (c.y - qy) - (c.x - qx) * (b.y - qy)) / area, v = ((c.x - qx) * (a.y - qy) - (a.x - qx) * (c.y - qy)) / area, s = 1f - u - v;
+                        if (u < -1e-4f || v < -1e-4f || s < -1e-4f) continue;
+                        float d = outward * (u * a.z + v * b.z + s * c.z);
+                        if (d <= depth[i]) continue;
+                        depth[i] = d;
+                        bw[i] = Blend(weights[ia], u, weights[ib], v, weights[ic], s);
+                    }
+            }
+            for (int i = 0; i < pos.Length; i++)   // off the edge of the body: the nearest cloth
+            {
+                if (depth[i] > float.MinValue) continue;
+                int best = 0; float near = float.MaxValue;
+                for (int j = 0; j < body.Length; j++) { float d = (body[j] - pos[i]).sqrMagnitude; if (d < near) { near = d; best = j; } }
+                bw[i] = weights[best];
+            }
+            var tris = new int[p.N * p.N * 6];
+            for (int row = 0, t = 0; row < p.N; row++)
+                for (int col = 0; col < p.N; col++)
+                {
+                    int i = row * w + col, r = i + 1, d = i + w, e = d + 1;
+                    if (p.Front) { tris[t++] = i; tris[t++] = d; tris[t++] = r; tris[t++] = r; tris[t++] = d; tris[t++] = e; }
+                    else { tris[t++] = i; tris[t++] = r; tris[t++] = d; tris[t++] = r; tris[t++] = e; tris[t++] = d; }
+                }
+            var m = new Mesh { name = "Number" };
+            m.vertices = pos; m.uv = uv; m.boneWeights = bw; m.triangles = tris; m.bindposes = Mesh.bindposes;
+            m.RecalculateNormals(); m.RecalculateBounds();
+            return m;
+        }
+
+        static readonly float[] _sum = new float[256];
+
+        /// <summary>The bones of a point inside a triangle: the corners' weights mixed, the four strongest kept.</summary>
+        static BoneWeight Blend(BoneWeight a, float u, BoneWeight b, float v, BoneWeight c, float s)
+        {
+            System.Array.Clear(_sum, 0, _sum.Length);
+            void Add(BoneWeight q, float k)
+            {
+                k = Mathf.Max(0f, k);
+                _sum[q.boneIndex0] += q.weight0 * k; _sum[q.boneIndex1] += q.weight1 * k; _sum[q.boneIndex2] += q.weight2 * k; _sum[q.boneIndex3] += q.weight3 * k;
+            }
+            Add(a, u); Add(b, v); Add(c, s);
+            int Top() { int j = 0; for (int i = 1; i < _sum.Length; i++) if (_sum[i] > _sum[j]) j = i; return j; }
+            var w = new BoneWeight();
+            w.boneIndex0 = Top(); w.weight0 = _sum[w.boneIndex0]; _sum[w.boneIndex0] = 0f;
+            w.boneIndex1 = Top(); w.weight1 = _sum[w.boneIndex1]; _sum[w.boneIndex1] = 0f;
+            w.boneIndex2 = Top(); w.weight2 = _sum[w.boneIndex2]; _sum[w.boneIndex2] = 0f;
+            w.boneIndex3 = Top(); w.weight3 = _sum[w.boneIndex3];
+            float all = w.weight0 + w.weight1 + w.weight2 + w.weight3;
+            w.weight0 /= all; w.weight1 /= all; w.weight2 /= all; w.weight3 /= all;
+            return w;
+        }
     }
 
     /// <summary>

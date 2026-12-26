@@ -152,6 +152,7 @@ public static class Preview
         if (a[0] == "stats") { Stats.Run(seed, int.Parse(a[2])); return 0; }
         if (a[0] == "hold") { Stage.Hold = true; Wraps.Run(seed, int.Parse(a[2]), false); Console.WriteLine($"drawn again with no time passing: most any joint moved {Stage.HoldMoved:0.000} m ({Stage.HoldAny}), {Stage.HoldOver} joints over 0.05; in a wrap {Stage.HoldWrap:0.000} m ({Stage.HoldAt})"); return 0; }
         if (a[0] == "wraps") { Wraps.Run(seed, int.Parse(a[2]), a.Length > 3); return 0; }
+        if (a[0] == "numbers") { Numbers.Run(seed, float.Parse(a[2])); return 0; }
         bool clip = a[0] == "clip"; int at;
         if (clip)
         {

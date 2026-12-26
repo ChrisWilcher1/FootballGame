@@ -26,7 +26,7 @@ namespace FootballGame.Tests
                 for (int i = 0; i < a.Rest.Length; i++)
                     Assert.Less(Vector3.Distance(old.Rest[i], a.Rest[i]), 0.16f, $"{b} {a.Names[i]}");
                 Assert.IsNotNull(a.Normal); Assert.IsNotNull(a.Detail);
-                Assert.AreEqual(a.Parts.width, a.Detail.width); Assert.AreEqual(a.Parts.width, a.Skin.width);
+                Assert.AreEqual(a.Parts.Length, a.Detail.Length); Assert.AreEqual(a.Parts.Length, a.Skin.Length); Assert.AreEqual(a.Parts.Length, a.MapSize * a.MapSize);
                 Assert.Less(a.Mesh.triangles.Length / 3, 15000);
                 Assert.AreEqual(2, a.Numbers.Length);
                 foreach (var w in a.Mesh.boneWeights) Assert.AreEqual(1f, w.weight0 + w.weight1 + w.weight2 + w.weight3, 0.01f);
@@ -46,6 +46,43 @@ namespace FootballGame.Tests
                     float jersey = v.Where(q => Mathf.Abs(q.x) < 0.03f && Mathf.Abs(q.y - p.Y) < 0.03f).Select(q => p.Front ? q.z : -q.z).Max();
                     float off = (p.Front ? p.Z[mid] : -p.Z[mid]) - jersey;
                     Assert.That(off, Is.InRange(-0.004f, 0.03f), $"{b} front={p.Front}");
+                }
+            }
+        }
+
+        [Test]
+        public void NumbersBendWithTheJersey()
+        {
+            foreach (var b in New)
+            {
+                var a = PlayerMeshAsset.Get(b);
+                // bent forward 50 degrees at the waist and twisted, the way a lineman sets
+                var world = new Matrix4x4[a.Names.Length];
+                for (int i = 0; i < world.Length; i++)
+                {
+                    int up = a.Parents[i];
+                    var turn = a.Names[i] == "Spine02" ? Quaternion.Euler(25f, 0f, 0f) : a.Names[i] == "Spine01" ? Quaternion.Euler(25f, 20f, 0f) : a.Names[i] == "Spine" ? Quaternion.Euler(-15f, 10f, 0f) : Quaternion.identity;
+                    world[i] = (up >= 0 ? world[up] : Matrix4x4.identity) * Matrix4x4.TRS(up >= 0 ? a.Rest[i] - a.Rest[up] : a.Rest[i], turn, Vector3.one);
+                }
+                Vector3 Skin(Vector3 v, BoneWeight w) =>
+                    world[w.boneIndex0].MultiplyPoint3x4(v - a.Rest[w.boneIndex0]) * w.weight0 + world[w.boneIndex1].MultiplyPoint3x4(v - a.Rest[w.boneIndex1]) * w.weight1 +
+                    world[w.boneIndex2].MultiplyPoint3x4(v - a.Rest[w.boneIndex2]) * w.weight2 + world[w.boneIndex3].MultiplyPoint3x4(v - a.Rest[w.boneIndex3]) * w.weight3;
+                var cloth = a.Mesh.vertices; var cw = a.Mesh.boneWeights;
+                foreach (var m in a.NumberMeshes())
+                {
+                    var pos = m.vertices; var nw = m.boneWeights;
+                    Assert.AreEqual(pos.Length, nw.Length);
+                    int near = 0;
+                    for (int i = 0; i < cloth.Length; i++)
+                    {
+                        // a point of cloth right under a point of the number stays under it
+                        int j = -1; float best = 0.012f;
+                        for (int k = 0; k < pos.Length; k++) { float d = (pos[k] - cloth[i]).magnitude; if (d < best) { best = d; j = k; } }
+                        if (j < 0) continue;
+                        near++;
+                        Assert.Less(Mathf.Abs((Skin(pos[j], nw[j]) - Skin(cloth[i], cw[i])).magnitude - best), 0.006f, $"{b} {m.name} point {j}");
+                    }
+                    Assert.Greater(near, 20, "the number lies on the jersey");
                 }
             }
         }
