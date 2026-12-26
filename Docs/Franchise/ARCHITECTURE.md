@@ -19,7 +19,7 @@ Nothing costs real money in this plan. My Team can start before the open decisio
 
 **Decided by Chris on December 26:** the architecture stays. Quick Play starts with the existing league teams. Players are upgraded with an UPGRADE button that costs coins. A new owner builds the team in a tutorial, from a very low rating, and picks an offensive and a defensive style.
 
-Still open: one team or two, the current career, and how upgrades count in Ranked. Three experts’ answers are in [a separate document](https://claude.ai/artifact/3wWz4LhP9oFnqXTxUqxjx4).
+**The design details now live in [TEAM_DESIGN_SPEC.md](TEAM_DESIGN_SPEC.md).** Where the two differ, the specification wins. This document remains the reference for the architecture.
 
 ## 1. Existing architecture
 
