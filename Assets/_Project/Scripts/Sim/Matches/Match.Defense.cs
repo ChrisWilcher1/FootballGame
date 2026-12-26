@@ -41,14 +41,16 @@ namespace FootballGame.Sim.Matches
             if (fl != null && !fl.Away && !rushing)
             {
                 double see = react + AirReactAdd - ReadsThrow(d, fl) + FindBallDelay(d) + Math.Max(0, d.BeatT);
-                if (PlayT - fl.T0 > see)
+                // once he has seen the throw he has seen it: turning to run used to make him lose it again, and he dithered
+                if (PlayT - fl.T0 > see && Play.Fake == FakeKind.None) d.SawT0 = fl.T0;
+                if (PlayT - fl.T0 > see || d.SawT0 == fl.T0)
                 {
                     var g = DefenseCalls.FlightGuess(fl.Ex, fl.Ez, fl.t, fl.T, Eff(d, Rating.AWR), d.NoiseX, d.NoiseZ);
                     double range = job.Type == JobType.Man ? (fl.Tgt != null && job.On == fl.Tgt.ORole ? 9 : 5) : Attr.ZoneRange(d.A, Ctx(d)) + 1;
                     // Dec 17 (Chris: "where are the safeties?"): a deep defender goes for any ball he can still get to
                     // (most of the way there by the time it comes down). Before, the middle safety only broke on balls
                     // within his zone range (8-16 yd), so a go route on the sideline never saw him leave the middle.
-                    if (DeepHelp && job.Deep) range = Math.Max(range, b.Caps.Top * AirSpeed * Math.Max(0, fl.T - fl.t) + 3);
+                    if (DeepHelp && job.Deep) range = Math.Max(range, b.Caps.Top * AirSpeed * Math.Max(0, fl.T - fl.t) + (RunsWithDeepBall(d) ? DeepBallSlack : 3));
                     if (Dist(d, g.X, g.Z) < range)
                     {
                         Move.MoveToward(b, g.X, g.Z, top * AirSpeed * (PlayT - fl.T0 > see + 0.3 ? 1.02 : 0.98), dt, 9);

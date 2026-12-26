@@ -49,6 +49,7 @@ namespace FootballGame.Sim.Matches
         public bool LaneDone; public double LaneX;   // Dec 18: a blitzer's lane (x at the snap) and whether he has turned to the passer
         public RunRole Role;                // Phase 2: his part in stopping a runner (PlanPursuit)
         public double TipT0 = -1;   // the throw he already had his try at in the lane
+        public double SawT0 = -1;   // the throw he has seen: he does not lose sight of it again
         public bool BiteRolled; public double BiteT = -1;   // Dec 17: bit on a rolling passer (one roll per play)
         public Player ZoneTgt;              // the receiver a zone defender is on
         public double ZoneSwT = -99;        // when he picked that receiver up

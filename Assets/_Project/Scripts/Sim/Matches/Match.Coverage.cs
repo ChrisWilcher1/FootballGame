@@ -66,6 +66,10 @@ namespace FootballGame.Sim.Matches
         /// <summary>Yards downfield from which a pass is a deep ball every deep or man defender on that side sprints with.</summary>
         public double DeepBall = 16;
 
+        /// <summary>A deep defender goes for a deep ball unless he would be this many yards short when it comes down: near enough
+        /// to make the tackle, not only the play on the ball.</summary>
+        public double DeepBallSlack = 7;
+
         /// <summary>A deep ball is up and he has seen it: whoever has the man it goes to, and the deep defenders, run flat out
         /// with the receiver, who is sprinting too.</summary>
         bool RunsWithDeepBall(Player d)
