@@ -1,0 +1,37 @@
+{
+  "name": "Recommended",
+  "startCoins": 1000,
+  "startOverall": 62,
+  "xp": {
+    "win": 100,
+    "loss": 60,
+    "cupEntry": 75,
+    "cupChampion": 150
+  },
+  "milestoneXp": [[10, 200], [25, 300], [50, 500], [100, 750], [250, 1500], [500, 2500], [1000, 5000]],
+  "xpPerLevel": [[20, 215], [32, 400], [44, 370], [53, 960], [64, 1950], [76, 4500], [999, 20000]],
+  "xpMode": "each",
+  "unranked": {
+    "win": 100,
+    "dailyWinCap": 10
+  },
+  "leagues": [
+    { "name": "Rookie", "entry": 50, "payout": 250, "at": 0, "lossPoints": 15 },
+    { "name": "Bronze", "entry": 100, "payout": 500, "at": 200, "lossPoints": 20 },
+    { "name": "Silver", "entry": 250, "payout": 1000, "at": 400, "lossPoints": 25 },
+    { "name": "Gold", "entry": 500, "payout": 1500, "at": 600, "lossPoints": 30 },
+    { "name": "Platinum", "entry": 750, "payout": 1900, "at": 900, "lossPoints": 36 },
+    { "name": "Diamond", "entry": 1000, "payout": 2300, "at": 1200, "lossPoints": 42 },
+    { "name": "Legend", "entry": 1500, "payout": 3200, "at": 1500, "lossPoints": 48 }
+  ],
+  "winPoints": 30,
+  "demotionBuffer": 50,
+  "upgradeStep": 2,
+  "upgradePrices": [[69, 10], [74, 15], [79, 20], [84, 50], [89, 150], [94, 400], [97, 1500], [98, 4000]],
+  "cups": [
+    { "name": "Weekend Cup", "entry": 250, "field": 16, "prizes": [2500, 800, 250], "everyDays": 7, "minLeague": 0 },
+    { "name": "Championship Cup", "entry": 1000, "field": 32, "prizes": [12000, 6000, 3000, 1500], "everyDays": 14, "minLeague": 2 },
+    { "name": "Elite Invitational", "entry": 2500, "field": 32, "prizes": [35000, 16000, 7000, 2750], "everyDays": 28, "minLeague": 4 },
+    { "name": "World Championship", "entry": 5000, "field": 32, "prizes": [100000, 30000, 8000, 1500], "everyDays": 84, "minLeague": 6 }
+  ]
+}

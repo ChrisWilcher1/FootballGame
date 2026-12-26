@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Economy simulator</title>
+<meta name="claude:search" content="Interactive economy simulator for a 7-on-7 football game. Pick a type of player and a play style, change entry fees, payouts, upgrade prices and XP, and see team overall, Coins and leagues over 1,000 matches against the targets. Charts and tables under a burgundy header; also called a game balance calculator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191414);--ink:light-dark(#1c1416,#f3ecec);--soft:light-dark(#655a5c,#b3a6a7);--rule:light-dark(#e3dbdb,#3b3030);--field:light-dark(#f8f3f2,#241c1c);--band:#5b1222;--a:light-dark(#257de0,#338ced);--b:light-dark(#f47230,#e76624);--c:light-dark(#00b894,#00a888);--t:light-dark(#655a5c,#b3a6a7);--act:light-dark(#8a1a33,#e58a9c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+header,main{padding-inline:max(16px,calc(50vw - 600px))}
+header{background:var(--band);color:#fff;padding-block:24px 22px}
+h1,h2,.k b{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:28px;margin-top:40px}
+header p{margin:6px 0 18px;max-width:68ch;color:#f3dfe3}
+main p{max-width:70ch;color:var(--soft);margin:6px 0 14px}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+label{display:block;font-size:14px;font-weight:500}
+select,input,button{font:16px Barlow,system-ui,sans-serif;min-height:44px;border-radius:6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:6px 10px;width:100%}
+header select{border-color:#fff}
+button{cursor:pointer;font-weight:600;width:auto;padding-inline:16px;border-color:var(--act);color:var(--act)}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 24px;border-bottom:1px solid var(--rule);padding-block:18px}
+.k b{display:block;font-size:34px}.k span{font-size:14px;color:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 32px}
+figure{margin:18px 0 0}figcaption{font-weight:600}
+svg{display:block;width:100%;height:270px;touch-action:pan-y}
+svg text{fill:var(--soft);font:13px Barlow,sans-serif}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-top:14px}
+.key i{display:inline-block;width:20px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+.tip{min-height:42px;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--rule);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-weight:600;color:var(--soft)}
+.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 40px}
+.set td{padding:4px 6px}.set input{min-width:84px;text-align:right}
+.set h3{font-size:17px;margin:18px 0 4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;align-items:center}
+.low{color:var(--act);font-weight:600}
+footer{height:48px}
+@media(max-width:760px){.two,.set{grid-template-columns:minmax(0,1fr)}.k{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.pick{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){#res td:first-child,#res th:first-child,#grid td:first-child,#grid th:first-child,#popt td:first-child,#popt th:first-child{position:sticky;left:0;background:var(--bg);width:34vw}table{font-size:14px}th,td{padding:7px 6px}}
+</style>
+</head>
+<body>
+<header>
+<h1>Economy simulator</h1>
+<p>Choose who is playing and what they play. Change any number further down and everything recalculates from simulated owners. Nothing here is connected to the game.</p>
+<div class="pick">
+<label for="who">Player<select id="who"></select></label>
+<label for="style">Mostly plays<select id="style"></select></label>
+<label for="show">Numbers and table show<select id="show"></select></label>
+</div>
+</header>
+<main>
+<div class="k" id="k"></div>
+<div class="key" id="key"></div>
+<div class="two">
+<figure><figcaption>Team overall</figcaption><svg id="g1" role="img" aria-label="Team overall over 1,000 matches"></svg></figure>
+<figure><figcaption>Coins in hand, average owner</figcaption><svg id="g2" role="img" aria-label="Coin balance over 1,000 matches"></svg></figure>
+</div>
+<div class="tip" id="tip">Point at or tap a chart to read the values.</div>
+
+<h2>Results by match count</h2>
+<div class="scroll"><table id="res"></table></div>
+
+<h2>Every player type at 1,000 matches</h2>
+<p>Team overall, with the distance from your target of 94.</p>
+<div class="scroll"><table id="grid"></table></div>
+
+<h2>Change the numbers</h2>
+<p>Editing starts a third version called My version, so your framework and the recommendation stay as they are.</p>
+<div class="row"><button id="fromA">Start from your framework</button><button id="fromB">Start from recommended</button><button id="copy">Copy my numbers</button><span id="said" role="status"></span></div>
+<div class="set" id="set"></div>
+
+<h2>A thousand rounds with real opponents</h2>
+<p>Here 300 owners of different skill play each other, so win rates come from skill, team strength and matchmaking. It shows whether Coins pile up across the whole player base. Takes a few seconds.</p>
+<div class="row"><button id="pop">Run the player base</button></div>
+<div class="scroll"><table id="popt"></table></div>
+</main>
+<footer></footer>
+<script>/*
+ * FootballGame economy simulator. Standalone: it reads nothing from the game and the game reads nothing from it.
+ * Runs the same in Node and in a browser page. All tunable numbers live in settings/*.json.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Economy = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const CHECKPOINTS = [25, 50, 100, 250, 500, 1000];
+  const TARGETS = [[0, 62], [50, 71], [100, 76], [150, 81], [250, 85], [500, 90], [1000, 94]];
+
+  // The attributes behind each position's overall (RosterFactory.KeyRatings, commit 6518b0b), with a new
+  // player's values at team strength 62 and each attribute's ceiling (speed uses RosterFactory.SpeedBand).
+  const POSITIONS = {
+    QB: { count: 1, attrs: { ACC: [66, 99], PWR: [67, 99], AWR: [64, 99], CMP: [62, 99], SPD: [59, 78] } },
+    RB: { count: 1, attrs: { SPD: [80, 96], ACL: [81, 99], AGI: [79, 99], BTK: [64, 99], CAR: [68, 99] } },
+    WR: { count: 2, attrs: { SPD: [81, 98], CTH: [68, 99], RTE: [66, 99], AGI: [79, 99], JMP: [72, 99] } },
+    OL: { count: 3, attrs: { STR: [72, 99], PBK: [66, 99], RBK: [64, 99], AWR: [60, 99] } },
+    DL: { count: 2, attrs: { STR: [72, 99], PRS: [64, 99], BSH: [64, 99], TAK: [64, 99], ACL: [66, 99] } },
+    LB: { count: 2, attrs: { TAK: [68, 99], SPD: [72, 89], ZCV: [58, 99], AWR: [62, 99], BSH: [58, 99] } },
+    CB: { count: 2, attrs: { SPD: [82, 97], MCV: [66, 99], ZCV: [62, 99], AGI: [80, 99], CTH: [44, 99] } },
+    S: { count: 1, attrs: { SPD: [78, 93], ZCV: [66, 99], TAK: [62, 99], AWR: [62, 99], MCV: [56, 99] } }
+  };
+
+  const STYLES = {
+    ranked: { label: 'Ranked first', ranked: 0.8, unranked: 0.2, cup: 0 },
+    unranked: { label: 'Unranked first', ranked: 0.2, unranked: 0.8, cup: 0 },
+    cups: { label: 'Tournaments first', ranked: 0, unranked: 0.2, cup: 0.8 },
+    mix: { label: 'Mix of all three', ranked: 0.45, unranked: 0.4, cup: 0.15 }
+  };
+
+  const PROFILES = {
+    casual: { label: 'Casual (45%)', winRate: 0.45, perDay: 3 },
+    w50: { label: '50% wins', winRate: 0.5, perDay: 5 },
+    w60: { label: '60% wins', winRate: 0.6, perDay: 5 },
+    w70: { label: '70% wins', winRate: 0.7, perDay: 5 },
+    w80: { label: '80% wins', winRate: 0.8, perDay: 5 }
+  };
+
+  /** Seeded random numbers (mulberry32), so every run can be repeated exactly. */
+  function makeRandom(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function targetAt(match) {
+    for (let i = 1; i < TARGETS.length; i++) {
+      const [m1, o1] = TARGETS[i], [m0, o0] = TARGETS[i - 1];
+      if (match <= m1) return o0 + (o1 - o0) * (match - m0) / (m1 - m0);
+    }
+    return TARGETS[TARGETS.length - 1][1];
+  }
+
+  /** Price of one upgrade on an attribute at this value. Values under 60 use the lowest band. */
+  function priceOf(cfg, value) {
+    for (const [top, price] of cfg.upgradePrices) if (value <= top) return price;
+    return Infinity;
+  }
+
+  function xpForLevel(cfg, level) {
+    for (const [top, xp] of cfg.xpPerLevel) if (level <= top) return xp;
+    return Infinity;
+  }
+
+  function newRoster(cfg, rng) {
+    const players = [];
+    for (const [position, def] of Object.entries(POSITIONS)) {
+      for (let n = 0; n < def.count; n++) {
+        const names = Object.keys(def.attrs);
+        players.push({
+          position, names,
+          values: names.map(k => def.attrs[k][0] + Math.round(rng() * 6 - 3)),
+          caps: names.map(k => def.attrs[k][1]),
+          used: 0, wanted: -1
+        });
+      }
+    }
+    // Shift the whole roster to the starting overall, keeping whole numbers: everyone moves by the same amount,
+    // then single points come off random attributes until the team is on the mark.
+    const shift = Math.ceil(cfg.startOverall - teamOverall(players));
+    for (const p of players) p.values = p.values.map((v, i) => Math.min(p.caps[i], v + shift));
+    while (teamOverall(players) > cfg.startOverall + 0.005) {
+      const p = players[Math.floor(rng() * players.length)];
+      p.values[Math.floor(rng() * p.values.length)]--;
+    }
+    return players;
+  }
+
+  function playerOverall(p) {
+    let s = 0;
+    for (const v of p.values) s += v;
+    return s / p.values.length;
+  }
+
+  function teamOverall(players) {
+    let s = 0;
+    for (const p of players) s += playerOverall(p);
+    return s / players.length;
+  }
+
+  function newAccount(cfg, rng, options) {
+    const o = options || {};
+    return {
+      rng, perDay: o.perDay || 5, picks: o.picks || 'random', reserveCups: !!o.reserveCups, reserveRanked: o.reserveRanked !== false, savings: 0,
+      reserveFees: o.reserveFees === undefined ? 10 : o.reserveFees, saveUntil: o.saveUntil || 0,
+      roster: newRoster(cfg, rng), coins: cfg.startCoins,
+      earned: 0, fees: 0, upgradeSpend: 0, cupPrizes: 0, cupFees: 0, cupsPlayed: 0, cupsWon: 0,
+      upgrades: 0, attributePoints: 0, xp: 0, xpInLevel: 0, level: 1,
+      points: 0, league: 0, bestLeague: 0, promotions: 0, demotions: 0,
+      matches: 0, wins: 0, day: 0, coinWinsToday: 0, blocked: 0, lastCupDay: cfg.cups.map(() => -1e9), nextUpgrade: -1
+    };
+  }
+
+  function earn(a, coins) { a.coins += coins; a.earned += coins; }
+  function payFee(a, coins) { a.coins -= coins; a.fees += coins; }
+
+  function gainXp(cfg, a, xp) {
+    a.xp += xp; a.xpInLevel += xp;
+    while (a.xpInLevel >= xpForLevel(cfg, a.level)) { a.xpInLevel -= xpForLevel(cfg, a.level); a.level++; }
+  }
+
+  /** Records one finished match: win count, day, match XP and career milestones. */
+  function finishMatch(cfg, a, won) {
+    a.matches++;
+    if (won) a.wins++;
+    gainXp(cfg, a, won ? cfg.xp.win : cfg.xp.loss);
+    for (const [at, xp] of cfg.milestoneXp) if (at === a.matches) gainXp(cfg, a, xp);
+    const day = Math.floor(a.matches / a.perDay);
+    if (day !== a.day) { a.day = day; a.coinWinsToday = 0; }
+  }
+
+  function settleUnranked(cfg, a, won) {
+    if (won && a.coinWinsToday < cfg.unranked.dailyWinCap) { a.coinWinsToday++; earn(a, cfg.unranked.win); }
+    finishMatch(cfg, a, won);
+  }
+
+  /** Both sides pay the entry first; the winner gets the listed payout, which includes his own entry. */
+  function settleRanked(cfg, a, won) {
+    const league = cfg.leagues[a.league];
+    payFee(a, league.entry);
+    if (won) earn(a, league.payout);
+    a.points = Math.max(0, a.points + (won ? cfg.winPoints : -league.lossPoints));
+    const up = cfg.leagues[a.league + 1];
+    if (up && a.points >= up.at) { a.league++; a.promotions++; a.bestLeague = Math.max(a.bestLeague, a.league); }
+    else if (a.league > 0 && a.points < league.at - cfg.demotionBuffer) { a.league--; a.demotions++; }
+    finishMatch(cfg, a, won);
+  }
+
+  /** Prize for a cup: place 0 champion, 1 runner-up, 2 semifinalist, 3 quarterfinalist. */
+  function cupPrize(cup, place) { return cup.prizes[place] || 0; }
+
+  function enterCup(cfg, a, index) {
+    const cup = cfg.cups[index];
+    payFee(a, cup.entry); a.cupFees += cup.entry; a.cupsPlayed++;
+    a.lastCupDay[index] = a.day;
+    gainXp(cfg, a, cfg.xp.cupEntry);
+  }
+
+  function finishCup(cfg, a, index, place) {
+    const prize = cupPrize(cfg.cups[index], place);
+    earn(a, prize); a.cupPrizes += prize;
+    if (a.reserveCups && prize > 0) a.savings = a.coins / 2;
+    if (place === 0) { a.cupsWon++; gainXp(cfg, a, cfg.xp.cupChampion); }
+  }
+
+  /** The dearest cup that is open to him and costs no more than a quarter of his balance; -1 for none. */
+  function pickCup(cfg, a) {
+    for (let i = cfg.cups.length - 1; i >= 0; i--) {
+      const cup = cfg.cups[i];
+      if (a.league < cup.minLeague || cup.entry > a.coins * 0.25) continue;
+      if (a.day - a.lastCupDay[i] < cup.everyDays) continue;
+      return i;
+    }
+    return -1;
+  }
+
+  /** Spends Coins on unlocked upgrades, cheapest first, keeping enough back to go on playing. */
+  function spend(cfg, a) {
+    let reserve = a.reserveRanked ? a.reserveFees * cfg.leagues[a.league].entry : 0;
+    // A tournament player always keeps four Weekend entries, and half of each prize for bigger cups.
+    a.savings = Math.min(a.savings, a.coins);
+    if (a.reserveCups) reserve = Math.max(reserve, 4 * cfg.cups[0].entry, a.savings);
+    reserve = Math.max(reserve, a.saveUntil);
+    let sharedLeft = cfg.xpMode === 'shared' ? a.level - 1 - a.upgrades : Infinity;
+    for (;;) {
+      let best = null, bestPrice = Infinity;
+      for (const p of a.roster) {
+        if (cfg.xpMode === 'shared' ? sharedLeft <= 0 : p.used >= a.level - 1) continue;
+        if (p.wanted < 0) p.wanted = chooseUpgrade(cfg, a, p);
+        if (p.wanted < 0) continue;
+        const price = priceOf(cfg, p.values[p.wanted]);
+        if (price < bestPrice) { bestPrice = price; best = p; }
+      }
+      a.nextUpgrade = best ? bestPrice : -1;
+      if (!best || a.coins - bestPrice < reserve) return;
+      const before = best.values[best.wanted];
+      best.values[best.wanted] = Math.min(best.caps[best.wanted], before + cfg.upgradeStep);
+      a.attributePoints += best.values[best.wanted] - before;
+      best.wanted = -1; best.used++; a.upgrades++; sharedLeft--;
+      a.coins -= bestPrice; a.upgradeSpend += bestPrice;
+    }
+  }
+
+  /** A level offers two different attributes below their ceiling; the player keeps one. */
+  function chooseUpgrade(cfg, a, p) {
+    const open = [];
+    for (let i = 0; i < p.values.length; i++) if (p.values[i] < p.caps[i]) open.push(i);
+    if (!open.length) return -1;
+    const first = open.splice(Math.floor(a.rng() * open.length), 1)[0];
+    if (!open.length) return first;
+    const second = open[Math.floor(a.rng() * open.length)];
+    if (a.picks === 'cheapest') return priceOf(cfg, p.values[second]) < priceOf(cfg, p.values[first]) ? second : first;
+    return first; // two random offers and a free choice between them is one random pick
+  }
+
+  function snapshot(a) {
+    return {
+      earned: a.earned, spent: a.fees + a.upgradeSpend, fees: a.fees, upgradeSpend: a.upgradeSpend, balance: a.coins,
+      xp: a.xp, level: a.level, upgrades: a.upgrades, attributePoints: a.attributePoints, overall: teamOverall(a.roster),
+      league: a.league, promotions: a.promotions, demotions: a.demotions,
+      cupsPlayed: a.cupsPlayed, cupsWon: a.cupsWon, cupNet: a.cupPrizes - a.cupFees, cupPrizes: a.cupPrizes,
+      wins: a.wins, blocked: a.blocked, waiting: 14 * (a.level - 1) - a.upgrades
+    };
+  }
+
+  /** One owner who wins at a fixed rate, for `matches` matches. Returns a snapshot after every match. */
+  function runCareer(cfg, options, seed) {
+    const rng = makeRandom(seed), style = STYLES[options.style];
+    const a = newAccount(cfg, rng, {
+      perDay: options.perDay, picks: options.picks, reserveFees: options.reserveFees, saveUntil: options.saveUntil, reserveCups: style.cup > 0.5, reserveRanked: style.ranked > 0
+    });
+    const total = options.matches || 1000, played = { ranked: 0, unranked: 0, cup: 0 }, history = [];
+    const note = () => { if (a.matches <= total) history.push(snapshot(a)); };
+    spend(cfg, a);
+    while (a.matches < total) {
+      // Play whichever mode is furthest behind its share of matches.
+      let mode = 'unranked', most = -Infinity;
+      for (const m of ['ranked', 'unranked', 'cup']) {
+        const behind = style[m] * (a.matches + 1) - played[m];
+        if (style[m] > 0 && behind > most) { most = behind; mode = m; }
+      }
+      if (mode === 'cup') {
+        const c = pickCup(cfg, a);
+        if (c < 0) mode = style.ranked > 0 ? 'ranked' : 'unranked';
+        else {
+          enterCup(cfg, a, c);
+          const rounds = Math.log2(cfg.cups[c].field);
+          let place = 0;
+          for (let r = 0; r < rounds; r++) {
+            const won = rng() < options.winRate;
+            finishMatch(cfg, a, won); played.cup++;
+            if (!won || r === rounds - 1) { place = won ? 0 : rounds - r; finishCup(cfg, a, c, place); }
+            spend(cfg, a); note();
+            if (!won) break;
+          }
+          continue;
+        }
+      }
+      if (mode === 'ranked' && a.coins < cfg.leagues[a.league].entry) { a.blocked++; mode = 'unranked'; }
+      const won = rng() < options.winRate;
+      if (mode === 'ranked') settleRanked(cfg, a, won); else settleUnranked(cfg, a, won);
+      played[mode]++;
+      spend(cfg, a); note();
+    }
+    return history;
+  }
+
+  function quantile(sorted, q) {
+    const i = (sorted.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+  }
+
+  /** Many owners of one kind: average, 10th and 90th percentile of every number at the asked-for matches. */
+  function runGroup(cfg, options, runs, at, seed) {
+    const points = at || CHECKPOINTS, sums = points.map(() => []);
+    for (let r = 0; r < runs; r++) {
+      const h = runCareer(cfg, options, (seed || 1) * 100003 + r * 7919);
+      points.forEach((m, i) => sums[i].push(h[m - 1]));
+    }
+    return points.map((m, i) => {
+      const row = { matches: m, leagues: cfg.leagues.map(() => 0) };
+      for (const k of Object.keys(sums[i][0])) {
+        const v = sums[i].map(s => s[k]).sort((x, y) => x - y);
+        row[k] = v.reduce((x, y) => x + y, 0) / v.length;
+        row[k + 'Low'] = quantile(v, 0.1); row[k + 'Mid'] = quantile(v, 0.5); row[k + 'High'] = quantile(v, 0.9);
+      }
+      for (const s of sums[i]) row.leagues[s.league] += 1 / runs;
+      return row;
+    });
+  }
+
+  /**
+   * A closed player base that plays itself, so win rates come from skill, upgrades and matchmaking instead of being
+   * fixed. Chance to win follows the measured games: about 61% with a 2-point better team, 71% with 4.
+   */
+  function runPopulation(cfg, options, seed) {
+    const o = Object.assign({ players: 1000, rounds: 1000, skillSpread: 4, perPoint: 0.24 }, options), rng = makeRandom(seed || 1);
+    const gauss = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
+    const all = [];
+    for (let i = 0; i < o.players; i++) {
+      const a = newAccount(cfg, rng, { perDay: 5 });
+      a.skill = gauss() * o.skillSpread; a.rankedShare = rng() * 0.9; a.cupFan = rng() < 0.4;
+      a.rating = 1000; a.casualRating = 1000; a.power = teamOverall(a.roster); a.rankedPlayed = 0; a.rankedWins = 0;
+      all.push(a); spend(cfg, a);
+    }
+    const flow = { minted: 0, burned: 0 }, history = [];
+    const wins = (x, y) => rng() < 1 / (1 + Math.exp(-o.perPoint * (x.power + x.skill - y.power - y.skill)));
+    const pairUp = (list, key) => {
+      const s = list.map(a => [a[key] + rng() * 60, a]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+      return s;
+    };
+    const elo = (x, y, key) => {
+      const e = 1 / (1 + Math.pow(10, (y[key] - x[key]) / 400)); x[key] += 24 * (1 - e); y[key] -= 24 * (1 - e);
+    };
+    for (let round = 1; round <= o.rounds; round++) {
+      const before = all.map(a => a.earned), spentBefore = all.map(a => a.fees + a.upgradeSpend);
+      let free = [];
+      const byLeague = cfg.leagues.map(() => []);
+      for (const a of all) {
+        if (rng() < a.rankedShare && a.coins >= cfg.leagues[a.league].entry) byLeague[a.league].push(a); else free.push(a);
+      }
+      for (const list of byLeague) {
+        const s = pairUp(list, 'rating');
+        if (s.length % 2) free.push(s.pop());
+        for (let i = 0; i < s.length; i += 2) {
+          const [w, l] = wins(s[i], s[i + 1]) ? [s[i], s[i + 1]] : [s[i + 1], s[i]];
+          settleRanked(cfg, w, true); settleRanked(cfg, l, false); elo(w, l, 'rating');
+          w.rankedPlayed++; l.rankedPlayed++; w.rankedWins++;
+        }
+      }
+      free = pairUp(free, 'casualRating');
+      for (let i = 0; i + 1 < free.length; i += 2) {
+        const [w, l] = wins(free[i], free[i + 1]) ? [free[i], free[i + 1]] : [free[i + 1], free[i]];
+        settleUnranked(cfg, w, true); settleUnranked(cfg, l, false); elo(w, l, 'casualRating');
+      }
+      if (round % 10 === 0) {
+        const entries = cfg.cups.map(() => []);
+        for (const a of all) if (a.cupFan) { const c = pickCup(cfg, a); if (c >= 0) entries[c].push(a); }
+        entries.forEach((list, c) => {
+          const field = cfg.cups[c].field;
+          list.sort((x, y) => x.rating - y.rating);
+          for (let i = 0; i + field <= list.length; i += field) {
+            let left = list.slice(i, i + field);
+            for (const a of left) enterCup(cfg, a, c);
+            for (let place = Math.log2(field); left.length > 1; place--) {
+              const next = [];
+              for (let j = 0; j < left.length / 2; j++) {
+                const x = left[j], y = left[left.length - 1 - j], [w, l] = wins(x, y) ? [x, y] : [y, x];
+                finishMatch(cfg, w, true); finishMatch(cfg, l, false); finishCup(cfg, l, c, place); next.push(w);
+              }
+              left = next;
+            }
+            finishCup(cfg, left[0], c, 0);
+          }
+        });
+      }
+      all.forEach((a, i) => {
+        spend(cfg, a); a.power = teamOverall(a.roster);
+        flow.minted += a.earned - before[i]; flow.burned += a.fees + a.upgradeSpend - spentBefore[i];
+      });
+      if (round % 25 === 0 || round === 1) {
+        const coins = all.map(a => a.coins).sort((x, y) => x - y), power = all.map(a => a.power).sort((x, y) => x - y);
+        const sum = coins.reduce((x, y) => x + y, 0);
+        history.push({
+          round, minted: flow.minted / o.players, burned: flow.burned / o.players, balance: sum / o.players,
+          coinsMedian: quantile(coins, 0.5), coinsTop10Share: coins.slice(-Math.ceil(coins.length / 10)).reduce((x, y) => x + y, 0) / Math.max(1, sum),
+          overallLow: quantile(power, 0.1), overall: quantile(power, 0.5), overallHigh: quantile(power, 0.9),
+          leagues: cfg.leagues.map((_, i) => all.filter(a => a.league === i).length / o.players)
+        });
+      }
+    }
+    return { history, players: all };
+  }
+
+  /** Coins one Ranked match creates (positive) or destroys (negative) across both players. */
+  function mintedPerRanked(league) { return league.payout - 2 * league.entry; }
+  function breakEvenWinRate(league) { return league.entry / league.payout; }
+  function rankedNet(league, winRate) { return winRate * league.payout - league.entry; }
+
+  /** Expected cup prize money minus entry for a fixed win rate, and the matches it takes on average. */
+  function cupExpectation(cup, winRate) {
+    const rounds = Math.log2(cup.field);
+    let value = -cup.entry, matches = 0;
+    for (let r = 0; r < rounds; r++) {
+      const reach = Math.pow(winRate, r); matches += reach;
+      value += reach * (1 - winRate) * cupPrize(cup, rounds - r);
+    }
+    return { net: value + Math.pow(winRate, rounds) * cupPrize(cup, 0), matches };
+  }
+
+  /** All prize money of a full field, compared with the entries it collects. */
+  function cupPool(cup) {
+    let paid = cupPrize(cup, 0);
+    for (let place = 1; place <= Math.log2(cup.field); place++) paid += cupPrize(cup, place) * Math.pow(2, place - 1);
+    return { collected: cup.field * cup.entry, paid };
+  }
+
+  return {
+    CHECKPOINTS, TARGETS, POSITIONS, STYLES, PROFILES, makeRandom, targetAt, priceOf, xpForLevel, newRoster, playerOverall, teamOverall,
+    newAccount, settleRanked, settleUnranked, enterCup, finishCup, finishMatch, gainXp, spend, runCareer, runGroup, runPopulation,
+    mintedPerRanked, breakEvenWinRate, rankedNet, cupExpectation, cupPool
+  };
+});
+</script>
+<script>
+{
+const E=self.Economy,FW={"name":"Your framework","startCoins":500,"startOverall":62,"xp":{"win":100,"loss":60,"cupEntry":75,"cupChampion":150},"milestoneXp":[[10,200],[25,300],[50,500],[100,750],[250,1500],[500,2500],[1000,5000]],"xpPerLevel":[[20,215],[32,400],[44,370],[53,960],[64,1950],[76,4500],[999,20000]],"xpMode":"each","unranked":{"win":50,"dailyWinCap":10},"leagues":[{"name":"Rookie","entry":50,"payout":250,"at":0,"lossPoints":15},{"name":"Bronze","entry":100,"payout":500,"at":200,"lossPoints":20},{"name":"Silver","entry":250,"payout":1000,"at":400,"lossPoints":25},{"name":"Gold","entry":500,"payout":2000,"at":600,"lossPoints":30},{"name":"Platinum","entry":1000,"payout":4000,"at":900,"lossPoints":36},{"name":"Diamond","entry":1500,"payout":6000,"at":1200,"lossPoints":42},{"name":"Legend","entry":2500,"payout":10000,"at":1500,"lossPoints":48}],"winPoints":30,"demotionBuffer":50,"upgradeStep":2,"upgradePrices":[[69,150],[74,300],[79,500],[84,850],[89,1500],[94,2500],[97,4000],[98,6000]],"cups":[{"name":"Weekend Cup","entry":250,"field":16,"prizes":[2500,750,250],"everyDays":0,"minLeague":0},{"name":"Championship Cup","entry":1000,"field":16,"prizes":[12000,3600,1200],"everyDays":0,"minLeague":0},{"name":"Elite Invitational","entry":2500,"field":16,"prizes":[35000,10500,3500],"everyDays":0,"minLeague":0},{"name":"World Championship","entry":5000,"field":32,"prizes":[100000,30000,10000],"everyDays":0,"minLeague":0}]},RC={"name":"Recommended","startCoins":1000,"startOverall":62,"xp":{"win":100,"loss":60,"cupEntry":75,"cupChampion":150},"milestoneXp":[[10,200],[25,300],[50,500],[100,750],[250,1500],[500,2500],[1000,5000]],"xpPerLevel":[[20,215],[32,400],[44,370],[53,960],[64,1950],[76,4500],[999,20000]],"xpMode":"each","unranked":{"win":100,"dailyWinCap":10},"leagues":[{"name":"Rookie","entry":50,"payout":250,"at":0,"lossPoints":15},{"name":"Bronze","entry":100,"payout":500,"at":200,"lossPoints":20},{"name":"Silver","entry":250,"payout":1000,"at":400,"lossPoints":25},{"name":"Gold","entry":500,"payout":1500,"at":600,"lossPoints":30},{"name":"Platinum","entry":750,"payout":1900,"at":900,"lossPoints":36},{"name":"Diamond","entry":1000,"payout":2300,"at":1200,"lossPoints":42},{"name":"Legend","entry":1500,"payout":3200,"at":1500,"lossPoints":48}],"winPoints":30,"demotionBuffer":50,"upgradeStep":2,"upgradePrices":[[69,10],[74,15],[79,20],[84,50],[89,150],[94,400],[97,1500],[98,4000]],"cups":[{"name":"Weekend Cup","entry":250,"field":16,"prizes":[2500,800,250],"everyDays":7,"minLeague":0},{"name":"Championship Cup","entry":1000,"field":32,"prizes":[12000,6000,3000,1500],"everyDays":14,"minLeague":2},{"name":"Elite Invitational","entry":2500,"field":32,"prizes":[35000,16000,7000,2750],"everyDays":28,"minLeague":4},{"name":"World Championship","entry":5000,"field":32,"prizes":[100000,30000,8000,1500],"everyDays":84,"minLeague":6}]},$=i=>document.getElementById(i),copy=o=>JSON.parse(JSON.stringify(o));
+const fmt=n=>Math.round(n).toLocaleString('en-US'),one=n=>n.toFixed(1),AT=[1,10,25,50,75,100,150,200,250,300,400,500,600,700,800,900,1000];
+let st={who:'w50',style:'mix',show:'b',mine:null},out={},timer=0,job=0;
+const versions=()=>[['a','Your framework','--a',FW],['b','Recommended','--b',RC]].concat(st.mine?[['c','My version','--c',st.mine]]:[]);
+const chosen=()=>versions().find(v=>v[0]===st.show)||versions()[1];
+const opts=(o,v)=>Object.entries(o).map(([k,x])=>`<option value="${k}"${k===v?' selected':''}>${x}</option>`).join('');
+const names=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v.label]));
+function picks(){$('who').innerHTML=opts(names(E.PROFILES),st.who);$('style').innerHTML=opts(names(E.STYLES),st.style);$('show').innerHTML=opts(Object.fromEntries(versions().map(v=>[v[0],v[1]])),st.show)}
+function run(){
+  const p=E.PROFILES[st.who];
+  for(const v of versions())out[v[0]]=[{matches:0,overall:62,balance:v[3].startCoins}].concat(E.runGroup(v[3],{winRate:p.winRate,perDay:p.perDay,style:st.style},120,AT,1));
+  draw();grid();
+}
+const soon=()=>{clearTimeout(timer);timer=setTimeout(run,250)};
+function chart(id,key,lo,hi,target){
+  const s=$(id),W=s.clientWidth,H=270,L=52,R=10,T=12,B=28,x=m=>L+(W-L-R)*m/1000,y=v=>H-B-(H-T-B)*(v-lo)/(hi-lo),short=v=>v>=1e6?+(v/1e6).toFixed(1)+'M':v>=1e4?+(v/1e3).toFixed(0)+'k':fmt(v);
+  let h='';
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;h+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${short(v)}</text>`}
+  for(const m of [0,250,500,750,1000])h+=`<text x="${x(m)}" y="${H-8}" text-anchor="${m===1000?'end':m?'middle':'start'}">${fmt(m)}</text>`;
+  if(target)h+=`<path d="M${E.TARGETS.map(t=>x(t[0])+' '+y(t[1])).join('L')}" fill="none" stroke="var(--t)" stroke-width="2" stroke-dasharray="3 5"/>`;
+  for(const v of versions())h+=`<path d="M${out[v[0]].map(r=>x(r.matches)+' '+y(r[key])).join('L')}" fill="none" stroke="var(${v[2]})" stroke-width="2.5" stroke-linejoin="round"/>`;
+  s.innerHTML=h+`<line class="at" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/>`;
+  s.onpointermove=s.onpointerdown=e=>{
+    const m=(e.clientX-s.getBoundingClientRect().left-L)/(W-L-R)*1000,i=out.a.reduce((b,r,j)=>Math.abs(r.matches-m)<Math.abs(out.a[b].matches-m)?j:b,0),at=out.a[i].matches;
+    for(const l of document.querySelectorAll('.at')){l.setAttribute('x1',x(at));l.setAttribute('x2',x(at));l.setAttribute('visibility','visible')}
+    $('tip').textContent=`${fmt(at)} matches, target ${one(E.targetAt(at))}. `+versions().map(v=>`${v[1]}: ${one(out[v[0]][i].overall)} overall, ${fmt(out[v[0]][i].balance)} Coins`).join('. ')+'.';
+  };
+}
+function draw(){
+  const v=chosen(),r=out[v[0]],last=r[r.length-1],top=Math.max(...versions().flatMap(q=>out[q[0]].map(z=>z.balance))),p=10**Math.floor(Math.log10(top)),hi=[1,2,4,8,10].map(z=>z*p).find(z=>z>=top);
+  $('k').innerHTML=[[one(last.overall),'team overall after 1,000 matches; target 94'],[fmt(last.earned),'Coins earned in all'],[fmt(last.balance),'Coins left over'],[fmt(last.waiting),'upgrades unlocked but not affordable']].map(q=>`<div><b>${q[0]}</b><span>${q[1]}</span></div>`).join('');
+  $('key').innerHTML='<span><i style="border-color:var(--t);border-top-style:dashed"></i>Your target</span>'+versions().map(q=>`<span><i style="border-color:var(${q[2]})"></i>${q[1]}</span>`).join('');
+  chart('g1','overall',60,100,true);chart('g2','balance',0,hi,false);
+  const c=r.filter(q=>E.CHECKPOINTS.includes(q.matches)),row=(n,f)=>`<tr><td>${n}</td>${c.map(q=>`<td>${f(q)}</td>`).join('')}</tr>`;
+  const lg=q=>v[3].leagues[q.leagues.indexOf(Math.max(...q.leagues))].name;
+  $('res').innerHTML=`<thead><tr><th>${v[1]}</th>${c.map(q=>`<th>${fmt(q.matches)}</th>`).join('')}</tr></thead><tbody>`+[
+    ['Team overall',q=>one(q.overall)],['Target',q=>one(E.targetAt(q.matches))],['Coins earned',q=>fmt(q.earned)],['Coins spent',q=>fmt(q.spent)],['Entry fees',q=>fmt(q.fees)],['Upgrades cost',q=>fmt(q.upgradeSpend)],['Balance',q=>fmt(q.balance)],['Balance, middle owner',q=>fmt(q.balanceMid)],
+    ['XP each starter',q=>fmt(q.xp)],['Player level',q=>fmt(q.level)],['Upgrades bought',q=>fmt(q.upgrades)],['Attribute points gained',q=>fmt(q.attributePoints)],['Most common league',lg],['Promotions / demotions',q=>one(q.promotions)+' / '+one(q.demotions)],['Cups entered / won',q=>one(q.cupsPlayed)+' / '+one(q.cupsWon)],['Cup prizes',q=>fmt(q.cupPrizes)],['Cup profit',q=>fmt(q.cupNet)]].map(q=>row(...q)).join('')+'</tbody>';
+}
+function grid(){
+  const cfg=chosen()[3],me=++job,P=Object.entries(E.PROFILES),S=Object.entries(E.STYLES);
+  $('grid').innerHTML=`<thead><tr><th>${chosen()[1]}</th>${S.map(s=>`<th>${s[1].label}</th>`).join('')}</tr></thead><tbody>${P.map(p=>`<tr><td>${p[1].label}</td>${S.map(s=>`<td id="c-${p[0]}-${s[0]}">…</td>`).join('')}</tr>`).join('')}</tbody>`;
+  const todo=P.flatMap(p=>S.map(s=>[p,s]));
+  (function next(){if(me!==job||!todo.length)return;const [p,s]=todo.shift(),r=E.runGroup(cfg,{winRate:p[1].winRate,perDay:p[1].perDay,style:s[0]},40,[1000],1)[0],d=r.overall-94,c=$(`c-${p[0]}-${s[0]}`);
+    c.textContent=`${one(r.overall)} (${d>=0?'+':'−'}${one(Math.abs(d))})`;if(d<-8)c.className='low';setTimeout(next,0)})();
+}
+function fields(){
+  const m=st.mine||chosen()[3],f=(p,v,l)=>`<input type="number" min="0" inputmode="numeric" id="f-${p.replace(/\./g,'-')}" data-p="${p}" value="${v}" aria-label="${l}">`;
+  const tab=(h,r)=>`<div class="scroll"><table><thead><tr>${h.map(q=>`<th>${q}</th>`).join('')}</tr></thead><tbody>${r.map(q=>`<tr>${q.map(z=>`<td>${z}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  let lo=60;
+  $('set').innerHTML=`<div><h3>Ranked</h3>${tab(['League','Entry','Winner gets'],m.leagues.map((l,i)=>[l.name,f(`leagues.${i}.entry`,l.entry,l.name+' entry'),f(`leagues.${i}.payout`,l.payout,l.name+' payout')]))}
+  <h3>Free play and XP</h3>${tab(['','Value'],[['Unranked win, Coins',f('unranked.win',m.unranked.win,'Unranked win')],['Wins a day that pay',f('unranked.dailyWinCap',m.unranked.dailyWinCap,'Daily win cap')],['Starting Coins',f('startCoins',m.startCoins,'Starting Coins')],['XP for a win',f('xp.win',m.xp.win,'XP win')],['XP for a loss',f('xp.loss',m.xp.loss,'XP loss')]])}</div>
+  <div><h3>Upgrade price for +2</h3>${tab(['Attribute now','Coins'],m.upgradePrices.map((p,i)=>{const n=lo===60?'Up to 69':p[0]===lo?String(lo):lo+' to '+p[0];lo=p[0]+1;return[n,f(`upgradePrices.${i}.1`,p[1],'Price '+n)]}))}
+  <h3>Tournaments</h3>${tab(['Cup','Entry','Champion'],m.cups.map((c,i)=>[`${c.name}, ${c.field} teams`,f(`cups.${i}.entry`,c.entry,c.name+' entry'),f(`cups.${i}.prizes.0`,c.prizes[0],c.name+' champion prize')]))}</div>`;
+}
+$('set').addEventListener('input',e=>{const p=e.target.dataset.p,v=Number(e.target.value);if(!p||e.target.value===''||!(v>=0))return;
+  if(!st.mine)st.mine=copy(chosen()[3]);const k=p.split('.'),z=k.pop();k.reduce((o,q)=>o[q],st.mine)[z]=v;st.show='c';picks();keep();soon()});
+const from=c=>{st.mine=copy(c);st.show='c';picks();fields();keep();run()};
+$('fromA').onclick=()=>from(FW);$('fromB').onclick=()=>from(RC);
+$('copy').onclick=()=>navigator.clipboard.writeText(JSON.stringify(st.mine||chosen()[3],null,1)).then(()=>{$('said').textContent='Copied. Paste it to Claude.'},()=>{$('said').textContent='Copying is blocked here.'});
+for(const i of ['who','style'])$(i).onchange=e=>{st[i]=e.target.value;keep();run()};
+$('show').onchange=e=>{st.show=e.target.value;if(!st.mine)fields();keep();draw();grid()};
+$('pop').onclick=()=>{$('pop').textContent='Running…';setTimeout(()=>{
+  const v=chosen(),r=E.runPopulation(v[3],{players:300,rounds:1000},1),c=r.history.filter(h=>[25,50,100,250,500,1000].includes(h.round)),row=(n,f)=>`<tr><td>${n}</td>${c.map(h=>`<td>${f(h)}</td>`).join('')}</tr>`;
+  $('popt').innerHTML=`<thead><tr><th>${v[1]}, by round</th>${c.map(h=>`<th>${fmt(h.round)}</th>`).join('')}</tr></thead><tbody>`+row('Coins created per owner',h=>fmt(h.minted))+row('Coins removed per owner',h=>fmt(h.burned))+row('Middle owner holds',h=>fmt(h.coinsMedian))+row('Richest 10% hold',h=>Math.round(h.coinsTop10Share*100)+'%')+row('Overall, weakest 10%',h=>one(h.overallLow))+row('Overall, middle',h=>one(h.overall))+row('Overall, strongest 10%',h=>one(h.overallHigh))+row('In Gold or higher',h=>Math.round(h.leagues.slice(3).reduce((x,y)=>x+y,0)*100)+'%')+'</tbody>';
+  $('pop').textContent='Run the player base again'},30)};
+const keep=()=>window.claude?.hot?.snapshot(()=>st);
+let w=0;const ro=new ResizeObserver(()=>{if(out.a&&$('g1').clientWidth!==w){w=$('g1').clientWidth;draw()}});ro.observe($('g1'));
+const start=d=>{if(d&&d.who)st=d;picks();fields();run()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
