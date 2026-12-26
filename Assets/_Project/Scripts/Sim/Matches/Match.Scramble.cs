@@ -23,6 +23,16 @@ namespace FootballGame.Sim.Matches
         /// <summary>Reads a passer with the best legs goes through before he may run with nobody near him.</summary>
         public double TuckReads = -3;
 
+        /// <summary>Seconds until a blocked rusher would get loose, or yards to a free one, below which the passer trusts
+        /// his legs over his reads. Behind a line that holds everywhere he stays and throws.</summary>
+        public double TuckLoose = 1, TuckNear = 5;
+        bool PocketHolds(Player qb)
+        {
+            foreach (var d in Def)
+                if (!d.B.Down && (d.Eng != null ? (1 - d.BlkWin) * d.BlkHold < TuckLoose : d.Job.Type == JobType.Rush && Dist(d, qb) < TuckNear)) return false;
+            return true;
+        }
+
         /// <summary>Yards to spare below which he gives up a run that hasn't reached the line.</summary>
         public double PullUp = 0;
 
@@ -99,7 +109,7 @@ namespace FootballGame.Sim.Matches
             if (PlayT - _tuckAsk < 0.4) return false;
             double k = Legs(qb);
             // under pressure right away; otherwise once he has been through his reads, sooner if he trusts his legs
-            if (_pocket != PocketMove.Escape && !(t > 1.2 && _felt > FeelTime(qb)) && t <= _readT0 + _readStep * SimMath.Lerp(2, TuckReads, k)) return false;
+            if (_pocket != PocketMove.Escape && !(t > 1.2 && _felt > FeelTime(qb)) && t <= _readT0 + _readStep * (PocketHolds(qb) ? 2 : SimMath.Lerp(2, TuckReads, k))) return false;
             if (BestLane(qb, out _) < SimMath.Lerp(TuckRoomSlow, TuckRoomFast, k)) return false;
             _tuckAsk = PlayT;
             return Rng.Next() < SimMath.Lerp(TuckMin, TuckMax, k);

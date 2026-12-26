@@ -192,6 +192,29 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void BehindALineThatHoldsHeStaysAndThrows()
+        {
+            // the lane is open whenever nobody gets loose, so a passer who only looked at the lane left on a quarter of these
+            int ran = 0, n = 0;
+            for (uint s = 1; s <= 40; s++)
+            {
+                var m = Drill(s, false, (h, a) =>
+                {
+                    for (int i = 0; i < 3; i++) foreach (var r in new[] { Rating.PBK, Rating.STR }) h.Offense[i].Athlete.Ratings.Set(r, 92);
+                    for (int i = 0; i < 4; i++) foreach (var r in new[] { Rating.PRS, Rating.BSH, Rating.STR }) a.Defense[i].Athlete.Ratings.Set(r, 65);
+                });
+                for (int i = 0; i < 10; i++)
+                {
+                    bool run = false;
+                    Snap(m, Passes[(int)((i * 7 + s) % (uint)Passes.Length)], Calls[(int)((i * 5 + s) % (uint)Calls.Length)], () => run |= m.Scramble);
+                    n++; if (run) ran++;
+                }
+            }
+            TestContext.WriteLine($"strong line v weak rush: scrambles {100.0 * ran / n:0.0}% of {n}");
+            Assert.Less(ran, n * 0.15);
+        }
+
+        [Test]
         public void APasserUnderPressureMovesAndNotAtOnce()
         {
             // yards he has moved a tenth of a second after a free rusher gets close, and four tenths after
