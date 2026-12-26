@@ -4,7 +4,7 @@ Dec 26, 2026. Living version: https://claude.ai/artifact/4obV8DghtVZ35wtTGviCpJ
 
 **The design is complete and fits the existing architecture. The next decision is whether to start Phase 1A, the My Team screen.** Nothing has been built.
 
-A 62 team can compete in today’s Local League. Ranked uses real teams, matched by online rating and Team Power. Gold buys cosmetics and convenience only, as Chris decided on December 26 “for now”.
+A 62 team can compete in today’s Local League. Ranked uses real teams, matched by online rating and Team Power. The economy follows Chris’s Economy & Player Progression Framework of December 26, which replaces the earlier prices, rewards and Gold rules. Its numbers are pending a separate economy simulator that Chris will review first.
 
 **The numbers are provisional.** They come from the new player ratings build (`ef243ed`), which is built but not yet approved. The computer plays both sides at Pro, 600 games a row, ±2 points. They will be measured again on the approved version.
 
@@ -12,17 +12,19 @@ A 62 team can compete in today’s Local League. Ranked uses real teams, matched
 
 The owner has one team: one name, one roster, one coach and one wallet of Coins. It plays offline and online.
 
-| Mode | Team used | Pays Coins | Needs a connection |
+| Mode | Team used | Coins | Needs a connection |
 | --- | --- | --- | --- |
-| Team matches and seasons | Your team | Yes | No |
-| Ranked | Your team, at its real strength | No. Pays rating, badges and uniforms. | Yes |
-| Friend games | League teams, or your real teams | No | Yes |
-| Quick Play | Existing league teams | No | Yes |
+| Team matches and seasons | Your team | For wins; amounts pending | No |
+| Ranked | Your team, at its real strength | Entry fee; the winner takes the payout | Yes |
+| Unranked | Your team, with its own rating | 50 for a win, up to 10 paid wins a day at first | Yes |
+| Private matches | Your team | None | Yes |
+| Tournaments | Your team | Entry fee and prizes | Online ones |
+| Quick Play | Existing league teams | None | Yes |
 | My Career | One created player | Its own points | No |
-| Practice | League teams or your team | No | No |
+| Practice | League teams or your team | None | No |
 
-- The team is saved on the phone. Going online sends a checked copy of the roster for that match. Online games change only the rating and cosmetics.
-- Quick Play can start paying Coins once a server checks its results.
+- The team is saved on the phone. Going online sends a checked copy of the roster for that match. Ranked and Unranked keep separate ratings, and both pay XP and Coins as in the framework.
+- Online Coins need a balance the server can trust, while team seasons must work offline. How the two share one balance is still to be designed.
 - Cloud backup stays optional.
 
 **Architecture:** unchanged. The planned `Franchise`, `FranchiseMatch` and `FranchiseUI` modules carry the team. Only the names on screen change to Team and Team Power.
@@ -98,33 +100,18 @@ I built each style at 62, moving 1 or 2 points between positions, and played it 
 
 Only Pressure falls short, and its starting roster needs tuning. The target for every style is 47% to 53%. Run Heavy had no tight end in this test, so it must be checked again when tight ends arrive.
 
-## 4. Upgrade economy, coaches and Gold
+## 4. Upgrades, coaches and Cash
 
 ### Upgrading a player
 
-1. Playing matches gives a player XP and levels.
-2. Each level opens two upgrades. A new player has four open.
-3. The owner picks an attribute and presses **UPGRADE**. It costs Coins and adds 2 points to that attribute.
-4. The overall is recalculated with the game’s existing formula for the position. One upgrade is worth about 0.4 overall.
+1. Playing matches earns XP, even after a loss. XP raises a player’s level.
+2. Each level offers two attribute choices that suit his position and role. The owner picks one.
+3. **UPGRADE** adds 2 points to that attribute and costs Coins. Higher attributes cost more, from 150 Coins in the 60s to 6,000 at 98.
+4. The overall is recalculated with the game’s existing formula for the position.
 
-The screen shows the attribute and overall before and after. Attributes outside the overall formula, such as a receiver’s release, are marked “helps on the field, doesn’t raise overall”. Skill points from the first proposal are gone, because Coins now do that job.
+Upgrades are permanent, with no resets. The screen shows the attribute and overall before and after. An attribute outside the overall formula, such as a receiver’s release, is marked “helps on the field, doesn’t raise overall”.
 
-### Provisional prices and rewards
-
-| Item | Coins |
-| --- | --- |
-| Win / loss, Local League | 200 / 120 |
-| Season finished | 500 |
-| Regional, National, Pro League | 1.3, 1.6 and 2 times those rewards |
-| An upgrade | 20, plus 3 for each upgrade that player already has |
-| Recruit an Uncommon / Rare / Elite | 300 / 800 / 2,000 |
-
-| Rarity | Starts near | Top level | Ends near |
-| --- | --- | --- | --- |
-| Common | 62 | 12 | 72 |
-| Uncommon | 66 | 15 | 79 |
-| Rare | 70 | 18 | 85 |
-| Elite | 74 | 20 | 90 |
+**Prices, XP, payouts and rarity limits are pending.** They will come from the economy simulator, which is being built separately. Nothing in the live economy is built until Chris approves its results.
 
 ### Coaches
 
@@ -142,45 +129,35 @@ Every team starts with a coach who has no perks. Better coaches are unlocked by 
 **A +3 perk is a small edge.** Against an equal team, each of the four +3 perks won 53% to 55%. All four at once won 56%.
 
 - **In Ranked, perks count.** The coach is part of Team Power, so a perk also brings slightly stronger opponents.
-- Coaches are never sold for Gold.
+- Coaches are never sold for Cash.
 - Perks add to ratings when the match roster is built, the same way abilities do, so they need no engine change. They stay within each position’s limits.
 - A coach also brings favorite plays, which appear among the suggested ones. That uses the existing play calling.
 - Perks that change play itself, such as faster reactions or an extra timeout, would need engine work. I left them out.
 - The career’s coaches are story characters with a trust score and no perks. They stay as they are and are not shared with your team.
 
-### Gold
+### Cash
 
-**Decided for now: Gold buys only cosmetics and convenience.** Ranked uses real team strength, so anything that makes a team grow faster would be a paid advantage there.
+**Cash is the premium currency, and it buys cosmetics only.** It replaces Gold. It never buys Coins, XP, players, coaches, attributes or any competitive advantage.
 
-| Gold can buy | Gold can never buy |
-| --- | --- |
-| Uniforms, badges, stadium and celebration cosmetics | Coins, or faster Coins |
-| Faster progress on a cosmetic reward track | Players, packs, recruits or coaches |
-| Extra team save slots | XP, levels, upgrades or a higher limit |
-
-- Upgrades have no waiting timers, so there is no wait to sell.
-- A purchase needs a connection, and the Gold balance lives on a server. A balance in an offline save could be edited.
-- Gold arrives after the online foundation. Everything before it is earned only.
+- A purchase needs a connection, and the Cash balance lives on a server. A balance in an offline save could be edited.
+- Cash arrives after the online foundation.
 - Apple requires that bought currency never expires, and that odds are shown for paid random items ([guideline 3.1.1](https://developer.apple.com/app-store/review/guidelines/)). This plan sells no random items. Selling anything needs a paid Apple developer account.
 
 ## 5. Progression pacing
 
-**A 62 team reaches about 67 in the first week and 77 after 100 matches.** I ran the prices above through 300 simulated owners who play as well as the computer. A week is assumed to be 21 matches, three a day.
+These are Chris’s targets. The economy simulator will test whether the prices and rewards reach them.
 
-| Matches played | Average overall | What happens |
-| --- | --- | --- |
-| Tutorial | 62 | First upgrade |
-| 3 | 63.5 | A free Rare recruit, about 70 overall |
-| 8 | 64.6 | First season ends; level with the Local League |
-| 21, one week | 66.6 | Third season under way |
-| 50 | 71.4 | Level with the Regional Circuit |
-| 100 | 77.0 | Close to the National Series |
-| 150 | 83.1 | Ready for the Pro League |
+| Matches played | Target team overall |
+| --- | --- |
+| Start | 62 |
+| 50 | 71 |
+| 100 | 76 |
+| 150 | 81 |
+| 250 | 85 |
+| 500 | 90 |
+| 1,000 | 94 |
 
-- The first match pays for several early upgrades. After that an owner makes about two or three a match.
-- The first Rare arrives after match 3, win or lose, at the position where the team is weakest.
-- Growth slows because each upgrade on the same player costs more, and rarity sets a top level.
-- The simulation covers Coins and results only, without coaches. It does not know whether this feels fun, so every number stays in one tuning file until people have played it.
+Reaching 99 should be possible but exceptional. The first upgrade still comes during the tutorial, and the first Rare recruit within the first few matches.
 
 ## 6. Ranked matchmaking
 
@@ -230,7 +207,7 @@ Real ratings count again, so an offline save edited by its owner matters more th
 - It compares each team with its last ranked visit and flags growth that no amount of play could explain.
 - If this isn’t enough, the fallback is a ranked team kept on the server.
 
-**Friend games** use league teams or real teams, with no rating at stake.
+**Friend games** (Private Matches) use league teams or real teams. They pay no Coins and change no rating.
 
 ## 7. Formations and player eligibility
 
@@ -299,7 +276,7 @@ Every solution fits the existing architecture. The last column says when the mat
 | Coverage and Physical are not styles in the play calling, which knows Balanced, Pressure, Zone and Man | Coverage uses Zone at first; Physical uses Balanced calls with physical players. Add proper versions later. | Later, small |
 | No one can be swapped during a match, and exactly seven play each side | Swap between plays by personnel group | Yes, Phase 3 |
 | Phones trust each other’s rosters | A server checks the roster, calculates Team Power and checks the result (section 6) | Network code |
-| No server, shop or paid Apple account exists | Gold waits until after the online foundation | No |
+| No server, shop or paid Apple account exists | Cash waits until after the online foundation | No |
 
 ### Order of work
 
@@ -310,4 +287,4 @@ The phases stay the same, with one addition:
 3. **New step:** the player ratings build, already made in separate work, is approved and taken in.
 4. **2:** tutorial, styles, Coins, upgrades, recruiting, coaches and the team season.
 5. **3:** one tight end, two tight ends, I-Formation, then Spread.
-6. **4 to 6:** cups, the online foundation, Gold and Ranked.
+6. **4 to 6:** cups, the online foundation, Cash, Ranked and Unranked.
