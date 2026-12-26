@@ -324,8 +324,8 @@ namespace FootballGame.Sim.Matches
             if (Drill != null) return DrillCpuCall();
             var kick = CpuFourthDown();
             if (kick != null) return kick;
-            var st = OffTeam.Style;
-            return PlayCaller.CpuCall(CallSit(), st != null ? st.OffScheme : OffScheme.Balanced, Rng.Next());
+            var st = OffTeam.Style; double adapt = LevelOf(Poss).Adapt;
+            return PlayCaller.CpuCall(CallSit(), st != null ? st.OffScheme : OffScheme.Balanced, Rng.Next(), adapt > 0 ? c => OffLean(c, adapt) : (Func<PlayCat, double>)null);
         }
 
         string CpuDefCall()
@@ -333,10 +333,12 @@ namespace FootballGame.Sim.Matches
             var sit = CallSit();
             var st = DefTeam.Style;
             var k = st != null ? st.DefScheme : DefScheme.Balanced;
+            var lv = LevelOf(1 - Poss);
+            double W(DefCall c) => PlayCaller.DefWeight(c, sit, k) * DefLean(c, lv);
             double total = 0;
-            foreach (var c in PlayCaller.AllDef()) total += PlayCaller.DefWeight(c, sit, k);
+            foreach (var c in PlayCaller.AllDef()) total += W(c);
             double x = Rng.Next() * total;
-            foreach (var c in PlayCaller.AllDef()) { x -= PlayCaller.DefWeight(c, sit, k); if (x < 0) return c.Id; }
+            foreach (var c in PlayCaller.AllDef()) { x -= W(c); if (x < 0) return c.Id; }
             return DefenseCalls.Calls[0].Id;
         }
 
@@ -385,6 +387,7 @@ namespace FootballGame.Sim.Matches
                 // a fake isn't something to REPEAT on the next snap
                 if (!Playbook.IsFake(_offPick)) { LastOffCall = _offPick; _lastCallPoss = Poss; }
                 SetupPlay(Playbook.ById(_offPick), DefenseCalls.ById(_defPick));
+                RememberCall();
             }
         }
 

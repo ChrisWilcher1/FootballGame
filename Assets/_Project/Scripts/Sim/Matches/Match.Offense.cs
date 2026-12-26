@@ -169,6 +169,9 @@ namespace FootballGame.Sim.Matches
         /// defender in the lane.</summary>
         public double GainWorth = 0.07, LongRisk = 0.85, OpenEnough = 3, LaneRisk = 4;
 
+        /// <summary>How much of a slow reader's extra time (see DifficultyTuning.Pace) also goes into starting to look.</summary>
+        public double SlowStart = 0.3;
+
         void QbAI(Player e, double dt)
         {
             var b = e.B;
@@ -207,7 +210,9 @@ namespace FootballGame.Sim.Matches
                 _readOrder.Sort((p, q) => deepPlay ? Depth(q).CompareTo(Depth(p)) : Depth(p).CompareTo(Depth(q)));
                 if (O(OffRole.RB).Route.Count > 0) _readOrder.Add(O(OffRole.RB));
                 _readT0 = Play.Screen ? 0.55 : Play.PlayAction ? 1.65 : Quick.Contains(Play.Id) ? 1.0 : Deep.Contains(Play.Id) ? 1.55 : 1.3;
-                _readStep = SimMath.Lerp(0.7, 0.38, (iq - 50) / 49);
+                double pace = Level(e).Pace;
+                if (pace > 1 && !Play.Screen) _readT0 *= 1 + (pace - 1) * SlowStart;
+                _readStep = SimMath.Lerp(0.7, 0.38, (iq - 50) / 49) * pace;
                 if (IqPass && !Play.Screen)
                 {
                     // Dec 17 IQ pass 2, the pre-snap read (a smart passer gets it right more often): a blitz with no
@@ -233,7 +238,7 @@ namespace FootballGame.Sim.Matches
                 if (w.B.Down) continue;
                 var W = Window(e, w);
                 double gainZ = W.Z - Los;
-                double sc = W.Sep + Math.Min(W.Lane, 3) * 0.3 - (W.Lane < 1.1 ? (1.1 - W.Lane) * (Play.Fake != FakeKind.None ? 1.6 : LaneRisk) : 0) + SimMath.Clamp(gainZ, -3, 25) * (Play.Fake != FakeKind.None ? 0.03 : GainWorth);
+                double sc = _misjudge[(int)w.ORole] + W.Sep + Math.Min(W.Lane, 3) * 0.3 - (W.Lane < 1.1 ? (1.1 - W.Lane) * (Play.Fake != FakeKind.None ? 1.6 : LaneRisk) : 0) + SimMath.Clamp(gainZ, -3, 25) * (Play.Fake != FakeKind.None ? 0.03 : GainWorth);
                 bool goalToGo = FirstDown >= 100;
                 bool inEz = W.Z >= 100.3 && W.Z <= 109.2;
                 if (Conv != ConvType.None)
@@ -341,12 +346,12 @@ namespace FootballGame.Sim.Matches
             double sx = qb.B.X, sz = qb.B.Z, spd = Attr.ThrowVelocity(qb.A, AttributeModel.ThrowType.Touch, Ctx(qb));
             double px = w.B.X, pz = w.B.Z;
             for (int k = 0; k < 4; k++) { double d0 = SimMath.Hypot(px - sx, pz - sz), TT = d0 / spd + 0.1; px = w.B.X + w.B.Vx * TT; pz = w.B.Z + w.B.Vz * TT; }
-            double sep = 99, lane = 99;
+            double sep = 99, lane = 99, ahead = Level(qb).Foresee * SimMath.Hypot(px - sx, pz - sz) / spd;
             double lx = px - sx, lz = pz - sz, ll = lx * lx + lz * lz;
             foreach (var d in Def)
             {
                 if (d.B.Down) continue;
-                sep = Math.Min(sep, SimMath.Hypot(d.B.X - px, d.B.Z - pz));
+                sep = Math.Min(sep, SimMath.Hypot(d.B.X + d.B.Vx * ahead - px, d.B.Z + d.B.Vz * ahead - pz));
                 double u = ll > 0 ? SimMath.Clamp(((d.B.X - sx) * lx + (d.B.Z - sz) * lz) / ll, 0, 1) : 0;
                 if (u > 0.15 && u < 0.92) lane = Math.Min(lane, SimMath.Hypot(sx + lx * u - d.B.X, sz + lz * u - d.B.Z));
             }
@@ -473,7 +478,7 @@ namespace FootballGame.Sim.Matches
                     if (d < 2.4 && front > 0.5)
                     {
                         double agi = Eff(e, Rating.AGI);
-                        if (Rng.Next() < SimMath.Clamp((agi - 55) / 90, 0.08, 0.45))
+                        if (Rng.Next() < SimMath.Clamp((agi - 55) / 90, 0.08, 0.45) * Level(e).Moves)
                         {
                             bool juke = Rng.Next() < 0.7;
                             // a strong runner meets a man from the side with a stiff arm instead of spinning

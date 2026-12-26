@@ -43,7 +43,7 @@ namespace FootballGame.Sim.Matches
         void ResetPocket() { _pocket = PocketMove.Set; _pocketT = -9; _felt = 0; _escSide = 0; _tuckAsk = -9; _laneT = -9; }
 
         /// <summary>How long the rush is on him before he does something about it (Awareness).</summary>
-        double FeelTime(Player qb) => SimMath.Lerp(FeelSlow, FeelSharp, SimMath.Clamp((Eff(qb, Rating.AWR) - 50) / 49, 0, 1));
+        double FeelTime(Player qb) => Level(qb).Feel * SimMath.Lerp(FeelSlow, FeelSharp, SimMath.Clamp((Eff(qb, Rating.AWR) - 50) / 49, 0, 1));
 
         /// <summary>A rusher has nearly beaten his block right in front of him.</summary>
         bool Collapsing(Player qb)

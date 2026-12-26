@@ -4,7 +4,8 @@ using FootballGame.Sim.Matches;
 namespace FootballGame.Game.Controls
 {
     public enum ControlScheme { Arcade, Classic }
-    public enum AssistLevel { Rookie, Pro, AllPro }
+    /// <summary>Settings > Control help. How much the game helps the thumbs; nothing to do with the opponent's level (Difficulty).</summary>
+    public enum AssistLevel { High, Medium, Low }
 
     /// <summary>
     /// Player control preferences (pause > Controls), kept in PlayerPrefs and applied live.
@@ -15,7 +16,7 @@ namespace FootballGame.Game.Controls
         const string K = "fg.controls.";
 
         public static ControlScheme Scheme = ControlScheme.Arcade;
-        public static AssistLevel Assist = AssistLevel.Pro;
+        public static AssistLevel Assist = AssistLevel.Medium;
         /// <summary>Button size multiplier, 0.8 to 1.3.</summary>
         public static float ButtonScale = 1f;
         /// <summary>Resting button opacity, 0.4 to 1.</summary>
@@ -30,7 +31,7 @@ namespace FootballGame.Game.Controls
         {
             _loaded = true;
             Scheme = (ControlScheme)PlayerPrefs.GetInt(K + "scheme", (int)ControlScheme.Arcade);
-            Assist = (AssistLevel)PlayerPrefs.GetInt(K + "assist", (int)AssistLevel.Pro);
+            Assist = (AssistLevel)PlayerPrefs.GetInt(K + "assist", (int)AssistLevel.Medium);
             ButtonScale = Mathf.Clamp(PlayerPrefs.GetFloat(K + "size", 1f), 0.8f, 1.3f);
             Opacity = Mathf.Clamp(PlayerPrefs.GetFloat(K + "opacity", 0.7f), 0.4f, 1f);
             LeftHanded = PlayerPrefs.GetInt(K + "lefty", 0) == 1;
@@ -53,7 +54,7 @@ namespace FootballGame.Game.Controls
         }
 
         /// <summary>Stick snap toward straight upfield / straight to the sideline, in degrees.</summary>
-        public static float NorthSouthSnapDeg => Assist == AssistLevel.Rookie ? 10f : Assist == AssistLevel.Pro ? 6f : 0f;
+        public static float NorthSouthSnapDeg => Assist == AssistLevel.High ? 10f : Assist == AssistLevel.Medium ? 6f : 0f;
 
         /// <summary>Pushes the assist level into the sim. Call after creating a Match and whenever the setting changes.</summary>
         public static void ApplyTo(Match m)
@@ -62,8 +63,8 @@ namespace FootballGame.Game.Controls
             if (m == null) return;
             switch (Assist)
             {
-                case AssistLevel.Rookie: m.AssistStrength = 0.55; m.HumanWrapReach = 2.9; m.InputBuffer = 0.20; m.AutoSwitchOnThrow = false; break;
-                case AssistLevel.Pro: m.AssistStrength = 0.40; m.HumanWrapReach = 2.6; m.InputBuffer = 0.15; m.AutoSwitchOnThrow = false; break;
+                case AssistLevel.High: m.AssistStrength = 0.55; m.HumanWrapReach = 2.9; m.InputBuffer = 0.20; m.AutoSwitchOnThrow = false; break;
+                case AssistLevel.Medium: m.AssistStrength = 0.40; m.HumanWrapReach = 2.6; m.InputBuffer = 0.15; m.AutoSwitchOnThrow = false; break;
                 default: m.AssistStrength = 0.15; m.HumanWrapReach = 2.0; m.InputBuffer = 0.10; m.AutoSwitchOnThrow = false; break;
             }
         }

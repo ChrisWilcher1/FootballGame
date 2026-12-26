@@ -46,6 +46,7 @@ namespace FootballGame.Sim.Matches
             StatsReset();
             _blockRng = new SimRandom(Rng.State ^ 0x9E3779B9u);
             _tipRng = new SimRandom(Rng.State ^ 0x5BD1E995u);
+            ResetMisjudge();
             PlayT = 0; _planT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
             Flip = Rng.Next() < 0.5 ? -1 : 1;
             if (_humanFlip != 0) Flip = _humanFlip;   // a human's call lines up the way its card is drawn (FLIP mirrors it)

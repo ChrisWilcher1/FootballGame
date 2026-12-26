@@ -1264,7 +1264,7 @@ namespace FootballGame.Game
             {
                 new CardItem("CONTROLS", null, null),
                 new CardItem("Button layout", null, "scheme", null, Controls.ControlSettings.Scheme.ToString().ToUpperInvariant()),
-                new CardItem("Assist", null, "assist", null, Controls.ControlSettings.Assist == Controls.AssistLevel.AllPro ? "ALL-PRO" : Controls.ControlSettings.Assist.ToString().ToUpperInvariant()),
+                new CardItem("Control help", null, "assist", null, Controls.ControlSettings.Assist.ToString().ToUpperInvariant()),
                 new CardItem("Button size", null, "size", null, Pct(Controls.ControlSettings.ButtonScale)),
                 new CardItem("Button opacity", null, "opacity", null, Pct(Controls.ControlSettings.Opacity)),
                 new CardItem("Buttons on", null, "hand", null, Controls.ControlSettings.LeftHanded ? "LEFT" : "RIGHT"),

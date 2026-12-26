@@ -11,7 +11,7 @@ namespace FootballGame.Sim.Matches
         public const double TackleReach = 4.0, WrapReach = 1.8;
         /// <summary>How hard the pursuit assist bends a human defender's run toward the carrier (0 off, 1 full).</summary>
         public double AssistStrength = 0.4;
-        /// <summary>Wrap-up reach for the human's pressed TACKLE (Rookie 2.1, Pro 1.8, All-Pro 1.6).</summary>
+        /// <summary>Wrap-up reach for the human's pressed TACKLE (control help High 2.9, Medium 2.6, Low 2.0).</summary>
         double _pitchT0, _pitchDur;
         /// <summary>A pitch is in the air (from the QB to the back): 0..1 progress, or -1.</summary>
         public double PitchU => _pitchDur > 0 && !Handed ? SimMath.Clamp((PlayT - _pitchT0) / _pitchDur, 0, 1) : -1;

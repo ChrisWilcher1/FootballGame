@@ -3,14 +3,34 @@ using FootballGame.Sim.Core;
 
 namespace FootballGame.Sim.Players
 {
-    /// <summary>CPU difficulty. It never changes a player's ratings, only how well and how fast the CPU reads.</summary>
+    /// <summary>CPU difficulty. It never changes a player's ratings, speed or odds, only how well and how fast the CPU reads
+    /// and decides (Chris, Dec 25: "smarter only").</summary>
     public enum Difficulty { Rookie, Pro, AllPro }
 
     [Serializable]
     public struct DifficultyTuning
     {
-        public double Rating, Read, React, Noise;
-        public DifficultyTuning(double rating, double read, double react, double noise) { Rating = rating; Read = read; React = react; Noise = noise; }
+        /// <summary>Awareness points added to a defender's reads (when he sees a run, how long a new receiver in his zone costs him).</summary>
+        public double Read;
+        /// <summary>Times a defender's reaction time: to a cut, a throw, a run or a passer who takes off.</summary>
+        public double React;
+        /// <summary>Times how long the passer looks at each receiver before the next one.</summary>
+        public double Pace;
+        /// <summary>Times how long the passer takes to feel the rush.</summary>
+        public double Feel;
+        /// <summary>Yards, at most, the passer is wrong about how open a receiver is.</summary>
+        public double Misjudge;
+        /// <summary>How well the passer sees where the defenders will be when the ball gets there (0: he goes by where they are).</summary>
+        public double Foresee;
+        /// <summary>Times how often a ball carrier tries a move on the man in front of him.</summary>
+        public double Moves;
+        /// <summary>Times how often he calls a blitz.</summary>
+        public double Blitz;
+        /// <summary>How hard he leans against what the other side has called most this game (0: not at all).</summary>
+        public double Adapt;
+
+        /// <summary>Changes nothing: Pro, and everybody the CPU opponent isn't playing.</summary>
+        public static DifficultyTuning Even => new DifficultyTuning { React = 1, Pace = 1, Feel = 1, Moves = 1, Blitz = 1 };
     }
 
     /// <summary>
@@ -22,9 +42,10 @@ namespace FootballGame.Sim.Players
     public sealed class AttributeConfig
     {
         // ---- difficulty ----
-        public DifficultyTuning Rookie = new DifficultyTuning(0, -12, 1, 1.45);
-        public DifficultyTuning Pro = new DifficultyTuning(0, 0, 1, 1);
-        public DifficultyTuning AllPro = new DifficultyTuning(0, 9, 1, 0.7);
+        // Pro is the game as it was tuned; the other two change only how the CPU opponent thinks
+        public DifficultyTuning Rookie = new DifficultyTuning { Read = -12, React = 2, Pace = 1.5, Feel = 2, Misjudge = 6, Foresee = 0, Moves = 0.25, Blitz = 0.4, Adapt = 0 };
+        public DifficultyTuning Pro = DifficultyTuning.Even;
+        public DifficultyTuning AllPro = new DifficultyTuning { Read = 9, React = 0.45, Pace = 0.7, Feel = 0.6, Misjudge = 0, Foresee = 0.5, Moves = 2.4, Blitz = 1, Adapt = 1 };
 
         // ---- fatigue and injury: share of the rating lost when fully gassed / hurt ----
         public double FatigueSpd = 0.10, FatigueAcl = 0.12, FatigueAgi = 0.07, FatigueStr = 0.05, FatigueAwr = 0.06;
