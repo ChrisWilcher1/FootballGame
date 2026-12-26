@@ -89,7 +89,7 @@ namespace FootballGame.Sim.Rules
         {
             c.CatchBase = 0.97; c.CatchPivot = 88; c.CatchSlope = 1.0 / 300; c.CatchMax = 0.985;
             c.ErrBase = 0.22; c.ErrSlope = 1.0 / 45;
-            c.PressureErr = 0.8;   // was 1.2 when only a free man within 2.3 yards counted; now it builds with every rusher (PassMath.Pressure)
+            c.PressureErr = 0.65;  // was 1.2 when only a free man within 2.3 yards counted; now it builds with every rusher (PassMath.Pressure)
         }
 
         /// <summary>Throws get faster with the players so a lead pass still beats the receiver to the spot.</summary>

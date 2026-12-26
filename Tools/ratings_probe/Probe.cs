@@ -45,6 +45,7 @@ static class Probe
         {
             var f = typeof(Match).GetField(k); if (f != null) { f.SetValue(m, v); continue; }
             f = typeof(PassMath).GetField(k); if (f != null) { f.SetValue(null, v); continue; }
+            f = typeof(PlayCaller).GetField(k); if (f != null) { f.SetValue(null, v); continue; }
             var c = typeof(AttributeConfig).GetField(k) ?? throw new Exception("no such number: " + k); c.SetValue(m.Attr.Config, v);
         }
     }
@@ -53,7 +54,7 @@ static class Probe
 
     sealed class Tally
     {
-        public int N, Thrown, Comp, Drop, Int, Pbu, Sack, Pressure, Stuff, Ten, Fum, Td, Tries, Made, Scramble;
+        public int Good, First, Sacked2, Clear, Away, Lost, N, Thrown, Comp, Drop, Int, Pbu, Sack, Pressure, Stuff, Ten, Fum, Td, Tries, Made, Scramble;
         public double[] Air = new double[Bands], Got = new double[Bands], Miss = new double[Bands], Reach = new double[Bands], Hands = new double[Bands], Cost = new double[Bands], Press = new double[Bands];
         public double Yds, ScrYds, SepThrow, ThrowT, Net, Net2;
         public void Add(Tally o) { foreach (var f in typeof(Tally).GetFields()) if (f.FieldType == typeof(double[])) { var x = (double[])f.GetValue(this); var y = (double[])f.GetValue(o); for (int i = 0; i < x.Length; i++) x[i] += y[i]; } else f.SetValue(this, f.FieldType == typeof(int) ? (object)((int)f.GetValue(this) + (int)f.GetValue(o)) : (double)f.GetValue(this) + (double)f.GetValue(o)); }
@@ -86,6 +87,8 @@ static class Probe
     }
     static double D(Player a, Player b) => SimMath.Hypot(a.B.X - b.B.X, a.B.Z - b.B.Z);
 
+    static string Call;   // Call=cover2: this defense every time
+    static double Line;   // Line=60: the line in front of the passer (legs)
     static string Only;   // Play=qbdraw: this play every time
     const int Bands = 4;
     static readonly string[] BandName = { "under 8", "8 to 15", "15 to 25", "25 and up" };
@@ -96,8 +99,8 @@ static class Probe
         uint seed = (uint)(1000 + g * 37); var h = Even(seed); var w = Even(seed + 5); rate(h, w);
         var m = new Match(h, w, seed, new DrillMode { Kind = run ? DrillKind.Run : DrillKind.Pass, Reps = DrillMode.NoLimit }, human: 0); Tune(m);
         var plays = Playbook.Plays.Where(p => (p.Type == PlayType.Run) == run && p.Id != "qbdraw" && p.Id != "fades").Select(p => p.Id).ToArray(); if (Only != null) plays = new[] { Only };
-        var calls = DefenseCalls.Calls.Where(c => !c.Goal && c.Id != "prevent").Take(11).Select(c => c.Id).ToArray();
-        var rng = new Random((int)seed); var a = new Tally(); bool open = false, turn = false, press = false, ran = false;
+        var calls = DefenseCalls.Calls.Where(c => !c.Goal && c.Id != "prevent").Take(11).Select(c => c.Id).ToArray(); if (Call != null) calls = new[] { Call };
+        var rng = new Random((int)seed); var a = new Tally(); bool open = false, turn = false, press = false, ran = false, sacked = false, clear = false;
         m.OnTackleTry = t => { if (open) { a.Tries++; if (t.Made) a.Made++; } };
         int band = 0;
         m.OnCatchTry = c => { if (!open) return; int b = Band(c.Air); a.Hands[b]++; a.Miss[b] += c.Miss; a.Reach[b] += c.Reach; a.Cost[b] += c.Cost; };
@@ -107,11 +110,12 @@ static class Probe
             var was = m.Phase; var inp = new MatchInput { Snap = true, Auto = true };
             if (person && was == Phase.Live && m.Ball.Holder == m.QB && !m.Scramble) inp = Person(m);
             m.Tick(inp, Dt);
-            if (m.Phase == Phase.Live && was != Phase.Live) { open = true; turn = press = ran = false; }
+            if (m.Phase == Phase.Live && was != Phase.Live) { open = true; turn = press = ran = sacked = clear = false; }
             foreach (var e in m.Events)
             {
                 if (!open) continue;
-                if (e.Text == "SACKED!" || e.Text == "STRIP SACK!") a.Sack++;
+                if (e.Text == "SACKED!" || e.Text == "STRIP SACK!") { a.Sack++; sacked = true; }
+                if (e.Text == "THROWN AWAY") a.Away++;
                 if (e.Text == "BROKEN UP") a.Pbu++;
                 if (e.Text == "DROPPED!") a.Drop++;
                 if (e.Text == "SCRAMBLE!") { a.Scramble++; ran = true; }
@@ -123,11 +127,13 @@ static class Probe
             }
             m.Events.Clear();
             if (open && m.Phase == Phase.Live && !m.Thrown && m.Ball.Holder == m.QB && !press) foreach (var d in m.Def) if (!d.B.Down && d.Eng == null && D(d, m.QB) < 2.5) { press = true; break; }
+            // out of trouble: he still has the ball and no free man is within 4 yards any more
+            if (open && press && !clear && m.Phase == Phase.Live && !m.Thrown && m.Ball.Holder == m.QB && !m.Def.Any(d => !d.B.Down && d.Eng == null && D(d, m.QB) < 4)) clear = true;
             if (open && m.Phase != Phase.Live)
             {
                 open = false; bool td = m.LastEnd == End.Touchdown;
                 double gain = turn || m.LastEnd == End.Incomplete ? 0 : td ? 100 - m.Los : m.Drill.LastGain, net = gain - (turn ? 45 : 0);
-                a.N++; a.Yds += gain; if (ran) a.ScrYds += gain; a.Net += net; a.Net2 += net * net; if (gain <= .5) a.Stuff++; if (gain >= 10) a.Ten++; if (td) a.Td++; if (press && !run) a.Pressure++;
+                a.N++; a.Yds += gain; if (ran) { a.ScrYds += gain; if (gain >= 4) a.Good++; if (gain >= 10 || td) a.First++; if (turn) a.Lost++; } if (press && sacked) a.Sacked2++; if (press && !sacked && (ran || clear)) a.Clear++; a.Net += net; a.Net2 += net * net; if (gain <= .5) a.Stuff++; if (gain >= 10) a.Ten++; if (td) a.Td++; if (press && !run) a.Pressure++;
             }
         }
         return a;
@@ -172,6 +178,57 @@ static class Probe
         double n = games.Count, each = n / 5;
         return $"{n} games | points {pts / n:0.0} margin {margin / n:0.0} | comp {100.0 * t.Comp / t.Att:0.0}% int {100.0 * t.Int / t.Att:0.0}% yds/att {(double)t.PassYd / t.Att:0.0} drops {t.Drop / n:0.0} sacks {t.Sacked / n:0.00} rush {t.RushYd / (double)t.Car:0.0} yd x {t.Car / n:0.0}\n   wins: "
             + string.Join(", ", Enumerable.Range(0, 10).OrderByDescending(i => win[i]).Select(i => $"{League.Teams[i].Abbr} {100 * win[i] / each:0}%")) + $" (+/-{50 / Math.Sqrt(each):0})";
+    }
+
+    /// <summary>Whole games of a team whose passer has this speed against the same team at 78: how often QB DRAW comes up and what it gains.</summary>
+    static void Draws(int n, double spd)
+    {
+        double win = 0, draws = 0, yds = 0, stuffed = 0, ten = 0, plays = 0, pts = 0; object gate = new object();
+        Parallel.For(0, n, g =>
+        {
+            uint s = (uint)(1000 + g * 37); var a = Set(Even(s), "QB.SPD", spd); var b = Even(s + 1); int me = g % 2; var m = new Match(me == 0 ? a : b, me == 0 ? b : a, s, Difficulty.Pro, -1); Tune(m);
+            double c = 0, y = 0, st = 0, t = 0, pl = 0, los = 0; bool open = false, draw = false;
+            for (int k = 0; k < 400000 && m.Phase != Phase.Final; k++)
+            {
+                var was = m.Phase; m.Tick(default, Dt); m.Events.Clear();
+                if (m.Phase == Phase.Live && was != Phase.Live && m.Poss == me && m.Kick == KickKind.None) { open = true; pl++; draw = m.Play.Id == "qbdraw"; los = m.Los; }
+                if (open && m.Phase != Phase.Live) { open = false; if (draw) { double q = Math.Min(100, m.Ball.Z) - los; c++; y += q; if (q <= .5) st++; if (q >= 10) t++; } }
+            }
+            int d = (m.Score.H - m.Score.A) * (me == 0 ? 1 : -1);
+            lock (gate) { win += d > 0 ? 1 : d == 0 ? .5 : 0; draws += c; yds += y; stuffed += st; ten += t; plays += pl; pts += d; }
+        });
+        Console.WriteLine($"QB speed {spd} v 78 | {n} games | win {100 * win / n:0.0}% +/-{50 / Math.Sqrt(n):0.0} margin {pts / n:0.00} | QB DRAW {draws / n:0.00} a game, {100 * draws / plays:0.0}% of plays | {yds / Math.Max(1, draws):0.0} yd, stopped for nothing {100 * stuffed / Math.Max(1, draws):0}%, 10+ {100 * ten / Math.Max(1, draws):0}%");
+    }
+
+    /// <summary>How every throw of the league's games ends, by distance, by pressure and by who is on the receiver.</summary>
+    static void Where(int rounds)
+    {
+        var games = new List<(int H, int A, uint S)>();
+        for (int r = 0; r < rounds; r++) for (int i = 0; i < 10; i++) for (int j = i + 1; j < 10; j++) games.Add(r % 2 == 0 ? (i, j, (uint)(100 + games.Count * 31)) : (j, i, (uint)(100 + games.Count * 31)));
+        string[] ends = { "caught", "dropped", "broken up", "picked", "out of reach", "out of bounds" }; var c = new Dictionary<string, double[]>(); object gate = new object();
+        Parallel.ForEach(games, g =>
+        {
+            var m = new Match(League.Build(g.H, g.S), League.Build(g.A, g.S + 5), g.S, Difficulty.Pro, -1); Tune(m); var mine = new List<(string[] K, int E, double Cost)>(); string[] key = null; bool open = false; double cost = 0; string hands = "nobody there";
+            m.OnCatchTry = t => { cost = t.Cost; hands = t.Contested ? "defender on him" : "open"; };
+            for (int k = 0; k < 400000 && m.Phase != Phase.Final; k++)
+            {
+                m.Tick(default, Dt);
+                foreach (var e in m.Events)
+                {
+                    if (e.Kind == EvKind.Throw && m.Kick == KickKind.None && m.Ball.Fl != null)
+                    {
+                        var f = m.Ball.Fl; double pr = 0; foreach (var d in m.Def) if (!d.B.Down) pr = Math.Max(pr, PassMath.Pressure(D(d, m.QB), d.Eng == null, d.BlkWin));
+                        key = new[] { "all", "length " + BandName[Band(SimMath.Hypot(f.Ex - f.Sx, f.Ez - f.Sz))], pr < .1 ? "calm" : pr < .6 ? "some pressure" : "heavy pressure", m.QB.B.Speed > 2.5 ? "on the move" : "set" }; open = true; cost = 0; hands = "nobody there";
+                    }
+                    int x = !open ? -1 : e.Kind == EvKind.Catch ? 0 : e.Text == "DROPPED!" ? 1 : e.Text == "BROKEN UP" ? 2 : e.Text == "PICKED OFF!" ? 3 : e.Text == "INCOMPLETE" ? 4 : e.Text == "OUT OF BOUNDS" ? 5 : -1;
+                    if (x >= 0) { open = false; mine.Add((key.Append(hands).ToArray(), x, cost)); }
+                }
+                m.Events.Clear();
+            }
+            lock (gate) foreach (var (K, E, C) in mine) foreach (var q in K) { if (!c.TryGetValue(q, out var v)) c[q] = v = new double[8]; v[E]++; v[6]++; v[7] += C; }
+        });
+        double all = c["all"][6];
+        foreach (var q in c.OrderBy(x => x.Key)) Console.WriteLine($"{q.Key,-20} {100 * q.Value[6] / all,5:0.0}% of throws | " + string.Join(" ", ends.Select((e, i) => $"{e} {100 * q.Value[i] / q.Value[6]:0.0}")) + $" | catch chance lost {100 * q.Value[7] / q.Value[6]:0.0}");
     }
 
     /// <summary>The games of RoundRobinTests (24 rounds there), on every core.</summary>
@@ -232,7 +289,7 @@ static class Probe
     static void Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        foreach (var x in a.Where(x => x.Contains('='))) { var kv = x.Split('='); if (kv[0] == "Play") { Only = kv[1]; continue; } Tuning.Add((kv[0], double.Parse(kv[1]))); }
+        foreach (var x in a.Where(x => x.Contains('='))) { var kv = x.Split('='); if (kv[0] == "Play") { Only = kv[1]; continue; } if (kv[0] == "Call") { Call = kv[1]; continue; } if (kv[0] == "Line") { Line = double.Parse(kv[1]); continue; } Tuning.Add((kv[0], double.Parse(kv[1]))); }
         a = a.Where(x => !x.Contains('=')).ToArray(); var sw = System.Diagnostics.Stopwatch.StartNew();
         if (a[0] == "curves") { Curves(); return; }
         int n = int.Parse(a[1]);
@@ -249,6 +306,19 @@ static class Probe
             }
             return;
         }
+        if (a[0] == "legs")
+        {
+            // legs 8000 QB.SPD 60 70 80 90 95: what the CPU passer's legs get him on pass plays (Play=qbdraw: on that play)
+            foreach (var v in a.Skip(3).Select(double.Parse))
+            {
+                var t = Plays(false, false, n, (o, d) => { Set(o, a[2], v); Set(d, a[2], v); if (Line > 0) Set(o, "OL.PBK+RBK+STR", Line); }); double q = Math.Max(1, t.Pressure), c = Math.Max(1, t.Scramble);
+                Console.WriteLine($"{a[2]} {v} | net {t.NetAvg:0.00} +/-{t.Se:0.00} | runs on {100.0 * t.Scramble / t.N:0.0}%: {t.ScrYds / c:0.0} yd, 4+ {100 * t.Good / c:0}%, 10+ {100 * t.First / c:0}%, ball lost {100 * t.Lost / c:0.0}% (+/-{50 / Math.Sqrt(c):0}) | free man on him {100.0 * t.Pressure / t.N:0.0}%: got away {100 * t.Clear / q:0.0}%, not sacked {100 * (1 - t.Sacked2 / q):0.0}% (+/-{50 / Math.Sqrt(q):0.0}) | sack {100.0 * t.Sack / t.N:0.0}% thrown away {100.0 * t.Away / t.N:0.0}% comp {100.0 * t.Comp / Math.Max(1, t.Thrown):0.0}% | all runs: stuffed {100.0 * t.Stuff / t.N:0.0}% 10+ {100.0 * t.Ten / t.N:0.0}%");
+            }
+            return;
+        }
+        if (a[0] == "draws") { Draws(n, double.Parse(a[2])); return; }
+        if (a[0] == "calls") { Console.WriteLine(string.Join(" ", DefenseCalls.Calls.Where(c => !c.Goal && c.Id != "prevent").Take(11).Select(c => c.Id))); return; }
+        if (a[0] == "where") { Where(n); return; }
         if (a[0] == "sweep")
         {
             // sweep 8000 pass QB.ACC DL.PRS+STR: yards a play at 60, 70, 80, 90 and 95 (pass, person or run plays)

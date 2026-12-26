@@ -12,6 +12,10 @@ luck in it, then only the rating under test moves. No Unity needed (.NET 8), and
     dotnet /tmp/rp/ratings_probe.dll duel 600 70 90 QB.ACC+PWR+AWR+CMP   # whole CPU games, one team at 90, the other at 70
     dotnet /tmp/rp/ratings_probe.dll league 14                       # every league team against every other, 14 times
     dotnet /tmp/rp/ratings_probe.dll throws 8000 QB.ACC 60 80 95     # completions by how far the ball travels (cputhrows: CPU passer)
+    dotnet /tmp/rp/ratings_probe.dll where 9                         # league games: how every throw ends, by length, pressure and coverage
+    dotnet /tmp/rp/ratings_probe.dll legs 16000 QB.SPD 60 80 95      # the CPU passer's runs, escapes and sacks (Line=60: behind a weak line)
+    dotnet /tmp/rp/ratings_probe.dll legs 8000 QB.SPD 90 Play=qbdraw # QB DRAW every snap (Call=cover2: against one defense; DrawAt=0.95 DrawDrop=7.2: as it was)
+    dotnet /tmp/rp/ratings_probe.dll draws 1800 90                   # whole games of a fast passer: QB DRAWs a game (DrawOften=0: never called)
     dotnet /tmp/rp/ratings_probe.dll sweep 8000 pass QB.ACC          # one rating at 60, 70, 80, 90 and 95 (pass, person or run)
     dotnet /tmp/rp/ratings_probe.dll lines 4000                      # each offensive line against each defensive line
 
