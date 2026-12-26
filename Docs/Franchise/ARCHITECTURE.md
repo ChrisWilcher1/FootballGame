@@ -13,9 +13,13 @@ This version follows the fuller brief of December 26 and replaces the first draf
 | What happens to the current one-player career? | Keep it playable and unchanged as a second offline mode, My Career. Franchise becomes the main one. | It is finished and tested. It follows one player, so turning it into a 20-player franchise would be a rewrite. |
 | Can players developed offline be used in Ranked? | Yes, after the server checks that the roster is legal, with most of the power gap removed for the match. | Offline saves can be edited. This lets Franchise count online while making an edited save worth little. |
 | When do the new formations arrive? | In Phase 3, after the first offline season is playable. | A quick trial shows they break the running game until the defense is taught to answer them (section 6). |
-| Which rosters does Quick Play use? | The existing league teams at first, then your own franchise once Ranked’s roster checks exist. | League teams already work online today. |
+| Which rosters does Quick Play use? | Decided: the existing league teams at first. Your own franchise joins once Ranked’s roster checks exist. | League teams already work online today. |
 
-Nothing costs real money in this plan. My Team can start before any of these is settled.
+Nothing costs real money in this plan. My Team can start before the open decisions are settled.
+
+**Decided by Chris on December 26:** the architecture stays. Quick Play starts with the existing league teams. Players are upgraded with an UPGRADE button that costs coins. A new owner builds the team in a tutorial, from a very low rating, and picks an offensive and a defensive style.
+
+Still open: one team or two, the current career, and how upgrades count in Ranked. Three experts’ answers are in [a separate document](https://claude.ai/artifact/3wWz4LhP9oFnqXTxUqxjx4).
 
 ## 1. Existing architecture
 
@@ -88,13 +92,13 @@ Server (Phases 5 and 6, for online play only) · Checks rosters with the same Fr
 
 ### The offline loop
 
-1. **Found the franchise:** name, city, colors, badge and home stadium, then a starting roster around Franchise Power 67.
+1. **Found the franchise:** a tutorial sets the name, city, colors, badge and stadium, builds a very low-rated team, and lets the owner pick an offensive style (Pass Heavy, Balanced or Run Heavy) and a defensive style (Pressure, Zone, Man or Balanced). These styles already exist in the game’s play calling and came out about even in tests.
 2. **Play a season:** seven league games, then a semifinal and a final, against AI teams.
 3. **Earn:** player XP, coins, and rewards for league finishes and achievements.
-4. **Build:** develop players, recruit, compare, and set the lineup.
+4. **Build:** upgrade players with coins, recruit, compare, and set the lineup.
 5. **Move up:** Local, Regional, National, then the Pro League championship. A cup tournament runs between seasons.
 
-Opponent strength rises by league, never to match the player. Today’s leagues average about 64, 71, 78 and 80. The Pro League would need stronger teams, around 84 to 88, so a fully developed roster still has a title to fight for.
+Opponent strength rises by league, never to match the player. Today’s leagues average about 64, 71, 78 and 80. A very low-rated team needs an easier first league: in tests a 50 team won 3% of its games against a 64, and a 55 team won 20%. The game itself plays normally with both teams at 45 to 55. The Pro League would need stronger teams, around 84 to 88, so a fully developed roster still has a title to fight for.
 
 ### Game modes
 
@@ -178,8 +182,8 @@ Players vary by about 3 points either way. A fully developed Uncommon matches a 
 
 - A starter earns about 100 XP a game, with bonuses for grade and winning. Reserves earn half.
 - Going from level N to N+1 costs 100 + 25 x (N - 1) XP. A regular starter reaches level 10 in 18 games, level 20 in 62 and level 30 in about 130. A season is seven to nine games.
-- Each level raises one rating chosen by the archetype and gives one skill point to spend.
-- **In each rating, the first five skill-point upgrades cost 1 point, the next three cost 2 and the last two cost 3.** Ten is the limit.
+- A new level makes a player ready to upgrade. The UPGRADE button applies it for coins; prices are still open.
+- Each upgrade raises one rating chosen by the archetype and gives one skill point to spend. **In each rating, the first five skill-point upgrades cost 1 point, the next three cost 2 and the last two cost 3.** Ten is the limit.
 - Every rating also stays inside its position’s limits, so nobody builds a 95-speed lineman.
 - Coins can refund skill points.
 
@@ -345,7 +349,7 @@ This is a mock-up of the finished screen with fictional players. The portraits a
 - **Seven cards on one landscape screen,** grouped by position, with no scrolling.
 - Tabs switch offense and defense, starters and reserves. Formation buttons rearrange the seven.
 - Each card shows overall, position, rarity stripes, level, portrait, rating bars and ability. The number of stripes shows rarity, so it works without color.
-- Selecting a card offers **Compare, Swap and Develop**. Compare puts two players side by side, rating by rating, with the change in Franchise Power.
+- Selecting a card offers **Compare, Swap and Upgrade**. Compare puts two players side by side, rating by rating, with the change in Franchise Power.
 - Colors stay navy and charcoal, with yellow kept for power, top ratings and the main action.
 - Portraits are filmed once from the in-game 3D player in the franchise’s uniform, then stored.
 
@@ -359,7 +363,7 @@ Every phase ends with something playable, a report and an approval before the ne
 | --- | --- | --- | --- |
 | 1A. My Team | 20 fictional players, cards, ratings, starters, reserves, swap, compare, saved on the phone | None | Medium |
 | 1B. Play your roster | One offline game with your lineup, identity and player looks | None | Medium |
-| 2. Franchise season | Founding, leagues, playoffs, XP, development, coins, recruiting, duplicates, trophies | None, apart from the quarterback and line question | Large |
+| 2. Franchise season | Founding tutorial with style choice, an easier first league, leagues, playoffs, XP, coin upgrades, recruiting, duplicates, trophies | None, apart from the quarterback and line question | Large |
 | 3. Formations | Spread, then two tight ends, then I-Formation with fullback, each with a defensive answer | Yes, one approval each | Large |
 | 4. Cups and packs | Offline tournaments, achievements, earned packs | None | Medium |
 | 5. Online foundation | Packet checks, reconnect, full rosters in matches, cloud backup, Quick Play with your roster | Network code only | Large |
@@ -383,7 +387,7 @@ Fullbacks and tight ends join the recruiting list in Phase 3, so nobody owns a p
 | Risk | Effect | Response |
 | --- | --- | --- |
 | Formations unbalance the running game | Every game becomes the same run | One at a time, each with its defensive answer and measured limits |
-| Quarterback and line ratings don’t win games | A rare quarterback card feels worthless | Find the cause before Phase 2 development; fix as separate gameplay work |
+| Quarterback and line ratings don’t win games | A rare quarterback card feels worthless | Find the cause before Phase 2 upgrades; fix as separate gameplay work |
 | Edited offline saves reach Ranked | Unfair games | Server roster checks, normalization, and a server-owned roster as fallback |
 | Phones and server calculate slightly different games | Disputed results cannot be replayed | Test an iPhone against server code in Phase 1B, long before Ranked depends on it |
 | Code branches drift apart | Hard merges; `main` is still the December 8 version | Few edits outside the new folders; take in approved gameplay work at each phase start |
