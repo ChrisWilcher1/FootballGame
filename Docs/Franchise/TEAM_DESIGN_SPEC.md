@@ -2,14 +2,11 @@
 
 Dec 26, 2026. Living version: https://claude.ai/artifact/4obV8DghtVZ35wtTGviCpJ
 
-**The new direction fits the existing architecture, and nothing has been built.** A 62 team can compete in today’s Local League. Ranked can use real teams, matched by online rating and Team Power. The biggest obstacle is in the current game: better quarterbacks and most linemen don’t win more computer games yet, so those upgrades would not be worth buying.
+**The design is complete and fits the existing architecture. The next decision is whether to start Phase 1A, the My Team screen.** Nothing has been built.
 
-Tests use code version `6518b0b`, with the computer playing both sides at Pro.
+A 62 team can compete in today’s Local League. Ranked uses real teams, matched by online rating and Team Power. Gold buys cosmetics and convenience only, as Chris decided on December 26 “for now”.
 
-### Decisions for Chris
-
-1. **Quarterbacks and linemen:** may I plan the fix as its own gameplay step, before upgrades go on sale? I recommend yes.
-2. **Gold:** cosmetics and convenience only, so it never affects Ranked? I recommend yes. The alternative is a 10% Coin boost.
+**The numbers are provisional.** They come from the new player ratings build (`ef243ed`), which is built but not yet approved. The computer plays both sides at Pro, 600 games a row, ±2 points. They will be measured again on the approved version.
 
 ## 1. Game modes and team identity
 
@@ -36,14 +33,14 @@ The owner has one team: one name, one roster, one coach and one wallet of Coins.
 
 | Opponent | 62 team wins | What it is |
 | --- | --- | --- |
-| 54 | 82% | Tutorial opponent |
-| 58 | 69% | Near the weakest Local team |
-| 61 | 54% |  |
-| 64 | 46% | Average Local team |
-| 67 | 26% | Strong Local team |
-| 71 | 17% | Average Regional team |
+| 54 | 86% | Tutorial opponent |
+| 58 | 72% | Near the weakest Local team |
+| 61 | 57% | Early season opponent |
+| 64 | 38% | Average Local team |
+| 67 | 21% | Strong Local team |
+| 71 | 9% | Average Regional team |
 
-These are 600 computer games each, ±2 points. A good player will win more.
+The first season therefore plays the weakest Local teams first, so upgrades arrive before the strong ones. A good player will win more than these computer games show.
 
 ### Tutorial steps
 
@@ -87,21 +84,19 @@ A style does two visible things: it shapes the starting roster, and it sets whic
 
 The owner can change either style between matches, for free. That changes the suggested plays only. The players stay as they are.
 
-### The styles are not even yet
+### The styles are close to even
 
-I built each style at 62 and played it against a balanced 62 team, 600 computer games each (±2 points).
+I built each style at 62, moving 1 or 2 points between positions, and played it against a balanced 62 team.
 
-| Style | Strong shape, 2 to 4 points | Mild shape, 1 to 2 points |
-| --- | --- | --- |
-| Pass Heavy | 57% | 57% |
-| Run Heavy | 49% | 44% |
-| Pressure | 40% | 46% |
-| Coverage | 54% | 52% |
-| Physical | 45% | 49% |
+| Style | Wins |
+| --- | --- |
+| Pass Heavy | 49% |
+| Run Heavy | 50% |
+| Pressure | 44% |
+| Coverage | 49% |
+| Physical | 48% |
 
-Pressure and Run Heavy suffer because they pay for linemen, whose ratings change little in today’s game. Run Heavy also had no tight end in this test.
-
-**Solution:** start with the mild shape, fix the value of quarterbacks and linemen first, then tune each roster until every style wins 47% to 53%.
+Only Pressure falls short, and its starting roster needs tuning. The target for every style is 47% to 53%. Run Heavy had no tight end in this test, so it must be checked again when tight ends arrive.
 
 ## 4. Upgrade economy, coaches and Gold
 
@@ -144,7 +139,7 @@ Every team starts with a coach who has no perks. Better coaches are unlocked by 
 | Front coach | Defensive line and linebackers +3 tackling and block shedding | Win the Regional Circuit |
 | Head coach | One offensive and one defensive perk, +2 each | Win the National Series |
 
-**A +3 perk is a small edge.** Against an equal team, the passing and running perks won 54% of 600 computer games, and the two defensive perks 50% to 51% (±2 points).
+**A +3 perk is a small edge.** Against an equal team, each of the four +3 perks won 53% to 55%. All four at once won 56%.
 
 - **In Ranked, perks count.** The coach is part of Team Power, so a perk also brings slightly stronger opponents.
 - Coaches are never sold for Gold.
@@ -155,15 +150,13 @@ Every team starts with a coach who has no perks. Better coaches are unlocked by 
 
 ### Gold
 
-**Ranked now uses real team strength, so anything that makes a team grow faster is an advantage in Ranked. To keep your rule, Gold can speed up only things that don’t affect strength.**
+**Decided for now: Gold buys only cosmetics and convenience.** Ranked uses real team strength, so anything that makes a team grow faster would be a paid advantage there.
 
 | Gold can buy | Gold can never buy |
 | --- | --- |
 | Uniforms, badges, stadium and celebration cosmetics | Coins, or faster Coins |
 | Faster progress on a cosmetic reward track | Players, packs, recruits or coaches |
 | Extra team save slots | XP, levels, upgrades or a higher limit |
-
-The alternative is a small Coin boost. In the simulation, 10% more Coins puts an owner 0.6 points ahead after 50 matches and 1.4 after 100. Matching by Team Power would hide most of that, but it still breaks the rule as you wrote it, so I don’t recommend it.
 
 - Upgrades have no waiting timers, so there is no wait to sell.
 - A purchase needs a connection, and the Gold balance lives on a server. A balance in an offline save could be edited.
@@ -198,11 +191,11 @@ The alternative is a small Coin boost. In the simulation, 10% more Coins puts an
 | Time waiting | Online rating within | Team Power within | Stronger team wins about |
 | --- | --- | --- | --- |
 | 0 to 15 s | 100 | 2 | 61% at most |
-| 15 to 30 s | 200 | 4 | 67% at most |
-| 30 to 60 s | 300 | 6 | 72% at most |
+| 15 to 30 s | 200 | 3 | 66% at most |
+| 30 to 60 s | 300 | 4 | 71% at most |
 | After 60 s | Ask the player: keep waiting, accept a wider match, or play Quick Play |  |  |
 
-The percentages come from equal computer opponents. The times and limits are starting values.
+The percentages assume two equally good players; the middle one is read between measured gaps. A 6-point gap already means 83% on the new ratings build, so the search never goes that wide without asking. The times and limits are starting values.
 
 - Both players see both ratings and both Team Powers before kickoff.
 - **A mismatch pays by difficulty.** The rating change counts the Team Power gap, so a stronger team gains little for winning, and a weaker team loses little for losing.
@@ -211,9 +204,22 @@ The percentages come from equal computer opponents. The times and limits are sta
 
 ### Team Power has to tell the truth
 
-Two teams with the same average overall are not always even. In my tests, a 78 team that moved strength from quarterback, lines and safety into receivers, backs, linebackers and corners won 71% to 81% against a plain 78 team.
+Two teams with the same average overall are not always even. In my tests, a 78 team that moved strength from quarterback, lines and safety into receivers, backs, linebackers and corners won 62% to 74% against a plain 78 team.
 
-**Solution:** Team Power weighs each position by how much it helps win, instead of taking a plain average. Weights taken from my position tests predicted a 5.4-point margin for the milder of those teams, and it won by 5.4. They overestimated the extreme one: 10.8 points predicted, 8.2 measured. The weights must be measured again after the quarterback and line work.
+**Solution:** Team Power weighs each position by how much it helps win, instead of taking a plain average. Every position now helps:
+
+| Position group raised by 8 | Wins | Points a game |
+| --- | --- | --- |
+| Receivers | 69% | +4.8 |
+| Running back | 68% | +4.4 |
+| Defensive line | 58% | +1.3 |
+| Cornerbacks | 57% | +1.5 |
+| Linebackers | 56% | +1.2 |
+| Offensive line | 56% | +1.0 |
+| Safety | 56% | +1.5 |
+| Quarterback | 56% | +1.3 |
+
+Weights taken from this table predicted margins of 3.4 and 6.7 points for the two lopsided teams above. They won by 3.2 and 6.3, so the method works. Receivers and running backs are still worth about three times as much as anyone else, so their upgrades add the most Team Power.
 
 ### Edited saves
 
@@ -284,8 +290,8 @@ Every solution fits the existing architecture. The last column says when the mat
 
 | Conflict | Solution | Engine change |
 | --- | --- | --- |
-| Quarterback upgrades don’t help. With the quarterback raised 16 points, a team won 44% of 1,200 computer games. | Find the cause and fix it before quarterback upgrades are sold | Yes |
-| Line ratings matter little. A defensive line 16 points better wins 57%; an offensive line 16 better wins 50%, and one 20 worse wins 42%. | Same work, without touching tackle timing or contact | Yes |
+| Quarterback upgrades didn’t help win games | Fixed in the player ratings build: 8 points better now wins 56%. Upgrades go on sale only after that build is approved. | Yes |
+| Line ratings mattered little | Fixed in the same build: 56% for the offensive line, 58% for the defensive line. Tackle timing and contact were not touched. | Yes |
 | Tight end has no overall formula in the team code. A tight end would be rated as a safety. | Add a tight end row, using ratings the career already lists for the position | One shared table |
 | Fullback is not a position | Add it at the end of the position list, so old saves still read correctly | One shared table |
 | The team code and the career calculate overall separately | Your team uses the team code’s formula. No third one is written, and the career keeps its own. | No |
@@ -295,15 +301,13 @@ Every solution fits the existing architecture. The last column says when the mat
 | Phones trust each other’s rosters | A server checks the roster, calculates Team Power and checks the result (section 6) | Network code |
 | No server, shop or paid Apple account exists | Gold waits until after the online foundation | No |
 
-Better quarterbacks losing is a computer-game result. It has not been measured with a person playing quarterback.
-
 ### Order of work
 
 The phases stay the same, with one addition:
 
 1. **1A:** My Team, with the UPGRADE button shown but not active.
 2. **1B:** one offline match with your roster.
-3. **New step:** make quarterback and line ratings count, as separate gameplay work.
+3. **New step:** the player ratings build, already made in separate work, is approved and taken in.
 4. **2:** tutorial, styles, Coins, upgrades, recruiting, coaches and the team season.
 5. **3:** one tight end, two tight ends, I-Formation, then Spread.
 6. **4 to 6:** cups, the online foundation, Gold and Ranked.
