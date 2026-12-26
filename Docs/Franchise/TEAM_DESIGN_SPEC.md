@@ -2,9 +2,9 @@
 
 Dec 26, 2026. Living version: https://claude.ai/artifact/4obV8DghtVZ35wtTGviCpJ
 
-**The design is complete and fits the existing architecture. The next decision is whether to start Phase 1A, the My Team screen.** Nothing has been built.
+**Phase 1A, the My Team screen, is approved and written.** It still needs its Unity check. Nothing else has been built.
 
-A 62 team can compete in today’s Local League. Ranked uses real teams, matched by online rating and Team Power. The economy follows Chris’s Economy & Player Progression Framework of December 26, which replaces the earlier prices, rewards and Gold rules. Its numbers are pending a separate economy simulator that Chris will review first.
+Ranked uses real teams, matched by online rating and Team Power. The economy follows Chris’s framework of December 26, with the balance Chris approved the same day. The live economy itself is not approved for building yet.
 
 **The numbers are provisional.** They come from the new player ratings build (`ef243ed`), which is built but not yet approved. The computer plays both sides at Pro, 600 games a row, ±2 points. They will be measured again on the approved version.
 
@@ -14,35 +14,34 @@ The owner has one team: one name, one roster, one coach and one wallet of Coins.
 
 | Mode | Team used | Coins | Needs a connection |
 | --- | --- | --- | --- |
-| Team matches and seasons | Your team | For wins; amounts pending | No |
+| Team matches and seasons | Your team | None in the approved balance | No |
 | Ranked | Your team, at its real strength | Entry fee; the winner takes the payout | Yes |
-| Unranked | Your team, with its own rating | 50 for a win, up to 10 paid wins a day at first | Yes |
+| Unranked | Your team, with its own rating | 100 for a win, up to 10 paid wins a day | Yes |
 | Private matches | Your team | None | Yes |
 | Tournaments | Your team | Entry fee and prizes | Online ones |
 | Quick Play | Existing league teams | None | Yes |
 | My Career | One created player | Its own points | No |
 | Practice | League teams or your team | None | No |
 
-- The team is saved on the phone. Going online sends a checked copy of the roster for that match. Ranked and Unranked keep separate ratings, and both pay XP and Coins as in the framework.
-- Online Coins need a balance the server can trust, while team seasons must work offline. How the two share one balance is still to be designed.
+- The lineup is saved on the phone. Once the online economy exists, Coins, XP and upgrades are kept on a server, so an edited save gains nothing. Ranked and Unranked keep separate ratings, and both pay XP and Coins as in the framework.
+- Offline seasons pay no Coins in the approved balance. Any offline rewards need their own simulator run and Chris’s decision.
 - Cloud backup stays optional.
 
 **Architecture:** unchanged. The planned `Franchise`, `FranchiseMatch` and `FranchiseUI` modules carry the team. Only the names on screen change to Team and Team Power.
 
 ## 2. Tutorial and starter roster
 
-**A 62 team works in today’s Local League, so no easier league is needed.** That league averages 64, and its teams range from 59 to 69.
+**Correction: a team whose cards average 62 needs an easier first league.** My earlier tests used the game’s internal team strength, which reads about 5 points lower than the cards. An internal 62 shows 67 on its cards. The real starter team was then measured directly:
 
-| Opponent | 62 team wins | What it is |
+| Opponent’s card average | Starter team wins | What it is |
 | --- | --- | --- |
-| 54 | 86% | Tutorial opponent |
-| 58 | 72% | Near the weakest Local team |
-| 61 | 57% | Early season opponent |
-| 64 | 38% | Average Local team |
-| 67 | 21% | Strong Local team |
-| 71 | 9% | Average Regional team |
+| 57 | 73% | Below today’s leagues |
+| 60 | 56% | Below today’s leagues |
+| 64 | 39% | Near the weakest Local team |
+| 66 | 22% | Below-average Local team |
+| 69 | 14% | Average Local team |
 
-The first season therefore plays the weakest Local teams first, so upgrades arrive before the strong ones. A good player will win more than these computer games show.
+**Solution, for Phase 2:** the first season gets opponents with card averages of about 56 to 64, and today’s Local League follows it. The start stays at 62.
 
 ### Tutorial steps
 
@@ -106,12 +105,35 @@ Only Pressure falls short, and its starting roster needs tuning. The target for 
 
 1. Playing matches earns XP, even after a loss. XP raises a player’s level.
 2. Each level offers two attribute choices that suit his position and role. The owner picks one.
-3. **UPGRADE** adds 2 points to that attribute and costs Coins. Higher attributes cost more, from 150 Coins in the 60s to 6,000 at 98.
+3. **UPGRADE** adds 2 points to that attribute and costs Coins. Higher attributes cost more, from 10 Coins up to 69 to 4,000 at 98.
 4. The overall is recalculated with the game’s existing formula for the position.
 
 Upgrades are permanent, with no resets. The screen shows the attribute and overall before and after. An attribute outside the overall formula, such as a receiver’s release, is marked “helps on the field, doesn’t raise overall”.
 
-**Prices, XP, payouts and rarity limits are pending.** They will come from the economy simulator, which is being built separately. Nothing in the live economy is built until Chris approves its results.
+**Approved balance.** A new owner starts with 1,000 Coins. Every starter earns the full XP: 100 for a win, 60 for a loss. The [economy report](https://claude.ai/artifact/3w6rNtEgyh18RVfWP89572) has the XP levels, cups and test results.
+
+| Attribute now | Price of +2 |
+| --- | --- |
+| Up to 69 | 10 |
+| 70 to 74 | 15 |
+| 75 to 79 | 20 |
+| 80 to 84 | 50 |
+| 85 to 89 | 150 |
+| 90 to 94 | 400 |
+| 95 to 97 | 1,500 |
+| 98 | 4,000 |
+
+| Ranked league | Entry | Winner’s payout |
+| --- | --- | --- |
+| Rookie | 50 | 250 |
+| Bronze | 100 | 500 |
+| Silver | 250 | 1,000 |
+| Gold | 500 | 1,500 |
+| Platinum | 750 | 1,900 |
+| Diamond | 1,000 | 2,300 |
+| Legend | 1,500 | 3,200 |
+
+Still open: Coins pile up after about 2,000 matches, and rarity limits are not set.
 
 ### Coaches
 
@@ -145,7 +167,7 @@ Every team starts with a coach who has no perks. Better coaches are unlocked by 
 
 ## 5. Progression pacing
 
-These are Chris’s targets. The economy simulator will test whether the prices and rewards reach them.
+These are Chris’s targets. The approved balance was tuned toward them in the economy simulator.
 
 | Matches played | Target team overall |
 | --- | --- |
