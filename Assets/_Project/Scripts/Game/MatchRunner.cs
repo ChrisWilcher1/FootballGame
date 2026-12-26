@@ -62,7 +62,7 @@ namespace FootballGame.Game
         readonly TouchdownDirector _td = new TouchdownDirector();
         StadiumDressing _dressing;
         SidelineLife _sideline;   // Dec 21: benches, coaches, officials, chain crew and cameras around the field
-        int _celeTeam, _seenH, _seenA;
+        int _celeTeam;
         // career game: the save, the fixture being played and your player's roster spot (null outside career mode)
         CareerSave _career;
         NextGame _careerGame;
@@ -805,7 +805,7 @@ namespace FootballGame.Game
             switch (e.Kind)
             {
                 case EvKind.Score:
-                    _sideline.React(_m.Score.H != _seenH ? 0 : _m.Score.A != _seenA ? 1 : off, 1f);
+                    _sideline.React(_m.ScoringTeam, 1f);
                     if (e.Text != "SAFETY!") _sideline.SignalScore();
                     break;
                 case EvKind.Turnover: _sideline.React(e.Text == "TURNOVER ON DOWNS" ? def : holder, 0.9f); break;
@@ -832,7 +832,7 @@ namespace FootballGame.Game
                         break;
                     case EvKind.Score:
                         _hud.Banner(e.Text, 2.2f); _audio.Roar(1f); Haptics.Heavy();
-                        _celeTeam = _m.Score.H != _seenH ? 0 : _m.Score.A != _seenA ? 1 : _m.Poss;
+                        _celeTeam = _m.ScoringTeam;
                         _celeT = 3.2f;
                         if (e.Text == "TOUCHDOWN!") _td.Begin(_m, _views, _celeTeam, e.X, e.Z, _director != null ? _audio.Booth : null);
                         break;
@@ -880,7 +880,6 @@ namespace FootballGame.Game
                 }
             }
             _m.Events.Clear();
-            _seenH = _m.Score.H; _seenA = _m.Score.A;
         }
 
         void UpdateHud()

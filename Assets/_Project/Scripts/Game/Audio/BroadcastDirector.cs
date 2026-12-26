@@ -142,13 +142,15 @@ namespace FootballGame.Game
                     else
                     {
                         // Dec 17: the call fits the play ("pick six" only ever for a pick); the plain call when there's no special line
-                        string ev = _dove ? "TD_DIVE" : _caught && m.Kick == KickKind.None ? "TD_PASS"
+                        // a fumble run back is the other side's: not a touchdown pass, nor the end of the offense's long drive
+                        bool runBack = m.LastEnd == End.DefTouchdown;
+                        string ev = runBack && m.Kick == KickKind.None ? "TOUCHDOWN!" : _dove ? "TD_DIVE" : _caught && m.Kick == KickKind.None ? "TD_PASS"
                                   : m.Kick != KickKind.None || (100 - _snapLos) >= 25 ? "TD_LONG" : "TOUCHDOWN!";
                         if (ev != "TOUCHDOWN!" && (!_booth.Has("pbp", ev) || Random.value < 0.35f)) ev = "TOUCHDOWN!";
                         _booth.Call(ev, 5, 0.85f); _booth.PA("TOUCHDOWN!", 0.6f);
-                        if (m.Kick == KickKind.None && _driveSnaps >= 5) _booth.Color("TD_DRIVE", 0.5f);
+                        if (!runBack && m.Kick == KickKind.None && _driveSnaps >= 5) _booth.Color("TD_DRIVE", 0.5f);
                     }
-                    _audio.Crowd(homeBall ? "td_roar" : "groan", 1f);
+                    _audio.Crowd(m.ScoringTeam == 0 ? "td_roar" : "groan", 1f);
                     break;
                 case EvKind.FirstDown:
                     _spoke = true;

@@ -12,6 +12,13 @@ namespace FootballGame.Sim.Matches
         public End LastEnd { get; private set; }
         public double LastGain { get; private set; }
 
+        /// <summary>
+        /// Who the last score belongs to (0 home, 1 away). When the score event goes out, the points and the ball haven't
+        /// changed hands yet (that waits for the end of the dead ball), so Score and Poss can't tell: a fumble or
+        /// interception run back, a punt return and a safety all belong to the side that didn't start with the ball.
+        /// </summary>
+        public int ScoringTeam => LastEnd == End.DefTouchdown || LastEnd == End.Safety ? 1 - Poss : Poss;
+
         static string Ord(int d) => d == 1 ? "1st" : d == 2 ? "2nd" : d == 3 ? "3rd" : "4th";
 
         /// <summary>The whistle: spot the ball, then apply downs, scores and possession changes (rules.js arcadeAfter).</summary>

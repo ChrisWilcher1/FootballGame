@@ -233,7 +233,6 @@ namespace FootballGame.Game
             _rep = Rep.None;
             _hud.ReplayTag(false);
             _hud.ActionButton(null, false, null);
-            _seenH = _m.Score.H; _seenA = _m.Score.A;
             if (_repFromCut) _cutT = 0;   // back to the drive tracker, on the next play
         }
 
@@ -308,7 +307,6 @@ namespace FootballGame.Game
                 _m.Events.Clear();
             }
             for (int i = before; i < _marks.Count; i++) _cutPlays.Add(_marks[i]);
-            _seenH = _m.Score.H; _seenA = _m.Score.A;
             if (!_cutRunning)
             {
                 foreach (var p in _cutPlays) _cutRows.Add(new DriveRow { From = p.Los, To = p.Spot, Down = p.Down, Text = p.Text, Big = p.Big, Score = p.Score, Turnover = p.Turnover, Kick = p.Kick });

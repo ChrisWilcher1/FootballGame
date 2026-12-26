@@ -67,7 +67,6 @@ namespace FootballGame.Game
             // the tape must end in the game that was saved (same score, half and clock); if it doesn't fit, start fresh
             if (_m.TickNo != tape.Ticks || MakeResumeInfo().Line != info.Line) { _tape = new MatchTape(); _m = _rebuild(); ResumeStore.Clear(); return; }
             _m.Events.Clear();
-            _seenH = _m.Score.H; _seenA = _m.Score.A;
             _bigPlays = info.BigPlays; _clutchOffered = info.ClutchOffered; _clutchPoss = info.ClutchPoss;
             _resumed = true;
             ApplyAssists();   // help settings changed since then count from here on
