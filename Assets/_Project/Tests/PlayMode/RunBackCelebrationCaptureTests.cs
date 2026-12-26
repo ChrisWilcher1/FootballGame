@@ -10,6 +10,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Pose = FootballGame.Presentation.Players.Pose;
 
 namespace FootballGame.Tests
 {
