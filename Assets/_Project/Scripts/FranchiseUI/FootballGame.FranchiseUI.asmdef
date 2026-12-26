@@ -1,0 +1,21 @@
+{
+    "name": "FootballGame.FranchiseUI",
+    "rootNamespace": "FootballGame.FranchiseUI",
+    "references": [
+        "FootballGame.Franchise",
+        "FootballGame.FranchiseMatch",
+        "FootballGame.Sim",
+        "FootballGame.Presentation",
+        "FootballGame.Game",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
