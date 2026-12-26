@@ -120,6 +120,26 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void AnOffCornerBacksUpBeforeHeIsRunPast()
+        {
+            // man coverage with room: 1.5 s into a go route most corners are still level with their man (when they stood still until he was level, 53 of 60 were beaten)
+            int n = 0, beaten = 0; double sum = 0;
+            for (uint s = 1; s <= 30; s++)
+            {
+                var m = Drill(s); bool seen = false;
+                Snap(m, "verts", "man", _ =>
+                {
+                    if (seen || m.PlayT < 1.5) return;
+                    seen = true;
+                    foreach (var d in m.Def)
+                        if (d.Job.Type == JobType.Man && (d.Job.On == OffRole.X || d.Job.On == OffRole.Z)) { double over = d.B.Z - m.O(d.Job.On).B.Z; n++; sum += over; if (over < -0.5) beaten++; }
+                });
+            }
+            TestContext.WriteLine($"corner deeper than his man by {sum / n:0.0} yd at 1.5 s, beaten {beaten} of {n}");
+            Assert.Greater(n, 40); Assert.Less(beaten, n * 0.45);
+        }
+
+        [Test]
         public void PassingIsNeitherAutomaticNorHopeless()
         {
             (double Comp, double Int) Run(double rating)

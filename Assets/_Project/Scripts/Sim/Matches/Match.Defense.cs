@@ -329,6 +329,10 @@ namespace FootballGame.Sim.Matches
         /// </summary>
         public double ManGapScale = 13, ManGapMax = 2.8, ZoneLeashK = 0.5, ZoneSwK = 1.0, DeepLean = 0.75, AirSpeed = 0.97, AirReactAdd = 0.1;
 
+        /// <summary>How fast an off man must have seen his receiver come upfield before he backs up, and
+        /// how many yards over him he then keeps at least.</summary>
+        public double GiveGround = 4, BackUp = 1.5;
+
         /// <summary>Man coverage (jobTarget "man"): inside leverage, a cushion, anticipation from Awareness, a reaction lag on the break.</summary>
         void CoverMan(Player d, double dt)
         {
@@ -372,7 +376,8 @@ namespace FootballGame.Sim.Matches
             if (DeepHelp && !d.Job.Press && w.BreakN == 0 && d.SeenVz > 2)
             {
                 double cushion = SimMath.Lerp(2.5, 3.5, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1));
-                mz = Math.Max(mz, Math.Min(b.Z, w.B.Z + cushion));
+                // Dec 25: and he does give ground. He stood where he was until the receiver was level, and was beaten from a standstill
+                mz = Math.Max(mz, d.SeenVz > GiveGround && Play.Fake == FakeKind.None ? Math.Max(Math.Min(b.Z, w.B.Z + cushion), w.B.Z + BackUp) : Math.Min(b.Z, w.B.Z + cushion));
             }
             double cx = mx - w.B.X, cz = mz - w.B.Z, cm = SimMath.Hypot(cx, cz);
             if (cm < 0.95)

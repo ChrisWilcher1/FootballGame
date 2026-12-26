@@ -80,6 +80,17 @@ namespace FootballGame.Sim.Matches
             return d.Job.Deep || d.Job.Type == JobType.Man && f.Tgt != null && d.Job.On == f.Tgt.ORole;
         }
 
+        /// <summary>Yards past the line from which a man defender sprints with a receiver he has seen running deep and who is about
+        /// to get behind him (0: never before the throw).</summary>
+        public double ManSprint = 3;
+
+        bool RunsWithHisMan(Player d)
+        {
+            if (ManSprint <= 0 || d.Job.Type != JobType.Man || d.BeatT > 0 || Play.Fake != FakeKind.None) return false;
+            var w = Off[(int)d.Job.On];
+            return !w.B.Down && w.B.Z > Los + ManSprint && d.SeenVz > 5 && w.B.Z > d.B.Z - 1;
+        }
+
         /// <summary>The nearest receiver no other defender has, within reach of this spot, or null.</summary>
         Player Uncovered(Player me, double x, double z, double reach)
         {

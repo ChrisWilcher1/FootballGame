@@ -471,6 +471,7 @@ namespace FootballGame.Sim.Matches
         bool CpuTurbo(Player p)
         {
             var car = Ball.Holder;
+            if (car == QB && !p.Offense && RunsWithHisMan(p)) return true;
             if (car == null) return Ball.Fl != null && (p == Target || (!p.Offense && (Dist(p, Ball.Fl.Ex, Ball.Fl.Ez) < 10 || RunsWithDeepBall(p))));
             if (p == car) return !(p == QB && !Scramble && !Handed);
             // chasing a runner: always sprint once he's past the line (a 14-yard cutoff let breakaways go untouched)

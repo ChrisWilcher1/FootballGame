@@ -167,7 +167,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>What a yard downfield is worth to the passer against a yard of separation, what a throw of 18+ yards costs, how
         /// open a man must be before he settles for him (he used to throw to the first one he looked at), and how much he minds a
         /// defender in the lane.</summary>
-        public double GainWorth = 0.1, LongRisk = 0.85, OpenEnough = 3.5, LaneRisk = 4;
+        public double GainWorth = 0.07, LongRisk = 0.85, OpenEnough = 3, LaneRisk = 4;
 
         void QbAI(Player e, double dt)
         {
