@@ -169,14 +169,22 @@ namespace FootballGame.Sim.Matches
         /// defender in the lane.</summary>
         public double GainWorth = 0.07, LongRisk = 0.85, OpenEnough = 3, LaneRisk = 4;
 
+        /// <summary>Receivers past the one he is on that a hurried passer still gets to. He used to see all of them at once with
+        /// a rusher on him, which made a good pass rush help the offense.</summary>
+        public double HotReads = 1;
+
         /// <summary>How much of a slow reader's extra time (see DifficultyTuning.Pace) also goes into starting to look.</summary>
         public double SlowStart = 0.3;
+
+        /// <summary>QB DRAW: how deep he drops and when he goes. From a full drop (7.2 yards, 0.95 s) the rush had him behind the
+        /// line on more than half of them.</summary>
+        public double DrawDrop = 5, DrawAt = 0.25;
 
         void QbAI(Player e, double dt)
         {
             var b = e.B;
             double t = PlayT;
-            double dropX = Play.PlayAction ? Bx - Flip * 6.5 : b.X, dropZ = Play.PlayAction ? Los - 6.2 : Play.Screen ? Los - 8.5 : Los - 7.2;
+            double dropX = Play.PlayAction ? Bx - Flip * 6.5 : b.X, dropZ = Play.PlayAction ? Los - 6.2 : Play.Screen ? Los - 8.5 : Play.Id == "qbdraw" ? Los - DrawDrop : Los - 7.2;
             // Dec 20: a fake: the punter or holder stays at his depth and rolls a few steps to the play side
             if (Play.Fake != FakeKind.None) { dropX = Bx + Flip * 3.5; dropZ = Math.Min(b.Z, Los - 5); }
             // feel the rush before it arrives: tackles reach about 4 yards, so pressure builds from 5
@@ -184,7 +192,7 @@ namespace FootballGame.Sim.Matches
             foreach (var d in Def) { if (d.B.Down || d.Eng != null) continue; double k = Dist(d, e); if (k < prD) { prD = k; pr = d; } }
             double pres = pr != null ? SimMath.Clamp((5.0 - prD) / 2.8, 0, 1) : 0;
             // a designed QB run, or a scrambler who has decided to take off: he runs for the best lane
-            if (Play.Id == "qbdraw" && t >= 0.95 && PThrow == null && !_qbTuck) { _qbTuck = true; Emit(EvKind.Info, "QB DRAW"); }
+            if (Play.Id == "qbdraw" && t >= DrawAt && PThrow == null && !_qbTuck) { _qbTuck = true; Emit(EvKind.Info, "QB DRAW"); }
             if (_qbTuck) { QbTakeOff(e, dt); return; }
             if (Play.PlayAction && t < PaMeshEnd) PlayActionFake(e, dt);
             else if (t < 1.05 || (Play.PlayAction && t < 1.45)) Move.MoveToward(b, dropX, dropZ, (Play.PlayAction ? 5.4 : 4.8) * Rules.ArcadeRules.SpeedScale, dt);
@@ -251,7 +259,7 @@ namespace FootballGame.Sim.Matches
                 if (W.Dist > 18 && !(goalToGo && inEz)) sc -= LongRisk; // long balls are risky, but not into a short end zone
                 else if (W.Dist > 18) sc -= 0.25;
                 if (sc > anySc) { anySc = sc; any = w; }
-                if (i > idx && !late && pres < 0.5) continue;
+                if (i > idx + (pres < 0.5 ? 0 : HotReads) && !late) continue;
                 if (!late && pres < 0.5 && w != O(OffRole.RB) && w.Route.Count > 1 && w.Ri < w.Route.Count - 1) continue;
                 if (i < idx && !late && pres < 0.5) sc -= 0.55;
                 if (sc > bestSc) { bestSc = sc; best = w; }

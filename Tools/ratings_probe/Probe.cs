@@ -44,6 +44,7 @@ static class Probe
         foreach (var (k, v) in Tuning)
         {
             var f = typeof(Match).GetField(k); if (f != null) { f.SetValue(m, v); continue; }
+            f = typeof(PassMath).GetField(k); if (f != null) { f.SetValue(null, v); continue; }
             var c = typeof(AttributeConfig).GetField(k) ?? throw new Exception("no such number: " + k); c.SetValue(m.Attr.Config, v);
         }
     }
@@ -53,12 +54,13 @@ static class Probe
     sealed class Tally
     {
         public int N, Thrown, Comp, Drop, Int, Pbu, Sack, Pressure, Stuff, Ten, Fum, Td, Tries, Made, Scramble;
-        public double Yds, SepThrow, ThrowT, Net, Net2;
-        public void Add(Tally o) { foreach (var f in typeof(Tally).GetFields()) f.SetValue(this, f.FieldType == typeof(int) ? (object)((int)f.GetValue(this) + (int)f.GetValue(o)) : (double)f.GetValue(this) + (double)f.GetValue(o)); }
+        public double[] Air = new double[Bands], Got = new double[Bands], Miss = new double[Bands], Reach = new double[Bands], Hands = new double[Bands], Cost = new double[Bands], Press = new double[Bands];
+        public double Yds, ScrYds, SepThrow, ThrowT, Net, Net2;
+        public void Add(Tally o) { foreach (var f in typeof(Tally).GetFields()) if (f.FieldType == typeof(double[])) { var x = (double[])f.GetValue(this); var y = (double[])f.GetValue(o); for (int i = 0; i < x.Length; i++) x[i] += y[i]; } else f.SetValue(this, f.FieldType == typeof(int) ? (object)((int)f.GetValue(this) + (int)f.GetValue(o)) : (double)f.GetValue(this) + (double)f.GetValue(o)); }
         public double NetAvg => Net / N; public double Se => Math.Sqrt((Net2 / N - NetAvg * NetAvg) / N);
         public string Line(bool run) => run
             ? $"net {NetAvg,6:0.00} +/-{Se:0.00} | yds {Yds / N,5:0.00} stuffed {P(Stuff, N)} 10+ {P(Ten, N)} fumble {P(Fum, N)} tackles made {P(Made, Tries)}"
-            : $"net {NetAvg,6:0.00} +/-{Se:0.00} | yds {Yds / N,5:0.00} comp {P(Comp, Thrown)} drop {P(Drop, Thrown)} broken up {P(Pbu, Thrown)} int {P(Int, Thrown)} sack {P(Sack, N)} pressured {P(Pressure, N)} scramble {P(Scramble, N)} open {SepThrow / Math.Max(1, Thrown):0.00}yd throws at {ThrowT / Math.Max(1, Thrown):0.00}s";
+            : $"net {NetAvg,6:0.00} +/-{Se:0.00} | yds {Yds / N,5:0.00} comp {P(Comp, Thrown)} drop {P(Drop, Thrown)} broken up {P(Pbu, Thrown)} int {P(Int, Thrown)} sack {P(Sack, N)} pressured {P(Pressure, N)} scramble {P(Scramble, N)} x {ScrYds / Math.Max(1, Scramble):0.0}yd open {SepThrow / Math.Max(1, Thrown):0.00}yd throws at {ThrowT / Math.Max(1, Thrown):0.00}s";
         static string P(double a, double b) => $"{100 * a / Math.Max(1, b),4:0.0}%";
     }
 
@@ -84,33 +86,40 @@ static class Probe
     }
     static double D(Player a, Player b) => SimMath.Hypot(a.B.X - b.B.X, a.B.Z - b.B.Z);
 
+    static string Only;   // Play=qbdraw: this play every time
+    const int Bands = 4;
+    static readonly string[] BandName = { "under 8", "8 to 15", "15 to 25", "25 and up" };
+    static int Band(double air) => air < 8 ? 0 : air < 15 ? 1 : air < 25 ? 2 : 3;
+
     static Tally Stage(int g, bool run, bool person, int snaps, Action<TeamInfo, TeamInfo> rate)
     {
         uint seed = (uint)(1000 + g * 37); var h = Even(seed); var w = Even(seed + 5); rate(h, w);
         var m = new Match(h, w, seed, new DrillMode { Kind = run ? DrillKind.Run : DrillKind.Pass, Reps = DrillMode.NoLimit }, human: 0); Tune(m);
-        var plays = Playbook.Plays.Where(p => (p.Type == PlayType.Run) == run && p.Id != "qbdraw" && p.Id != "fades").Select(p => p.Id).ToArray();
+        var plays = Playbook.Plays.Where(p => (p.Type == PlayType.Run) == run && p.Id != "qbdraw" && p.Id != "fades").Select(p => p.Id).ToArray(); if (Only != null) plays = new[] { Only };
         var calls = DefenseCalls.Calls.Where(c => !c.Goal && c.Id != "prevent").Take(11).Select(c => c.Id).ToArray();
-        var rng = new Random((int)seed); var a = new Tally(); bool open = false, turn = false, press = false;
+        var rng = new Random((int)seed); var a = new Tally(); bool open = false, turn = false, press = false, ran = false;
         m.OnTackleTry = t => { if (open) { a.Tries++; if (t.Made) a.Made++; } };
+        int band = 0;
+        m.OnCatchTry = c => { if (!open) return; int b = Band(c.Air); a.Hands[b]++; a.Miss[b] += c.Miss; a.Reach[b] += c.Reach; a.Cost[b] += c.Cost; };
         for (int i = 0; i < 60 * 60 * 90 && a.N < snaps; i++)
         {
             if (m.Phase == Phase.PlayCall) { if (m.NeedOffenseCall) m.ChooseOffense(plays[rng.Next(plays.Length)]); m.ChooseDefense(calls[rng.Next(calls.Length)]); }
             var was = m.Phase; var inp = new MatchInput { Snap = true, Auto = true };
             if (person && was == Phase.Live && m.Ball.Holder == m.QB && !m.Scramble) inp = Person(m);
             m.Tick(inp, Dt);
-            if (m.Phase == Phase.Live && was != Phase.Live) { open = true; turn = press = false; }
+            if (m.Phase == Phase.Live && was != Phase.Live) { open = true; turn = press = ran = false; }
             foreach (var e in m.Events)
             {
                 if (!open) continue;
                 if (e.Text == "SACKED!" || e.Text == "STRIP SACK!") a.Sack++;
                 if (e.Text == "BROKEN UP") a.Pbu++;
                 if (e.Text == "DROPPED!") a.Drop++;
-                if (e.Text == "SCRAMBLE!") a.Scramble++;
+                if (e.Text == "SCRAMBLE!") { a.Scramble++; ran = true; }
                 if (e.Text == "PICKED OFF!") { a.Int++; turn = true; }
                 if (e.Text == "DEFENSE RECOVERS!") turn = true;
                 if (e.Text == "FUMBLE!" || e.Text == "STRIP SACK!") a.Fum++;
-                if (e.Kind == EvKind.Catch) a.Comp++;
-                if (e.Kind == EvKind.Throw) { a.Thrown++; a.ThrowT += m.PlayT; a.SepThrow += Math.Min(10, m.Def.Where(d => !d.B.Down).Min(d => D(d, m.Target))); }
+                if (e.Kind == EvKind.Catch) { a.Comp++; a.Got[band]++; }
+                if (e.Kind == EvKind.Throw) { a.Thrown++; var fl = m.Ball.Fl; band = Band(SimMath.Hypot(fl.Ex - fl.Sx, fl.Ez - fl.Sz)); a.Air[band]++; a.Press[band] += fl.Pressure; a.ThrowT += m.PlayT; a.SepThrow += Math.Min(10, m.Def.Where(d => !d.B.Down).Min(d => D(d, m.Target))); }
             }
             m.Events.Clear();
             if (open && m.Phase == Phase.Live && !m.Thrown && m.Ball.Holder == m.QB && !press) foreach (var d in m.Def) if (!d.B.Down && d.Eng == null && D(d, m.QB) < 2.5) { press = true; break; }
@@ -118,7 +127,7 @@ static class Probe
             {
                 open = false; bool td = m.LastEnd == End.Touchdown;
                 double gain = turn || m.LastEnd == End.Incomplete ? 0 : td ? 100 - m.Los : m.Drill.LastGain, net = gain - (turn ? 45 : 0);
-                a.N++; a.Yds += gain; a.Net += net; a.Net2 += net * net; if (gain <= .5) a.Stuff++; if (gain >= 10) a.Ten++; if (td) a.Td++; if (press && !run) a.Pressure++;
+                a.N++; a.Yds += gain; if (ran) a.ScrYds += gain; a.Net += net; a.Net2 += net * net; if (gain <= .5) a.Stuff++; if (gain >= 10) a.Ten++; if (td) a.Td++; if (press && !run) a.Pressure++;
             }
         }
         return a;
@@ -208,11 +217,40 @@ static class Probe
     static void Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        foreach (var x in a.Where(x => x.Contains('='))) { var kv = x.Split('='); Tuning.Add((kv[0], double.Parse(kv[1]))); }
+        foreach (var x in a.Where(x => x.Contains('='))) { var kv = x.Split('='); if (kv[0] == "Play") { Only = kv[1]; continue; } Tuning.Add((kv[0], double.Parse(kv[1]))); }
         a = a.Where(x => !x.Contains('=')).ToArray(); var sw = System.Diagnostics.Stopwatch.StartNew();
         if (a[0] == "curves") { Curves(); return; }
         int n = int.Parse(a[1]);
         if (a[0] == "league") { Console.WriteLine(LeagueRun(n)); return; }
+        if (a[0] == "throws" || a[0] == "cputhrows")
+        {
+            // throws 8000 QB.ACC 60 70 80 90 95: completions by how far the ball travels, the stand-in throwing (cputhrows: the CPU)
+            foreach (var v in a.Skip(3).Select(double.Parse))
+            {
+                var t = Plays(false, a[0] == "throws", n, (o, d) => { Set(o, a[2], v); Set(d, a[2], v); });
+                Console.WriteLine($"{a[2]} {v} | {t.Line(false)}");
+                for (int b = 0; b < Bands; b++) Console.WriteLine($"   {BandName[b],-10} {t.Air[b],5} throws | caught {100 * t.Got[b] / Math.Max(1, t.Air[b]),5:0.0}% +/-{50 / Math.Sqrt(Math.Max(1, t.Air[b])):0.0} | within reach {100 * t.Hands[b] / Math.Max(1, t.Air[b]),5:0.0}% | miss {t.Miss[b] / Math.Max(1, t.Hands[b]):0.00} yd, reach {t.Reach[b] / Math.Max(1, t.Hands[b]):0.00} yd, catch chance lost {100 * t.Cost[b] / Math.Max(1, t.Hands[b]):0.0} | pressure {t.Press[b] / Math.Max(1, t.Air[b]):0.00}");
+            }
+            return;
+        }
+        if (a[0] == "sweep")
+        {
+            // sweep 8000 pass QB.ACC DL.PRS+STR: yards a play at 60, 70, 80, 90 and 95 (pass, person or run plays)
+            foreach (var what in a.Skip(3))
+                Console.WriteLine($"{a[2]} {what,-16}" + string.Concat(new[] { 60.0, 70, 80, 90, 95 }.Select(v =>
+                { var t = Plays(a[2] == "run", a[2] == "person", n, (o, d) => { Set(o, what, v); Set(d, what, v); }); return $" | {v}: {t.NetAvg:0.00} comp {100.0 * t.Comp / Math.Max(1, t.Thrown):0.0} sack {100.0 * t.Sack / t.N:0.0} scr {100.0 * t.Scramble / t.N:0.0}"; })) + " | net +/-" + (18 / Math.Sqrt(n)).ToString("0.00"));
+            return;
+        }
+        if (a[0] == "lines")
+        {
+            // lines 8000: every offensive line against every defensive line, both at 60, 78 and 95
+            foreach (var kind in new[] { "pass", "run" }) foreach (var ol in new[] { 60.0, 78, 95 }) foreach (var dl in new[] { 60.0, 78, 95 })
+            {
+                var t = Plays(kind == "run", false, n, (o, d) => { Set(o, "OL.PBK+RBK+STR", ol); Set(d, "DL.PRS+BSH+STR", dl); });
+                Console.WriteLine($"{kind} OL {ol} v DL {dl} | {t.Line(kind == "run")}");
+            }
+            return;
+        }
         double lo = double.Parse(a[2]), hi = double.Parse(a[3]);
         foreach (var what in a.Skip(4))
         {

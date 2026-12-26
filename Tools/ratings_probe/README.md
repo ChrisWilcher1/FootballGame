@@ -11,6 +11,9 @@ luck in it, then only the rating under test moves. No Unity needed (.NET 8), and
     dotnet /tmp/rp/ratings_probe.dll run 8000 60 95 RB.BTK OL.RBK+STR
     dotnet /tmp/rp/ratings_probe.dll duel 600 70 90 QB.ACC+PWR+AWR+CMP   # whole CPU games, one team at 90, the other at 70
     dotnet /tmp/rp/ratings_probe.dll league 14                       # every league team against every other, 14 times
+    dotnet /tmp/rp/ratings_probe.dll throws 8000 QB.ACC 60 80 95     # completions by how far the ball travels (cputhrows: CPU passer)
+    dotnet /tmp/rp/ratings_probe.dll sweep 8000 pass QB.ACC          # one rating at 60, 70, 80, 90 and 95 (pass, person or run)
+    dotnet /tmp/rp/ratings_probe.dll lines 4000                      # each offensive line against each defensive line
 
 - Names are `positions.ratings`, joined with `+`: `CB+S.MCV+ZCV`.
 - `net` is yards a play with 45 taken off for a turnover. For a defender's rating, lower is better for him.

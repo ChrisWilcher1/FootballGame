@@ -17,11 +17,11 @@ namespace FootballGame.Sim.Matches
         PocketMove _pocket; double _pocketT, _felt, _escSide, _tuckAsk, _laneT, _laneX;
 
         /// <summary>Yards to spare (see PathRoom) the slowest and the fastest passers want before they run.</summary>
-        public double TuckRoomSlow = 2, TuckRoomFast = 1.4;
+        public double TuckRoomSlow = 2, TuckRoomFast = 1.2;
         /// <summary>Chance a passer with no legs, and one with the best, takes the room each time he looks.</summary>
         public double TuckMin = 0.3, TuckMax = 1;
-        /// <summary>Reads a passer with the best legs goes through before he may run with nobody near him.</summary>
-        public double TuckReads = -3;
+        /// <summary>Reads he goes through before he may run with nobody near him: usually, and while his line holds.</summary>
+        public double TuckReads = 2, HoldReads = 5;
 
         /// <summary>Seconds until a blocked rusher would get loose, or yards to a free one, below which the passer trusts
         /// his legs over his reads. Behind a line that holds everywhere he stays and throws.</summary>
@@ -38,7 +38,7 @@ namespace FootballGame.Sim.Matches
 
         /// <summary>Seconds a passer with 50 and with 99 Awareness needs to feel the rush, and the share of his speed a pocket
         /// passer gets out with.</summary>
-        public double FeelSlow = 0.35, FeelSharp = 0.12, EscapeSlow = 0.8;
+        public double FeelSlow = 0.2, FeelSharp = 0.05, EscapeSlow = 0.8;
 
         void ResetPocket() { _pocket = PocketMove.Set; _pocketT = -9; _felt = 0; _escSide = 0; _tuckAsk = -9; _laneT = -9; }
 
@@ -95,24 +95,36 @@ namespace FootballGame.Sim.Matches
         }
 
         /// <summary>A throw this much better than his usual minimum keeps him from running (out of the pocket he is already moving).</summary>
-        double RunOver(double pres) => Math.Max(_pocket == PocketMove.Escape ? EscapeRun : pres * 0.5, RunUrge * Legs(QB));
-        public double EscapeRun = 2;
-        /// <summary>The same for a passer with the best legs who isn't under pressure.</summary>
-        public double RunUrge = 9;
+        double RunOver(double pres) => _pocket == PocketMove.Escape ? EscapeRun : pres * 0.5;
+        public double EscapeRun = 5;
+
+        /// <summary>Yards past the line the run has to be worth before he takes it over staying a passer: with the rush on
+        /// him, and with time to throw.</summary>
+        public double RunWorthHot = 5, RunWorthCalm = 7;
 
         /// <summary>
-        /// He takes off when he has felt the rush (or has held it a long time), nobody is worth the throw, and there is
-        /// room: a fast passer needs little of it and mostly goes, a slow one only when the field is wide open.
+        /// He takes off when the rush has reached him, or when he has been through his reads with nobody worth the throw, and
+        /// the room in front of him is worth the run. His speed counts through the room (PathRoom), not as a wish to run, so a
+        /// fast passer gets away more often and farther but still throws to an open man.
         /// </summary>
         bool WantsToRun(Player qb, double t)
         {
             if (PlayT - _tuckAsk < 0.4) return false;
             double k = Legs(qb);
-            // under pressure right away; otherwise once he has been through his reads, sooner if he trusts his legs
-            if (_pocket != PocketMove.Escape && !(t > 1.2 && _felt > FeelTime(qb)) && t <= _readT0 + _readStep * (PocketHolds(qb) ? 2 : SimMath.Lerp(2, TuckReads, k))) return false;
-            if (BestLane(qb, out _) < SimMath.Lerp(TuckRoomSlow, TuckRoomFast, k)) return false;
+            bool hot = _pocket == PocketMove.Escape || t > 1.2 && _felt > FeelTime(qb);
+            if (!hot && t <= _readT0 + _readStep * (PocketHolds(qb) ? HoldReads : TuckReads)) return false;
+            double need = SimMath.Lerp(TuckRoomSlow, TuckRoomFast, k);
+            if (BestLane(qb, out double x) < need || RunYards(qb, x) < (hot ? RunWorthHot : RunWorthCalm)) return false;
             _tuckAsk = PlayT;
             return Rng.Next() < SimMath.Lerp(TuckMin, TuckMax, k);
+        }
+
+        /// <summary>Yards past the line he can count on along this lane before somebody free gets to him.</summary>
+        double RunYards(Player qb, double x)
+        {
+            double yards = 0;
+            for (int i = 2; i <= 12 && PathRoom(qb, x, Los + i) > 0; i += 2) yards = i;
+            return yards;
         }
 
         /// <summary>How far off its straight line the closest defender is when a passer runs to this spot: free men close in on

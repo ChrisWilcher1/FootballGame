@@ -30,6 +30,18 @@ namespace FootballGame.Sim.Matches
         }
         double _intMult = 1;
 
+        /// <summary>A pass a receiver could get a hand on, for tests and tuning (it changes nothing).</summary>
+        public struct CatchTry { public double Air, Miss, Reach, Pressure, Cost; public bool Contested; }
+        public Action<CatchTry> OnCatchTry;
+
+        /// <summary>How much the rush bothers a throw now: the one rusher who bothers him most, so nobody counts twice.</summary>
+        double ThrowPressure(Player qb)
+        {
+            double pres = 0;
+            foreach (var q in Def) if (q.Job.Type == JobType.Rush && !q.B.Down) pres = Math.Max(pres, PassMath.Pressure(Dist(q, qb), q.Eng == null, q.BlkWin));
+            return pres;
+        }
+
         /// <summary>Lets the ball go (releasePass): leads the receiver over four iterations, then misses by the passer's error.</summary>
         void ReleasePass()
         {
@@ -58,9 +70,9 @@ namespace FootballGame.Sim.Matches
             double back = 100 + Field.EndZoneDepth;
             if (pz > back - 1.5) { pz = back - 1.5; TT = SimMath.Hypot(px - sx, pz - sz) / spd + 0.1; }
             double d = SimMath.Hypot(px - sx, pz - sz);
-            double pres = 0;
-            foreach (var q in Def) if (q.Job.Type == JobType.Rush && q.Eng == null && !q.B.Down && Dist(q, QB) < 2.3) { pres = 1; break; }
-            double run = QB.B.Speed / ArcadeRules.SpeedScale / 6;
+            double pres = ThrowPressure(QB);
+            // how hard he is running for him: going by yards a second, the faster passer threw worse on the move
+            double run = QB.B.Speed / Math.Max(1, QB.B.Caps.Top) * PassMath.OnTheMove(Eff(QB, Rating.AGI));
             double px0 = px, pz0 = pz;
             double err = Attr.ThrowError(QB.A, d, pt.Type, pres, run * 6, Ctx(QB));
             px += Rng.Range(-1, 1) * err * 0.7;
@@ -75,7 +87,7 @@ namespace FootballGame.Sim.Matches
             px = SimMath.Clamp(px, -Field.HalfWidth - 2, Field.HalfWidth + 2);
             pz = Math.Min(pz, back + 1.5);   // a miss can land just past the end line, not in the seats
             Ball.Holder = null;
-            Ball.Fl = new Flight { Sx = sx, Sz = sz, Sy = 2.1, Ex = px, Ez = pz, Ix = px0 + lx, Iz = pz0 + lz, T = TT, t = 0, H = ContactMath.ArcHeight(TT), Tgt = r, T0 = PlayT, Type = pt.Type, Wind = pt.Wound };
+            Ball.Fl = new Flight { Sx = sx, Sz = sz, Sy = 2.1, Ex = px, Ez = pz, Ix = px0 + lx, Iz = pz0 + lz, T = TT, t = 0, H = ContactMath.ArcHeight(TT), Tgt = r, T0 = PlayT, Type = pt.Type, Wind = pt.Wound, Pressure = pres };
             Target = r;
             if (OffHuman) _ctrl[Poss] = r;
             if (AutoSwitchOnThrow) AutoSwitchToSpot(px, pz);
@@ -227,6 +239,9 @@ namespace FootballGame.Sim.Matches
                 // catching in stride: a little riskier, a lot riskier with a defender on him
                 double racPen = human && cm == 3 ? 0.04 + (contested ? 0.08 : 0) : 0;
                 pc -= racPen;
+                double miss = SimMath.Hypot(f.Ex - f.Ix, f.Ez - f.Iz), stretch = Dist(rec, px, pz), cost = PassMath.CatchCost(miss, stretch, Eff(rec, Rating.CTH), contested);
+                OnCatchTry?.Invoke(new CatchTry { Air = SimMath.Hypot(f.Ex - f.Sx, f.Ez - f.Sz), Miss = miss, Reach = stretch, Pressure = f.Pressure, Cost = cost, Contested = contested });
+                pc -= cost;
                 if (contested)
                 {
                     double r = Rng.Next();

@@ -68,7 +68,7 @@ namespace FootballGame.Sim.Teams
         }
 
         public static double Weight(OffPlay p, CallSituation s, OffScheme k) =>
-            Fits(p, s) ? CatWeight(p.Cat, s) * SchemeWeight(p.Cat, k) : 0;
+            Fits(p, s) ? CatWeight(p.Cat, s) * SchemeWeight(p.Cat, k) * (p.Id == "qbdraw" ? 0.5 : 1) : 0;   // the draw is a change-up, not a staple
 
         /// <summary>
         /// The coach's picks: the career's featured plays that fit (up to 3), then the best-weighted plays from

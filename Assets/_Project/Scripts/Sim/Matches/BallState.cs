@@ -7,6 +7,7 @@ namespace FootballGame.Sim.Matches
     {
         public double Sx, Sz, Sy, Ex, Ez, Ix, Iz, T, t, H, T0;
         public double Wind; // seconds the throwing motion took before the ball left
+        public double Pressure; // how much the rush bothered the throw, 0..1
         public Player Tgt;
         public AttributeModel.ThrowType Type;
         public bool Away; // thrown away out of bounds
