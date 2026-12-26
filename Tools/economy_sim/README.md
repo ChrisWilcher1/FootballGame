@@ -38,5 +38,7 @@ node build_page.js               # after changing economy.js, settings/ or page/
   framework, cups are always open; second place gets 30% and semifinalists 10% of the champion's prize.
 - Milestone XP: 200 to 5,000 at 10, 25, 50, 100, 250, 500 and 1,000 matches.
 - Fixed win rates hold in every league and cup, as asked. The player base run (`runPopulation`) drops that: owners of different skill
-  play each other, and a team 2 overall better wins about 61%. That slope comes from provisional games on ef243ed.
+  play each other, and a team 2 overall better wins about 61%. That slope comes from provisional games on ef243ed
+  and is on the game's internal strength scale. On the overall shown on cards it is about 63% (`perPoint` 0.276 instead of 0.24).
+  Rerun with 0.276, the middle team ends within 0.2 overall and Coins created within 0.2%, so the results stand.
 - Offline team seasons, private matches and Cash pay no Coins and are not simulated.
