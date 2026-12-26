@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using FootballGame.Sim.Contact;
+using FootballGame.Sim.Core;
+using FootballGame.Sim.Matches;
+using FootballGame.Sim.Movement;
+using FootballGame.Sim.Players;
+using FootballGame.Sim.Rules;
+using FootballGame.Sim.Teams;
+
+/// <summary>
+/// Ratings probe (Dec 26): what one rating changes on the field when everything else is held still.
+/// Every player starts from the same 78 template without luck, then only the rating under test moves. README.md.
+/// </summary>
+static class Probe
+{
+    const double Dt = 1.0 / 60;
+    static readonly List<(string, double)> Tuning = new List<(string, double)>();
+
+    // ---------------------------------------------------------------- rosters
+
+    static TeamInfo Even(uint seed)
+    {
+        var t = RosterFactory.Make("A", "A", "AAA", 1, 2, 78, seed, noise: 0);
+        // body ratings keep their own luck, so take them from one fixed roster: every match-up starts identical
+        var u = RosterFactory.Make("A", "A", "AAA", 1, 2, 78, 1, noise: 0);
+        for (int i = 0; i < 7; i++) { t.Offense[i].Athlete.Ratings = u.Offense[i].Athlete.Ratings.Clone(); t.Defense[i].Athlete.Ratings = u.Defense[i].Athlete.Ratings.Clone(); }
+        return t;
+    }
+
+    /// <summary>"QB.ACC" or "CB+S.MCV+ZCV": sets those ratings of those positions to v.</summary>
+    static TeamInfo Set(TeamInfo t, string what, double v)
+    {
+        var p = what.Split('.'); var g = p[0].Split('+'); var r = p[1].Split('+').Select(x => (Rating)Enum.Parse(typeof(Rating), x)).ToArray();
+        foreach (var s in t.Offense.Concat(t.Defense)) if (g.Contains(s.Group.ToString())) foreach (var k in r) s.Athlete.Ratings.Set(k, v);
+        return t;
+    }
+
+    static void Tune(Match m)
+    {
+        foreach (var (k, v) in Tuning)
+        {
+            var f = typeof(Match).GetField(k); if (f != null) { f.SetValue(m, v); continue; }
+            var c = typeof(AttributeConfig).GetField(k) ?? throw new Exception("no such number: " + k); c.SetValue(m.Attr.Config, v);
+        }
+    }
+
+    // ---------------------------------------------------------------- staged plays
+
+    sealed class Tally
+    {
+        public int N, Thrown, Comp, Drop, Int, Pbu, Sack, Pressure, Stuff, Ten, Fum, Td, Tries, Made, Scramble;
+        public double Yds, SepThrow, ThrowT, Net, Net2;
+        public void Add(Tally o) { foreach (var f in typeof(Tally).GetFields()) f.SetValue(this, f.FieldType == typeof(int) ? (object)((int)f.GetValue(this) + (int)f.GetValue(o)) : (double)f.GetValue(this) + (double)f.GetValue(o)); }
+        public double NetAvg => Net / N; public double Se => Math.Sqrt((Net2 / N - NetAvg * NetAvg) / N);
+        public string Line(bool run) => run
+            ? $"net {NetAvg,6:0.00} +/-{Se:0.00} | yds {Yds / N,5:0.00} stuffed {P(Stuff, N)} 10+ {P(Ten, N)} fumble {P(Fum, N)} tackles made {P(Made, Tries)}"
+            : $"net {NetAvg,6:0.00} +/-{Se:0.00} | yds {Yds / N,5:0.00} comp {P(Comp, Thrown)} drop {P(Drop, Thrown)} broken up {P(Pbu, Thrown)} int {P(Int, Thrown)} sack {P(Sack, N)} pressured {P(Pressure, N)} scramble {P(Scramble, N)} open {SepThrow / Math.Max(1, Thrown):0.00}yd throws at {ThrowT / Math.Max(1, Thrown):0.00}s";
+        static string P(double a, double b) => $"{100 * a / Math.Max(1, b),4:0.0}%";
+    }
+
+    /// <summary>The person: throws once somebody is clearly open where the ball comes down, sooner or later forces it.</summary>
+    static MatchInput Person(Match m)
+    {
+        var inp = new MatchInput(); double t = m.PlayT; int to = -1;
+        if (t < 1) inp.MoveZ = -0.6;
+        if (t > 1.1)
+        {
+            double best = 4.2 - Math.Max(0, t - 1.6) * 1.6; var roles = new[] { OffRole.X, OffRole.Z, OffRole.RB };
+            for (int i = 0; i < 3; i++)
+            {
+                var w = m.O(roles[i]); if (w.B.Down || w.Route.Count == 0) continue;
+                double air = D(w, m.QB) / 22 + 0.25, x = w.B.X + w.B.Vx * air, z = w.B.Z + w.B.Vz * air;
+                double sep = m.Def.Where(d => !d.B.Down).Min(d => SimMath.Hypot(d.B.X + d.B.Vx * air * 0.7 - x, d.B.Z + d.B.Vz * air * 0.7 - z));
+                double sc = Math.Min(sep, 6) + Math.Max(-3, Math.Min(20, z - m.Los)) * 0.05;
+                if (sc > best) { best = sc; to = i; }
+            }
+        }
+        inp.PassX = to == 0; inp.PassZ = to == 1; inp.PassRB = to == 2;
+        return inp;
+    }
+    static double D(Player a, Player b) => SimMath.Hypot(a.B.X - b.B.X, a.B.Z - b.B.Z);
+
+    static Tally Stage(int g, bool run, bool person, int snaps, Action<TeamInfo, TeamInfo> rate)
+    {
+        uint seed = (uint)(1000 + g * 37); var h = Even(seed); var w = Even(seed + 5); rate(h, w);
+        var m = new Match(h, w, seed, new DrillMode { Kind = run ? DrillKind.Run : DrillKind.Pass, Reps = DrillMode.NoLimit }, human: 0); Tune(m);
+        var plays = Playbook.Plays.Where(p => (p.Type == PlayType.Run) == run && p.Id != "qbdraw" && p.Id != "fades").Select(p => p.Id).ToArray();
+        var calls = DefenseCalls.Calls.Where(c => !c.Goal && c.Id != "prevent").Take(11).Select(c => c.Id).ToArray();
+        var rng = new Random((int)seed); var a = new Tally(); bool open = false, turn = false, press = false;
+        m.OnTackleTry = t => { if (open) { a.Tries++; if (t.Made) a.Made++; } };
+        for (int i = 0; i < 60 * 60 * 90 && a.N < snaps; i++)
+        {
+            if (m.Phase == Phase.PlayCall) { if (m.NeedOffenseCall) m.ChooseOffense(plays[rng.Next(plays.Length)]); m.ChooseDefense(calls[rng.Next(calls.Length)]); }
+            var was = m.Phase; var inp = new MatchInput { Snap = true, Auto = true };
+            if (person && was == Phase.Live && m.Ball.Holder == m.QB && !m.Scramble) inp = Person(m);
+            m.Tick(inp, Dt);
+            if (m.Phase == Phase.Live && was != Phase.Live) { open = true; turn = press = false; }
+            foreach (var e in m.Events)
+            {
+                if (!open) continue;
+                if (e.Text == "SACKED!" || e.Text == "STRIP SACK!") a.Sack++;
+                if (e.Text == "BROKEN UP") a.Pbu++;
+                if (e.Text == "DROPPED!") a.Drop++;
+                if (e.Text == "SCRAMBLE!") a.Scramble++;
+                if (e.Text == "PICKED OFF!") { a.Int++; turn = true; }
+                if (e.Text == "DEFENSE RECOVERS!") turn = true;
+                if (e.Text == "FUMBLE!" || e.Text == "STRIP SACK!") a.Fum++;
+                if (e.Kind == EvKind.Catch) a.Comp++;
+                if (e.Kind == EvKind.Throw) { a.Thrown++; a.ThrowT += m.PlayT; a.SepThrow += Math.Min(10, m.Def.Where(d => !d.B.Down).Min(d => D(d, m.Target))); }
+            }
+            m.Events.Clear();
+            if (open && m.Phase == Phase.Live && !m.Thrown && m.Ball.Holder == m.QB && !press) foreach (var d in m.Def) if (!d.B.Down && d.Eng == null && D(d, m.QB) < 2.5) { press = true; break; }
+            if (open && m.Phase != Phase.Live)
+            {
+                open = false; bool td = m.LastEnd == End.Touchdown;
+                double gain = turn || m.LastEnd == End.Incomplete ? 0 : td ? 100 - m.Los : m.Drill.LastGain, net = gain - (turn ? 45 : 0);
+                a.N++; a.Yds += gain; a.Net += net; a.Net2 += net * net; if (gain <= .5) a.Stuff++; if (gain >= 10) a.Ten++; if (td) a.Td++; if (press && !run) a.Pressure++;
+            }
+        }
+        return a;
+    }
+
+    static Tally Plays(bool run, bool person, int n, Action<TeamInfo, TeamInfo> rate)
+    {
+        int games = 40; var r = new Tally[games]; Parallel.For(0, games, g => r[g] = Stage(g, run, person, n / games, rate));
+        var t = new Tally(); foreach (var x in r) t.Add(x); return t;
+    }
+
+    // ---------------------------------------------------------------- whole games: team A has the rating high, team B low
+
+    static string Duel(string what, double hi, double lo, int n)
+    {
+        double win = 0, m1 = 0, m2 = 0; object gate = new object();
+        Parallel.For(0, n, g =>
+        {
+            uint s = (uint)(1000 + g * 37); var a = Set(Even(s), what, hi); var b = Set(Even(s + 1), what, lo); bool h = g % 2 == 0;
+            var m = new Match(h ? a : b, h ? b : a, s, Difficulty.Pro, -1); Tune(m);
+            for (int k = 0; k < 400000 && m.Phase != Phase.Final; k++) { m.Tick(default, Dt); m.Events.Clear(); }
+            double d = (m.Score.H - m.Score.A) * (h ? 1 : -1);
+            lock (gate) { win += d > 0 ? 1 : d == 0 ? .5 : 0; m1 += d; m2 += d * d; }
+        });
+        return $"{what,-24} {hi} v {lo} | {n} games | win {100 * win / n,5:0.0}% +/-{50 / Math.Sqrt(n):0.0} | margin {m1 / n,6:0.00} +/-{Math.Sqrt((m2 / n - m1 / n * m1 / n) / n):0.00}";
+    }
+
+    // ---------------------------------------------------------------- the ten league teams against each other
+
+    static string LeagueRun(int rounds)
+    {
+        var games = new List<(int H, int A, uint S)>();
+        for (int r = 0; r < rounds; r++) for (int i = 0; i < 10; i++) for (int j = i + 1; j < 10; j++) games.Add(r % 2 == 0 ? (i, j, (uint)(100 + games.Count * 31)) : (j, i, (uint)(100 + games.Count * 31)));
+        var win = new double[10]; double pts = 0, margin = 0; var t = new StatLine(); object gate = new object();
+        Parallel.ForEach(games, g =>
+        {
+            var m = new Match(League.Build(g.H, g.S), League.Build(g.A, g.S + 5), g.S, Difficulty.Pro, -1); Tune(m);
+            for (int k = 0; k < 400000 && m.Phase != Phase.Final; k++) { m.Tick(default, Dt); m.Events.Clear(); }
+            int d = m.Score.H - m.Score.A; double w = d > 0 ? 1 : d == 0 ? .5 : 0;
+            lock (gate) { win[g.H] += w; win[g.A] += 1 - w; pts += m.Score.H + m.Score.A; margin += Math.Abs(d); foreach (var q in m.Stats.All) t.Add(q.Value); }
+        });
+        double n = games.Count, each = n / 5;
+        return $"{n} games | points {pts / n:0.0} margin {margin / n:0.0} | comp {100.0 * t.Comp / t.Att:0.0}% int {100.0 * t.Int / t.Att:0.0}% yds/att {(double)t.PassYd / t.Att:0.0} drops {t.Drop / n:0.0} sacks {t.Sacked / n:0.00} rush {t.RushYd / (double)t.Car:0.0} yd x {t.Car / n:0.0}\n   wins: "
+            + string.Join(", ", Enumerable.Range(0, 10).OrderByDescending(i => win[i]).Select(i => $"{League.Teams[i].Abbr} {100 * win[i] / each:0}%")) + $" (+/-{50 / Math.Sqrt(each):0})";
+    }
+
+    // ---------------------------------------------------------------- the rating by itself, no opponent
+
+    static double Sprint(double spd, double acl, bool turbo, double yards, double stop = 0)
+    {
+        var m = new Match(Even(1), Even(2), 1, Difficulty.Pro, -1); var b = m.Off[5].B; var mv = m.Move;
+        b.Athlete = new Athlete { Weight = .9 }; b.Athlete.Ratings.Set(Rating.SPD, spd).Set(Rating.ACL, acl).Set(Rating.AGI, 80);
+        mv.RefreshCaps(b); mv.ResetForSnap(b); b.X = 0; b.Z = 0; b.Vx = b.Vz = 0; b.Down = false; b.InContact = false; b.Pedal = false; b.Carrying = false; double t = 0;
+        var one = new List<Body> { b };
+        while (stop > 0 ? t < stop : b.Z < yards) { mv.UpdateTurbo(b, turbo, true, Dt); mv.Drive(b, 0, b.Caps.Top, Dt, 9); mv.Integrate(one, Dt); t += Dt; if (t > 30) break; }
+        return stop > 0 ? b.Z : t;
+    }
+
+    static void Curves()
+    {
+        var A = new Match(Even(1), Even(2), 1, Difficulty.Pro, -1).Attr; double[] v = { 50, 60, 70, 80, 90, 99 };
+        Athlete P(Rating r, double x) { var a = new Athlete { Weight = 1 }; foreach (Rating k in Enum.GetValues(typeof(Rating))) a.Ratings.Set(k, 78); a.Ratings.Set(r, x); return a; }
+        var even = P(Rating.SPD, 78);
+        void Row(string n, Func<double, double> f, string fmt = "0.00") => Console.WriteLine($"{n,-58}" + string.Concat(v.Select(x => f(x).ToString(fmt).PadLeft(8))));
+        Console.WriteLine($"{"rating",-58}" + string.Concat(v.Select(x => x.ToString().PadLeft(8))));
+        Row("SPD: 40 yards, seconds (ACL 80)", x => Sprint(x, 80, false, 40)); Row("SPD: 40 yards with turbo", x => Sprint(x, 80, true, 40));
+        Row("SPD: yards covered in 3 s with turbo", x => Sprint(x, 80, true, 0, 3)); Row("ACL: yards covered in the first second (SPD 80)", x => Sprint(80, x, false, 0, 1)); Row("ACL: 40 yards, seconds (SPD 80)", x => Sprint(80, x, false, 40));
+        Row("AGI: speed kept through a 90 degree cut", x => A.CutKeep(P(Rating.AGI, x), Math.PI / 2)); 
+        foreach (double d in new[] { 10.0, 20, 35 })
+        {
+            Row($"ACC: average miss, calm, {d} yd throw", x => 0.7 * .765 * A.ThrowError(P(Rating.ACC, x), d, AttributeModel.ThrowType.Touch, 0, 0));
+            Row($"ACC: average miss, rusher in his face, {d} yd", x => 0.7 * .765 * A.ThrowError(P(Rating.ACC, x), d, AttributeModel.ThrowType.Touch, 1, 0));
+            Row($"ACC: throws that miss the receiver's reach (1.75 yd), {d} yd", x => 100 * Out(A.ThrowError(P(Rating.ACC, x), d, AttributeModel.ThrowType.Touch, 1, 0) * .7), "0.0");
+        }
+        Row("PWR: ball speed, yd/s", x => A.ThrowVelocity(P(Rating.PWR, x))); Row("PWR: longest comfortable throw, yd", x => A.MaxThrowDistance(P(Rating.PWR, x)), "0");
+        Row("CMP: extra miss from pressure, yd", x => 0.7 * .765 * A.Config.PressureErr * SimMath.Lin(x, A.Config.Composure, true));
+        Row("CTH: open catch %", x => 100 * A.CatchChance(P(Rating.CTH, x), AttributeModel.CatchMode.Normal, false, null), "0.0");
+        Row("CTH: contested catch % (even defender, before position)", x => { double pc = A.CatchChance(P(Rating.CTH, x), AttributeModel.CatchMode.Normal, false, even), e = pc - A.CatchChance(P(Rating.CTH, x), AttributeModel.CatchMode.Normal, false, null); double pi = A.InterceptionChance(even, AttributeModel.CatchMode.Normal); return 100 * (1 - SimMath.Clamp(pi + .47 - (x - 72) / 180 - e, 0, 1)); }, "0.0");
+        Row("PBK+STR: seconds an even rusher (80) is held", x => BlockMath.Hold(BlockMath.Edge(80, x, 88, x + 8), false, .5)); Row("RBK+STR: seconds held on a run", x => BlockMath.Hold(BlockMath.Edge(80, x, 88, x + 8), true, .5));
+        Row("TAK: wrap, side on, CPU, BTK 80, %", x => 100 * Tk(x, 80), "0.0"); Row("BTK: the same against TAK 80, %", x => 100 * Tk(80, x), "0.0");
+        Row("CAR: fumble multiplier", x => A.FumbleMult(P(Rating.CAR, x))); Row("AWR: seconds to recognize a run", x => A.Recognize(P(Rating.AWR, x))); Row("ZCV: seconds to pick up a man in his zone", x => A.ZoneReact(P(Rating.ZCV, x)));
+        Row("JMP: open high catch (person only), %", x => 100 * A.CatchChance(P(Rating.JMP, x), AttributeModel.CatchMode.High, false, null), "0.0");
+    }
+    static double Tk(double tak, double btk) => Math.Min(ContactMath.TackleCeiling(btk, false), ArcadeRules.TackleMult * ContactMath.TackleContest(new TackleInput { Qt = .85, Approach = 0, Tak = tak, Btk = btk, TWt = 1, CWt = 1, TSpd = 5, CSpd = 5, CAgi = 80, CStr = 75, TStr = 75, Smooth = true }).P);
+    static double Out(double half) { int n = 0, o = 0; for (double x = -1; x <= 1; x += .02) for (double z = -1; z <= 1; z += .02) { n++; if (SimMath.Hypot(x * half, z * half) > 1.75) o++; } return (double)o / n; }
+
+    static void Main(string[] a)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        foreach (var x in a.Where(x => x.Contains('='))) { var kv = x.Split('='); Tuning.Add((kv[0], double.Parse(kv[1]))); }
+        a = a.Where(x => !x.Contains('=')).ToArray(); var sw = System.Diagnostics.Stopwatch.StartNew();
+        if (a[0] == "curves") { Curves(); return; }
+        int n = int.Parse(a[1]);
+        if (a[0] == "league") { Console.WriteLine(LeagueRun(n)); return; }
+        double lo = double.Parse(a[2]), hi = double.Parse(a[3]);
+        foreach (var what in a.Skip(4))
+        {
+            if (a[0] == "duel") { Console.WriteLine(Duel(what, hi, lo, n)); continue; }
+            bool run = a[0] == "run", person = a[0] == "person"; Tally l = null, h = null;
+            foreach (var v in new[] { lo, hi })
+            {
+                var t = Plays(run, person, n, (o, d) => { Set(o, what, v); Set(d, what, v); });
+                Console.WriteLine($"{a[0]} {what,-20} {v,3} | {t.Line(run)}"); if (v == lo) l = t; else h = t;
+            }
+            Console.WriteLine($"  => {what} {lo} to {hi} on {a[0]} plays: {h.NetAvg - l.NetAvg:+0.00;-0.00} yards a play +/-{Math.Sqrt(l.Se * l.Se + h.Se * h.Se):0.00}");
+        }
+        Console.Error.WriteLine($"{sw.Elapsed.TotalSeconds:F0}s");
+    }
+}

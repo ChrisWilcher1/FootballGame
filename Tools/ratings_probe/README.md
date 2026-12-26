@@ -1,0 +1,20 @@
+# Ratings probe
+
+What one rating changes on the field when everything else is held still. Every player starts from the same 78 template with no
+luck in it, then only the rating under test moves. No Unity needed (.NET 8), and the game itself isn't touched.
+
+    cd Tools/ratings_probe
+    dotnet build -c Release -o /tmp/rp -p:BaseIntermediateOutputPath=/tmp/rp_obj/
+    dotnet /tmp/rp/ratings_probe.dll curves                          # each rating's own formula at 50 to 99
+    dotnet /tmp/rp/ratings_probe.dll pass 8000 60 95 QB.ACC WR.CTH   # pass plays, CPU passer: the rating at 60, then at 95
+    dotnet /tmp/rp/ratings_probe.dll person 8000 60 95 QB.ACC        # the same with a simple stand-in for a person throwing
+    dotnet /tmp/rp/ratings_probe.dll run 8000 60 95 RB.BTK OL.RBK+STR
+    dotnet /tmp/rp/ratings_probe.dll duel 600 70 90 QB.ACC+PWR+AWR+CMP   # whole CPU games, one team at 90, the other at 70
+    dotnet /tmp/rp/ratings_probe.dll league 14                       # every league team against every other, 14 times
+
+- Names are `positions.ratings`, joined with `+`: `CB+S.MCV+ZCV`.
+- `net` is yards a play with 45 taken off for a turnover. For a defender's rating, lower is better for him.
+- 8,000 plays a value is about 7 seconds and gives +/-0.3 on the difference; 600 games is about 25 seconds and gives +/-2 points.
+- `Name=value` sets any public number of `Match` or `AttributeConfig`. `-p:Sim=/path/to/Scripts/Sim` measures another version.
+- The stand-in never moves in the pocket and never runs, so it says which way a rating pushes, not how a person will do.
+- Seeds are fixed: the same version prints the same numbers.
