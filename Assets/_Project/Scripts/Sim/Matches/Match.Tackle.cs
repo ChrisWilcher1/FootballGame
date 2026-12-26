@@ -41,7 +41,7 @@ namespace FootballGame.Sim.Matches
             double lu = Math.Min(7 * ArcadeRules.SpeedScale, b.Speed + (layOut ? 3.8 : 3.2) * ArcadeRules.SpeedScale);
             // never slower than he was running (the limit used to brake a man at full speed); DIVE always throws him forward
             lu = Math.Max(lu, b.Speed + (layOut ? DiveBurst : IsHuman(d) ? LungeBurst : 0));
-            d.RunSpeed = b.Speed; d.RunVx = b.Vx; d.RunVz = b.Vz; d.LungeAt = PlayT;
+            d.RunSpeed = b.Speed; d.RunVx = b.Vx; d.RunVz = b.Vz; d.LungeAt = PlayT; d.Press.Clear();
             b.Vx = dx / m * lu; b.Vz = dz / m * lu;
             b.Face = Math.Atan2(dx, dz);
             d.Lunge = true; d.Diving = dive; d.LayOut = layOut;
@@ -154,13 +154,16 @@ namespace FootballGame.Sim.Matches
             // a lunge goes at the man: leading him a little doesn't make a good line worse
             double ranGlance = d.Lunge ? Glance(d, car, d.RunVx, d.RunVz) : glance;
             if (d.Lunge) glance = Math.Min(glance, ranGlance);
-            bool hum = IsHuman(d);
+            // a man the human sent in and then switched away from is still judged by that press, not as a CPU tackler
+            bool left = !IsHuman(d) && d.Lunge && !d.LayOut && d.Press.Live(PlayT);
+            bool hum = IsHuman(d) || left;
+            var at = left ? d.Press : _attempts[d.TeamIdx & 1];
             bool strip = Stripping(d);
             double qt; bool passive = false;
             bool timed = hum && !d.LayOut;
             var timing = TackleTimingKind.None;
             // hit stick (more below): keeps its own timing and odds
-            bool hs = timed && !diving && _attempts[d.TeamIdx & 1].Live(PlayT) && _hitSticks[d.TeamIdx & 1] && PlayT - _pressTs[d.TeamIdx & 1] < TackleTiming.PressLife;
+            bool hs = timed && !diving && at.Live(PlayT) && (left ? d.PressHit : _hitSticks[d.TeamIdx & 1]) && PlayT - (left ? d.PressT : _pressTs[d.TeamIdx & 1]) < TackleTiming.PressLife;
             double headStart = 0;
             if (timed && d.Lunge && !hs)
             {
@@ -171,7 +174,6 @@ namespace FootballGame.Sim.Matches
             }
             if (timed)
             {
-                ref var at = ref _attempts[d.TeamIdx & 1];
                 if (at.Live(PlayT)) qt = TackleTiming.Quality(at.Age(PlayT), headStart, at.Repeats, ContactMath.TackleWindow(tak, btk) + TackleTiming.WindowSlack, out timing);
                 else { qt = TackleTiming.NoPress; passive = true; }   // running into him still wraps more often than not (arcade assist)
             }
@@ -203,11 +205,18 @@ namespace FootballGame.Sim.Matches
             if (timed && d.Lunge && !hs && (timing == TackleTimingKind.Early || timing == TackleTimingKind.Mashed))
             {
                 var run = tin; run.TSpd = Math.Min(tin.TSpd, d.RunSpeed / ArcadeRules.SpeedScale);
-                if (rear > 2.0 / 3) run.Type = TackleType.Wrap;   // from there on a dive helps
                 if (run.TSpd < tin.TSpd) run.Glance = ranGlance;   // nor does it straighten out a bad line
-                double was = odds.P, ran = ContactMath.TackleContest(run).P;
-                if (share < 1) { run.Move = CarrierMove.None; double r0 = ContactMath.TackleContest(run).P; ran = r0 + (ran - r0) * share; }
+                double was = odds.P, ran = AsRun(run);
+                // a dive is surer than a wrap from behind, and under a stiff arm: none of that for a bad press
+                if (diving) { run.Type = TackleType.Wrap; ran = Math.Min(ran, AsRun(run)); }
                 odds.P = ran + (was - ran) * TackleTiming.LungeCredit(qt);
+            }
+            double AsRun(TackleInput o)
+            {
+                double all = ContactMath.TackleContest(o).P;
+                if (share >= 1) return all;
+                o.Move = CarrierMove.None; double plain = ContactMath.TackleContest(o).P;
+                return plain + (all - plain) * share;
             }
             double assist = timed ? TackleTiming.Bonus * earned : hum ? 0.12 : 0;
             // hit stick: timed right, it is a real big hit (power from speed, weight and angle): it lands harder and

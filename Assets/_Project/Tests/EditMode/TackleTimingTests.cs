@@ -21,7 +21,7 @@ namespace FootballGame.Tests
         enum Angle { Front, Side, Rear }
         enum Press { None, Timed, Early, Late, Mash5, Mash8, Hold }
 
-        struct Lab { public double Quality, Odds, Raw, Ceiling, Made, Capped, Max; public int N, Fumbles; public TackleTimingKind Kind; public double Approach; public bool HitStick; }
+        struct Lab { public double Quality, Odds, Raw, Ceiling, Made, Capped, Max; public int N, Fumbles; public TackleTimingKind Kind; public double Approach; public bool HitStick, Diving; }
 
         // ---------------------------------------------------------------- the lab
 
@@ -56,6 +56,8 @@ namespace FootballGame.Tests
             return m;
         }
 
+        Act _move = Act.None;   // what the runner is doing the whole way in
+        bool _turns;            // chased from behind, he turns side-on just before contact
         double _lead = 0.35;   // how far ahead of the runner he steers (seconds)
 
         /// <summary>One staged tackle. pressAt says whether to press on the tick that is this many before the no-press contact.</summary>
@@ -68,8 +70,10 @@ namespace FootballGame.Tests
             for (int i = 1; i <= 300 && !have && m.Phase == Phase.Live; i++)
             {
                 car.MoveCd = 9;   // no jukes: only the tackle is on trial
+                if (_move != Act.None) car.SetAct(_move, 1);
                 car.B.Vx = 0; car.B.Vz = angle == Angle.Rear ? 4 : 5; car.B.Face = 0;
                 double lead = angle == Angle.Rear ? 0 : _lead, dx = car.B.X - me.B.X, dz = car.B.Z + car.B.Vz * lead - me.B.Z, d = SimMath.Hypot(dx, dz);
+                if (_turns && d < 1.7) car.B.Face = Math.PI / 2;
                 var inp = new MatchInput { MoveX = dx / d, MoveZ = dz / d };
                 if (pressAt != null && pressAt(contact - i)) inp = button(inp);
                 m.Tick(inp, Dt);
@@ -114,7 +118,7 @@ namespace FootballGame.Tests
             {
                 Assert.IsTrue(Run(s, a, tak, btk, null, 0, Tackle, out _, out int contact, out _), "he gets there");
                 Assert.IsTrue(Run(s, a, tak, btk, plan, contact, button ?? Tackle, out var t, out _, out bool fum, setup), "and with the press");
-                r.N++; r.Odds += t.Final; r.Raw += t.P; r.Ceiling += t.Cap; r.Approach += t.Approach; r.Quality += t.Quality; r.Kind = t.Timing; r.HitStick = t.HitStick;
+                r.N++; r.Odds += t.Final; r.Raw += t.P; r.Ceiling += t.Cap; r.Approach += t.Approach; r.Quality += t.Quality; r.Kind = t.Timing; r.HitStick = t.HitStick; r.Diving = t.Diving;
                 if (t.Made) made++; if (t.OverCap) capped++; if (t.AtMax) r.Max++; if (fum) r.Fumbles++;
             }
             r.Odds /= r.N; r.Raw /= r.N; r.Ceiling /= r.N; r.Max /= r.N; r.Approach /= r.N; r.Quality /= r.N; r.Made = made / (double)r.N; r.Capped = capped / (double)r.N;
@@ -284,6 +288,36 @@ namespace FootballGame.Tests
             }
             finally { _lead = 0.35; }
             Assert.Greater(close, 0, "some come just short of no press");
+        }
+
+        [Test]
+        public void NorDoesItAgainstAMove([Values] AngleOf from, [Values(Act.StiffArm, Act.Juke, Act.Spin)] Act move) => NeverBeatsNoPress((Angle)from, move, false);
+
+        [Test]
+        public void NorWhenAManChasedTurnsAtTheEnd([Values(Act.StiffArm, Act.Juke, Act.Spin)] Act move) => NeverBeatsNoPress(Angle.Rear, move, true);
+
+        void NeverBeatsNoPress(Angle a, Act move, bool turns)
+        {
+            // Dec 25: a lunge from farther out is a short dive, and a dive goes under a stiff arm
+            int dives = 0;
+            _lead = 0; _move = move; _turns = turns;
+            try
+            {
+                foreach (var (tak, btk) in new[] { (70.0, 90.0), (80, 80), (95, 82) })
+                {
+                    double none = Many(Press.None, a, tak, btk, n: 1).Odds;
+                    foreach (var hold in new[] { false, true })
+                        for (int k = 14; k <= 60; k++)
+                        {
+                            var x = Many(t => t == k || hold && t < k && (k - t) % 10 == 0, a, tak, btk, n: 1);
+                            if (x.Quality > TackleTiming.NoPress || x.Kind == TackleTimingKind.Late) continue;
+                            if (x.Diving) dives++;
+                            Assert.LessOrEqual(x.Odds, none + 1e-9, $"{a}, {move}, {tak} v {btk}: pressed {k} ticks early{(hold ? " and tapped" : "")}, {x.Kind}, dive {x.Diving}");
+                        }
+                }
+            }
+            finally { _lead = 0.35; _move = Act.None; _turns = false; }
+            if (a == Angle.Rear) Assert.Greater(dives, 0, "some were short dives");
         }
 
         [Test]
@@ -503,6 +537,64 @@ namespace FootballGame.Tests
             }
             Assert.IsTrue(have, "the new man gets there");
             since = at - pressed;
+            return t;
+        }
+
+        [Test]
+        public void SwitchingAwayDoesntHideAPress([Values] bool bySelect, [Values] AngleOf from)
+        {
+            var a = (Angle)from; int kept = 0, cpu = 0;
+            _lead = 0;
+            try
+            {
+                foreach (var (tak, btk) in Matchups)
+                {
+                    double none = Many(Press.None, a, tak, btk, n: 1).Odds;
+                    Assert.IsTrue(Run(1, a, tak, btk, null, 0, Tackle, out _, out int contact, out _));
+                    for (int j = 1; j <= 16; j++)
+                    {
+                        // sent in early, then control goes to a man far from the play, for good or for a moment
+                        foreach (bool back in new[] { false, true })
+                        {
+                            var early = SwitchedAway(a, tak, btk, bySelect, back, k => k == 46, Tackle, contact, j, out bool lunging);
+                            if (!lunging) continue;
+                            kept++;
+                            Assert.IsTrue(early.Human); Assert.AreEqual(TackleTimingKind.Early, early.Timing, $"{a} {tak} v {btk}, away {j} ticks before, back {back}");
+                            Assert.LessOrEqual(early.Final, none + 1e-9, "no better than not pressing");
+                        }
+                        var good = SwitchedAway(a, tak, btk, bySelect, false, k => k == 14, Tackle, contact, j, out bool sent);
+                        if (sent) { Assert.IsTrue(good.Human); Assert.Greater(good.Quality, 0.9, "on his own he can get there a moment later"); Assert.Greater(good.Final, none + 0.04, "and a good press isn't lost"); }
+                        var hit = SwitchedAway(a, tak, btk, bySelect, false, k => k == 14, Hit, contact, j, out sent);
+                        if (sent) Assert.IsTrue(hit.HitStick || hit.Diving, "a hit stick stays one");
+                        // a man nobody sent in is the CPU's, as before
+                        if (!SwitchedAway(a, tak, btk, bySelect, false, null, Tackle, contact, j, out _).Human) cpu++;
+                    }
+                }
+            }
+            finally { _lead = 0.35; }
+            Assert.Greater(kept, 5); Assert.Greater(cpu, 5);
+        }
+
+        /// <summary>The human's man is on his way; control goes to a far man this many ticks before the no-press contact.</summary>
+        static Match.TackleTry SwitchedAway(Angle a, double tak, double btk, bool bySelect, bool back, Func<int, bool> pressAt, Func<MatchInput, MatchInput> button, int contact, int leave, out bool lunging)
+        {
+            var m = Stage(1, a, tak, btk, out var car, out var me);
+            int far = Array.FindIndex(m.Def, d => d != me), mine = Array.IndexOf(m.Def, me);
+            var other = m.Def[far]; other.B.Down = false; other.Stun = 0; other.B.X = 20; other.B.Z = 25;
+            Match.TackleTry t = default; bool have = false; lunging = false;
+            m.OnTackleTry = x => { if (!have) { have = true; t = x; } };
+            for (int i = 1; i <= 300 && !have && m.Phase == Phase.Live; i++)
+            {
+                car.MoveCd = 9; car.B.Vx = 0; car.B.Vz = a == Angle.Rear ? 4 : 5; car.B.Face = 0;
+                var c = m.CtrlOf(0); double dx = car.B.X - c.B.X, dz = car.B.Z - c.B.Z, d = SimMath.Hypot(dx, dz);
+                var inp = new MatchInput { MoveX = dx / d, MoveZ = dz / d };
+                int k = contact - i;
+                if (pressAt != null && pressAt(k)) inp = button(inp);
+                if (k == leave) { lunging = me.Lunge; if (bySelect) inp.Select = far + 1; else inp.Switch = true; }
+                if (back && k == leave - 2) inp.Select = mine + 1;
+                m.Tick(inp, Dt);
+            }
+            Assert.IsTrue(have, "he still gets there");
             return t;
         }
 

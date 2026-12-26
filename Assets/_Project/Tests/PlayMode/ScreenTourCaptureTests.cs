@@ -18,7 +18,7 @@ namespace FootballGame.Tests
     /// insets) and an iPad shape (4:3), silent. The whole tour renders through one render texture of the device's size,
     /// with every canvas drawn by the main camera and scaled the way the device would scale it, so the shots show the
     /// real layout (name tags under the right players, buttons where the thumb finds them).
-    /// Writes Logs/screen_tour/{iphone|ipad}_*.png and report.txt.
+    /// Writes Logs/screen_tour/{iphone|ipad|iphone_se|iphone_mini}_*.png and a report_*.txt for each test.
     /// </summary>
     public class ScreenTourCaptureTests
     {
@@ -32,10 +32,28 @@ namespace FootballGame.Tests
         static object Call(object o, string m, params object[] a) => o.GetType().GetMethod(m, NP | BindingFlags.Public).Invoke(o, a);
 
         [UnityTest, Timeout(2400000)]
-        public IEnumerator FilmEveryScreenOnPhoneAndTablet()
+        public IEnumerator FilmEveryScreenOnPhoneAndTablet() => Film(new[]
+        {
+            // iPhone 16 Pro landscape: 852x393 pt, 59 pt each side for the island and corners, 21 pt home bar
+            ("iphone", 1560, 720, new Rect(59f / 852, 21f / 393, 1 - 118f / 852, 1 - 21f / 393)),
+            // iPad (11"): 1180x820 pt, 20 pt home bar
+            ("ipad", 1180, 820, new Rect(0, 20f / 820, 1, 1 - 20f / 820)),
+        });
+
+        /// <summary>Dec 25: the two smallest shapes the game runs on: a short 16:9 screen with no insets, and a small one with a notch.</summary>
+        [UnityTest, Timeout(2400000)]
+        public IEnumerator FilmEveryScreenOnSmallPhones() => Film(new[]
+        {
+            // iPhone SE (3rd generation): 667x375 pt
+            ("iphone_se", 1334, 750, new Rect(0, 0, 1, 1)),
+            // iPhone 13 mini: 812x375 pt, 50 pt each side, 21 pt home bar
+            ("iphone_mini", 1624, 750, new Rect(50f / 812, 21f / 375, 1 - 100f / 812, 1 - 21f / 375)),
+        });
+
+        IEnumerator Film((string dev, int w, int h, Rect safe)[] devices)
         {
             Directory.CreateDirectory(Dir);
-            foreach (var f in Directory.GetFiles(Dir)) File.Delete(f);
+            foreach (var d in devices) foreach (var f in Directory.GetFiles(Dir, d.dev + "_*")) if (char.IsDigit(Path.GetFileName(f)[d.dev.Length + 1])) File.Delete(f);
             Time.timeScale = 1f;
             float oldVolume = AudioListener.volume;
             AudioListener.volume = 0f;
@@ -45,10 +63,7 @@ namespace FootballGame.Tests
             CareerSession.PathOverride = Path.Combine(Application.temporaryCachePath, "screen_tour_career.json");
             try
             {
-                // iPhone 16 Pro landscape: 852x393 pt, 59 pt each side for the island and corners, 21 pt home bar
-                yield return Tour("iphone", 1560, 720, new Rect(59f / 852, 21f / 393, 1 - 118f / 852, 1 - 21f / 393));
-                // iPad (11"): 1180x820 pt, 20 pt home bar
-                yield return Tour("ipad", 1180, 820, new Rect(0, 20f / 820, 1, 1 - 20f / 820));
+                foreach (var (dev, w, h, safe) in devices) yield return Tour(dev, w, h, safe);
             }
             finally
             {
@@ -60,7 +75,7 @@ namespace FootballGame.Tests
                 CareerSession.Delete(); CareerSession.PathOverride = null; ResumeStore.Clear();
                 SafeFrame.Override = null; MatchControls.ScreenOverride = null;
                 Unrig();
-                File.WriteAllText(Dir + "/report.txt", _log.ToString());
+                File.WriteAllText($"{Dir}/report_{devices[0].dev}.txt", _log.ToString());
             }
         }
 
@@ -146,7 +161,7 @@ namespace FootballGame.Tests
             Assert.IsNotNull(runner);
             var hud = Get<MatchHud>(runner, "_hud");
             var ctl = Get<MatchControls>(runner, "_ctl");
-            bool offBook = false, defBook = false, offPre = false, defPre = false, aud = false, paused = false, live = false, final = false;
+            bool offBook = false, defBook = false, offPre = false, defPre = false, aud = false, paused = false, live = false, defLive = false, final = false;
             float t0 = Time.realtimeSinceStartup, liveT = 0f, wait = 0f;
             Phase last = Phase.Final;
             while (Time.realtimeSinceStartup - t0 < 600f && !final)
@@ -194,6 +209,12 @@ namespace FootballGame.Tests
                     continue;
                 }
                 if (!live && m.Phase == Phase.Live && liveT > 1.2f) { Shot("18_live"); live = true; }
+                // the tackle buttons with the longest message a miss can show, once it has settled from its pop
+                if (!defLive && m.Phase == Phase.Live && ctl.Mode == ControlMode.Defense && liveT > 0.8f)
+                {
+                    hud.Toast("BROKEN TACKLE"); yield return Wait(0.3f);
+                    Shot("18b_defense_live_message"); defLive = true;
+                }
                 if (offPre && defPre && !paused && m.Phase == Phase.PreSnap && m.PhaseT > 1.0 && !hud.MenuOpen)
                 {
                     Call(runner, "Pause"); yield return Frame(); yield return Frame();
@@ -206,7 +227,7 @@ namespace FootballGame.Tests
                 }
                 Press(ctl, m, liveT);
             }
-            _log.AppendLine($"{dev} quick game: offBook {offBook} defBook {defBook} offPre {offPre} defPre {defPre} audible {aud} pause {paused} live {live} final {final} wall {Time.realtimeSinceStartup - t0:0}s");
+            _log.AppendLine($"{dev} quick game: offBook {offBook} defBook {defBook} offPre {offPre} defPre {defPre} audible {aud} pause {paused} live {live} defense live {defLive} final {final} wall {Time.realtimeSinceStartup - t0:0}s");
             GameSetup.HalfSec = 120;
         }
 
