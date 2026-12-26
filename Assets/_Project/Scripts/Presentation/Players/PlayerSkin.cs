@@ -4,12 +4,16 @@ using UnityEngine;
 
 namespace FootballGame.Presentation.Players
 {
+    /// <summary>Which body a player wears: linemen, the middle build (QB, RB, TE, LB), the lean one (WR, CB, S), or the single body everyone had before Dec 26.</summary>
+    public enum PlayerBuild { Line, Middle, Lean, Classic }
+
     /// <summary>
     /// The rigged player model (made with Meshy, rest pose baked, Unity space, meters) loaded from
-    /// Resources/Players/player_fgs.bytes. One shared mesh; each player gets its own bone transforms.
+    /// Resources/Players/<build>_fgs.bytes (line, middle, lean; player = the old single body). One shared mesh per build; each player gets its own bone transforms.
     /// File layout (little endian): "FGS1", bones, verts, indices; per bone: name (u8 length + utf8), parent (i32),
     /// rest position (3 f32); then positions, normals (3 f32 each), uvs (2 f32), bone indices (4 u8),
-    /// weights (4 f32) per vertex; then u16 triangle indices.
+    /// weights (4 f32) per vertex; then u16 triangle indices. The Dec 26 bodies end with "NUM1" and their jersey number
+    /// patches (<see cref="Patch"/>), written by Tools/player_bodies/pack.py.
     /// </summary>
     public sealed class PlayerMeshAsset
     {
@@ -25,31 +29,53 @@ namespace FootballGame.Presentation.Players
         /// </summary>
         public Texture2D Detail;
 
-        static PlayerMeshAsset _cached;
-        static bool _tried;
+        /// <summary>Tangent-space folds, seams and pads (same UV layout). Null on the old body.</summary>
+        public Texture2D Normal;
+        /// <summary>A jersey number's square laid over this body's own chest or back: a grid of (N + 1) x (N + 1) points, z in model space.</summary>
+        public struct Patch { public int N; public float Y, Height, Width; public bool Front; public float[] Z; }
+        public Patch[] Numbers;
+        /// <summary>How much deeper this chest is than the build the contact poses were made on, meters (a lineman's belly).</summary>
+        public float Girth;
+
+        /// <summary>Everyone in the old single body (before/after pictures).</summary>
+        public static bool ClassicOnly;
+        static readonly PlayerMeshAsset[] _cached = new PlayerMeshAsset[4];
+        static readonly bool[] _tried = new bool[4];
+        static readonly string[] Files = { "line", "middle", "lean", "player" };
 
         /// <summary>The model, or null if its files are missing (the procedural body is used then).</summary>
-        public static PlayerMeshAsset Get()
+        public static PlayerMeshAsset Get(PlayerBuild build = PlayerBuild.Middle)
         {
-            if (_tried) return _cached;
-            _tried = true;
-            var data = Resources.Load<TextAsset>("Players/player_fgs");
-            var parts = Resources.Load<TextAsset>("Players/player_parts");
-            var skin = Resources.Load<TextAsset>("Players/player_skin");
-            if (data == null || parts == null || skin == null) return null;
-            try { _cached = Parse(data.bytes); }
-            catch (System.Exception e) { Debug.LogWarning("Player model failed to load: " + e.Message); return null; }
-            _cached.Parts = LoadTex(parts.bytes, false);
-            _cached.Skin = LoadTex(skin.bytes, true);
-            var detail = Resources.Load<TextAsset>("Players/player_detail");
-            if (detail != null) _cached.Detail = LoadTex(detail.bytes, false);
-            return _cached;
+            if (ClassicOnly) build = PlayerBuild.Classic;
+            return Load(build) ?? Load(PlayerBuild.Classic);
         }
 
-        static Texture2D LoadTex(byte[] png, bool srgb)
+        static PlayerMeshAsset Load(PlayerBuild build)
         {
-            var t = new Texture2D(2, 2, TextureFormat.RGBA32, false, !srgb);
-            t.LoadImage(png, false);
+            int k = (int)build;
+            if (_tried[k]) return _cached[k];
+            _tried[k] = true;
+            string file = "Players/" + Files[k];
+            var data = Resources.Load<TextAsset>(file + "_fgs");
+            var parts = Resources.Load<TextAsset>(file + "_parts");
+            var skin = Resources.Load<TextAsset>(file + "_skin");
+            if (data == null || parts == null || skin == null) return null;
+            PlayerMeshAsset a;
+            try { a = Parse(data.bytes); }
+            catch (System.Exception e) { Debug.LogWarning("Player model failed to load: " + e.Message); return null; }
+            a.Parts = LoadTex(parts.bytes, false);
+            a.Skin = LoadTex(skin.bytes, true);
+            var detail = Resources.Load<TextAsset>(file + "_detail");
+            if (detail != null) a.Detail = LoadTex(detail.bytes, false);
+            var normal = Resources.Load<TextAsset>(file + "_normal");
+            if (normal != null) a.Normal = LoadTex(normal.bytes, false, true);
+            return _cached[k] = a;
+        }
+
+        static Texture2D LoadTex(byte[] png, bool srgb, bool drawn = false)   // drawn: goes to the screen as it is, so with mips and no copy kept
+        {
+            var t = new Texture2D(2, 2, TextureFormat.RGBA32, drawn, !srgb);
+            t.LoadImage(png, drawn);
             return t;
         }
 
@@ -93,6 +119,20 @@ namespace FootballGame.Presentation.Players
             m.RecalculateBounds();
             m.UploadMeshData(false);
             a.Mesh = m;
+            float front = 0f;
+            for (int i = 0; i < nv; i++) if (pos[i].y > 1.12f && pos[i].y < 1.42f && Mathf.Abs(pos[i].x) < 0.1f) front = Mathf.Max(front, pos[i].z);
+            a.Girth = Mathf.Max(0f, front - 0.165f);
+            if (br.BaseStream.Position < br.BaseStream.Length && new string(br.ReadChars(4)) == "NUM1")
+            {
+                a.Numbers = new Patch[br.ReadInt32()];
+                for (int i = 0; i < a.Numbers.Length; i++)
+                {
+                    var p = new Patch { N = br.ReadInt32(), Y = br.ReadSingle(), Height = br.ReadSingle(), Width = br.ReadSingle(), Front = br.ReadInt32() > 0 };
+                    p.Z = new float[(p.N + 1) * (p.N + 1)];
+                    for (int k = 0; k < p.Z.Length; k++) p.Z[k] = br.ReadSingle();
+                    a.Numbers[i] = p;
+                }
+            }
             return a;
         }
 
@@ -116,6 +156,8 @@ namespace FootballGame.Presentation.Players
         Transform _footL, _footR, _toeL, _toeR;
         /// <summary>Knee to ankle on this body, meters.</summary>
         public float ShinLength { get; private set; }
+        /// <summary>Ankle to the ground standing flat, meters.</summary>
+        public float SoleHeight { get; private set; }
         readonly List<Link> _links = new List<Link>();
 
         public static PlayerSkin Build(GameObject go, PlayerRig rig, PlayerMeshAsset a, Material mat)
@@ -175,7 +217,14 @@ namespace FootballGame.Presentation.Players
             s._footL = bones[a.Index("LeftFoot")]; s._footR = bones[a.Index("RightFoot")];
             int tl = a.Index("LeftToeBase"), tr = a.Index("RightToeBase");
             if (tl >= 0 && tr >= 0) { s._toeL = bones[tl]; s._toeR = bones[tr]; }
-            s.ShinLength = (R("LeftFoot") - R("LeftLeg")).magnitude;
+            s.ShinLength = ((R("LeftFoot") - R("LeftLeg")).magnitude + (R("RightFoot") - R("RightLeg")).magnitude) * 0.5f;
+            s.SoleHeight = (R("LeftFoot").y + R("RightFoot").y) * 0.5f;
+            if (a.Numbers != null)
+            {
+                // the contact poses reach with this body's own arms and stop at its own chest
+                rig.Forearm = ((R("LeftHand") - R("LeftForeArm")).magnitude + (R("RightHand") - R("RightForeArm")).magnitude) * 0.5f + 0.015f;
+                rig.Girth = a.Girth;
+            }
             rig.Skin = s;
             s.Apply();
             return s;

@@ -109,7 +109,7 @@ namespace FootballGame.Game
         };
         static readonly Dictionary<int, Material> SkinMats = new Dictionary<int, Material>();
 
-        readonly Dictionary<int, Material> _body = new Dictionary<int, Material>();
+        readonly Dictionary<(PlayerMeshAsset, int), Material> _body = new Dictionary<(PlayerMeshAsset, int), Material>();
 
         /// <summary>Skin tone index for a roster seed.</summary>
         public static int ToneCount => SkinTones.Length;
@@ -129,7 +129,7 @@ namespace FootballGame.Game
         /// </summary>
         public Material BodyMaterial(PlayerMeshAsset a, int tone)
         {
-            if (_body.TryGetValue(tone, out var m) && m != null) return m;
+            if (_body.TryGetValue((a, tone), out var m) && m != null) return m;
             var parts = a.Parts.GetPixels32(); var skin = a.Skin.GetPixels32();
             var det = a.Detail != null && a.Detail.width == a.Parts.width && a.Detail.height == a.Parts.height ? a.Detail.GetPixels32() : null;
             int W = a.Parts.width, H = a.Parts.height, w = W / 2, h = H / 2;
@@ -189,14 +189,16 @@ namespace FootballGame.Game
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "PlayerBody", wrapMode = TextureWrapMode.Clamp, anisoLevel = 2 };
             tex.SetPixels32(outPx);
             tex.Apply(true, true);
-            var saved = det != null ? Resources.Load<Material>("PlayerBody") : null;   // smoothness from alpha (keeps its shader variant on the phone)
+            var folds = det != null && a.Normal != null ? Resources.Load<Material>("PlayerBodyFolds") : null;   // the same with a normal map (Editor/PlayerMaterial)
+            var saved = folds != null ? folds : det != null ? Resources.Load<Material>("PlayerBody") : null;   // smoothness from alpha (keeps its shader variant on the phone)
             m = new Material(saved != null ? saved : Template);
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", saved != null ? 1f : 0.32f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
-            _body[tone] = m;
+            if (folds != null) m.SetTexture("_BumpMap", a.Normal);
+            _body[(a, tone)] = m;
             return m;
         }
 
@@ -220,10 +222,18 @@ namespace FootballGame.Game
         /// <summary>Use the rigged model when its files are present (false: always the procedural stand-in).</summary>
         public static bool UseRiggedModel = true;
 
-        /// <param name="tone">A fixed skin tone (career mode's created player), or -1 to vary it by roster seed.</param>
-        public static GameObject Create(string name, Uniform u, int number, float bulk = 1f, int skinSeed = 0, int tone = -1)
+        /// <summary>The body for a position: three builds cover the field (uniforms, numbers and skin tones are painted on).</summary>
+        public static PlayerBuild BuildFor(PositionGroup g) => g switch
         {
-            var asset = UseRiggedModel ? PlayerMeshAsset.Get() : null;
+            PositionGroup.OL => PlayerBuild.Line, PositionGroup.DL => PlayerBuild.Line,
+            PositionGroup.WR => PlayerBuild.Lean, PositionGroup.CB => PlayerBuild.Lean, PositionGroup.S => PlayerBuild.Lean,
+            _ => PlayerBuild.Middle
+        };
+
+        /// <param name="tone">A fixed skin tone (career mode's created player), or -1 to vary it by roster seed.</param>
+        public static GameObject Create(string name, Uniform u, int number, float bulk = 1f, int skinSeed = 0, int tone = -1, PlayerBuild build = PlayerBuild.Middle)
+        {
+            var asset = UseRiggedModel ? PlayerMeshAsset.Get(build) : null;
             if (asset != null) return CreateRigged(name, u, number, skinSeed, asset, tone);
             return CreateProcedural(name, u, number, bulk, skinSeed, tone);
         }
@@ -259,9 +269,60 @@ namespace FootballGame.Game
             PlayerSkin.Build(go, rig, a, u.BodyMaterial(a, rig.Tone));
             var chest = go.GetComponentInChildren<SkinnedMeshRenderer>().bones[a.Index("Spine01")];
             float cy = J("Spine01").y;
-            Number(chest, u.NumberMaterial(number), new Vector3(0, 1.31f - cy, 0.152f), 180f, 0.22f);
-            Number(chest, u.NumberMaterial(number), new Vector3(0, 1.33f - cy, -0.178f), 0f, 0.26f);
+            if (a.Numbers != null)
+                foreach (var m in NumberMeshes(a)) Decal(chest, u.NumberMaterial(number), m);
+            else
+            {
+                Number(chest, u.NumberMaterial(number), new Vector3(0, 1.31f - cy, 0.152f), 180f, 0.22f);
+                Number(chest, u.NumberMaterial(number), new Vector3(0, 1.33f - cy, -0.178f), 0f, 0.26f);
+            }
             return go;
+        }
+
+        static readonly Dictionary<PlayerMeshAsset, Mesh[]> _numberMeshes = new Dictionary<PlayerMeshAsset, Mesh[]>();
+
+        /// <summary>The number squares shaped to this body's chest and back, in the chest bone's space (made once per body).</summary>
+        static Mesh[] NumberMeshes(PlayerMeshAsset a)
+        {
+            if (_numberMeshes.TryGetValue(a, out var done) && done[0] != null) return done;
+            Vector3 bone = a.Rest[a.Index("Spine01")];
+            var all = new Mesh[a.Numbers.Length];
+            for (int k = 0; k < all.Length; k++)
+            {
+                var p = a.Numbers[k];
+                int w = p.N + 1;
+                var pos = new Vector3[w * w]; var uv = new Vector2[w * w]; var tris = new int[p.N * p.N * 6];
+                for (int row = 0; row < w; row++)
+                    for (int col = 0; col < w; col++)
+                    {
+                        float x = (float)col / p.N, y = 1f - (float)row / p.N;
+                        pos[row * w + col] = new Vector3((x - 0.5f) * p.Width, p.Y + (y - 0.5f) * p.Height, p.Z[row * w + col]) - bone;
+                        uv[row * w + col] = new Vector2(p.Front ? 1f - x : x, y);   // read from in front of him, his right is on the left
+                    }
+                int t = 0;
+                for (int row = 0; row < p.N; row++)
+                    for (int col = 0; col < p.N; col++)
+                    {
+                        int i = row * w + col, r = i + 1, d = i + w, e = d + 1;
+                        if (p.Front) { tris[t++] = i; tris[t++] = d; tris[t++] = r; tris[t++] = r; tris[t++] = d; tris[t++] = e; }
+                        else { tris[t++] = i; tris[t++] = r; tris[t++] = d; tris[t++] = r; tris[t++] = e; tris[t++] = d; }
+                    }
+                var m = new Mesh { name = "Number", vertices = pos, uv = uv, triangles = tris };
+                m.RecalculateNormals(); m.RecalculateBounds();
+                all[k] = m;
+            }
+            return _numberMeshes[a] = all;
+        }
+
+        static void Decal(Transform parent, Material m, Mesh mesh)
+        {
+            var g = new GameObject("Number");
+            g.transform.SetParent(parent, false);
+            g.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = g.AddComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = true;
         }
 
         static GameObject CreateProcedural(string name, Uniform u, int number, float bulk, int skinSeed, int tone)

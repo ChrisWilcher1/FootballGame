@@ -51,9 +51,10 @@ public sealed class Stage
         M.ChooseOffense(Clips[_clip].Play); M.ChooseDefense(Clips[_clip].Call);
     }
 
+    static readonly PlayerBuild[] Builds = "LLLMMNNLLMMNNN".Select(c => c == 'L' ? PlayerBuild.Line : c == 'M' ? PlayerBuild.Middle : PlayerBuild.Lean).ToArray();   // C LG RG QB RB X Z, DL DT2 OLBL LB CBX CBZ S
     static MatchPlayerView Make(int i)
     {
-        var a = PlayerMeshAsset.Get(); Vector3 J(string n) => a.Rest[a.Index(n)];
+        var a = PlayerMeshAsset.Get(Builds[i]); Vector3 J(string n) => a.Rest[a.Index(n)];
         Transform P(string n, Transform p, Vector3 at) { var t = new GameObject(n).transform; t.SetParent(p, false); t.localPosition = at; return t; }
         var go = new GameObject("p" + i); var r = go.AddComponent<PlayerRig>();
         Vector3 hips = J("Hips"), spine = J("Spine02"), neck = J("neck");

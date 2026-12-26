@@ -81,7 +81,8 @@ namespace FootballGame.Game
             var template = FindTemplate();
             var u = Uniform.ForTeam(template, team, true);
             bool big = p.Pos == CareerPos.DL || p.Pos == CareerPos.TE || p.Pos == CareerPos.LB;
-            _model = PlayerModelBuilder.Create("Preview", u, p.Number, big ? 1.1f : 1f, 0, p.Skin);
+            _model = PlayerModelBuilder.Create("Preview", u, p.Number, big ? 1.1f : 1f, 0, p.Skin,
+                p.Pos == CareerPos.DL ? PlayerBuild.Line : p.Pos == CareerPos.WR || p.Pos == CareerPos.CB || p.Pos == CareerPos.S ? PlayerBuild.Lean : PlayerBuild.Middle);
             _model.transform.SetParent(transform, false);
             _model.transform.position = Stage;
             var (tall, wide) = CareerBody.Scale(p);
