@@ -1,0 +1,50 @@
+# Fast checks on every push. No Unity here: Unity tests run on the Mac (see CLAUDE.md).
+name: Checks
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  project:
+    name: Unity project is complete
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 Tools/project_check/check.py
+
+  engine:
+    name: Football engine (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [league, balance, tackling, rest]
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      SIM_TESTS_OUT: ${{ github.workspace }}/.sim_tests
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - run: Tools/sim_tests/run.sh ${{ matrix.part }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: engine-${{ matrix.part }}
+          path: |
+            .sim_tests/${{ matrix.part }}/*.trx
+            .sim_tests/${{ matrix.part }}/Logs/
+          include-hidden-files: true
+          retention-days: 7
