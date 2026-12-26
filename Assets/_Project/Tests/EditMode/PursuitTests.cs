@@ -147,7 +147,7 @@ namespace FootballGame.Tests
                         var had = new HashSet<Player>();
                         Snap(m, "curl", call, () =>
                         {
-                            foreach (var d in m.Def) if (d.Eng != null && d.Job.Type == JobType.Rush && !m.Thrown && had.Add(d))
+                            foreach (var d in m.Def.Take(3)) if (d.Eng != null && d.Job.Type == JobType.Rush && !m.Thrown && had.Add(d))   // the three whose ratings were set, not the blitzers
                             {
                                 seen[d.Move]++;
                                 if (d.Job.Contain) Assert.AreNotEqual(RushMove.Inside, d.Move, "a contain man doesn't give up the edge");

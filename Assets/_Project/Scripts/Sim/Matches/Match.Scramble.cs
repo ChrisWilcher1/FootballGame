@@ -17,11 +17,11 @@ namespace FootballGame.Sim.Matches
         PocketMove _pocket; double _pocketT, _felt, _escSide, _tuckAsk, _laneT, _laneX;
 
         /// <summary>Yards to spare (see PathRoom) the slowest and the fastest passers want before they run.</summary>
-        public double TuckRoomSlow = 2.6, TuckRoomFast = 1.6;
+        public double TuckRoomSlow = 2, TuckRoomFast = 1.4;
         /// <summary>Chance a passer with no legs, and one with the best, takes the room each time he looks.</summary>
-        public double TuckMin = 0.1, TuckMax = 0.85;
+        public double TuckMin = 0.3, TuckMax = 1;
         /// <summary>Reads a passer with the best legs goes through before he may run with nobody near him.</summary>
-        public double TuckReads = 0;
+        public double TuckReads = -3;
 
         /// <summary>Yards to spare below which he gives up a run that hasn't reached the line.</summary>
         public double PullUp = 0;
@@ -85,8 +85,10 @@ namespace FootballGame.Sim.Matches
         }
 
         /// <summary>A throw this much better than his usual minimum keeps him from running (out of the pocket he is already moving).</summary>
-        double RunOver(double pres) => _pocket == PocketMove.Escape ? EscapeRun : pres * 0.5;
+        double RunOver(double pres) => Math.Max(_pocket == PocketMove.Escape ? EscapeRun : pres * 0.5, RunUrge * Legs(QB));
         public double EscapeRun = 2;
+        /// <summary>The same for a passer with the best legs who isn't under pressure.</summary>
+        public double RunUrge = 9;
 
         /// <summary>
         /// He takes off when he has felt the rush (or has held it a long time), nobody is worth the throw, and there is

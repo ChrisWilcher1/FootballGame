@@ -164,6 +164,11 @@ namespace FootballGame.Sim.Matches
         static readonly HashSet<string> Quick = new HashSet<string> { "slant", "curl", "mesh", "screen", "smash7", "fades", "stick", "snag", "spacing" };
         static readonly HashSet<string> Deep = new HashSet<string> { "verts", "post", "flood7", "wheel", "dagger", "seams" };
 
+        /// <summary>What a yard downfield is worth to the passer against a yard of separation, what a throw of 18+ yards costs, how
+        /// open a man must be before he settles for him (he used to throw to the first one he looked at), and how much he minds a
+        /// defender in the lane.</summary>
+        public double GainWorth = 0.1, LongRisk = 0.85, OpenEnough = 3.5, LaneRisk = 4;
+
         void QbAI(Player e, double dt)
         {
             var b = e.B;
@@ -218,7 +223,7 @@ namespace FootballGame.Sim.Matches
             if (Play.Screen && t > 1.55 && !O(OffRole.RB).B.Down) { Fire(O(OffRole.RB)); return; }
             int idx = Math.Min(_readOrder.Count - 1, (int)Math.Floor((t - _readT0) / _readStep));
             bool late = t > _readT0 + _readStep * _readOrder.Count + 0.6;
-            double need = (iq > 80 ? 1.25 : iq > 65 ? 1.45 : 1.65) - (Quick.Contains(Play.Id) ? 0.4 : 0) - pres * 0.5 - Math.Max(0, t - 2.6) * 0.45;
+            double need = (Play.Fake != FakeKind.None ? 0 : OpenEnough) + (iq > 80 ? 1.25 : iq > 65 ? 1.45 : 1.65) - (Quick.Contains(Play.Id) ? 0.4 : 0) - pres * 0.5 - Math.Max(0, t - 2.6) * 0.45;
             Player best = null; double bestSc = need;
             Player any = null; double anySc = -99;
             double togo = FirstDown - Los;
@@ -228,7 +233,7 @@ namespace FootballGame.Sim.Matches
                 if (w.B.Down) continue;
                 var W = Window(e, w);
                 double gainZ = W.Z - Los;
-                double sc = W.Sep + Math.Min(W.Lane, 3) * 0.3 - (W.Lane < 1.1 ? (1.1 - W.Lane) * 1.6 : 0) + SimMath.Clamp(gainZ, -3, 25) * 0.03;
+                double sc = W.Sep + Math.Min(W.Lane, 3) * 0.3 - (W.Lane < 1.1 ? (1.1 - W.Lane) * (Play.Fake != FakeKind.None ? 1.6 : LaneRisk) : 0) + SimMath.Clamp(gainZ, -3, 25) * (Play.Fake != FakeKind.None ? 0.03 : GainWorth);
                 bool goalToGo = FirstDown >= 100;
                 bool inEz = W.Z >= 100.3 && W.Z <= 109.2;
                 if (Conv != ConvType.None)
@@ -238,7 +243,7 @@ namespace FootballGame.Sim.Matches
                 }
                 else if (Down >= 3 && gainZ < togo - 0.5) sc -= 0.6 * (1 - pres);
                 if (W.Z > 109.6) sc -= 1.2;                       // past the end line: no catch
-                if (W.Dist > 18 && !(goalToGo && inEz)) sc -= 0.85; // long balls are risky, but not into a short end zone
+                if (W.Dist > 18 && !(goalToGo && inEz)) sc -= LongRisk; // long balls are risky, but not into a short end zone
                 else if (W.Dist > 18) sc -= 0.25;
                 if (sc > anySc) { anySc = sc; any = w; }
                 if (i > idx && !late && pres < 0.5) continue;

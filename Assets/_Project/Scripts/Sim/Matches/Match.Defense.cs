@@ -41,8 +41,8 @@ namespace FootballGame.Sim.Matches
             if (fl != null && !fl.Away && !rushing)
             {
                 double see = react + AirReactAdd - ReadsThrow(d, fl) + FindBallDelay(d) + Math.Max(0, d.BeatT);
-                // once he has seen the throw he has seen it: turning to run used to make him lose it again, and he dithered
-                if (PlayT - fl.T0 > see && Play.Fake == FakeKind.None) d.SawT0 = fl.T0;
+                // once a deep man has seen the throw he has seen it: turning to run used to make him lose it again, and he dithered
+                if (PlayT - fl.T0 > see && job.Deep && Play.Fake == FakeKind.None) d.SawT0 = fl.T0;
                 if (PlayT - fl.T0 > see || d.SawT0 == fl.T0)
                 {
                     var g = DefenseCalls.FlightGuess(fl.Ex, fl.Ez, fl.t, fl.T, Eff(d, Rating.AWR), d.NoiseX, d.NoiseZ);

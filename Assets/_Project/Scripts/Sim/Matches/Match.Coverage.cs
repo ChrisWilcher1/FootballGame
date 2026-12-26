@@ -117,6 +117,10 @@ namespace FootballGame.Sim.Matches
         /// best chance to touch it, and the share of touches he holds on to with average hands.</summary>
         public double TipHigh = 2.6, TipWide = 1.0, TipBest = 0.6, TipCatch = 0.2;
 
+        /// <summary>A long ball hangs, and a defender who is there has time to play it: added to the chance he breaks it up, in full
+        /// from 24 yards in the air on.</summary>
+        public double DeepContest = 0.05;
+
         SimRandom _tipRng = new SimRandom(2);   // its own dice, so a man in the lane doesn't change the rest of the game's
 
         /// <summary>The ball is on its way: a defender it passes within reach, who has had time to see it, may knock it down or
@@ -134,7 +138,7 @@ namespace FootballGame.Sim.Matches
                 double vx = (f.Ex - f.Sx) / f.T, vz = (f.Ez - f.Sz) / f.T;
                 if ((d.B.X - Ball.X) * vx + (d.B.Z - Ball.Z) * vz > 0.25 * SimMath.Hypot(vx, vz) * 0.5) continue;
                 d.TipT0 = f.T0;
-                double need = Attr.React(d.A, Ctx(d)) + FindBallDelay(d) - ReadsThrow(d, f), had = PlayT - f.T0;
+                double need = Attr.React(d.A, Ctx(d)) + (d.SawT0 == f.T0 ? 0 : FindBallDelay(d)) - ReadsThrow(d, f), had = PlayT - f.T0;
                 double ready = SimMath.Clamp((had - need) / 0.25, 0, 1);
                 double p = TipBest * ready * (1 - 0.6 * k / TipWide) * (1 + (Math.Max(Eff(d, Rating.ZCV), Eff(d, Rating.MCV)) - 75) / 100)
                            * (Ball.Y > high - 0.4 ? 0.6 : 1) * (d.Job.Type == JobType.Rush ? 0.5 : 1);
