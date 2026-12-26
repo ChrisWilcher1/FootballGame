@@ -43,7 +43,6 @@ namespace FootballGame.Tests
                     yield return null;
                     var runner = Object.FindFirstObjectByType<MatchRunner>();
                     var td = Get<TouchdownDirector>(runner, "_td");
-                    typeof(TouchdownDirector).GetField("_count", NP).SetValue(td, kind);   // the floss, the C-walk, the rally
                     string name = ((TouchdownDirector.Kind)kind).ToString().ToLowerInvariant();
 
                     // an ordinary play, then the ball is the defender's
@@ -60,10 +59,13 @@ namespace FootballGame.Tests
                     m.Ball.Holder.B.Carrying = false;
                     man.B.X = 4; man.B.Z = 3; man.B.Vx = 0; man.B.Vz = -6; man.B.Carrying = true; man.Eng = null;
                     m.Ball.Holder = man;
+                    // whose turn it is, set only now: an earlier touchdown in this game takes a turn too
+                    typeof(TouchdownDirector).GetField("_count", NP).SetValue(td, kind);   // the floss, the C-walk, the rally
                     while (m.Phase == Phase.Live) yield return null;
                     Assert.AreEqual(End.DefTouchdown, m.LastEnd, "he didn't get in");
                     int me = m.All.IndexOf(man), team = man.TeamIdx;
                     Assert.IsTrue(td.Active, "nobody celebrates");
+                    Assert.AreEqual((TouchdownDirector.Kind)kind, Get<TouchdownDirector.Kind>(td, "_kind"));
                     int who = Get<int>(td, "_scorer");
                     if (who != me) wrong.AppendLine($"{name}: {m.All[who].Label} of team {m.All[who].TeamIdx} dances, not the scorer {man.Label} of team {team}");
 
