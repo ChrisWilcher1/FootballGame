@@ -174,6 +174,21 @@ static class Probe
             + string.Join(", ", Enumerable.Range(0, 10).OrderByDescending(i => win[i]).Select(i => $"{League.Teams[i].Abbr} {100 * win[i] / each:0}%")) + $" (+/-{50 / Math.Sqrt(each):0})";
     }
 
+    /// <summary>The games of RoundRobinTests (24 rounds there), on every core.</summary>
+    static string Robin(int rounds)
+    {
+        var games = new List<(int H, int A)>(); for (int r = 0; r < rounds; r++) for (int h = 0; h < 10; h++) for (int a = 0; a < 10; a++) if (h != a) games.Add((h, a));
+        var win = new double[10]; double pts = 0; object gate = new object();
+        Parallel.For(0, games.Count, i =>
+        {
+            var (h, a) = games[i]; int g = i + 1; var m = new Match(League.Build(h, (uint)(g * 11 + 3)), League.Build(a, (uint)(g * 17 + 9)), (uint)(5000 + g * 101), human: -1); Tune(m);
+            for (int k = 0; k < 60 * 60 * 30 && m.Phase != Phase.Final; k++) { m.Tick(default, Dt); m.Events.Clear(); }
+            double w = m.Score.H > m.Score.A ? 1 : m.Score.H == m.Score.A ? .5 : 0; lock (gate) { win[h] += w; win[a] += 1 - w; pts += m.Score.H + m.Score.A; }
+        });
+        double each = games.Count / 5.0;
+        return $"{games.Count} games, {pts / games.Count:0.0} points | " + string.Join(", ", Enumerable.Range(0, 10).OrderByDescending(i => win[i]).Select(i => $"{League.Teams[i].Abbr} {100 * win[i] / each:0.0}%"));
+    }
+
     // ---------------------------------------------------------------- the rating by itself, no opponent
 
     static double Sprint(double spd, double acl, bool turbo, double yards, double stop = 0)
@@ -221,6 +236,7 @@ static class Probe
         a = a.Where(x => !x.Contains('=')).ToArray(); var sw = System.Diagnostics.Stopwatch.StartNew();
         if (a[0] == "curves") { Curves(); return; }
         int n = int.Parse(a[1]);
+        if (a[0] == "robin") { Console.WriteLine(Robin(n)); return; }
         if (a[0] == "league") { Console.WriteLine(LeagueRun(n)); return; }
         if (a[0] == "throws" || a[0] == "cputhrows")
         {
