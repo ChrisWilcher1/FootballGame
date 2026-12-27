@@ -78,7 +78,7 @@ namespace FootballGame.Game.Menu
             var tex = page == "Opening" ? Picture("player_opening") : page == "Main" ? Picture("player_main") : null;
             if (tex == null) return null;
             var r = UiKit.Raw(stage, "Player", tex).rectTransform;
-            return page == "Opening" ? MenuPage.At(r, 719, -4, 389, 778) : MenuPage.At(r, 630, 86, 827, 827);
+            return page == "Opening" ? MenuPage.At(r, 566, -14, 910, 910) : MenuPage.At(r, 630, 86, 827, 827);
         }
 
         /// <summary>The dark that a player's legs fade into along the bottom of the screen.</summary>
