@@ -321,6 +321,62 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void ABadPressDoesntStraightenABadLine([Values] AngleOf from, [Values] bool mashed)
+        {
+            // Dec 27: two men reach the runner at one spot, at one speed, off one bad line. One never pressed. The other pressed
+            // badly, and his lunge turned him square into the runner: worth nothing to him, also when it made him no faster
+            int straightened = 0;
+            foreach (var (tak, btk) in Matchups)
+                foreach (double speed in new[] { 5.0, 7, 9 })
+                    foreach (double off in new[] { -1.2, -0.9, -0.6, 0.6, 0.9, 1.2 })
+                    {
+                        var none = AtContact((Angle)from, tak, btk, speed, off, false, false);
+                        var bad = AtContact((Angle)from, tak, btk, speed, off, true, mashed);
+                        string what = $"{from}, {tak} v {btk}, {speed} yd/s, {off} rad off line";
+                        Assert.AreEqual(TackleTimingKind.None, none.Timing); Assert.AreEqual(mashed ? TackleTimingKind.Mashed : TackleTimingKind.Early, bad.Timing);
+                        Assert.Less(bad.Quality, TackleTiming.NoPress, what);
+                        if (bad.Glance < none.Glance - 0.1) straightened++;
+                        Assert.LessOrEqual(bad.Final, none.Final + 1e-9, what);
+                    }
+            Assert.Greater(straightened, 5, "the lunges did straighten him");
+        }
+
+        /// <summary>
+        /// The tackle try at a contact set up by hand, 0.77 seconds after an early press, or 0.4 seconds after the first of four taps. The match's
+        /// own method is called straight, because a tick would move the two men differently and it wouldn't be the same contact.
+        /// </summary>
+        static Match.TackleTry AtContact(Angle a, double tak, double btk, double speed, double off, bool press, bool mashed)
+        {
+            var m = Stage(1, a, tak, btk, out var car, out var me);
+            me.B.X = 0; me.B.Z = car.B.Z + 25;   // too far off for a lunge of his own
+            for (int i = 0; i < 46; i++)
+            {
+                car.MoveCd = 9; car.B.X = 0; car.B.Vx = 0; car.B.Vz = 1; car.B.Face = 0;
+                var inp = new MatchInput();
+                m.Tick(press && (mashed ? i >= 22 && (i - 22) % 6 == 0 : i == 0) ? Tackle(inp) : inp, Dt);
+            }
+            Assert.AreEqual(Phase.Live, m.Phase); Assert.IsFalse(me.Lunge); Assert.AreSame(me, m.CtrlOf(0));
+            double from = a == Angle.Front ? 0 : a == Angle.Side ? Math.PI / 2 : Math.PI;   // where he is, seen from the runner
+            car.B.Vx = 0; car.B.Vz = a == Angle.Rear ? 2 : 5; car.B.Face = 0; car.SetAct(Act.None, 0);
+            me.B.X = car.B.X + Math.Sin(from); me.B.Z = car.B.Z + Math.Cos(from);
+            double vx = Math.Sin(from + Math.PI + off) * speed, vz = Math.Cos(from + Math.PI + off) * speed;
+            me.B.Vx = vx; me.B.Vz = vz;
+            if (press)
+            {
+                me.Lunge = true; me.RunSpeed = me.B.Speed; me.RunVx = vx; me.RunVz = vz; me.LungeAt = m.PlayT;
+                // at the same speed, but closing straight on him
+                double cz = car.B.Vz, sx = -Math.Sin(from), sz = -Math.Cos(from), along = cz * sz, across = cz * cz - along * along;
+                double close = Math.Sqrt(speed * speed - across) - along;
+                me.B.Vx = sx * close; me.B.Vz = cz + sz * close;
+            }
+            Match.TackleTry got = default; bool have = false;
+            m.OnTackleTry = x => { have = true; got = x; };
+            typeof(Match).GetMethod("AttemptTackle", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(m, new object[] { me, car, false });
+            Assert.IsTrue(have);
+            return got;
+        }
+
+        [Test]
         public void TheLungeIsCreditedFromNoPressUp()
         {
             Assert.AreEqual(0, TackleTiming.LungeCredit(0.5)); Assert.AreEqual(0, TackleTiming.LungeCredit(TackleTiming.NoPress));

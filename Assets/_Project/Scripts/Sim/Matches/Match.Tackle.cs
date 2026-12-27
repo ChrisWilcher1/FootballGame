@@ -205,7 +205,7 @@ namespace FootballGame.Sim.Matches
             if (timed && d.Lunge && !hs && (timing == TackleTimingKind.Early || timing == TackleTimingKind.Mashed))
             {
                 var run = tin; run.TSpd = Math.Min(tin.TSpd, d.RunSpeed / ArcadeRules.SpeedScale);
-                if (run.TSpd < tin.TSpd) run.Glance = ranGlance;   // nor does it straighten out a bad line
+                run.Glance = ranGlance;   // nor does it straighten out a bad line, whether or not it made him faster
                 double was = odds.P, ran = AsRun(run);
                 // a dive is surer than a wrap from behind, and under a stiff arm: none of that for a bad press
                 if (diving) { run.Type = TackleType.Wrap; ran = Math.Min(ran, AsRun(run)); }
