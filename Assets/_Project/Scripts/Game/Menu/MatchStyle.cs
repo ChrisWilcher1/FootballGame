@@ -15,7 +15,7 @@ namespace FootballGame.Game.Menu
         public RectTransform Veil(RectTransform root)
         {
             var all = UiKit.Fill(MenuPage.NewRect(root, "Veil"));
-            UiKit.Bleed(UiKit.Img(all, "Dark", null, Hex(0x07080a, 0.84f)));
+            UiKit.Bleed(UiKit.Img(all, "Dark", null, Hex(0x07080a, 0.92f)));
             return all;
         }
 

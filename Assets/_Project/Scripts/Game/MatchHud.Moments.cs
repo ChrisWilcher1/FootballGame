@@ -84,9 +84,11 @@ namespace FootballGame.Game
             for (int k = 0; k < 2; k++)
             {
                 streaks[k] = UiKit.Place(_style.Streak(_touchdown, wide * 1.3f, 22), new Vector2(0.5f, 0.5f), new Vector2(0, k == 0 ? 196 : -196), new Vector2(wide * 1.3f, 22));
-                halves[k] = MenuStyle.Steel(_touchdown, "Half", 0, 9);
+                halves[k] = MenuStyle.Steel(_touchdown, "Half", 0, 0);   // the steel runs along the top and the bottom only, so the two halves close into one
                 UiKit.Place(halves[k], new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(wide * 0.5f + 60, 340));
-                MenuStyle.Wear(halves[k].GetComponent<Graphic>(), team, 0, 9);
+                MenuStyle.Wear(halves[k].GetComponent<Graphic>(), team, 0, 0);
+                for (int e = 0; e < 2; e++)
+                    UiKit.Place(Chip(halves[k], "Edge", new Color(0.8f, 0.82f, 0.85f), 0f), new Vector2(0.5f, e), new Vector2(0, e == 0 ? 4.5f : -4.5f), new Vector2(wide * 0.5f + 60, 9));
                 var logo = Img(halves[k], "Logo", LogoPainter.Sprite(team, 256), Color.white);
                 logo.GetComponent<Image>().preserveAspect = true;
                 UiKit.Place(logo, new Vector2(k == 0 ? 0f : 1f, 0.5f), new Vector2(k == 0 ? 230 : -230, 0), new Vector2(270, 270));
@@ -123,11 +125,14 @@ namespace FootballGame.Game
 
         // ------------------------------------------------------------------ both
 
+        const int MomentOrder = 92;   // over the touch controls (90), under the menus (94)
+
         RectTransform Layer(string name, float height)
         {
             var rt = MenuPage.NewRect(_canvas.transform, name);
             UiKit.Place(rt, new Vector2(0.5f, height), Vector2.zero, new Vector2(1700, 400));
             rt.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
+            var over = rt.gameObject.AddComponent<Canvas>(); over.overrideSorting = true; over.sortingOrder = MomentOrder;
             return rt;
         }
 

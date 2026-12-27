@@ -68,11 +68,12 @@ namespace FootballGame.Tests
             GameSetup.Home = home; GameSetup.Away = away;
             MatchRunner.Autoplay = false; MatchRunner.SeedOverride = (uint)(91 + home);
             yield return SceneManager.LoadSceneAsync("Match");
-            yield return Wait(1.2f); Shot("01_matchup");
+            float t = 0f; while (GameObject.Find("Matchup") == null && t < 10f) { yield return Frame(); t += Time.unscaledDeltaTime; }
+            yield return Moment(1.2f); Shot("01_matchup");
             var runner = Object.FindFirstObjectByType<MatchRunner>();
             var hud = Get<MatchHud>(runner, "_hud"); var m = Get<Match>(runner, "_m");
             Set(runner, "_tape", null);
-            yield return Wait(4.5f);
+            yield return Moment(3.2f);
             Assert.IsNull(hud.transform.Find("HudCanvas/Matchup"), "the matchup card has gone");
 
             // a dozen plays, unseen, so that there is something to count; then our own fourth down
@@ -101,7 +102,7 @@ namespace FootballGame.Tests
             Time.captureFramerate = 0; Game.Menu.MenuPages.Moving = false;
 
             Call(runner, "OnOffensePick", "slant"); Assert.IsFalse(hud.MenuOpen, "a pick closes the book");
-            float t = 0f; while (m.Phase != Phase.PreSnap && t < 8f) { yield return Frame(); t += Time.unscaledDeltaTime; }
+            t = 0f; while (m.Phase != Phase.PreSnap && t < 8f) { yield return Frame(); t += Time.unscaledDeltaTime; }
             yield return Wait(0.8f); Shot("08_before_the_snap");
             Call(runner, "OpenAudible"); yield return Frame(); Shot("09_audible"); Call(runner, "CloseAudible");
 
@@ -110,10 +111,10 @@ namespace FootballGame.Tests
             hud.ReplayTag(true); hud.ActionButton("SKIP REPLAY", true, () => { }); yield return Wait(1.6f); Shot("11_tip_replay");
             hud.HideTip(); hud.ReplayTag(false); hud.ActionButton(null, false, null);
 
-            Time.captureFramerate = 60;
             hud.Touchdown(m.Teams[0].Style);
-            for (int i = 0; i < 130; i++) { yield return Frame(); if (i == 5 || i == 12 || i == 45 || i == 104) Shot($"12_touchdown_{i:000}"); }
-            Time.captureFramerate = 0;
+            float at = 0f;
+            foreach (float next in new[] { 0.12f, 0.3f, 1.1f, 1.75f }) { yield return Moment(next - at); at = next; Shot($"12_touchdown_{next * 100:000}"); }
+            yield return Moment(0.6f);
             Assert.IsNull(hud.transform.Find("HudCanvas/Touchdown"), "the touchdown has gone");
 
             Call(runner, "Pause"); yield return Frame(); Assert.IsTrue(hud.MenuOpen); Shot("13_pause");
@@ -193,6 +194,12 @@ namespace FootballGame.Tests
             float t = 0f;
             while (t < seconds) { Rig(); yield return null; t += Time.unscaledDeltaTime; }
             Rig();
+        }
+
+        /// <summary>Waits by the clock the menus and the big moments move on, which does not jump when a frame is slow.</summary>
+        IEnumerator Moment(float seconds)
+        {
+            for (float t = 0f; t < seconds; t += Game.Menu.MenuMotion.Step) yield return Frame();
         }
 
         void Shot(string name)
