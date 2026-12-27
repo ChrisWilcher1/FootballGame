@@ -157,8 +157,9 @@ namespace FootballGame.Tests
             var line = new StatLine { Att = 14, Comp = 11, PassYd = 160, PassTd = 2, Car = 3, RushYd = 21 };
             var mine = new FootballGame.Sim.Career.TeamBox { Name = "Home", Comp = 11, Att = 14, PassYd = 160, PassTd = 2, Car = 12, RushYd = 64, RushTd = 1, Turnovers = 1, Sacks = 2 };
             mine.Leaders.Add("PASSING  M. Holloway  11/14, 160 YDS"); mine.Leaders.Add("RUSHING  D. Carter  9 FOR 43"); mine.Leaders.Add("RECEIVING  T. Brooks  5 FOR 81"); mine.Leaders.Add("TACKLES  J. Whitfield  6");
-            CareerSession.LastOutcome = FootballGame.Sim.Career.CareerRules.RecordGame(cs, 28, 20, line, 2, CareerSession.Today, mine, mine);
-            CareerSession.LastScore = "W 28-20 vs the visitors";
+            var theirs = new FootballGame.Sim.Career.TeamBox { Name = "Visitors", Comp = 9, Att = 17, PassYd = 121, PassTd = 1, Car = 14, RushYd = 77, RushTd = 1, Turnovers = 2, Sacks = 1 };
+            CareerSession.LastOutcome = FootballGame.Sim.Career.CareerRules.RecordGame(cs, 28, 20, line, 2, CareerSession.Today, mine, theirs);
+            CareerSession.LastScore = "W 28-20 vs Brookside Bulls";
             career.Refresh(); yield return Wait(2.6f); Shot("12c_result");
             if (cs.HasStory) { career.Refresh(); yield return Wait(0.4f); Shot("12d_story"); career.AnswerStory(0); }
             career.ShowTab(0); yield return Wait(0.4f); Shot("12e_home_after_a_game");

@@ -83,12 +83,13 @@ namespace FootballGame.Game.Menu
         {
             var pic = MenuPage.At(MenuPage.NewRect(panel, "Player"), x, y, w, h).gameObject.AddComponent<MenuPortrait>();
             pic.raycastTarget = false; pic.Look(player != null ? player : Picture("player_main"), 0.5f, 0f, 16);
-            Shade(panel, x, y + h * 0.55f, w, h * 0.45f);
+            float top = y + h * 0.55f;
+            Shade(panel, x, top, w, panel.sizeDelta.y - x - top, 17, 0.6f * h * 0.45f / (panel.sizeDelta.y - x - top));
         }
 
-        /// <summary>Dark coming up from below, for letters over a picture.</summary>
-        public void Shade(RectTransform parent, float x, float y, float w, float h) =>
-            Plate(parent, "Shade", x, y, w, h, 0, 0, null, new Ramp(180, (0, Hex(0x101316, 0)), (0.6f, Hex(0x101316, 0.94f)), (1, Hex(0x101316))));
+        /// <summary>Dark coming up from below, for letters over a picture: its corners follow the panel's, and it is nearly solid from <paramref name="solid"/> of the way down.</summary>
+        public void Shade(RectTransform parent, float x, float y, float w, float h, float cut, float solid = 0.6f) =>
+            Plate(parent, "Shade", x, y, w, h, cut, 0, null, new Ramp(180, (0, Hex(0x101316, 0)), (solid, Hex(0x101316, 0.94f)), (1, Hex(0x101316))));
 
         /// <summary>A way to sign in, in its owner's colors and with its logo; <paramref name="ready"/> false leaves it dimmed.</summary>
         public RectTransform Brand(RectTransform parent, float x, float y, float w, float h, string label, Sprite logo, Color face, Color words, bool ready, Action click)

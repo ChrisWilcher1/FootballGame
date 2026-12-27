@@ -350,7 +350,7 @@ namespace FootballGame.Game
             float foot = body ? 132 : 104, tall = h - foot + 44;
             var player = MenuPage.At(MenuPage.NewRect(card, "Model"), w * 0.5f - tall * 0.375f, 6, tall * 0.75f, tall);
             Preview(s, _draft, false).View(player, player.sizeDelta);
-            Style.Shade(card, 6, h - foot - 40, w - 12, foot + 20);
+            Style.Shade(card, 4, h - foot - 40, w - 8, foot + 36, 26);
             Style.Name(card, 24, h - foot + 16, 100, _draft.Number.ToString(), 74);
             _cardName = Style.Name(card, 124, h - foot + 12, w - 146, "", 38);
             RefreshCardName();

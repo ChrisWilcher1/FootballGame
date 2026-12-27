@@ -159,20 +159,20 @@ namespace FootballGame.Game
                 case CareerPos.QB:
                     l.Add($"{s.Comp}/{s.Att} PASSING, {s.PassYd} YDS");
                     l.Add($"{s.PassTd} TD, {s.Int} INT");
-                    if (s.Car > 0) l.Add($"{s.Car} RUNS FOR {s.RushYd}" + (s.RushTd > 0 ? $", {s.RushTd} TD" : ""));
+                    if (s.Car > 0) l.Add($"{Many(s.Car, "RUN", "RUNS")} FOR {s.RushYd}" + (s.RushTd > 0 ? $", {s.RushTd} TD" : ""));
                     break;
                 case CareerPos.RB:
-                    l.Add($"{s.Car} CARRIES FOR {s.RushYd} YDS" + (s.RushTd > 0 ? $", {s.RushTd} TD" : ""));
-                    if (s.Rec > 0) l.Add($"{s.Rec} CATCHES FOR {s.RecYd}" + (s.RecTd > 0 ? $", {s.RecTd} TD" : ""));
+                    l.Add($"{Many(s.Car, "CARRY", "CARRIES")} FOR {s.RushYd} YDS" + (s.RushTd > 0 ? $", {s.RushTd} TD" : ""));
+                    if (s.Rec > 0) l.Add($"{Many(s.Rec, "CATCH", "CATCHES")} FOR {s.RecYd}" + (s.RecTd > 0 ? $", {s.RecTd} TD" : ""));
                     if (s.Fum > 0) l.Add($"{s.Fum} FUMBLE{(s.Fum > 1 ? "S" : "")}");
                     break;
                 case CareerPos.WR: case CareerPos.TE:
-                    l.Add($"{s.Rec} CATCHES ON {s.Tgt} TARGETS");
+                    l.Add($"{Many(s.Rec, "CATCH", "CATCHES")} ON {Many(s.Tgt, "TARGET", "TARGETS")}");
                     l.Add($"{s.RecYd} YDS" + (s.RecTd > 0 ? $", {s.RecTd} TD" : ""));
                     if (s.Drop > 0) l.Add($"{s.Drop} DROP{(s.Drop > 1 ? "S" : "")}");
                     break;
                 default:
-                    l.Add($"{s.Tkl} TACKLES" + (s.Tfl > 0 ? $", {s.Tfl} FOR LOSS" : ""));
+                    l.Add($"{Many(s.Tkl, "TACKLE", "TACKLES")}" + (s.Tfl > 0 ? $", {s.Tfl} FOR LOSS" : ""));
                     if (s.Sack > 0 || s.DefInt > 0) l.Add($"{s.Sack} SACK{(s.Sack == 1 ? "" : "S")}, {s.DefInt} INT");
                     if (s.Pbu > 0 || s.FF > 0) l.Add($"{s.Pbu} PASSES BROKEN UP, {s.FF} FORCED FUMBLE{(s.FF == 1 ? "" : "S")}");
                     break;
@@ -311,7 +311,7 @@ namespace FootballGame.Game
             int cap = CareerRules.Cap(save), planned = PendingTotal(), left = save.Dev.Bank - planned;
             bool full = save.Dev.Bank > 0 && !CareerRules.CanSpendAny(save);
             Style.Name(box, 30, 18, 480, full ? $"{Many(save.Dev.Bank, "point", "points")} saved" : Many(left, "skill point", "skill points"), 44, TextAnchor.MiddleLeft, left > 0 && !full ? MenuTone.Star : MenuTone.Plain);
-            Style.Words(box, 500, 18, 270, 40, $"The most is {cap}", 25, MenuTone.Soft, TextAnchor.MiddleRight);
+            Style.Words(box, 500, 18, 270, 40, $"Ratings go up to {cap}", 25, MenuTone.Soft, TextAnchor.MiddleRight);
             var keys = CareerRules.KeyRatings(save.Player.Pos);
             float rowH = Mathf.Min(72, 390f / keys.Length);
             for (int i = 0; i < keys.Length; i++)
@@ -331,8 +331,8 @@ namespace FootballGame.Game
                 return;
             }
             int next = CareerRules.NextCap(save);
-            string captain = CareerRise.RoleIndex(save.Trust) < 3 && save.TierNo < 3 ? $" Becoming captain raises the most by {CareerRules.CaptainBonus}." : "";
-            Style.Words(box, 30, 464, 740, 72, full ? $"Every rating is at the most it can be for now." + (next > 0 ? $" Move up to the {CareerRules.Tiers[save.TierNo + 1].Name} and it rises to {next}." : "")
+            string captain = CareerRise.RoleIndex(save.Trust) < 3 && save.TierNo < 3 ? $" Becoming captain raises that by {CareerRules.CaptainBonus}." : "";
+            Style.Words(box, 30, 464, 740, 72, full ? $"Every rating is as high as it can go for now." + (next > 0 ? $" Move up to the {CareerRules.Tiers[save.TierNo + 1].Name} and it rises to {next}." : "")
                 : save.Dev.Bank > 0 ? "Tap + to plan where your points go, then confirm. One point is worth +1." + captain
                 : "Win, play well and practice to earn skill points." + captain, 25, MenuTone.Soft);
         }

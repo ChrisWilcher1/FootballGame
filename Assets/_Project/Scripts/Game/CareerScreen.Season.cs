@@ -4,6 +4,7 @@ using FootballGame.Game.Art;
 using FootballGame.Game.Menu;
 using FootballGame.Sim.Career;
 using FootballGame.Sim.Matches;
+using FootballGame.Sim.Teams;
 using UnityEngine;
 
 namespace FootballGame.Game
@@ -78,7 +79,7 @@ namespace FootballGame.Game
         }
 
         /// <summary>"Week 3, at Harbor Hawks".</summary>
-        string GameName(GameLog g) => (g.Kind == "semi" ? "Semifinal" : g.Kind == "final" ? "Championship" : "Week " + g.Week) + (g.Home ? ", against " : ", at ") + OppFull(g);
+        string GameName(GameLog g) => (g.Kind == "semi" ? "Semifinal" : g.Kind == "final" ? "Championship" : "Week " + g.Week) + (g.Home ? ", against the " : ", at the ") + OppFull(g);
 
         public void ShowBoxScore(int index, Action back)
         {
@@ -240,9 +241,16 @@ namespace FootballGame.Game
             if (_preview != null) _preview.Rest();
             _pages.Go(new RosterPage(new RosterBook
             {
-                Build = i => CareerTeams.Build(save, i, 0), Count = save.League.Teams.Count, Defense = CareerRules.IsDefense(save.Player.Pos),
+                Build = i => WithYou(save, CareerTeams.Build(save, i, 0), i), Count = save.League.Teams.Count, Defense = CareerRules.IsDefense(save.Player.Pos),
                 Highlight = sp => sp.Name == spot.Name && sp.Number == spot.Number
             }, _pages, ShowStandings, 3));
+        }
+
+        /// <summary>Your spot shows the overall every other career page gives you; the one it comes with was set before your ratings went in.</summary>
+        static TeamInfo WithYou(CareerSave save, TeamInfo team, int club)
+        {
+            if (club == 0) CareerTeams.MySpot(save, team).Overall = MyOvr(save);
+            return team;
         }
 
         void ShowStandings()

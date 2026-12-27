@@ -185,7 +185,7 @@ namespace FootballGame.Game
         /// <summary>What an ability does in a game, in plain words: "+4 ACCURACY IN GAMES".</summary>
         public static string Perk(Ability a)
         {
-            string b = ""; foreach (var k in a.Boosts) b += (b == "" ? "" : ", ") + RatingName(k);
+            string b = ""; foreach (var k in a.Boosts) b += (b == "" ? "" : " AND ") + RatingName(k);
             return "+" + a.By + " " + b + " IN GAMES";
         }
 

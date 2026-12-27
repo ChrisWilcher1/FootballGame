@@ -26,7 +26,7 @@ namespace FootballGame.Game
         void ShowResult(CareerSave save, GameOutcome o) => Go("Result", 2, p =>
         {
             p.Piece(Style.Title(p.Stage, 0, 20, 700, o.Win ? "YOU WON" : "YOU LOST", 58));
-            if (CareerSession.LastScore != null) p.Say(2, 74, 900, 32, CareerSession.LastScore.Substring(2).Replace(" vs ", " against "), 26);
+            if (CareerSession.LastScore != null) p.Say(2, 74, 900, 32, CareerSession.LastScore.Substring(2).Replace(" vs ", " against the "), 26);
 
             var grade = p.Piece(Style.Panel(p.Stage, 0, 124, 300, 340), PieceKind.Card);
             Style.Words(grade, 20, 20, 260, 34, "Game grade", 26, MenuTone.Soft, TextAnchor.MiddleCenter);
@@ -47,8 +47,8 @@ namespace FootballGame.Game
             {
                 var r = Style.Band(points, 18, 112 + i * 43, 474, 40, i % 2 == 0 ? 0.055f : 0f);
                 Style.Words(r, 14, 0, 300, 40, rows[i].Item1, 27);
-                Style.Words(r, 330, 0, 126, 40, rows[i].Item2 > 0 ? "+" + rows[i].Item2 : "–", 28, rows[i].Item2 > 0 ? MenuTone.Star : MenuTone.Dim, TextAnchor.MiddleRight, true);
-                StartCoroutine(Pop(r, 0.6f + 0.15f * i));
+                var add = Style.Words(r, 330, 0, 126, 40, rows[i].Item2 > 0 ? "+" + rows[i].Item2 : "–", 28, rows[i].Item2 > 0 ? MenuTone.Star : MenuTone.Dim, TextAnchor.MiddleRight, true);
+                StartCoroutine(Pop(add.rectTransform, 0.6f + 0.15f * i));
             }
 
             var how = p.Box(850, 124, 490, 340);
