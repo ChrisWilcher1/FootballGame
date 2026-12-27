@@ -71,7 +71,7 @@ With 30 upgrades each, all-round players won 69% and specialists won 92.5%, both
 | 10 | Two ability slots per player | Yes |
 | 11 | Coaches stay | Yes |
 | 12 | Tight end and fullback formations | One approval each, as agreed before |
-| 13 | One-line fix for the few badly timed tackle presses that still pay off | Yes, after playing build 1226.1358 |
+| 13 | One-line fix for the few badly timed tackle presses that still pay off | Already approved December 27. Nothing left to decide here. |
 | 14 | New upgrade prices and XP in place of those approved December 26 | Yes. They bring growth back to your targets once decision 1 is made. |
 | 15 | Five attributes split off or added | Yes. Each starts at the value that decides the play today. |
 | 16 | Giving the quiet ratings a job, which changes play | Yes in principle, one at a time, each measured and played before the next |
@@ -539,12 +539,12 @@ The weights describe today’s game, so safety coverage looks too small. As cove
 | Miss messages | Correct, except that a lunge which never reaches the runner shows none. “Too far” is suggested for later. |
 | Smaller iPhones | Only filmed at iPhone SE and 13 mini size. On an SE, SWITCH and TURBO overlap the scoreboard. A real small phone is still needed. |
 | Diving from behind | Fixed in the approved contact work. Keep it and judge it by playing. If it still feels weak, change reach first and odds last. |
-| Badly timed presses | 52 of about 21,900 did better than not pressing. A one-line fix is ready to be approved. |
+| Badly timed presses | Fixed on its own branch: 0 of about 23,400 do better than not pressing, down from 52 of about 21,900. All 260 simulation tests pass. Unity has not been run on it, and it is not in the build on the phone. |
 
 **Bringing it together safely**
 
 1. The base is `a0cff2f` on `claude/project-thread-u8th0k`. It already holds all eight tackle commits.
-2. The timing fix goes in if approved, and the ratings build (`fd8e912`) only with its own approval.
+2. The approved timing fix goes in (`d286810` on `claude/project-thread-crusj8`, one commit on top of that base), and the ratings build (`fd8e912`) only with its own approval.
 3. A trial with the earlier ratings build joined without conflicts, and all 264 simulation tests passed. Unity has not been run on it.
 4. Nothing is merged into the old main branch (`953f1d1`).
 
