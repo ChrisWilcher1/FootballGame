@@ -71,7 +71,7 @@ namespace FootballGame.Game
 
         void Update()
         {
-            if (_page != null && _turn == null) _page.Tick(Time.unscaledDeltaTime);
+            if (_page != null && _turn == null) _page.Tick(MenuMotion.Step);   // the first frame carries the whole load, which must not eat the opening screen
         }
 
         T Make<T>(T page) where T : MenuPage { page.Create(this, _canvas, _style); page.Refresh(); return page; }

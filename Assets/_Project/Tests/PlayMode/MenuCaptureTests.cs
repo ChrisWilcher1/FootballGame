@@ -67,12 +67,12 @@ namespace FootballGame.Tests
             {
                 Rig(); yield return null;
                 _menu = Object.FindFirstObjectByType<FrontEnd>();
-                load += Time.unscaledDeltaTime; Assert.Less(load, 20f, "the menu comes up");
+                load += Game.Menu.MenuMotion.Step; Assert.Less(load, 20f, "the menu comes up");
             }
             Assert.AreEqual("Opening", _menu.PageName, "a fresh launch shows the opening screen");
             yield return Wait(0.6f); Shot("1_opening");
             float t = 0f;
-            while (_menu.PageName == "Opening") { Rig(); yield return null; t += Time.unscaledDeltaTime; Assert.Less(t, 10f, "the opening screen moves on by itself"); }
+            while (_menu.PageName == "Opening") { Rig(); yield return null; t += Game.Menu.MenuMotion.Step; Assert.Less(t, 10f, "the opening screen moves on by itself"); }
             if (film) yield return Film("a_to_main");
             yield return Still("Main"); Shot("2_main");
 
@@ -115,7 +115,7 @@ namespace FootballGame.Tests
         IEnumerator Still(string page)
         {
             float t = 0f;
-            while (_menu.PageName != page || _menu.Moving) { Rig(); yield return null; t += Time.unscaledDeltaTime; Assert.Less(t, 10f, "reaches " + page); }
+            while (_menu.PageName != page || _menu.Moving) { Rig(); yield return null; t += Game.Menu.MenuMotion.Step; Assert.Less(t, 10f, "reaches " + page); }
             yield return Frame();
         }
 
@@ -155,7 +155,7 @@ namespace FootballGame.Tests
         }
 
         IEnumerator Frame() { Rig(); yield return null; Rig(); }
-        IEnumerator Wait(float s) { float t = 0; while (t < s) { Rig(); yield return null; t += Time.unscaledDeltaTime; } }
+        IEnumerator Wait(float s) { float t = 0; while (t < s) { Rig(); yield return null; t += Game.Menu.MenuMotion.Step; } }
 
         void Shot(string name)
         {
