@@ -557,8 +557,8 @@ namespace FootballGame.Game
                 int ti = League.IndexOf(st); var g = ti >= 0 ? League.Grades(ti) : (st.Overall, st.Overall, st.Overall);
                 ovr.text = $"OVR {g.Item1}  ·  OFF {g.Item2}  DEF {g.Item3}"; ovr.color = Gold;
             }
-            var vsBg = Img(_intro, "VsBg", _circle, Ink); UiKit.Place(vsBg, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(150, 150));
-            var vsRing = Img(vsBg, "Ring", _circle, Gold); UiKit.Fill(vsRing, -6, -6, -6, -6); vsRing.SetAsFirstSibling();
+            var vsBg = Img(_intro, "VsBg", _circle, Gold); UiKit.Place(vsBg, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(162, 162));   // the ring: a child is always drawn over its parent
+            UiKit.Fill(Img(vsBg, "Middle", _circle, new Color(Ink.r, Ink.g, Ink.b)), 6, 6, 6, 6);
             var vs = TextAt(vsBg, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(130, 110), 72, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic); vs.text = "VS"; vs.color = Gold;
             var sub = TextAt(_intro, new Vector2(0.5f, 0f), new Vector2(0, -20), new Vector2(1200, 40), 28, TextAnchor.MiddleCenter); sub.text = line;
             _introT = 3.4f;
