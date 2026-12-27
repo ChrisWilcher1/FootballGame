@@ -25,3 +25,15 @@ luck in it, then only the rating under test moves. No Unity needed (.NET 8), and
 - `Name=value` sets any public number of `Match` or `AttributeConfig`. `-p:Sim=/path/to/Scripts/Sim` measures another version.
 - The stand-in never moves in the pocket and never runs, so it says which way a rating pushes, not how a person will do.
 - Seeds are fixed: the same version prints the same numbers.
+
+## The rating validation (Validate.cs, Dec 27)
+Measures separation, contested catches, block length, broken tackles and yards after contact. Quote the arguments.
+- `v:sweep 10000 pass all all "WR.CTH" "*"`: one rating at 60, 70, 80, 90 and 95. `pass` (the computer throws), `person` (the
+  stand-in throws), `high` (and the receiver high-points it), `run`, or `hold` (the passer keeps the ball, so routes and
+  blocks are seen to their end); then the coverage (`all`, `man`, `zone` or ids), the plays, the rating, the numbers to print.
+  `"OL.PBK=60|QB.CMP"` puts a line-up around it.
+- `v:cases 10000 run all all "*" "power:RB.BTK=92,RB.AGI=70" "elusive:RB.BTK=66,RB.AGI=94"`: line-ups side by side. Slots
+  (X, Z, CBX, MLB) work like positions; `W` is body weight in hundredths.
+- `v:games 800 "WR.SPD=90|WR.SPD=60"`: whole games, computer against computer.
+
+`DOTNET_TieredPGO=0` makes it about 30% faster.

@@ -15,7 +15,7 @@ using FootballGame.Sim.Teams;
 /// Ratings probe (Dec 26): what one rating changes on the field when everything else is held still.
 /// Every player starts from the same 78 template without luck, then only the rating under test moves. README.md.
 /// </summary>
-static class Probe
+static partial class Probe
 {
     const double Dt = 1.0 / 60;
     static readonly List<(string, double)> Tuning = new List<(string, double)>();
@@ -289,6 +289,7 @@ static class Probe
     static void Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        if (a[0].StartsWith("v:")) { Validate(a, int.Parse(a[1])); return; }
         foreach (var x in a.Where(x => x.Contains('='))) { var kv = x.Split('='); if (kv[0] == "Play") { Only = kv[1]; continue; } if (kv[0] == "Call") { Call = kv[1]; continue; } if (kv[0] == "Line") { Line = double.Parse(kv[1]); continue; } Tuning.Add((kv[0], double.Parse(kv[1]))); }
         a = a.Where(x => !x.Contains('=')).ToArray(); var sw = System.Diagnostics.Stopwatch.StartNew();
         if (a[0] == "curves") { Curves(); return; }

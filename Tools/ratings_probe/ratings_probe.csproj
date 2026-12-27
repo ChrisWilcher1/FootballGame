@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Probe.cs" />
+    <Compile Include="Validate.cs" />
     <Compile Include="$(Sim)/**/*.cs" />
   </ItemGroup>
 </Project>
