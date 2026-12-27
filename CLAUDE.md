@@ -29,6 +29,13 @@ This repository is public. Keep names, emails, keys, account ids and phone ids o
 - Prefer balance changes backed by numbers from many simulated games, before and after.
 - Commit the `.meta` file with every new asset or script. Rename and move both together.
 
+## Live Unity control
+
+The project has Unity's Pipeline package. With the project open in the editor, `unity command --project-path .` lists what
+the Unity CLI can do: inspect the scene, read the console, recompile, run chosen tests, take screenshots. Always pass the
+project path, because other editors may be open. Opening the editor changes `organizationId` in `ProjectSettings.asset`.
+Don't commit that, so avoid `git add -A` afterwards.
+
 ## Models
 
 Clean and check every Meshy model with `Tools/models` before it goes in. Never ship Meshy's own uniform colours.
