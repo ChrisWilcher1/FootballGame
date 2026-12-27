@@ -609,7 +609,7 @@ namespace FootballGame.Game
             }
             if (_intro != null)
             {
-                _introT -= dt;
+                _introT -= Mathf.Min(dt, 0.05f);   // the slow frames right after loading must not eat it
                 float k = Mathf.Clamp01(_introT / 0.4f), inK = Mathf.SmoothStep(0, 1, Mathf.Clamp01((3.4f - _introT) / 0.35f));
                 _intro.localScale = new Vector3(1f, inK, 1f);
                 _intro.anchoredPosition = new Vector2(0, (1 - k) * 700f);

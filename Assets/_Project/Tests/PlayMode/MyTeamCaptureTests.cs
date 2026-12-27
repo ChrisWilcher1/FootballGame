@@ -65,10 +65,17 @@ namespace FootballGame.Tests
             Press("Card Rafe Colley"); yield return Wait(0.9f);
             Press("Btn DETAILS"); yield return Wait(0.9f); Shot("4_details");
             Press("Btn COMPARE AND SWAP"); yield return Wait(0.9f); Shot("5_compare");
-            Press("Btn NEXT"); yield return Wait(0.9f); Shot("5b_compare_next");
-            Press("Btn PREVIOUS"); yield return Wait(0.9f);
             Press("Btn SWAP THESE TWO"); yield return Wait(0.9f); Shot("6_swapped");
             Assert.AreEqual(4, screen.Team.Players().Single(p => p.Template.Last == "Colley").Spot, "the reserve starts now");
+            // a receiver has more than one man to be compared with
+            Press("Card Cassius Wray"); yield return Wait(0.5f);
+            Press("Btn COMPARE AND SWAP"); yield return Wait(0.9f);
+            string first = screen.Other.Id;
+            Press("Btn NEXT"); yield return Wait(0.5f); Shot("6b_compare_next");
+            Assert.AreNotEqual(first, screen.Other.Id, "NEXT shows somebody else");
+            Press("Btn PREVIOUS"); yield return Wait(0.5f);
+            Assert.AreEqual(first, screen.Other.Id);
+            Press("Btn BACK"); yield return Wait(0.9f);
             Press("Card Teague Marlow"); yield return Wait(0.9f); Shot("7_quarterback");
             Press("Btn BACK"); yield return Wait(1f);
             Assert.IsNull(Object.FindFirstObjectByType<MyTeamScreen>(), "BACK closes it");

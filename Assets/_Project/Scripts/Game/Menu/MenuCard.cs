@@ -62,19 +62,19 @@ namespace FootballGame.Game.Menu
             var body = Plate(all, "Metal", 0, 0, w, h, cut, frame, metal.Frame, metal.Face);
             var face = MenuPage.At(MenuPage.NewRect(all, "Face"), frame, frame, iw, ih);
             float inner = cut - frame * 0.4f;
+            bool big = card.Rarity != null;
             if (card.Portrait != null)
             {
                 var pic = MenuPage.At(MenuPage.NewRect(face, "Portrait"), 0, 0, iw, ih).gameObject.AddComponent<MenuPortrait>();
-                pic.raycastTarget = false; pic.Look(card.Portrait, 0.6f, inner);
+                pic.raycastTarget = false; pic.Look(card.Portrait, 0.6f, big ? 0.12f : 0f, inner);   // higher on a large card, whose name is taller, so his number still shows
             }
-            bool big = card.Rarity != null;
             // the name stands on the dark the player's hips fade into
             float dark = Mathf.Min(0.6f, (big ? 158f : 138f) * k / ih);
             Plate(face, "Dark", 0, 0, iw, ih, inner, 0, null, new Ramp(180, (0, Hex(0x0c0e10, 0)), (1f - dark, Hex(0x0c0e10, 0)), (1f - dark * 0.5f, Hex(0x0c0e10)), (1, Hex(0x0c0e10))));
 
             float left = 9f * k, width = iw - 2 * left, foot = ih - (big ? 30f : 8f) * k;
             Lift(Write(face, left, 5 * k, 0.55f * iw, 54 * k, card.Overall.ToString(), Mathf.RoundToInt(58 * k), White, TextAnchor.MiddleLeft, "Black"));
-            var pos = Write(face, left, 58 * k, 0.4f * iw, 26 * k, card.Position, Mathf.RoundToInt(25 * k), metal.Words, TextAnchor.MiddleLeft, "Bold"); Lift(pos);
+            var pos = Write(face, left, 58 * k, 0.4f * iw, 26 * k, card.Position, Mathf.RoundToInt(25 * k), White, TextAnchor.MiddleLeft, "Bold"); Lift(pos);
             Write(face, left, foot - 57 * k, width, 20 * k, card.First, Mathf.RoundToInt(Mathf.Max(19, 17 * k)), Soft, TextAnchor.MiddleLeft, "Medium");
             Write(face, left, foot - 38 * k, width, 34 * k, card.Last.ToUpperInvariant(), Mathf.RoundToInt(35 * k), White, TextAnchor.MiddleLeft, "Black");
             if (big)
@@ -107,16 +107,16 @@ namespace FootballGame.Game.Menu
         public void Line(RectTransform parent, float x, float y, float w) => Plate(parent, "Line", x, y, w, 1.5f, 0, 0, null, Ramp.Flat(Hex(0xffffff, 0.12f)));
     }
 
-    /// <summary>A portrait cut to a card's corners: as tall as the card, with the player's middle where the card wants it.</summary>
+    /// <summary>A portrait cut to a card's corners: as tall as the card, with the player's middle where the card wants it, raised by a part of the height if need be.</summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class MenuPortrait : MaskableGraphic
     {
         Texture _picture;
-        float _middle, _cut;
+        float _middle, _lift, _cut;
 
         public override Texture mainTexture => _picture != null ? _picture : base.mainTexture;
 
-        public void Look(Texture picture, float middle, float cut) { _picture = picture; _middle = middle; _cut = cut; SetAllDirty(); }
+        public void Look(Texture picture, float middle, float lift, float cut) { _picture = picture; _middle = middle; _lift = lift; _cut = cut; SetAllDirty(); }
 
         protected override void OnPopulateMesh(VertexHelper vh)
         {
@@ -125,7 +125,7 @@ namespace FootballGame.Game.Menu
             if (_picture == null || r.width <= 0 || r.height <= 0) return;
             float across = r.height * _picture.width / _picture.height, from = r.xMin + r.width * _middle;
             var corners = MenuPlate.Corners(r, _cut);
-            foreach (var c in corners) vh.AddVert(c, color, new Vector2((c.x - from) / across + 0.5f, (c.y - r.yMin) / r.height));
+            foreach (var c in corners) vh.AddVert(c, color, new Vector2((c.x - from) / across + 0.5f, (c.y - r.yMin) / r.height - _lift));
             for (int i = 2; i < corners.Length; i++) vh.AddTriangle(0, i - 1, i);
         }
     }

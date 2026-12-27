@@ -101,8 +101,7 @@ namespace FootballGame.FranchiseUI
 
             var strip = Piece(Style.Panel(Stage, 0, 488, Width, 184));
             Style.Name(strip, 34, 14, 720, me.Template.Name, 50);
-            if (Screen.Note != null) Style.Words(strip, 35, 62, 720, 32, Screen.Note, 26, Screen.NoteTone, strong: true);
-            else Style.Tint(Style.Words(strip, 35, 62, 720, 32, $"{me.Template.Rarity} {me.Template.Archetype.ToLowerInvariant()}, level {me.Owned.Level}", 26), MetalOf(me));
+            Style.Tint(Style.Words(strip, 35, 62, 720, 32, $"{me.Template.Rarity} {me.Template.Archetype.ToLowerInvariant()}, level {me.Owned.Level}", 26), MetalOf(me));
             var keys = Team.KeyRatings(me.Job);
             for (int i = 0; i < keys.Length; i++)
             {
@@ -111,7 +110,8 @@ namespace FootballGame.FranchiseUI
             }
             Style.Button(strip, 774, 20, 190, 84, "DETAILS", MenuTone.Plain, Screen.ShowDetails);
             CompareButton(strip, me, 976, 20, 330, 84, MenuTone.Plain);
-            Style.Words(strip, 986, 132, 320, 32, "Upgrades come later", 23, MenuTone.Dim, TextAnchor.MiddleRight);
+            if (Screen.Note != null) Style.Words(strip, 836, 120, 470, 44, Screen.Note, 28, Screen.NoteTone, TextAnchor.MiddleRight, true);
+            else Style.Words(strip, 986, 132, 320, 32, "Upgrades come later", 23, MenuTone.Dim, TextAnchor.MiddleRight);
         }
 
         void Tab(int i, string label, bool on, bool defense, bool bench) =>
