@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The football engine's own tests, run without Unity. See README.md. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>CS1587;CS1591;CS0649;CS0414;NUnit2005</NoWarn>
+    <EditMode>../../Assets/_Project/Tests/EditMode</EditMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="UnityShim.cs" />
+    <Compile Include="../../Assets/_Project/Scripts/Sim/**/*.cs" />
+    <Compile Include="../../Assets/_Project/Scripts/Game/Perf/PerfSummary.cs" />
+    <Compile Include="$(EditMode)/**/*.cs" />
+    <!-- These need the Unity side of the game (saves on disk, controls, art, bodies). They run in Unity only. -->
+    <Compile Remove="$(EditMode)/BodyPhysicsTests.cs" />
+    <Compile Remove="$(EditMode)/CareerSaveTests.cs" />
+    <Compile Remove="$(EditMode)/ControlsTests.cs" />
+    <Compile Remove="$(EditMode)/LeagueTests.cs" />
+    <Compile Remove="$(EditMode)/RivalsTests.cs" />
+    <Compile Remove="$(EditMode)/SaveVersionTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+</Project>
