@@ -39,7 +39,7 @@ namespace FootballGame.Tests
             Directory.CreateDirectory(resume);
             TeamSession.PathOverride = save; ResumeStore.PathOverride = resume; ResumeStore.Clear();
             CareerSession.PathOverride = Path.Combine(Application.temporaryCachePath, "team_game_capture_career.json");
-            bool offered = Tutorial.Offered; Tutorial.Offered = true;
+            bool offered = Tutorial.Offered; Tutorial.Offered = true; int half = GameSetup.HalfSec;
             GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Practice = -1; GameSetup.TeamGame = null; MatchRunner.Autoplay = false;
             try
             {
@@ -54,7 +54,7 @@ namespace FootballGame.Tests
                 foreach (var f in new[] { save, save + ".bak" }) if (File.Exists(f)) File.Delete(f);
                 ResumeStore.Clear(); MatchRunner.Autoplay = false; MatchRunner.SeedOverride = 0;
                 GameSetup.Started = false; GameSetup.TeamGame = null; GameSetup.Resume = false; TeamMode.Reopen = false;
-                AudioListener.volume = volume; Tutorial.Offered = offered;
+                AudioListener.volume = volume; Tutorial.Offered = offered; GameSetup.HalfSec = half;
                 TeamSession.PathOverride = null; CareerSession.PathOverride = null; ResumeStore.PathOverride = null; SafeFrame.Override = null; MatchControls.ScreenOverride = null;
             }
         }
@@ -64,9 +64,10 @@ namespace FootballGame.Tests
             foreach (var f in new[] { save, save + ".bak" }) if (File.Exists(f)) File.Delete(f);
             _dev = dev; _w = w; _h = h; SafeFrame.Override = safe; MatchControls.ScreenOverride = new Vector2(w, h);
             _rt = new RenderTexture(w, h, 24);
-            GameSetup.Started = false; GameSetup.TeamGame = null; TeamMode.Reopen = false; ResumeStore.Clear();   // from the title screen, not the last match
+            GameSetup.Started = false; GameSetup.TeamGame = null; GameSetup.Resume = false; TeamMode.Reopen = false; ResumeStore.Clear();   // from the title screen, not the last match
             yield return SceneManager.LoadSceneAsync("Match");
             yield return Wait(0.5f);
+            GameSetup.HalfSec = 120;   // whatever this computer's saved setting is (the title screen has just read it)
             Press("MyTeam"); yield return Portraits();
             Press("Btn RESERVES 6"); yield return Wait(0.1f);
             Press("Card Rafe Colley"); yield return Wait(0.1f);
