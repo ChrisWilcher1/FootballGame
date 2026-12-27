@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using FootballGame.Franchise;
+using FootballGame.FranchiseMatch;
 using FootballGame.Game;
 using FootballGame.Presentation.Players;
 using FootballGame.Sim.Teams;
@@ -28,12 +29,6 @@ namespace FootballGame.FranchiseUI
 
         /// <summary>His portrait. Clear until he has been filmed.</summary>
         public Texture Of(string ownedId) => _shots.TryGetValue(ownedId, out var t) ? t : null;
-
-        public static TeamStyle StyleOf(TeamIdentity id) => new TeamStyle
-        {
-            City = "", Name = id.Name, Abbr = "MYT", Mono = id.Mono, Shape = LogoShape.Shield,
-            Primary = (uint)id.Primary, Secondary = (uint)id.Secondary, Accent = (uint)id.Accent, Mask = (uint)id.Secondary
-        };
 
         public static PortraitStudio Create(Transform parent, TeamIdentity id, List<PlayerInfo> players)
         {
@@ -90,7 +85,7 @@ namespace FootballGame.FranchiseUI
             if (template != null)
             {
                 string key = id.Mono + id.Primary + "/" + id.Secondary + "/" + id.Accent;
-                if (_uniform == null || _uniformKey != key || _uniform.Template != template) { _uniform = Uniform.ForTeam(template, StyleOf(id), true); _uniformKey = key; }
+                if (_uniform == null || _uniformKey != key || _uniform.Template != template) { _uniform = Uniform.ForTeam(template, SnapshotToTeam.StyleOf(id), true); _uniformKey = key; }
                 foreach (var p in players)
                 {
                     var t = p.Template;

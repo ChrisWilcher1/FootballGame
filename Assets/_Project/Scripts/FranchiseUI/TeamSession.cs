@@ -17,7 +17,12 @@ namespace FootballGame.FranchiseUI
         public static string FilePath => PathOverride ?? Path.Combine(Application.persistentDataPath, "team.json");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Hook() => TeamMode.Open = (host, onClose) => host.AddComponent<MyTeamScreen>().OnClose = onClose;
+        static void Hook()
+        {
+            TeamMode.Open = (host, onClose) => host.AddComponent<MyTeamScreen>().OnClose = onClose;
+            TeamMode.Build = TeamGames.Build;
+            TeamMode.Finished = TeamGames.Finish;
+        }
 
         public static Catalog LoadCatalog()
         {

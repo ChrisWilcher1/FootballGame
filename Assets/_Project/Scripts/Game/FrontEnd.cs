@@ -170,6 +170,7 @@ namespace FootballGame.Game
             ver.color = new Color(1, 1, 1, 0.45f);
             Refresh();
             if (CareerSession.OpenHub) { CareerSession.OpenHub = false; OpenCareer(); }
+            else if (TeamMode.Reopen) { TeamMode.Reopen = false; if (TeamMode.Open != null) OpenTeam(); }
             else if (GameSetup.OpenTutorial) { GameSetup.OpenTutorial = false; OpenTutorial(); }
             else if (!Tutorial.Offered && !Tutorial.AnyDone) OfferTutorial();
         }
@@ -329,7 +330,7 @@ namespace FootballGame.Game
             GameSetup.Home = _cards[0].Index;
             GameSetup.Away = _cards[1].Index;
             GameSetup.Started = true;
-            GameSetup.Career = false;
+            GameSetup.Career = false; GameSetup.TeamGame = null;
             GameSetup.Practice = -1; GameSetup.Tutorial = -1;
             ResumeStore.Clear();   // a new game replaces the one left unfinished
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
