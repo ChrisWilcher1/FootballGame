@@ -79,7 +79,7 @@ namespace FootballGame.FranchiseUI
             var logo = At(UiKit.Img(Stage, "Badge", LogoPainter.Sprite(SnapshotToTeam.StyleOf(id), 256), Color.white), 0, 24, 84, 84);
             logo.GetComponent<Image>().preserveAspect = true; Piece(logo);
             Piece(Style.Title(Stage, 100, 20, 330, id.Name, 54));
-            Piece(Style.Words(Stage, 101, 72, 330, 32, $"Team Power {Team.Power:0.0}", 26, MenuTone.Soft));
+            Piece(Style.Words(Stage, 101, 72, 330, 32, $"Team OVR {Team.Power:0.0}", 26, MenuTone.Soft));
             Tab(0, "OFFENSE", !Screen.Bench && !Screen.Defense, false, false);
             Tab(1, "DEFENSE", !Screen.Bench && Screen.Defense, true, false);
             Tab(2, "RESERVES", Screen.Bench, Screen.Defense, true);
@@ -208,7 +208,7 @@ namespace FootballGame.FranchiseUI
                 double d = Math.Round(swap.PowerAfter, 1) - Math.Round(swap.PowerBefore, 1);
                 string change = Math.Abs(d) < 0.05 ? "stays" : d > 0 ? "goes up to" : "drops to";
                 Piece(Style.Words(Stage, 2, 584, 560, 36, Standing(me) + " " + Standing(other), 27, MenuTone.Plain, TextAnchor.MiddleLeft, true));
-                Piece(Style.Words(Stage, 2, 620, 560, 36, $"If they swap, Team Power {change} {swap.PowerAfter:0.0}.", 27, Math.Abs(d) < 0.05 ? MenuTone.Soft : d > 0 ? MenuTone.Good : MenuTone.Bad));
+                Piece(Style.Words(Stage, 2, 620, 560, 36, $"If they swap, Team OVR {change} {swap.PowerAfter:0.0}.", 27, Math.Abs(d) < 0.05 ? MenuTone.Soft : d > 0 ? MenuTone.Good : MenuTone.Bad));
             }
             else Piece(Style.Words(Stage, 2, 578, 560, 84, Screen.Note ?? swap.Problem, 27, MenuTone.Bad));
             if (with.Count > 1)
@@ -235,7 +235,7 @@ namespace FootballGame.FranchiseUI
         protected override void Build()
         {
             Behind();
-            Head("Play a match", $"Your 14 starters take the field. Your Team Power is {Team.Power:0.0}.");
+            Head("Play a match", $"Your 14 starters take the field. Your Team OVR is {Team.Power:0.0}.");
             const float gap = 20, y = 124, h = 484;
             float w = (Width - (Opponents.All.Length - 1) * gap) / Opponents.All.Length;
             for (int i = 0; i < Opponents.All.Length; i++)
@@ -250,7 +250,7 @@ namespace FootballGame.FranchiseUI
                 Style.Name(card, 20, 264, w - 40, s.Name, 58, TextAnchor.MiddleCenter);
                 double d = Math.Round(club.Power, 1) - Math.Round(Team.Power, 1);
                 string than = Math.Abs(d) < 0.05 ? "the same as yours" : $"{Math.Abs(d):0.0} {(d > 0 ? "above" : "below")} yours";
-                Style.Words(card, 20, 322, w - 40, 34, $"Team Power {club.Power:0.0}, {than}", 26, MenuTone.Plain, TextAnchor.MiddleCenter, true);
+                Style.Words(card, 20, 322, w - 40, 34, $"Team OVR {club.Power:0.0}, {than}", 26, MenuTone.Plain, TextAnchor.MiddleCenter, true);
                 Style.Button(card, 30, h - 112, w - 60, 84, "PLAY THE " + s.Name.ToUpperInvariant(), MenuTone.Chosen, () => Screen.Play(club));
             }
             string level = GameSetup.Difficulty == Difficulty.AllPro ? "All-Pro" : GameSetup.Difficulty.ToString();

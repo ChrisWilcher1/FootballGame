@@ -29,8 +29,8 @@ namespace FootballGame.FranchiseUI
         static string Status()
         {
             if (!File.Exists(FilePath)) return null;
-            try { return $"Team Power {Open().Power:0.0}"; }
-            catch (Exception e) { Debug.LogWarning("Team Power for the menu: " + e.Message); return null; }
+            try { return $"Team OVR {Open().Power:0.0}"; }
+            catch (Exception e) { Debug.LogWarning("Team OVR for the menu: " + e.Message); return null; }
         }
 
         public static Catalog LoadCatalog()
