@@ -29,15 +29,20 @@ This repository is public. Keep names, emails, keys, account ids and phone ids o
 - Prefer balance changes backed by numbers from many simulated games, before and after.
 - Commit the `.meta` file with every new asset or script. Rename and move both together.
 
+## Models
+
+Clean and check every Meshy model with `Tools/models` before it goes in. Never ship Meshy's own uniform colours.
+
 ## Tests
 
 | What | Command | Where |
 | --- | --- | --- |
 | Football engine | `Tools/sim_tests/run.sh` | anywhere with .NET 8 |
 | Project files complete | `python3 Tools/project_check/check.py` | anywhere |
+| Models game-ready | `python3 Tools/models/check.py` | anywhere with numpy and Pillow |
 | EditMode and PlayMode | see `README.md` | a Mac with Unity |
 
-- GitHub runs the first two on every push. They don't compile the `Game`, `Presentation` or `Editor` code, so a change
+- GitHub runs the first three on every push. They don't compile the `Game`, `Presentation` or `Editor` code, so a change
   there still needs Unity.
 - While fixing, rerun only what failed. Run everything once at the end.
 - Automated runs are silent: no game audio on the Mac or the phone.
