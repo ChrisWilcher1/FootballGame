@@ -226,7 +226,7 @@ namespace FootballGame.FranchiseUI
             for (int i = 0; i <= (int)p.Template.Tier; i++) At(Img(box, "Stripe", null, RarityColor(p.Template.Tier)), i * 10, 0, 6, h);
             float left = 18 + (int)p.Template.Tier * 8;
             Text(box, left, 6, 110, 76, 68, p.Overall.ToString(), Color.white);
-            Text(box, left, 80, 110, 34, 27, JobName(p), Soft);
+            Text(box, left, 80, 110, 34, 27, JobName(p), Color.white);
             var lv = At(Img(box, "Level", _round, new Color(0.03f, 0.05f, 0.09f, 0.92f)), left, h - 48, 74, 38);
             Text(lv, 0, 0, 74, 38, 23, "Lv " + p.Owned.Level, Color.white, TextAnchor.MiddleCenter);
         }
