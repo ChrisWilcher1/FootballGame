@@ -24,7 +24,7 @@ namespace FootballGame.Game.Menu
             tap.gameObject.AddComponent<Button>().onClick.AddListener(Menu.ShowMain);
             Behind();
             Piece(Style.Hero(Stage, Name), PieceKind.Hero);
-            Piece(Style.Floor(Stage), PieceKind.Backdrop);
+            Piece(Style.Floor(Root, Stage), PieceKind.Backdrop);
             Piece(Style.Title(Stage, -6, 176, 900, "7 ON 7", 270));
             Piece(Style.Name(Stage, 8, 432, 700, "ARCADE FOOTBALL", 58));
             _tap = Piece(Style.Words(Stage, 8, 556, 500, 44, "Tap to play", 34, MenuTone.Plain, TextAnchor.MiddleLeft, true));
@@ -48,7 +48,7 @@ namespace FootballGame.Game.Menu
         {
             Behind();
             Piece(Style.Hero(Stage, Name), PieceKind.Hero);
-            Piece(Style.Floor(Stage), PieceKind.Backdrop);
+            Piece(Style.Floor(Root, Stage), PieceKind.Backdrop);
             Piece(Style.Title(Stage, 0, 34, 500, "7 ON 7", 84));
 
             // small things, top right

@@ -113,7 +113,7 @@ namespace FootballGame.Tests
             Press("Play"); yield return Still("Matchup");
             Press("KickOff");
             Assert.IsNotNull(GameObject.Find("KickoffDoors"));
-            if (film) yield return Film("d_kickoff", 60, 5); else { yield return Wait(0.45f); Shot("6_kickoff"); }
+            if (film) yield return Film("d_kickoff", 40, 5); else { yield return Wait(0.6f); Shot("6_kickoff"); }
             float t0 = Time.realtimeSinceStartup;
             while (GameObject.Find("KickoffDoors") != null) { Rig(); yield return null; Assert.Less(Time.realtimeSinceStartup - t0, 60f, "the doors open again"); }
             Assert.IsTrue(GameSetup.Started); Assert.IsNull(Object.FindFirstObjectByType<FrontEnd>(), "the game is on");

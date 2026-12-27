@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using FootballGame.Game.Art;
+using FootballGame.Sim.Teams;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -29,6 +31,9 @@ namespace FootballGame.Game.Menu
             Off = Ramp.Flat(Hex(0x3a4047)), On = Ramp.Flat(Hex(0xd3162c));
         // the letters sit between about 14% and 82% of the text's own height, so the steps are squeezed into the middle
         static readonly Ramp Letters = new Ramp(180, (0.05f, Hex(0xfdfeff)), (0.36f, Hex(0xc9d0d7)), (0.52f, Hex(0x8b949e)), (0.74f, Hex(0xdfe4e9)), (0.98f, Hex(0x9aa3ad)));
+
+        // small titles stay lighter, or their lower half sinks into the background
+        static readonly Ramp SmallLetters = new Ramp(180, (0.05f, Color.white), (0.4f, Hex(0xdde2e7)), (0.52f, Hex(0xaeb7c0)), (0.72f, Hex(0xeef1f4)), (0.98f, Hex(0xc4ccd4)));
 
         static readonly Dictionary<string, Font> _fonts = new Dictionary<string, Font>();
         static readonly Dictionary<string, Texture2D> _pictures = new Dictionary<string, Texture2D>();
@@ -68,7 +73,12 @@ namespace FootballGame.Game.Menu
             float shade = page == "Opening" ? 0.12f : page == "Main" ? 0.42f : 0.74f;
             UiKit.Bleed(UiKit.Img(all, "Shade", null, Hex(0x07080a, shade)));
             // darker behind the lettering on the left, so a floodlight never sits right behind a word
-            if (star) UiKit.Fill(Plate(all, "Left", 0, 0, 100, 100, 0, 0, null, new Ramp(90, (0, Hex(0x07080a, 0.72f)), (0.32f, Hex(0x07080a, 0.6f)), (0.66f, Hex(0x07080a, 0)), (1, Hex(0x07080a, 0)))));
+            if (star) UiKit.Fill(Plate(all, "Left", 0, 0, 100, 100, 0, 0, null, new Ramp(90, (0, Hex(0x07080a, 0.72f)), (0.32f, Hex(0x07080a, 0.6f)), (0.66f, Hex(0x07080a, 0)), (1, Hex(0x07080a, 0)))), -120, 0, -120, 0);
+            else
+            {
+                var low = Plate(all, "Low", 0, 0, 100, 100, 0, 0, null, new Ramp(180, (0, Hex(0x07080a, 0)), (1, Hex(0x07080a, 0.92f))));
+                UiKit.Fill(low, -120, 0, -120, 0); low.anchorMax = new Vector2(1f, 0.3f);
+            }
             return all;
         }
 
@@ -82,10 +92,13 @@ namespace FootballGame.Game.Menu
         }
 
         /// <summary>The dark that a player's legs fade into along the bottom of the screen.</summary>
-        public RectTransform Floor(RectTransform stage)
+        public RectTransform Floor(RectTransform root, RectTransform stage)
         {
-            var p = Plate(stage, "Floor", -900, 470, MenuPage.Width + 1800, 240, 0, 0, null, new Ramp(180, (0, Hex(0x07080a, 0)), (1, Hex(0x07080a))));
-            Plate(p, "Below", 0, 240, MenuPage.Width + 1800, 600, 0, 0, null, Ramp.Flat(Hex(0x07080a)));
+            var p = MenuPage.At(MenuPage.NewRect(stage, "Floor"), 0, 0, MenuPage.Width, MenuPage.Height);
+            var floor = p.gameObject.AddComponent<MenuFloor>();
+            floor.Screen = root; floor.Stage = stage;
+            floor.Fade = Plate(p, "Fade", 0, 0, 100, 100, 0, 0, null, new Ramp(180, (0, Hex(0x07080a, 0)), (1, Hex(0x07080a))));
+            floor.Apply();
             return p;
         }
 
@@ -105,7 +118,7 @@ namespace FootballGame.Game.Menu
         public Text Title(RectTransform parent, float x, float y, float w, string text, int size, TextAnchor align = TextAnchor.MiddleLeft)
         {
             var t = Name(parent, x, y, w, text, size, align);
-            t.gameObject.AddComponent<SteelLetters>().Ramp = Letters;
+            t.gameObject.AddComponent<SteelLetters>().Ramp = size > 100 ? Letters : SmallLetters;
             return t;
         }
 
@@ -200,8 +213,17 @@ namespace FootballGame.Game.Menu
 
         // ------------------------------------------------------------------ kickoff
 
-        /// <summary>One of the two steel doors that slam shut at kickoff.</summary>
-        public RectTransform Door(RectTransform parent, float w, float h) => Plate(parent, "Door", 0, 0, w, h, 0, 10, Edge, Panels);
+        /// <summary>One of the two doors that slam shut at kickoff: steel, or in a team's colors.</summary>
+        public RectTransform Door(RectTransform parent, float w, float h, TeamStyle team)
+        {
+            var face = Panels;
+            if (team != null)
+            {
+                Color deep = LogoPainter.C(team.Primary), bright = LogoPainter.C(team.Secondary);
+                face = new Ramp(180, (0.15f, Color.Lerp(deep, bright, 0.6f)), (0.5f, Color.Lerp(deep, bright, 0.25f)), (0.85f, Color.Lerp(deep, Color.black, 0.5f)));
+            }
+            return Plate(parent, "Door", 0, 0, w, h, 0, 10, Edge, face);
+        }
         public Text Shout(RectTransform parent, string text, int size) => Title(parent, 0, 0, 1800, text, size, TextAnchor.MiddleCenter);
         /// <summary>The bright streaks behind a big moment.</summary>
         public RectTransform Streak(RectTransform parent, float w, float h) =>

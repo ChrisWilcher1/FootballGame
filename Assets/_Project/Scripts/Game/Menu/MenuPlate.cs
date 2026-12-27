@@ -200,4 +200,17 @@ namespace FootballGame.Game.Menu
         }
         void LateUpdate() { if (((RectTransform)transform.parent).rect.size != _last) Apply(); }
     }
+
+    /// <summary>Keeps the fade under a player at the bottom of the screen, however tall the screen is.</summary>
+    public sealed class MenuFloor : MonoBehaviour
+    {
+        const float Height = 240f;
+        public RectTransform Screen, Stage, Fade;
+        float _last = float.NaN;
+
+        /// <summary>The bottom of the screen in stage units, measured down from the stage's top.</summary>
+        float Bottom => MenuPage.Height * 0.5f - Stage.InverseTransformPoint(Screen.TransformPoint(0f, Screen.rect.yMin, 0f)).y;
+        public void Apply() { _last = Bottom; MenuPage.At(Fade, -900, _last - Height, MenuPage.Width + 1800, Height); }
+        void LateUpdate() { if (!Mathf.Approximately(Bottom, _last)) Apply(); }
+    }
 }

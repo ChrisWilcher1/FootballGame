@@ -225,7 +225,7 @@ namespace FootballGame.Game
             if (_starting) return;
             PlayerPrefs.SetInt(HomeKey, GameSetup.Home); PlayerPrefs.SetInt(AwayKey, GameSetup.Away); PlayerPrefs.SetInt(LevelKey, (int)GameSetup.Difficulty);
             PlayerPrefs.Save();
-            StartGame("KICK OFF", () =>
+            StartGame("KICK OFF", League.Teams[GameSetup.Home], League.Teams[GameSetup.Away], () =>
             {
                 GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Online = false;
                 GameSetup.Practice = -1; GameSetup.Tutorial = -1;
@@ -234,14 +234,14 @@ namespace FootballGame.Game
             });
         }
 
-        public void ResumeGame() { if (!_starting) StartGame("GAME ON", ResumeStore.Arm); }
+        public void ResumeGame() { if (!_starting) StartGame("GAME ON", null, null, ResumeStore.Arm); }
 
-        void StartGame(string words, Func<bool> set)
+        void StartGame(string words, TeamStyle home, TeamStyle away, Func<bool> set)
         {
             FinishTurn();
             _starting = true; _touch.blocksRaycasts = false;
             // set() says no when the saved game turns out to be from another version: then the page stays
-            KickoffDoors.Run(_style, words, gameObject.scene.name, set, () => { _starting = false; _touch.blocksRaycasts = true; });
+            KickoffDoors.Run(_style, words, home, away, gameObject.scene.name, set, () => { _starting = false; _touch.blocksRaycasts = true; });
         }
 
         // ------------------------------------------------------------------ first launch

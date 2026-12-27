@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using FootballGame.Game.Art;
+using FootballGame.Sim.Teams;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -87,7 +89,7 @@ namespace FootballGame.Game.Menu
         /// Shuts the doors, runs <paramref name="set"/>, and loads the scene if it says so; otherwise opens them again and
         /// runs <paramref name="stayed"/>.
         /// </summary>
-        public static void Run(MenuStyle style, string words, string scene, Func<bool> set, Action stayed)
+        public static void Run(MenuStyle style, string words, TeamStyle home, TeamStyle away, string scene, Func<bool> set, Action stayed)
         {
             var go = new GameObject("KickoffDoors", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             DontDestroyOnLoad(go);
@@ -95,23 +97,36 @@ namespace FootballGame.Game.Menu
             var s = go.GetComponent<CanvasScaler>();
             s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1920, 1080); s.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             var k = go.AddComponent<KickoffDoors>();
-            k.Build(style, words);
+            k.Build(style, words, home, away);
             k.StartCoroutine(k.Play(scene, set, stayed));
         }
 
-        void Build(MenuStyle style, string words)
+        void Build(MenuStyle style, string words, TeamStyle home, TeamStyle away)
         {
             var block = UiKit.Fill(UiKit.Img(transform, "Block", null, Color.clear));
             block.GetComponent<Image>().raycastTarget = true;
             _all = UiKit.Fill(MenuPage.NewRect(transform, "Doors"));
             const float w = 1800, h = 1700;   // half of the widest screen and all of the tallest, with room for the shake
             _half = w * 0.5f - 5f;
-            _left = Center(style.Door(_all, w, h), -_half, 0); _right = Center(style.Door(_all, w, h), _half, 0);
-            _streak = Center(style.Streak(_all, 2600, 26), 0, -150);
-            _words = Center(MenuPage.NewRect(_all, "Words"), 0, 0); _words.sizeDelta = new Vector2(1800, 400);
+            _left = Center(style.Door(_all, w, h, home), -_half, 0); _right = Center(style.Door(_all, w, h, away), _half, 0);
+            float y = 0f;
+            if (home != null && away != null)
+            {
+                y = -190f;   // the words go under the two logos
+                Logo(_left, home, _half - 440f); Logo(_right, away, 440f - _half);
+            }
+            _streak = Center(style.Streak(_all, 2600, 26), 0, y - 165f);
+            _words = Center(MenuPage.NewRect(_all, "Words"), 0, y); _words.sizeDelta = new Vector2(1800, 400);
             _wordsGroup = _words.gameObject.AddComponent<CanvasGroup>();
-            Center(style.Shout(_words, words, 300).rectTransform, 0, 0);
+            Center(style.Shout(_words, words, 330).rectTransform, 0, 0);
             Pose(0f, 0f, 0f);
+        }
+
+        static void Logo(RectTransform door, TeamStyle team, float x)
+        {
+            var img = UiKit.Img(door, "Logo", LogoPainter.Sprite(team, 256), Color.white);
+            img.GetComponent<Image>().preserveAspect = true;
+            UiKit.Place(img, new Vector2(0.5f, 0.5f), new Vector2(x, 190f), new Vector2(460, 460));
         }
 
         static RectTransform Center(RectTransform rt, float x, float y) => UiKit.Place(rt, new Vector2(0.5f, 0.5f), new Vector2(x, y), rt.sizeDelta);
