@@ -114,6 +114,21 @@ namespace FootballGame.Franchise
         public int? OverallAt(PlayerInfo p, Position job) =>
             Lineup.FitAt(p.Template, job) == Fit.NotEligible ? (int?)null : _book.Overall(p.Ratings, job);
 
+        /// <summary>The team as it takes the field now. A match gets this and nothing else.</summary>
+        public RosterSnapshot Snapshot()
+        {
+            var men = Players().GetRange(0, Lineup.Starters);
+            return new RosterSnapshot
+            {
+                Identity = _state.Copy().Identity, Power = Power,
+                Starters = men.ConvertAll(p => new SnapshotPlayer
+                {
+                    OwnedId = p.Id, Name = p.Template.Name, Number = p.Template.Number, Skin = p.Template.Skin,
+                    Ratings = string.Join(", ", System.Linq.Enumerable.Select(p.Ratings, r => r.Key + " " + r.Value))
+                }).ToArray()
+            };
+        }
+
         public string[] KeyRatings(Position job) => _book.KeyRatings(job);
 
         public double Power => PowerOf(_state);

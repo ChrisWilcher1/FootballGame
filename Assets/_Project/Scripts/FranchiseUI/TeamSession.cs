@@ -21,6 +21,8 @@ namespace FootballGame.FranchiseUI
         {
             TeamMode.Open = (host, onClose) => host.AddComponent<MyTeamScreen>().OnClose = onClose;
             TeamMode.Status = Status;
+            TeamMode.Build = TeamGames.Build;
+            TeamMode.Finished = TeamGames.Finish;
         }
 
         /// <summary>Only reads: a player who has never opened My Team gets no file from looking at the menu.</summary>

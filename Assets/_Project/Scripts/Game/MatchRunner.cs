@@ -67,6 +67,7 @@ namespace FootballGame.Game
         CareerSave _career;
         NextGame _careerGame;
         RosterSpot _mySpot;
+        TeamGame _teamGame;   // a game with the owner's own team, or null
         DrillMode _drill;
         // Dec 21: a tutorial lesson (a drill with no rep limit and the coach card), or null
         TutorialCoach _tutorial;
@@ -100,6 +101,15 @@ namespace FootballGame.Game
             uint seed = SeedOverride != 0 ? SeedOverride : Seed != 0 ? Seed : (uint)System.Environment.TickCount;
             // a tutorial lesson is read once: RUN IT AGAIN and NEXT LESSON set it again (Leave), anything else starts clean
             int tutorial = GameSetup.Tutorial; GameSetup.Tutorial = -1;
+            if (GameSetup.Started && GameSetup.TeamGame != null && !GameSetup.Career && !GameSetup.Online && GameSetup.Practice < 0 && tutorial < 0)
+            {
+                _teamGame = TeamMode.Build?.Invoke(GameSetup.TeamGame);
+                if (_teamGame == null)   // nothing to play it with: back to the title screen
+                {
+                    if (GameSetup.Resume) { SeedOverride = 0; ResumeStore.Clear(); }
+                    GameSetup.TeamGame = null; GameSetup.Started = false; GameSetup.Resume = false;
+                }
+            }
             // front end: until the player picks teams, a CPU-vs-CPU game plays behind the title screen
             _attract = !GameSetup.Started && !CpuOnly && !Autoplay;
             int n = League.Teams.Length;
@@ -146,10 +156,10 @@ namespace FootballGame.Game
             {
                 GameSetup.Career = false; GameSetup.Drill = false;
                 int hh = hi, aa = ai;
-                mkHome = () => League.Build(hh, seed ^ 0x51u);
-                mkAway = () => League.Build(aa, seed ^ 0xA7u);
+                mkHome = _teamGame != null ? _teamGame.Home : () => League.Build(hh, seed ^ 0x51u);
+                mkAway = _teamGame != null ? _teamGame.Away : () => League.Build(aa, seed ^ 0xA7u);
                 home = mkHome(); away = mkAway();
-                _venue = Venues.ForTeam(hi);
+                _venue = _teamGame != null ? _teamGame.Venue : Venues.ForTeam(hi);
                 // a practice drill picked on the title screen: ten reps, your team against the other as the scout team
                 if (!_attract && GameSetup.Started && tutorial >= 0 && tutorial < Tutorial.Lessons.Length)
                 {
@@ -255,10 +265,10 @@ namespace FootballGame.Game
                         var team = t == 0 ? home : away;
                         var spot = unit == 0 ? team.Offense[slot] : team.Defense[slot];
                         float bulk = spot.Group == PositionGroup.OL || spot.Group == PositionGroup.DL ? 1.18f : spot.Group == PositionGroup.LB ? 1.06f : 1f;
-                        int tone = _career != null && spot == _mySpot ? _career.Player.Skin : -1;
+                        int tone = _career != null && spot == _mySpot ? _career.Player.Skin : _teamGame != null && t == 0 ? _teamGame.Skin[unit, slot] : -1;
                         var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk, t * 97 + unit * 13 + slot, tone);
                         go.transform.SetParent(transform, false);
-                        if (tone >= 0 && _career.Player.Height > 0)
+                        if (_career != null && tone >= 0 && _career.Player.Height > 0)
                         {
                             // Dec 21: your created build, drawn a little taller or bigger than the usual player
                             var (tall, wide) = FootballGame.Sim.Career.CareerBody.Scale(_career.Player);
@@ -330,7 +340,7 @@ namespace FootballGame.Game
                 else if (_drill != null)
                     _hud.ShowMatchup(home.Style, away.Style, $"PRACTICE  ·  {_drill.Name} DRILL  ·  {_drill.Reps} REPS  ·  {_drill.Goal.ToUpperInvariant()}");
                 else
-                    _hud.ShowMatchup(home.Style, away.Style, $"LIVE FROM {_venue.Name.ToUpperInvariant()}  ·  {home.Style.City.ToUpperInvariant()}  ·  {diff}{(_weather.Falling ? "  ·  " + _weather.Label : "")}");
+                    _hud.ShowMatchup(home.Style, away.Style, $"LIVE FROM {_venue.Name.ToUpperInvariant()}  ·  {(_teamGame != null ? "" : home.Style.City.ToUpperInvariant() + "  ·  ")}{diff}{(_weather.Falling ? "  ·  " + _weather.Label : "")}");
                 _flyT = FlyDur; _flyCut = true;
             }
             Tips.Suppressed = _tutLesson >= 0;
@@ -1075,8 +1085,9 @@ namespace FootballGame.Game
                         var items = new List<CardItem>
                         {
                             new CardItem("REMATCH", "Same teams, new game", "again"),
-                            new CardItem("MAIN MENU", "Pick new teams", "menu"),
+                            _teamGame != null ? new CardItem("MY TEAM", "Back to your team", "team") : new CardItem("MAIN MENU", "Pick new teams", "menu"),
                         };
+                        if (_teamGame != null) TeamMode.Finished?.Invoke(_teamGame, _m);
                         _hud.ShowGameStats(head, null, _m, items, Leave);
                     }
                 }
@@ -1209,7 +1220,7 @@ namespace FootballGame.Game
                 new CardItem("GAME STATS", null, "stats"),
                 new CardItem("TEAM RATINGS", null, "ratings"),
                 new CardItem("RESTART GAME", null, "again"),
-                new CardItem(_career != null ? "QUIT TO CAREER" : "QUIT TO MAIN MENU", null, "quit"),
+                new CardItem(_career != null ? "QUIT TO CAREER" : _teamGame != null ? "QUIT TO MY TEAM" : "QUIT TO MAIN MENU", null, "quit"),
                 new CardItem("REPORT A PROBLEM", null, "~report"),
             };
             if (_tutorial != null)
@@ -1236,7 +1247,7 @@ namespace FootballGame.Game
                 if (id == "ratings") { _rosterPage = (_m.Human >= 0 ? _m.Human : 0) * 2 + (_m.HumanOnDefense ? 1 : 0); ShowRatingsMenu(); return; }
                 if (id == "again" && _tutorial != null) { Leave("again"); return; }
                 if (id == "again") { ConfirmLeave("RESTART THIS GAME?", "From the opening kickoff, same teams", "again"); return; }
-                if (id == "quit") { ConfirmLeave("QUIT THIS GAME?", _career != null ? "It won't count in your career" : "Back to team select", _career != null ? "career" : "menu"); return; }
+                if (id == "quit") { ConfirmLeave("QUIT THIS GAME?", _career != null ? "It won't count in your career" : _teamGame != null ? "Back to your team" : "Back to team select", _career != null ? "career" : _teamGame != null ? "team" : "menu"); return; }
             }, primaryFirst: true);
         }
 
@@ -1615,6 +1626,8 @@ namespace FootballGame.Game
             if ((id == "tagain" || id == "again") && _tutLesson >= 0) GameSetup.Tutorial = _tutLesson;   // the pause menu's RESTART too
             if (id == "tmenu") { GameSetup.Started = false; GameSetup.OpenTutorial = true; }
             Tips.Suppressed = false;
+            if (id != "again") GameSetup.TeamGame = null;
+            if (id == "team") { GameSetup.Started = false; TeamMode.Reopen = true; }
             if (id == "career") { GameSetup.Started = false; GameSetup.Drill = false; CareerSession.OpenHub = true; }
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }

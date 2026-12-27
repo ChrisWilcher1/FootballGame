@@ -1,6 +1,4 @@
 using System;
-using FootballGame.Game.Art;
-using FootballGame.Sim.Teams;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -42,7 +40,6 @@ namespace FootballGame.Game.Menu
     public sealed class MainMenuPage : MenuPage
     {
         public override string Name => "Main";
-        Image _home, _away;
 
         protected override void Build()
         {
@@ -66,30 +63,12 @@ namespace FootballGame.Game.Menu
                 var res = Style.Button((RectTransform)play.transform, 392, 36, 292, 88, "RESUME GAME", MenuTone.Chosen, Menu.ResumeGame, 32); res.name = "Resume";
                 Style.Words((RectTransform)play.transform, 352, 130, 332, 36, info.Line ?? "", 22, MenuTone.Plain, TextAnchor.MiddleRight, true);
             }
-            else
-            {
-                _home = Logo((RectTransform)play.transform, 426); _away = Logo((RectTransform)play.transform, 560);
-            }
 
             float y = 354;
             void Row(string id, string label, string line, Action click) { Piece(Style.Row(Stage, 0, y, 720, 94, label, line, MenuTone.Plain, click)).name = id; y += 104; }
             if (TeamMode.Open != null) Row("MyTeam", "MY TEAM", TeamMode.Status?.Invoke() ?? "Build your team", Menu.OpenTeam);
             Row("Career", "CAREER", CareerSession.HasSave ? "Pick up where you left off" : "Start your rise", Menu.OpenCareer);
             Row("Online", "HEAD-TO-HEAD", "Play a friend", Menu.OpenOnline);
-        }
-
-        static Image Logo(RectTransform parent, float x)
-        {
-            var img = At(UiKit.Img(parent, "Logo", null, Color.white), x, 39, 118, 118).GetComponent<Image>();
-            img.preserveAspect = true;
-            return img;
-        }
-
-        public override void Refresh()
-        {
-            if (_home == null) return;
-            _home.sprite = LogoPainter.Sprite(League.Teams[GameSetup.Home], 256);
-            _away.sprite = LogoPainter.Sprite(League.Teams[GameSetup.Away], 256);
         }
     }
 }

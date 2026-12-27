@@ -52,7 +52,7 @@ namespace FootballGame.Game
             _canvas = go.GetComponent<RectTransform>();
             UiKit.Fill(UiKit.Img(_canvas, "Night", null, new Color(0.027f, 0.031f, 0.039f)));   // behind a moving page
 
-            bool first = !Opened && !CareerSession.OpenHub && !GameSetup.OpenTutorial;
+            bool first = !Opened && !CareerSession.OpenHub && !TeamMode.Reopen && !GameSetup.OpenTutorial;
             Opened = true;
             if (first) { Show(new OpeningPage(), false); return; }
             Show(new MainMenuPage(), false);
@@ -63,6 +63,7 @@ namespace FootballGame.Game
         void Arrive()
         {
             if (CareerSession.OpenHub) { CareerSession.OpenHub = false; OpenCareer(); }
+            else if (TeamMode.Reopen) { TeamMode.Reopen = false; if (TeamMode.Open != null) OpenTeam(); }
             else if (GameSetup.OpenTutorial) { GameSetup.OpenTutorial = false; OpenTraining(); }
             else if (!Tutorial.Offered && !Tutorial.AnyDone) OfferTutorial();
         }
@@ -193,7 +194,7 @@ namespace FootballGame.Game
                 var body = (RectTransform)top.GetComponentInChildren<SafeFrame>().transform;
                 var move = _style.Motion.Turn(_page, null, 1);
                 const float time = 0.42f;
-                for (float t = 0f; t < time && top != null; t += MenuMotion.Step)
+                for (float t = 0f; t < time && body != null; t += MenuMotion.Step)
                 {
                     move.MoveNext();
                     float k = MenuMotion.EaseOut(t / time);
@@ -201,7 +202,7 @@ namespace FootballGame.Game
                     body.anchoredPosition = new Vector2(620f * (1f - k), 0f);
                     yield return null;
                 }
-                if (top != null) { group.alpha = 1f; body.anchoredPosition = Vector2.zero; }
+                if (body != null) { group.alpha = 1f; body.anchoredPosition = Vector2.zero; }
             }
             _slide = null;
             _canvas.gameObject.SetActive(false);
@@ -227,7 +228,7 @@ namespace FootballGame.Game
             PlayerPrefs.Save();
             StartGame("KICK OFF", League.Teams[GameSetup.Home], League.Teams[GameSetup.Away], () =>
             {
-                GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Online = false;
+                GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Online = false; GameSetup.TeamGame = null;
                 GameSetup.Practice = -1; GameSetup.Tutorial = -1;
                 ResumeStore.Clear();   // a new game replaces the one left unfinished
                 return true;

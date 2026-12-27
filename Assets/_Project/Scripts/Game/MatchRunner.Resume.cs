@@ -30,6 +30,7 @@ namespace FootballGame.Game
                 Build = ResumeStore.BuildId, Assist = _assist0.A, Reach = _assist0.B, Buffer = _assist0.C, AutoSwitch = _assist0.N != 0,
                 Line = $"{m.Teams[0].Abbr} {m.Score.H} - {m.Teams[1].Abbr} {m.Score.A}  ·  {(m.Ot.Active ? "OT" : m.Half == 1 ? "1ST" : "2ND")} {(int)(m.Clock / 60)}:{(int)(m.Clock % 60):00}",
             };
+            i.TeamGame = _teamGame?.Setup;
             if (_career != null) { i.Season = _career.Season; i.TierNo = _career.TierNo; i.Games = _career.Games; i.Squad = _squad; }
             return i;
         }
@@ -58,7 +59,7 @@ namespace FootballGame.Game
         void ResumeFromSave()
         {
             if (!ResumeStore.Load(out var info, out var tape)) return;
-            bool ok = info.Seed == _resumeSeed && (info.Career == (_career != null));
+            bool ok = info.Seed == _resumeSeed && (info.Career == (_career != null)) && (info.TeamGame ?? "") == (_teamGame?.Setup ?? "");
             if (ok && _career != null) ok = info.Games == _career.Games && info.Season == _career.Season && info.TierNo == _career.TierNo;
             if (!ok) { ResumeStore.Clear(); return; }
             var player = new MatchTape.Player(_m, tape);

@@ -12,6 +12,8 @@ namespace FootballGame.Game
         public static bool Career;
         /// <summary>With <see cref="Career"/>: this week's practice drill instead of the game.</summary>
         public static bool Drill;
+        /// <summary>A game with the owner's own team (<see cref="TeamMode.Build"/> reads it), or null.</summary>
+        public static string TeamGame;
         /// <summary>A head-to-head game against another phone (<see cref="OnlineSession"/>).</summary>
         public static bool Online;
         /// <summary>A practice drill from the title screen (a <see cref="FootballGame.Sim.Matches.DrillKind"/>), or -1.</summary>

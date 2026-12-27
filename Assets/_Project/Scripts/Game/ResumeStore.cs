@@ -23,6 +23,7 @@ namespace FootballGame.Game
         public string Build;
         public double Assist, Reach, Buffer; public bool AutoSwitch;   // as they were at the opening kickoff (later changes are on the tape)
         public CareerSave Squad;   // career: your player and league as they were at kickoff (points spent since wait for the next game)
+        public string TeamGame;    // a game with the owner's own team: what it was built from (empty otherwise)
     }
 
     /// <summary>
@@ -102,6 +103,7 @@ namespace FootballGame.Game
             if (i == null) return false;
             GameSetup.Started = true; GameSetup.Resume = true; GameSetup.Online = false; GameSetup.Drill = false; GameSetup.Practice = -1;
             GameSetup.Career = i.Career;
+            GameSetup.TeamGame = string.IsNullOrEmpty(i.TeamGame) ? null : i.TeamGame;
             GameSetup.Home = i.Home; GameSetup.Away = i.Away; GameSetup.Difficulty = (FootballGame.Sim.Players.Difficulty)i.Difficulty; GameSetup.HalfSec = i.HalfSec;
             MatchRunner.SeedOverride = i.Seed;
             return true;

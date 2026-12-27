@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FootballGame.Franchise;
+using FootballGame.FranchiseMatch;
 using FootballGame.Game;
 using FootballGame.Game.Art;
 using UnityEngine;
@@ -32,11 +33,12 @@ namespace FootballGame.FranchiseUI
         public Action OnClose;
         public TeamService Team { get; private set; }
 
-        enum Page { Cards, Details, Compare }
+        enum Page { Cards, Details, Compare, Opponents }
         Page _show;
         bool _defense, _bench;
         string _chosen, _other;
         string _note;
+        Color _noteColor;
 
         Canvas _canvas;
         RectTransform _root, _page;
@@ -57,7 +59,12 @@ namespace FootballGame.FranchiseUI
             UiKit.Bleed(Img(go.GetComponent<RectTransform>(), "Back", null, Back)).GetComponent<Image>().raycastTarget = true;
             _root = UiKit.Place(Box(UiKit.SetupCanvas(go), "Frame"), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
             Team = TeamSession.Open();
-            if (Team.HasTeam) { _studio = PortraitStudio.Create(transform, Team.Identity, Team.Players()); ShowCards(false, false); }
+            if (Team.HasTeam)
+            {
+                _studio = PortraitStudio.Create(transform, Team.Identity, Team.Players());
+                ShowCards(false, false);
+                if (TeamGames.TakeResult() is (string text, bool won)) { _note = text; _noteColor = won ? Good : Color.white; Draw(); }   // how the game just played ended
+            }
             else Draw();
         }
 
@@ -96,7 +103,7 @@ namespace FootballGame.FranchiseUI
             var starter = Team.Find(a.Id).Spot >= 0 ? a : b;
             _chosen = starter.Id;
             ShowCards(Team.Find(_chosen).Spot >= Lineup.PerSide, false);
-            _note = $"{b.Template.Name} and {a.Template.Name} traded places. Saved.";
+            _note = $"{b.Template.Name} and {a.Template.Name} traded places. Saved."; _noteColor = Good;
             Draw();
         }
 
@@ -121,6 +128,7 @@ namespace FootballGame.FranchiseUI
             {
                 case Page.Details: DrawDetails(); break;
                 case Page.Compare: DrawCompare(); break;
+                case Page.Opponents: DrawOpponents(); break;
                 default: DrawCards(); break;
             }
         }
@@ -135,12 +143,13 @@ namespace FootballGame.FranchiseUI
         void DrawCards()
         {
             var id = Team.Identity;
-            var logo = Img(_page, "Badge", LogoPainter.Sprite(PortraitStudio.StyleOf(id), 128), Color.white);
+            var logo = Img(_page, "Badge", LogoPainter.Sprite(SnapshotToTeam.StyleOf(id), 128), Color.white);
             At(logo, 0, 0, 92, 92); logo.GetComponent<Image>().preserveAspect = true;
             Text(_page, 112, 2, 520, 54, 44, id.Name.ToUpperInvariant(), Color.white);
             Text(_page, 112, 56, 520, 32, 24, "14 starters, 6 reserves", Soft, style: FontStyle.Normal);
             Text(_page, 660, 0, 200, 58, 54, Team.Power.ToString("0.0"), Gold);
             Text(_page, 660, 56, 260, 32, 24, "Team Power", Soft, style: FontStyle.Normal);
+            Button(_page, W - 594, 0, 360, 84, "PLAY A MATCH", Gold, ShowOpponents, Back);
             Button(_page, W - 220, 0, 220, 84, "BACK", Btn, Close);
 
             Tab(0, 260, "STARTERS 14", !_bench, () => ShowCards(_defense, false));
@@ -168,14 +177,14 @@ namespace FootballGame.FranchiseUI
             }
 
             var me = Team.Find(_chosen);
-            Text(_page, 0, 884, 700, 104, 28, _note ?? me.Template.Name + ", " + JobName(me) + ", " + me.Template.Archetype.ToLowerInvariant(), _note != null ? Good : Soft, style: FontStyle.Normal);
+            Text(_page, 0, 884, 700, 104, 28, _note ?? me.Template.Name + ", " + JobName(me) + ", " + me.Template.Archetype.ToLowerInvariant(), _note != null ? _noteColor : Soft, style: FontStyle.Normal);
             Button(_page, W - 1040, 884, 256, 104, "DETAILS", Btn, ShowDetails);
             MainButtons(me);
         }
 
         void MainButtons(PlayerInfo me)
         {
-            if (Rivals(me).Count > 0) Button(_page, W - 770, 884, 460, 104, "COMPARE AND SWAP", Gold, () => ShowCompare(), Back);
+            if (Rivals(me).Count > 0) Button(_page, W - 770, 884, 460, 104, "COMPARE AND SWAP", _show == Page.Cards ? Btn : Gold, () => ShowCompare(), _show == Page.Cards ? Color.white : Back);
             else IdleButton(W - 770, 460, "COMPARE AND SWAP", "Nobody else can play " + JobName(me));
             IdleButton(W - 296, 296, "UPGRADE", "Coming later");   // does nothing until players earn upgrades
         }
