@@ -73,17 +73,14 @@ namespace FootballGame.Tests
             if (full)
             {
                 MatchRunner.Autoplay = false; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Drill = false; GameSetup.Practice = -1;
+                FrontEnd.Opened = true;
                 yield return SceneManager.LoadSceneAsync("Match");
                 yield return Wait(1.5f);
                 Shot("01_title");
                 var front = Object.FindFirstObjectByType<FrontEnd>();
                 if (front != null)
                 {
-                    foreach (var mname in new[] { "OpenQuickGame", "OpenTeamSelect", "ShowTeamSelect", "QuickGame" })
-                    {
-                        var mi = typeof(FrontEnd).GetMethod(mname, BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
-                        if (mi != null && mi.GetParameters().Length == 0) { mi.Invoke(front, null); yield return Wait(0.6f); Shot("02_team_select"); break; }
-                    }
+                    front.ShowMatchup(); yield return Wait(1.2f); Shot("02_team_select");
                 }
             }
             GameSetup.Started = true; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Drill = false; GameSetup.Practice = -1; GameSetup.HalfSec = 25;

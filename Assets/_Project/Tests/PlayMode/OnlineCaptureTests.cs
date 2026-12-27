@@ -55,7 +55,7 @@ namespace FootballGame.Tests
                 var front = Object.FindFirstObjectByType<FrontEnd>();
                 Assert.IsNotNull(front);
                 Shot("1_title");
-                typeof(FrontEnd).GetMethod("OpenOnline", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(front, null);
+                front.OpenOnline();
                 yield return Wait(0.4f);
                 var screen = Object.FindFirstObjectByType<OnlineScreen>();
                 Assert.IsNotNull(screen, "HEAD-TO-HEAD opens the online screen");
@@ -148,7 +148,7 @@ namespace FootballGame.Tests
                 yield return SceneManager.LoadSceneAsync("Match");
                 yield return Wait(1.0f);
                 var front = Object.FindFirstObjectByType<FrontEnd>();
-                typeof(FrontEnd).GetMethod("OpenOnline", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(front, null);
+                front.OpenOnline();
                 yield return Wait(0.4f);
                 var screen = Object.FindFirstObjectByType<OnlineScreen>();
                 typeof(OnlineScreen).GetMethod("HostLan", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(screen, null);
@@ -299,7 +299,7 @@ namespace FootballGame.Tests
                 var front = Object.FindFirstObjectByType<FrontEnd>();
                 Assert.IsNotNull(Accounts.Open, "the account code is in the build");
                 Shot("10_title_account");
-                typeof(FrontEnd).GetMethod("OpenAccount", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(front, null);
+                front.OpenAccount();
                 yield return Wait(1.0f);
                 Shot("11_account");
                 File.WriteAllText("Logs/online/account_report.txt", "status: " + Accounts.Status());

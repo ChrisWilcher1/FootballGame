@@ -160,7 +160,7 @@ namespace FootballGame.Game
                     GameSetup.Practice = -1;
                 }
                 else if (!_attract && GameSetup.Started && GameSetup.Practice >= 0)
-                    _drill = new DrillMode { Kind = (DrillKind)GameSetup.Practice, Reps = PracticeScreen.Reps };
+                    _drill = new DrillMode { Kind = (DrillKind)GameSetup.Practice, Reps = Practice.Reps };
                 else GameSetup.Practice = -1;
             }
             var difficulty = _tutLesson >= 0 ? Difficulty.Rookie : GameSetup.Started ? GameSetup.Difficulty : Difficulty;   // the tutorial goes easy on you
@@ -1014,13 +1014,13 @@ namespace FootballGame.Game
                     }
                     else if (_drill != null && _career == null)
                     {
-                        bool best = PracticeScreen.Record(_drill.Kind, _drill.Good);
+                        bool best = Practice.Record(_drill.Kind, _drill.Good);
                         var items = new List<CardItem>
                         {
                             new CardItem("RUN IT AGAIN", $"Another {_drill.Reps} reps of the {_drill.Name.ToLowerInvariant()} drill", "again"),
                             new CardItem("MAIN MENU", "Back to the title screen", "menu"),
                         };
-                        _hud.ShowCards($"PRACTICE COMPLETE  ·  {_drill.Good} OF {_drill.Reps} GOOD REPS", best ? $"{_drill.Name} DRILL  ·  NEW BEST!" : $"{_drill.Name} DRILL  ·  BEST {PracticeScreen.Best(_drill.Kind)} OF {_drill.Reps}", items, Leave);
+                        _hud.ShowCards($"PRACTICE COMPLETE  ·  {_drill.Good} OF {_drill.Reps} GOOD REPS", best ? $"{_drill.Name} DRILL  ·  NEW BEST!" : $"{_drill.Name} DRILL  ·  BEST {Practice.Best(_drill.Kind)} OF {_drill.Reps}", items, Leave);
                     }
                     else if (_drill != null)
                     {

@@ -29,7 +29,7 @@ namespace FootballGame.Tests
             TeamSession.PathOverride = save;
             CareerSession.PathOverride = Path.Combine(Application.temporaryCachePath, "my_team_capture_career.json");
             bool offered = Tutorial.Offered; Tutorial.Offered = true;
-            GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Practice = -1; MatchRunner.Autoplay = false;
+            FrontEnd.Opened = true; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Practice = -1; MatchRunner.Autoplay = false;
             try
             {
                 yield return Tour(save, "iphone", 2340, 1080, new Rect(59f / 852, 21f / 393, 1 - 118f / 852, 1 - 21f / 393));
@@ -53,7 +53,7 @@ namespace FootballGame.Tests
             yield return SceneManager.LoadSceneAsync("Match");
             yield return Wait(1f);
             Shot("0_title");
-            Press("MyTeam"); yield return Wait(0.2f);
+            Press("MyTeam"); yield return Wait(0.7f);
             var screen = Object.FindFirstObjectByType<MyTeamScreen>();
             Assert.IsNotNull(screen, "MY TEAM opens the screen");
             float t0 = Time.realtimeSinceStartup;
@@ -68,11 +68,11 @@ namespace FootballGame.Tests
             Press("Btn SWAP THESE TWO"); yield return Wait(0.1f); Shot("6_swapped");
             Assert.AreEqual(4, screen.Team.Players().Single(p => p.Template.Last == "Colley").Spot, "the reserve starts now");
             Press("Card Teague Marlow"); yield return Wait(0.1f); Shot("7_quarterback");
-            Press("Btn BACK"); yield return Wait(0.3f);
+            Press("Btn BACK"); yield return Wait(1f);
             Assert.IsNull(Object.FindFirstObjectByType<MyTeamScreen>(), "BACK closes it");
             Assert.IsNotNull(Find("MyTeam"), "and the title screen is back");
             // open it again: the lineup is still there
-            Press("MyTeam"); yield return Wait(0.2f);
+            Press("MyTeam"); yield return Wait(0.7f);
             screen = Object.FindFirstObjectByType<MyTeamScreen>();
             Assert.AreEqual(4, screen.Team.Players().Single(p => p.Template.Last == "Colley").Spot);
             screen.Close(); yield return Wait(0.2f);

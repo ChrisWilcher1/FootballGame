@@ -90,18 +90,18 @@ namespace FootballGame.Tests
 
             // ------------------------------------------------------------ title and the screens it opens
             MatchRunner.Autoplay = false; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Drill = false; GameSetup.Practice = -1;
-            CareerSession.Delete(); ResumeStore.Clear();
+            CareerSession.Delete(); ResumeStore.Clear(); FrontEnd.Opened = true;
             yield return SceneManager.LoadSceneAsync("Match");
             yield return Wait(1.2f);
             var front = Object.FindFirstObjectByType<FrontEnd>();
             Assert.IsNotNull(front);
             Shot("01_title");
-            Call(front, "OpenAccount"); yield return Wait(0.5f);
+            Call(front, "OpenAccount"); yield return Wait(0.8f);
             Shot("02_account");
             foreach (var mb in Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
                 if (mb.GetType().Name == "AccountScreen") { Call(mb, "Close"); break; }   // lives in Assembly-CSharp
             yield return Wait(0.3f);
-            Call(front, "OpenOnline"); yield return Wait(0.5f);
+            Call(front, "OpenOnline"); yield return Wait(0.8f);
             Shot("03_online_choose");
             var online = Object.FindFirstObjectByType<OnlineScreen>();
             Call(online, "HostLan"); yield return Wait(0.6f);
@@ -109,14 +109,16 @@ namespace FootballGame.Tests
             Call(online, "Close"); yield return Wait(0.3f);
             if (Object.FindFirstObjectByType<OnlineScreen>() != null) { yield return SceneManager.LoadSceneAsync("Match"); yield return Wait(1.0f); front = Object.FindFirstObjectByType<FrontEnd>(); }
             OnlineSession.End();
-            Call(front, "OpenPractice"); yield return Wait(0.5f);
-            Shot("05_practice");
-            var prac = Object.FindFirstObjectByType<PracticeScreen>();
-            if (prac != null) { Call(prac, "Close"); yield return Wait(0.3f); }
+            front.OpenTraining(); yield return Wait(1.2f); Shot("05_training");
+            front.Back(); yield return Wait(1.2f);
+            front.ShowMatchup(); yield return Wait(1.2f); Shot("05_matchup");
+            front.Back(); yield return Wait(1.2f);
+            front.ShowSettings(); yield return Wait(1.2f); Shot("05_settings");
+            front.Back(); yield return Wait(1.2f);
 
             // ------------------------------------------------------------ career: position, build, every hub tab
             // rosters and ratings (Dec 18): offense, then the other unit of the next team
-            Call(front, "OpenRosters"); yield return Wait(0.5f);
+            Call(front, "OpenRosters"); yield return Wait(0.8f);
             Shot("05b_rosters_offense");
             var rost = Object.FindFirstObjectByType<RosterScreen>();
             if (rost != null)
@@ -126,7 +128,7 @@ namespace FootballGame.Tests
                 Call(rost, "Close"); yield return Wait(0.3f);
             }
 
-            Call(front, "OpenCareer"); yield return Wait(0.6f);
+            Call(front, "OpenCareer"); yield return Wait(0.8f);
             var career = Object.FindFirstObjectByType<CareerScreen>();
             Assert.IsNotNull(career);
             Shot("06_career_position");

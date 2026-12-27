@@ -17,7 +17,19 @@ namespace FootballGame.FranchiseUI
         public static string FilePath => PathOverride ?? Path.Combine(Application.persistentDataPath, "team.json");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Hook() => TeamMode.Open = (host, onClose) => host.AddComponent<MyTeamScreen>().OnClose = onClose;
+        static void Hook()
+        {
+            TeamMode.Open = (host, onClose) => host.AddComponent<MyTeamScreen>().OnClose = onClose;
+            TeamMode.Status = Status;
+        }
+
+        /// <summary>Only reads: a player who has never opened My Team gets no file from looking at the menu.</summary>
+        static string Status()
+        {
+            if (!File.Exists(FilePath)) return null;
+            try { return $"Team Power {Open().Power:0.0}"; }
+            catch (Exception e) { Debug.LogWarning("Team Power for the menu: " + e.Message); return null; }
+        }
 
         public static Catalog LoadCatalog()
         {
