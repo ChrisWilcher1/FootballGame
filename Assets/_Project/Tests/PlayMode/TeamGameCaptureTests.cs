@@ -120,6 +120,7 @@ namespace FootballGame.Tests
             TeamGames.Arm(screen.Team, FranchiseMatch.Opponents.Find("copperbay"));
             MatchRunner.Autoplay = true; MatchRunner.SeedOverride = 20261227;
             yield return SceneManager.LoadSceneAsync("Match");
+            yield return Wait(0.5f);   // the match is made in the first frame after the scene loads
             CheckTeams();
             int shots = 0; int last = -1; float start = Time.realtimeSinceStartup;
             while (shots < 10 && Time.realtimeSinceStartup - start < 240f)

@@ -340,7 +340,7 @@ namespace FootballGame.Game
                 else if (_drill != null)
                     _hud.ShowMatchup(home.Style, away.Style, $"PRACTICE  ·  {_drill.Name} DRILL  ·  {_drill.Reps} REPS  ·  {_drill.Goal.ToUpperInvariant()}");
                 else
-                    _hud.ShowMatchup(home.Style, away.Style, $"LIVE FROM {_venue.Name.ToUpperInvariant()}  ·  {home.Style.City.ToUpperInvariant()}  ·  {diff}{(_weather.Falling ? "  ·  " + _weather.Label : "")}");
+                    _hud.ShowMatchup(home.Style, away.Style, $"LIVE FROM {_venue.Name.ToUpperInvariant()}  ·  {(_teamGame != null ? "" : home.Style.City.ToUpperInvariant() + "  ·  ")}{diff}{(_weather.Falling ? "  ·  " + _weather.Label : "")}");
                 _flyT = FlyDur; _flyCut = true;
             }
             Tips.Suppressed = _tutLesson >= 0;
