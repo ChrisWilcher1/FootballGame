@@ -61,8 +61,14 @@ namespace FootballGame.Tests
             MatchRunner.Autoplay = false; FrontEnd.Opened = false;
             GameSetup.Home = 0; GameSetup.Away = 1; GameSetup.HalfSec = 120; GameSetup.Difficulty = Sim.Players.Difficulty.Pro;
             yield return SceneManager.LoadSceneAsync("Match");
-            _menu = Object.FindFirstObjectByType<FrontEnd>();
-            Assert.IsNotNull(_menu);
+            _menu = null;
+            float load = 0f;   // the match scene adds the menu in its first frames
+            while (_menu == null || _menu.PageName == "")
+            {
+                Rig(); yield return null;
+                _menu = Object.FindFirstObjectByType<FrontEnd>();
+                load += Time.unscaledDeltaTime; Assert.Less(load, 20f, "the menu comes up");
+            }
             Assert.AreEqual("Opening", _menu.PageName, "a fresh launch shows the opening screen");
             yield return Wait(0.6f); Shot("1_opening");
             float t = 0f;
