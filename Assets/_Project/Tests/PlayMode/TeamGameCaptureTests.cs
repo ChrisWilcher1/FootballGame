@@ -64,6 +64,7 @@ namespace FootballGame.Tests
             foreach (var f in new[] { save, save + ".bak" }) if (File.Exists(f)) File.Delete(f);
             _dev = dev; _w = w; _h = h; SafeFrame.Override = safe; MatchControls.ScreenOverride = new Vector2(w, h);
             _rt = new RenderTexture(w, h, 24);
+            GameSetup.Started = false; GameSetup.TeamGame = null; TeamMode.Reopen = false; ResumeStore.Clear();   // from the title screen, not the last match
             yield return SceneManager.LoadSceneAsync("Match");
             yield return Wait(0.5f);
             Press("MyTeam"); yield return Portraits();
@@ -122,19 +123,21 @@ namespace FootballGame.Tests
             yield return SceneManager.LoadSceneAsync("Match");
             yield return Wait(0.5f);   // the match is made in the first frame after the scene loads
             CheckTeams();
-            int shots = 0; int last = -1; float start = Time.realtimeSinceStartup;
-            while (shots < 10 && Time.realtimeSinceStartup - start < 240f)
+            // five pictures with each side on offense, so both of the owner's units are seen
+            int shots = 0; int last = -1; var side = new int[2]; float start = Time.realtimeSinceStartup;
+            while (shots < 10 && Time.realtimeSinceStartup - start < 300f)
             {
                 Rig(); yield return null;
                 var m = Game;
                 if (m.Phase == Phase.PreSnap || m.Phase == Phase.Live)
                 {
                     int key = m.TickNo / 90;
-                    if (key != last) { last = key; Shot($"8_play_{shots++:00}_{(m.Poss == 0 ? "ours" : "theirs")}_{m.Phase}"); }
+                    if (key != last && side[m.Poss] < 5) { last = key; side[m.Poss]++; Shot($"8_play_{shots++:00}_{(m.Poss == 0 ? "ours" : "theirs")}_{m.Phase}"); }
                 }
             }
             MatchRunner.Autoplay = false; MatchRunner.SeedOverride = 0;
-            Assert.Greater(shots, 4, "plays were filmed");
+            Assert.Greater(side[0], 2, "plays with the owner's offense were filmed");
+            Assert.Greater(side[1], 2, "plays with the owner's defense were filmed");
         }
 
         /// <summary>The 14 on the field are the 14 on the screen, after the swap.</summary>
