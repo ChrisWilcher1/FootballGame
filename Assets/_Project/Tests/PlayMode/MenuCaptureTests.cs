@@ -54,6 +54,7 @@ namespace FootballGame.Tests
             foreach (var f in Directory.GetFiles(Dir, "*.png")) File.Delete(f);
             AudioListener.volume = 0f; Tutorial.Offered = true;
             Time.timeScale = 1f;
+            foreach (var k in Keys) PlayerPrefs.DeleteKey(k);   // start from the game's own choices, whatever was last picked on this computer
             string resume = Path.Combine(Application.temporaryCachePath, "menu_capture"); Directory.CreateDirectory(resume);
             ResumeStore.PathOverride = resume; ResumeStore.Clear();
             CareerSession.PathOverride = Path.Combine(resume, "career.json");
