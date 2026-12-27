@@ -11,7 +11,7 @@ using UnityEngine.TestTools;
 namespace FootballGame.Tests
 {
     /// <summary>
-    /// Practice from the title screen, filmed (Logs/practice/*.png): the PRACTICE button, the drill picker, each
+    /// Practice from the title screen, filmed (Logs/practice/*.png): TRAINING, the drills, each
     /// drill on the real field (the CPU runs the reps) and its finish card with the best score kept. Runs silent and
     /// puts back any best scores it found.
     /// </summary>
@@ -24,43 +24,42 @@ namespace FootballGame.Tests
         {
             Directory.CreateDirectory("Logs/practice");
             float oldVolume = AudioListener.volume;
-            AudioListener.volume = 0f;
+            AudioListener.volume = 0f; FootballGame.Game.Menu.MenuPages.Moving = false;
             var kinds = new[] { DrillKind.Pass, DrillKind.Run, DrillKind.Tackle };
             var saved = new int[3];
-            for (int i = 0; i < 3; i++) { saved[i] = PracticeScreen.Best(kinds[i]); PlayerPrefs.DeleteKey("fg.practice.best." + (int)kinds[i]); }
+            for (int i = 0; i < 3; i++) { saved[i] = Practice.Best(kinds[i]); PlayerPrefs.DeleteKey("fg.practice.best." + (int)kinds[i]); }
             var log = new System.Text.StringBuilder();
             try
             {
                 MatchRunner.Autoplay = false; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Practice = -1;
-                MatchRunner.SeedOverride = 2468;
+                MatchRunner.SeedOverride = 2468; FrontEnd.Opened = true;
                 yield return SceneManager.LoadSceneAsync("Match");
                 yield return Wait(1.0f);
                 var fe = Object.FindFirstObjectByType<FrontEnd>();
                 Assert.IsNotNull(fe);
                 Shot("1_title");
-                typeof(FrontEnd).GetMethod("OpenPractice", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(fe, null);
-                yield return Wait(0.3f);
-                var ps = Object.FindFirstObjectByType<PracticeScreen>();
-                Assert.IsNotNull(ps, "PRACTICE opens the drill picker");
+                fe.OpenTraining();
+                yield return Wait(1.2f);
+                Assert.AreEqual("Training", fe.PageName, "TRAINING opens the drills");
                 Shot("2_picker");
 
                 for (int k = 0; k < 3; k++)
                 {
                     MatchRunner.Autoplay = true;
-                    ps.Begin(kinds[k]);
+                    Practice.Begin(kinds[k]);
                     yield return null;
                     yield return Wait(6.0f);
                     var runner = Object.FindFirstObjectByType<MatchRunner>();
                     var m = (Match)typeof(MatchRunner).GetField("_m", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(runner);
                     Assert.IsNotNull(m.Drill, "a practice runs a drill");
                     Assert.AreEqual(kinds[k], m.Drill.Kind);
-                    Assert.AreEqual(PracticeScreen.Reps, m.Drill.Reps);
+                    Assert.AreEqual(Practice.Reps, m.Drill.Reps);
                     Shot($"{3 + k}a_{m.Drill.Name.ToLowerInvariant()}");
                     for (int i = 0; i < 60 * 60 * 15 && m.Phase != Phase.Final; i++) { m.Tick(default, 1.0 / 60); m.Events.Clear(); }
                     Assert.AreEqual(Phase.Final, m.Phase, "the reps finish");
                     yield return Wait(1.5f);
                     Shot($"{3 + k}b_{m.Drill.Name.ToLowerInvariant()}_done");
-                    Assert.AreEqual(m.Drill.Good, PracticeScreen.Best(kinds[k]), "the score is kept as the best");
+                    Assert.AreEqual(m.Drill.Good, Practice.Best(kinds[k]), "the score is kept as the best");
                     log.AppendLine($"{m.Drill.Name}: {m.Drill.Good}/{m.Drill.Reps} good reps");
 
                     // back to the title, then the picker again (the best now shows)
@@ -68,9 +67,8 @@ namespace FootballGame.Tests
                     yield return SceneManager.LoadSceneAsync("Match");
                     yield return Wait(1.0f);
                     fe = Object.FindFirstObjectByType<FrontEnd>();
-                    typeof(FrontEnd).GetMethod("OpenPractice", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(fe, null);
-                    yield return Wait(0.3f);
-                    ps = Object.FindFirstObjectByType<PracticeScreen>();
+                    fe.OpenTraining();
+                    yield return Wait(1.2f);
                 }
                 Shot("6_picker_with_bests");
             }
@@ -84,7 +82,7 @@ namespace FootballGame.Tests
                     if (saved[i] >= 0) PlayerPrefs.SetInt(key, saved[i]); else PlayerPrefs.DeleteKey(key);
                 }
                 PlayerPrefs.Save();
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 File.WriteAllText("Logs/practice/practice_report.txt", log.ToString());
             }
         }

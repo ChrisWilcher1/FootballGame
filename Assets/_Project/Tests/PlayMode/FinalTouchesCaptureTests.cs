@@ -36,6 +36,7 @@ namespace FootballGame.Tests
             Time.timeScale = 1f;   // an earlier test can leave a game paused
             float oldVolume = AudioListener.volume;
             AudioListener.volume = 0f;
+            FootballGame.Game.Menu.MenuPages.Moving = false;   // only finished pages
             bool oldReplays = MatchRunner.ReplaysOn, oldLive = MatchRunner.WatchLive;
             MatchRunner.ReplaysOn = true; MatchRunner.WatchLive = false;
             CareerSession.PathOverride = Path.Combine(Application.temporaryCachePath, "final_touches_capture.json");
@@ -195,7 +196,7 @@ namespace FootballGame.Tests
             finally
             {
                 Time.timeScale = 1f;
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 MatchRunner.ReplaysOn = oldReplays; MatchRunner.WatchLive = oldLive;
                 MatchRunner.Autoplay = false; MatchRunner.SeedOverride = 0;
                 GameSetup.Started = false; GameSetup.Career = false; CareerSession.OpenHub = false;

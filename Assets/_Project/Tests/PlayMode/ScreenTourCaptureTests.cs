@@ -57,6 +57,7 @@ namespace FootballGame.Tests
             Time.timeScale = 1f;
             float oldVolume = AudioListener.volume;
             AudioListener.volume = 0f;
+            FootballGame.Game.Menu.MenuPages.Moving = false;   // only finished pages
             bool oldReplays = MatchRunner.ReplaysOn;
             int oldHalf = GameSetup.HalfSec;
             MatchRunner.ReplaysOn = false;
@@ -68,7 +69,7 @@ namespace FootballGame.Tests
             finally
             {
                 Time.timeScale = 1f;
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 MatchRunner.ReplaysOn = oldReplays; GameSetup.HalfSec = oldHalf;
                 MatchRunner.Autoplay = false; MatchRunner.SeedOverride = 0;
                 GameSetup.Started = false; GameSetup.Career = false; CareerSession.OpenHub = false;
@@ -90,18 +91,18 @@ namespace FootballGame.Tests
 
             // ------------------------------------------------------------ title and the screens it opens
             MatchRunner.Autoplay = false; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Drill = false; GameSetup.Practice = -1;
-            CareerSession.Delete(); ResumeStore.Clear();
+            CareerSession.Delete(); ResumeStore.Clear(); FrontEnd.Opened = true;
             yield return SceneManager.LoadSceneAsync("Match");
             yield return Wait(1.2f);
             var front = Object.FindFirstObjectByType<FrontEnd>();
             Assert.IsNotNull(front);
             Shot("01_title");
-            Call(front, "OpenAccount"); yield return Wait(0.5f);
+            Call(front, "OpenAccount"); yield return Wait(0.8f);
             Shot("02_account");
             foreach (var mb in Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
                 if (mb.GetType().Name == "AccountScreen") { Call(mb, "Close"); break; }   // lives in Assembly-CSharp
             yield return Wait(0.3f);
-            Call(front, "OpenOnline"); yield return Wait(0.5f);
+            Call(front, "OpenOnline"); yield return Wait(0.8f);
             Shot("03_online_choose");
             var online = Object.FindFirstObjectByType<OnlineScreen>();
             Call(online, "HostLan"); yield return Wait(0.6f);
@@ -109,24 +110,27 @@ namespace FootballGame.Tests
             Call(online, "Close"); yield return Wait(0.3f);
             if (Object.FindFirstObjectByType<OnlineScreen>() != null) { yield return SceneManager.LoadSceneAsync("Match"); yield return Wait(1.0f); front = Object.FindFirstObjectByType<FrontEnd>(); }
             OnlineSession.End();
-            Call(front, "OpenPractice"); yield return Wait(0.5f);
-            Shot("05_practice");
-            var prac = Object.FindFirstObjectByType<PracticeScreen>();
-            if (prac != null) { Call(prac, "Close"); yield return Wait(0.3f); }
+            front.OpenTraining(); yield return Wait(1.2f); Shot("05_training");
+            front.Back(); yield return Wait(1.2f);
+            front.ShowMatchup(); yield return Wait(1.2f); Shot("05_matchup");
+            front.Back(); yield return Wait(1.2f);
+            front.ShowSettings(); yield return Wait(1.2f); Shot("05_settings");
+            front.Back(); yield return Wait(1.2f);
 
             // ------------------------------------------------------------ career: position, build, every hub tab
             // rosters and ratings (Dec 18): offense, then the other unit of the next team
-            Call(front, "OpenRosters"); yield return Wait(0.5f);
+            Call(front, "OpenRosters"); yield return Wait(0.8f);
             Shot("05b_rosters_offense");
             var rost = Object.FindFirstObjectByType<RosterScreen>();
             if (rost != null)
             {
                 rost.ShowTeam(4, true); yield return Wait(0.3f); Shot("05c_rosters_defense");
                 rost.ShowTeam(4, false); yield return Wait(0.3f); Shot("05d_rosters_running_qb");
+                rost.ShowPlayer(0); yield return Wait(0.3f); Shot("05e_roster_player");
                 Call(rost, "Close"); yield return Wait(0.3f);
             }
 
-            Call(front, "OpenCareer"); yield return Wait(0.6f);
+            Call(front, "OpenCareer"); yield return Wait(0.8f);
             var career = Object.FindFirstObjectByType<CareerScreen>();
             Assert.IsNotNull(career);
             Shot("06_career_position");
@@ -146,10 +150,20 @@ namespace FootballGame.Tests
             plan.Clear();
             career.ShowGameLog(); yield return Wait(0.4f); Shot("10_hub_stats_game_by_game");
             Call(career, "ShowRosters"); yield return Wait(0.5f); Shot("10b_hub_rosters");
-            var crost = Object.FindFirstObjectByType<RosterScreen>();
-            if (crost != null) { Call(crost, "Close"); yield return Wait(0.3f); }
             career.ShowPracticePage(); yield return Wait(0.4f); Shot("11_hub_practice");
             career.ShowAbilities(); yield return Wait(0.4f); Shot("12_abilities");
+            // the week, then a game: how it went, the story after it, home with a last game, and its box score
+            career.ShowWeek(); yield return Wait(0.4f); Shot("12b_week");
+            var line = new StatLine { Att = 14, Comp = 11, PassYd = 160, PassTd = 2, Car = 3, RushYd = 21 };
+            var mine = new FootballGame.Sim.Career.TeamBox { Name = "Home", Comp = 11, Att = 14, PassYd = 160, PassTd = 2, Car = 12, RushYd = 64, RushTd = 1, Turnovers = 1, Sacks = 2 };
+            mine.Leaders.Add("PASSING  M. Holloway  11/14, 160 YDS"); mine.Leaders.Add("RUSHING  D. Carter  9 FOR 43"); mine.Leaders.Add("RECEIVING  T. Brooks  5 FOR 81"); mine.Leaders.Add("TACKLES  J. Whitfield  6");
+            var theirs = new FootballGame.Sim.Career.TeamBox { Name = "Visitors", Comp = 9, Att = 17, PassYd = 121, PassTd = 1, Car = 14, RushYd = 77, RushTd = 1, Turnovers = 2, Sacks = 1 };
+            CareerSession.LastOutcome = FootballGame.Sim.Career.CareerRules.RecordGame(cs, 28, 20, line, 2, CareerSession.Today, mine, theirs);
+            CareerSession.LastScore = "W 28-20 vs Brookside Bulls";
+            career.Refresh(); yield return Wait(2.6f); Shot("12c_result");
+            if (cs.HasStory) { career.Refresh(); yield return Wait(0.4f); Shot("12d_story"); career.AnswerStory(0); }
+            career.ShowTab(0); yield return Wait(0.4f); Shot("12e_home_after_a_game");
+            career.ShowBoxScore(cs.Log.Count - 1, career.Refresh); yield return Wait(0.4f); Shot("12f_box_score");
             CareerSession.Delete();
 
             // ------------------------------------------------------------ a short quick game: HUD, playbooks, audible, pause, final

@@ -13,6 +13,8 @@ namespace FootballGame.Game
     {
         /// <summary>Open My Team on this object; the action runs when it closes.</summary>
         public static Action<GameObject, Action> Open;
+        /// <summary>A short line about the team for the main menu ("Team Power 62.1"), or null before there is one.</summary>
+        public static Func<string> Status;
         /// <summary>The game described by <see cref="GameSetup.TeamGame"/>, or null when it can't be built.</summary>
         public static Func<string, TeamGame> Build;
         /// <summary>The final whistle of a team game.</summary>

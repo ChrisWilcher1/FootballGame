@@ -37,3 +37,6 @@ Assets/_Project/Resources/Audio/** -filter -diff -merge binary
 # Player model data (small, generated from the rigged model; plain git objects)
 Assets/_Project/Resources/Players/** -filter -diff -merge binary
 Assets/_Project/Resources/SignIn/*.png -filter -diff -merge binary
+
+# Menu art and fonts (small; plain git objects, no LFS on the build Mac)
+Assets/_Project/Resources/Menu/** -filter -diff -merge binary

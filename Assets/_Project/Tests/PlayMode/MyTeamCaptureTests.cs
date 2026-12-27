@@ -29,7 +29,7 @@ namespace FootballGame.Tests
             TeamSession.PathOverride = save;
             CareerSession.PathOverride = Path.Combine(Application.temporaryCachePath, "my_team_capture_career.json");
             bool offered = Tutorial.Offered; Tutorial.Offered = true;
-            GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Practice = -1; MatchRunner.Autoplay = false;
+            FrontEnd.Opened = true; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Practice = -1; MatchRunner.Autoplay = false;
             try
             {
                 yield return Tour(save, "iphone", 2340, 1080, new Rect(59f / 852, 21f / 393, 1 - 118f / 852, 1 - 21f / 393));
@@ -53,26 +53,35 @@ namespace FootballGame.Tests
             yield return SceneManager.LoadSceneAsync("Match");
             yield return Wait(1f);
             Shot("0_title");
-            Press("MyTeam"); yield return Wait(0.2f);
+            Press("MyTeam"); yield return Wait(1.2f);
             var screen = Object.FindFirstObjectByType<MyTeamScreen>();
             Assert.IsNotNull(screen, "MY TEAM opens the screen");
             float t0 = Time.realtimeSinceStartup;
             while (!screen.PortraitsDone) { Rig(); yield return null; Assert.Less(Time.realtimeSinceStartup - t0, 60f, "portraits"); }
             Debug.Log($"my team {dev}: portraits took {Time.realtimeSinceStartup - t0:0.0} s");
             yield return Wait(0.2f); Shot("1_offense");
-            Press("Btn DEFENSE"); yield return Wait(0.1f); Shot("2_defense");
-            Press("Btn RESERVES 6"); yield return Wait(0.1f); Shot("3_reserves");
-            Press("Card Rafe Colley"); yield return Wait(0.1f);
-            Press("Btn DETAILS"); yield return Wait(0.1f); Shot("4_details");
-            Press("Btn COMPARE AND SWAP"); yield return Wait(0.1f); Shot("5_compare");
-            Press("Btn SWAP THESE TWO"); yield return Wait(0.1f); Shot("6_swapped");
+            Press("Btn DEFENSE"); yield return Wait(0.9f); Shot("2_defense");
+            Press("Btn RESERVES"); yield return Wait(0.9f); Shot("3_reserves");
+            Press("Card Rafe Colley"); yield return Wait(0.9f);
+            Press("Btn DETAILS"); yield return Wait(0.9f); Shot("4_details");
+            Press("Btn COMPARE AND SWAP"); yield return Wait(0.9f); Shot("5_compare");
+            Press("Btn SWAP THESE TWO"); yield return Wait(0.9f); Shot("6_swapped");
             Assert.AreEqual(4, screen.Team.Players().Single(p => p.Template.Last == "Colley").Spot, "the reserve starts now");
-            Press("Card Teague Marlow"); yield return Wait(0.1f); Shot("7_quarterback");
-            Press("Btn BACK"); yield return Wait(0.3f);
+            // a receiver has more than one man to be compared with
+            Press("Card Cassius Wray"); yield return Wait(0.5f);
+            Press("Btn COMPARE AND SWAP"); yield return Wait(0.9f);
+            string first = screen.Other.Id;
+            Press("Btn NEXT"); yield return Wait(0.5f); Shot("6b_compare_next");
+            Assert.AreNotEqual(first, screen.Other.Id, "NEXT shows somebody else");
+            Press("Btn PREVIOUS"); yield return Wait(0.5f);
+            Assert.AreEqual(first, screen.Other.Id);
+            Press("Btn BACK"); yield return Wait(0.9f);
+            Press("Card Teague Marlow"); yield return Wait(0.9f); Shot("7_quarterback");
+            Press("Btn BACK"); yield return Wait(1f);
             Assert.IsNull(Object.FindFirstObjectByType<MyTeamScreen>(), "BACK closes it");
             Assert.IsNotNull(Find("MyTeam"), "and the title screen is back");
             // open it again: the lineup is still there
-            Press("MyTeam"); yield return Wait(0.2f);
+            Press("MyTeam"); yield return Wait(1.2f);
             screen = Object.FindFirstObjectByType<MyTeamScreen>();
             Assert.AreEqual(4, screen.Team.Players().Single(p => p.Template.Last == "Colley").Spot);
             screen.Close(); yield return Wait(0.2f);
@@ -93,6 +102,8 @@ namespace FootballGame.Tests
             var cam = Camera.main;
             if (cam == null) return;
             cam.targetTexture = _rt;
+            // on the phone the menu is drawn after the camera's color grading, so it isn't graded; here it goes through the camera
+            foreach (var v in Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)) if (v.GetType().FullName == "UnityEngine.Rendering.Volume") v.enabled = Object.FindFirstObjectByType<FrontEnd>() == null;
             foreach (var c in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
             {
                 if (!c.isRootCanvas || c.renderMode == RenderMode.WorldSpace) continue;
@@ -103,7 +114,7 @@ namespace FootballGame.Tests
             }
         }
 
-        IEnumerator Wait(float s) { float t = 0; while (t < s) { Rig(); yield return null; t += Time.unscaledDeltaTime; } Rig(); }
+        IEnumerator Wait(float s) { float t = 0; while (t < s) { Rig(); yield return null; t += FootballGame.Game.Menu.MenuMotion.Step; } Rig(); }
 
         void Shot(string name)
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FootballGame.Game.Menu;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -28,13 +29,12 @@ namespace FootballGame.Game
         {
             if (_replay == null)
             {
-                _replay = Img(_canvas.transform, "ReplayTag", _slant, new Color(0.06f, 0.08f, 0.13f, 0.95f));
+                _replay = MenuStyle.Steel(_canvas.transform, "ReplayTag", 18, 3);
                 UiKit.Place(_replay, new Vector2(0f, 1f), new Vector2(40, -40), new Vector2(300, 74), new Vector2(0f, 1f));
-                var edge = Img(_replay, "Edge", _slant, Gold); UiKit.Place(edge, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(280, 6), new Vector2(0.5f, 0f));
                 var dot = Img(_replay, "Dot", _circle, new Color(0.95f, 0.15f, 0.15f));
-                UiKit.Place(dot, new Vector2(0f, 0.5f), new Vector2(52, 3), new Vector2(26, 26));
+                UiKit.Place(dot, new Vector2(0f, 0.5f), new Vector2(46, 0), new Vector2(26, 26));
                 _replayDot = dot.GetComponent<Image>();
-                var t = TextAt(_replay, new Vector2(0f, 0.5f), new Vector2(84, 3), new Vector2(200, 56), 40, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), FontStyle.BoldAndItalic);
+                var t = TextAt(_replay, new Vector2(0f, 0.5f), new Vector2(78, 0), new Vector2(210, 56), 44, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), FontStyle.BoldAndItalic);
                 t.text = "REPLAY";
             }
             if (_replay.gameObject.activeSelf != show) _replay.gameObject.SetActive(show);
@@ -46,12 +46,11 @@ namespace FootballGame.Game
         {
             if (_action == null)
             {
-                _action = Img(_canvas.transform, "ActionButton", _round, new Color(0.06f, 0.08f, 0.13f, 0.92f));
+                _action = MenuStyle.Steel(_canvas.transform, "ActionButton", 18, 3);
                 UiKit.Place(_action, new Vector2(1f, 0f), new Vector2(-40, 150), new Vector2(380, 84), new Vector2(1f, 0f));
-                _action.GetComponent<Image>().raycastTarget = true;
-                var edge = Img(_action, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0f, 0.5f), new Vector2(0, 0), new Vector2(8, 84), new Vector2(0f, 0.5f));
-                _actionText = TextAt(_action, new Vector2(0.5f, 0.5f), new Vector2(4, 0), new Vector2(350, 70), 30, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
-                _actionText.resizeTextForBestFit = true; _actionText.resizeTextMinSize = 18; _actionText.resizeTextMaxSize = 30;
+                _action.GetComponent<Graphic>().raycastTarget = true;
+                _actionText = TextAt(_action, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(340, 70), 32, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
+                _actionText.resizeTextForBestFit = true; _actionText.resizeTextMinSize = 18;
                 _action.gameObject.AddComponent<Button>().onClick.AddListener(() => _actionClick?.Invoke());
             }
             _actionClick = click;
@@ -70,14 +69,16 @@ namespace FootballGame.Game
         {
             if (_tip == null)
             {
-                _tip = Img(_canvas.transform, "CoachTip", _round, new Color(0.05f, 0.07f, 0.12f, 0.93f));
+                _tip = MenuStyle.Steel(_canvas.transform, "CoachTip", 20, 3);
                 UiKit.Place(_tip, new Vector2(0.5f, 0f), new Vector2(0, 440), new Vector2(1100, 118));   // above the hint line, the SKIP button (lower right, up to y 234) and the big action button
-                var edge = Img(_tip, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(10, 118), new Vector2(0f, 0.5f));
                 _tipHead = TextAt(_tip, new Vector2(0f, 1f), new Vector2(34, -10), new Vector2(1040, 36), 24, TextAnchor.UpperLeft, new Vector2(0f, 1f), FontStyle.BoldAndItalic);
                 _tipHead.color = Gold;
                 _tipText = TextAt(_tip, new Vector2(0f, 0f), new Vector2(34, 12), new Vector2(1040, 64), 30, TextAnchor.MiddleLeft, new Vector2(0f, 0f));
-                _tipText.resizeTextForBestFit = true; _tipText.resizeTextMinSize = 18; _tipText.resizeTextMaxSize = 30;
+                _tipText.resizeTextForBestFit = true; _tipText.resizeTextMinSize = 18;
             }
+            // on an iPad the thumb buttons reach in further: the tip moves to the side they are not on
+            var room = ((RectTransform)_canvas.transform).rect;
+            _tip.anchoredPosition = new Vector2(room.width > room.height * 1.6f ? 0f : FootballGame.Game.Controls.ControlSettings.LeftHanded ? 170f : -170f, 440f);
             _tipHead.text = head; _tipText.text = text;
             _tipT = secs;
             _tip.SetAsLastSibling();
@@ -123,9 +124,9 @@ namespace FootballGame.Game
             foreach (var g in _driveBits) Destroy(g);
             _driveBits.Clear();
             // end zones in the two teams' colors
-            var ezL = Img(_driveRows, "EzOwn", _round, new Color(offense.r * 0.8f, offense.g * 0.8f, offense.b * 0.8f, 0.95f));
+            var ezL = Chip(_driveRows, "EzOwn", new Color(offense.r * 0.8f, offense.g * 0.8f, offense.b * 0.8f, 0.95f));
             UiKit.Place(ezL, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(FieldW / 12f, FieldH), new Vector2(0f, 0.5f)); _driveBits.Add(ezL.gameObject);
-            var ezR = Img(_driveRows, "EzTheirs", _round, new Color(defense.r * 0.8f, defense.g * 0.8f, defense.b * 0.8f, 0.95f));
+            var ezR = Chip(_driveRows, "EzTheirs", new Color(defense.r * 0.8f, defense.g * 0.8f, defense.b * 0.8f, 0.95f));
             UiKit.Place(ezR, new Vector2(1f, 0.5f), Vector2.zero, new Vector2(FieldW / 12f, FieldH), new Vector2(1f, 0.5f)); _driveBits.Add(ezR.gameObject);
             for (int y = 10; y <= 90; y += 10)
             {
@@ -142,7 +143,7 @@ namespace FootballGame.Game
                 float y = FieldH * 0.5f - 22 - (i - first) * rowH - rowH * 0.5f;
                 float x0 = X(r.From), x1 = X(r.To);
                 Color c = r.Turnover ? new Color(0.95f, 0.3f, 0.25f) : r.Score ? Gold : r.Big ? new Color(1f, 0.9f, 0.45f) : r.Kick ? new Color(0.75f, 0.8f, 0.9f) : new Color(0.85f, 0.95f, 1f);
-                var bar = Img(_driveRows, "Play", _round, c);
+                var bar = Chip(_driveRows, "Play", c);
                 UiKit.Place(bar, new Vector2(0f, 0.5f), new Vector2(Mathf.Min(x0, x1), y), new Vector2(Mathf.Max(8, Mathf.Abs(x1 - x0)), 10), new Vector2(0f, 0.5f));
                 _driveBits.Add(bar.gameObject);
                 var tip = Img(_driveRows, "Head", _circle, c);
@@ -159,7 +160,7 @@ namespace FootballGame.Game
                 if (!string.IsNullOrEmpty(r.Down)) sb.Append(r.Down).Append("   ");
                 sb.Append(r.Text);
             }
-            var pbp = TextAt(_drive, new Vector2(0.5f, 0f), new Vector2(-120, 112), new Vector2(1140, 190), 30, TextAnchor.LowerLeft);
+            var pbp = TextAt(_drive, new Vector2(0.5f, 0f), new Vector2(-200, 112), new Vector2(944, 176), 30, TextAnchor.LowerLeft);
             pbp.text = sb.ToString(); _driveBits.Add(pbp.transform.parent.gameObject);
         }
 
@@ -177,32 +178,31 @@ namespace FootballGame.Game
             _drive = new GameObject("DriveTracker", typeof(RectTransform)).GetComponent<RectTransform>();
             _drive.SetParent(_canvas.transform, false);
             UiKit.Fill(_drive);
-            var dim = Img(_drive, "Dim", _fadeDown, new Color(0.01f, 0.015f, 0.03f, 0.9f)); UiKit.Fill(dim, 0, 0, 0, 0);
-            var dim2 = Img(_drive, "Dim2", _round, new Color(0.01f, 0.015f, 0.03f, 0.45f)); UiKit.Fill(dim2, -20, -20, -20, -20);
-            var head = Img(_drive, "Header", _slant, new Color(0.08f, 0.1f, 0.16f, 0.97f));
+            UiKit.Bleed(Img(_drive, "Dim", null, new Color(0.027f, 0.031f, 0.039f, 0.84f)));
+            var head = MenuStyle.Steel(_drive, "Header", 24, 4);
             UiKit.Place(head, new Vector2(0.5f, 1f), new Vector2(0, -78), new Vector2(1400, 92));
-            var headEdge = Img(head, "Edge", _slant, Gold); UiKit.Place(headEdge, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(1330, 6), new Vector2(0.5f, 0f));
-            _driveTitle = TextAt(head, new Vector2(0.5f, 0.5f), new Vector2(0, 8), new Vector2(1200, 56), 44, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
-            var subPlate = Img(_drive, "SubPlate", _round, new Color(0.03f, 0.04f, 0.08f, 0.88f));
+            _driveTitle = TextAt(head, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1300, 60), 50, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
+            MenuStyle.Brush(_driveTitle);
+            var subPlate = Chip(_drive, "SubPlate", new Color(0.03f, 0.04f, 0.08f, 0.88f));
             UiKit.Place(subPlate, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1240, 42));
             _driveSub = TextAt(_drive, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1300, 36), 26, TextAnchor.MiddleCenter);
             _driveSub.color = new Color(0.78f, 0.84f, 0.95f);
-            var field = Img(_drive, "Field", _round, new Color(0.07f, 0.3f, 0.14f, 1f));
+            var field = Chip(_drive, "Field", new Color(0.09f, 0.26f, 0.15f, 1f), 16);
             UiKit.Place(field, new Vector2(0.5f, 1f), new Vector2(0, -190), new Vector2(FieldW + 24, FieldH + 24), new Vector2(0.5f, 1f));
             _driveRows = new GameObject("Rows", typeof(RectTransform)).GetComponent<RectTransform>();
             _driveRows.SetParent(field, false);
             UiKit.Place(_driveRows, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(FieldW, FieldH));
             // the play-by-play sits over the field (the midfield logo): a dark panel behind it
-            var pbpBg = Img(_drive, "PbpPlate", _round, new Color(0.03f, 0.04f, 0.08f, 0.93f));
-            UiKit.Place(pbpBg, new Vector2(0.5f, 0f), new Vector2(-120, 112), new Vector2(1180, 200));
-            var scoreBg = Img(_drive, "Score", _round, new Color(0.06f, 0.08f, 0.13f, 0.95f));
-            UiKit.Place(scoreBg, new Vector2(0.5f, 0f), new Vector2(560, 210), new Vector2(380, 70));
+            var pbpBg = MenuStyle.Steel(_drive, "PbpPlate", 20, 3);
+            UiKit.Place(pbpBg, new Vector2(0.5f, 0f), new Vector2(-200, 112), new Vector2(1004, 200));
+            var scoreBg = MenuStyle.Steel(_drive, "Score", 16, 3);
+            UiKit.Place(scoreBg, new Vector2(0.5f, 0f), new Vector2(512, 177), new Vector2(380, 70));
             _driveScore = TextAt(scoreBg, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360, 60), 34, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
-            _driveSkip = Img(_drive, "Skip", _round, Gold);
-            UiKit.Place(_driveSkip, new Vector2(0.5f, 0f), new Vector2(560, 112), new Vector2(380, 84));
-            _driveSkip.GetComponent<Image>().raycastTarget = true;
+            _driveSkip = MenuStyle.Steel(_drive, "Skip", 18, 3);
+            UiKit.Place(_driveSkip, new Vector2(0.5f, 0f), new Vector2(512, 71), new Vector2(380, 118));
+            _driveSkip.GetComponent<Graphic>().raycastTarget = true;
             var st = TextAt(_driveSkip, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360, 70), 34, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
-            st.text = "SKIP"; st.color = Ink;
+            st.text = "SKIP";
             _driveSkip.gameObject.AddComponent<Button>().onClick.AddListener(() => _driveSkipClick?.Invoke());
         }
     }

@@ -45,6 +45,7 @@ namespace FootballGame.Tests
             Directory.CreateDirectory("Logs/online");
             float oldVolume = AudioListener.volume;
             AudioListener.volume = 0f;
+            FootballGame.Game.Menu.MenuPages.Moving = false;   // only finished pages
             var log = new System.Text.StringBuilder();
             LanMatch guest = null;
             try
@@ -55,7 +56,7 @@ namespace FootballGame.Tests
                 var front = Object.FindFirstObjectByType<FrontEnd>();
                 Assert.IsNotNull(front);
                 Shot("1_title");
-                typeof(FrontEnd).GetMethod("OpenOnline", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(front, null);
+                front.OpenOnline();
                 yield return Wait(0.4f);
                 var screen = Object.FindFirstObjectByType<OnlineScreen>();
                 Assert.IsNotNull(screen, "HEAD-TO-HEAD opens the online screen");
@@ -122,7 +123,7 @@ namespace FootballGame.Tests
                 guest?.Dispose();
                 OnlineSession.End();
                 GameSetup.Started = false; GameSetup.Online = false;
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 File.WriteAllText("Logs/online/online_report.txt", log.ToString());
             }
         }
@@ -139,6 +140,7 @@ namespace FootballGame.Tests
             Directory.CreateDirectory("Logs/online");
             float oldVolume = AudioListener.volume;
             AudioListener.volume = 0f;
+            FootballGame.Game.Menu.MenuPages.Moving = false;   // only finished pages
             var log = new System.Text.StringBuilder();
             LanMatch guest = null;
             try
@@ -148,7 +150,7 @@ namespace FootballGame.Tests
                 yield return SceneManager.LoadSceneAsync("Match");
                 yield return Wait(1.0f);
                 var front = Object.FindFirstObjectByType<FrontEnd>();
-                typeof(FrontEnd).GetMethod("OpenOnline", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(front, null);
+                front.OpenOnline();
                 yield return Wait(0.4f);
                 var screen = Object.FindFirstObjectByType<OnlineScreen>();
                 typeof(OnlineScreen).GetMethod("HostLan", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(screen, null);
@@ -237,7 +239,7 @@ namespace FootballGame.Tests
                 guest?.Dispose();
                 OnlineSession.End();
                 GameSetup.Started = false; GameSetup.Online = false;
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 File.WriteAllText("Logs/online/full_game_report.txt", log.ToString());
             }
         }
@@ -291,6 +293,7 @@ namespace FootballGame.Tests
             Directory.CreateDirectory("Logs/online");
             float oldVolume = AudioListener.volume;
             AudioListener.volume = 0f;
+            FootballGame.Game.Menu.MenuPages.Moving = false;   // only finished pages
             try
             {
                 MatchRunner.Autoplay = false; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false;
@@ -299,12 +302,12 @@ namespace FootballGame.Tests
                 var front = Object.FindFirstObjectByType<FrontEnd>();
                 Assert.IsNotNull(Accounts.Open, "the account code is in the build");
                 Shot("10_title_account");
-                typeof(FrontEnd).GetMethod("OpenAccount", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(front, null);
+                front.OpenAccount();
                 yield return Wait(1.0f);
                 Shot("11_account");
                 File.WriteAllText("Logs/online/account_report.txt", "status: " + Accounts.Status());
             }
-            finally { AudioListener.volume = oldVolume; }
+            finally { AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true; }
         }
 
         static IEnumerator Wait(float seconds)

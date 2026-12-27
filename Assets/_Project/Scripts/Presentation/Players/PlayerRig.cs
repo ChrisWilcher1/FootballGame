@@ -19,6 +19,8 @@ namespace FootballGame.Presentation.Players
         public float HipHeight = 0.98f;
         /// <summary>Ankle angle in degrees off square to the shin (+ = toes pointed), and how far the toes bend back at the ball of the foot.</summary>
         public float AnkleL, AnkleR, ToeL, ToeR;
+        /// <summary>Elbow to wrist, and how much deeper than the standard build the chest and belly are, meters.</summary>
+        public float Forearm = ContactIK.Forearm, Girth;
         public PlayerSkin Skin;     // the rigged body that follows these pivots (null for the procedural body)
         public int Tone = -1;       // skin tone index (0..6, see Uniform.SkinTones); picks the player's voice
     }
@@ -286,7 +288,8 @@ namespace FootballGame.Presentation.Players
             float Drop(float thigh, float knee, float ankle, Transform shin, out float toe)
             {
                 float lt = -shin.localPosition.y, ls = r.Skin != null ? r.Skin.ShinLength : 0.42f, th = (thigh + tilt) * Mathf.Deg2Rad, sh = th + knee * Mathf.Deg2Rad, ft = sh + ankle * Mathf.Deg2Rad;
-                const float sole = 0.165f, ball = 0.18f, heel = 0.08f;
+                float sole = r.Skin != null ? r.Skin.SoleHeight : 0.165f;
+                const float ball = 0.18f, heel = 0.08f;
                 toe = Mathf.Clamp(ft * Mathf.Rad2Deg, 0f, 40f);
                 return lt * Mathf.Cos(th) + ls * Mathf.Cos(sh) + sole * Mathf.Cos(ft) + Mathf.Max(ball * Mathf.Sin(ft), -heel * Mathf.Sin(ft));
             }

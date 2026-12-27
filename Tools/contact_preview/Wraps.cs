@@ -29,7 +29,7 @@ public static class Wraps
 
     static float FromHim(PlayerRig t, PlayerRig c, int L)
     {
-        Transform f = L == 0 ? t.ForearmL : t.ForearmR; Vector3 w = f.position + f.rotation * new Vector3(0, -ContactIK.Forearm, 0), lo = c.Pelvis.position, hi = c.Torso.position + c.Torso.up * 0.25f;
+        Transform f = L == 0 ? t.ForearmL : t.ForearmR; Vector3 w = f.position + f.rotation * new Vector3(0, -t.Forearm, 0), lo = c.Pelvis.position, hi = c.Torso.position + c.Torso.up * 0.25f;
         return (w - Vector3.Lerp(lo, hi, Mathf.Clamp01(Vector3.Dot(w - lo, hi - lo) / (hi - lo).sqrMagnitude))).magnitude;
     }
 
@@ -66,7 +66,7 @@ public static class Wraps
                     var T = s.Views[ht].Rig; var C = s.Views[hc].Rig; Vector3 lo = C.Pelvis.position, hi = C.Torso.position + C.Torso.up * 0.25f;
                     for (int L = 0; L < 2; L++)
                     {
-                        Transform f = L == 0 ? T.ForearmL : T.ForearmR; Vector3 w = f.position + f.rotation * new Vector3(0, -ContactIK.Forearm, 0);
+                        Transform f = L == 0 ? T.ForearmL : T.ForearmR; Vector3 w = f.position + f.rotation * new Vector3(0, -T.Forearm, 0);
                         fallHand.Add((w - Vector3.Lerp(lo, hi, Mathf.Clamp01(Vector3.Dot(w - lo, hi - lo) / (hi - lo).sqrMagnitude))).magnitude); fallBend.Add(Vector3.Angle(f.up, (L == 0 ? T.ArmL : T.ArmR).up));
                     }
                 }
@@ -97,7 +97,7 @@ public static class Wraps
                 Vector3 a = R[1].Pelvis.position, b = R[1].Torso.position + R[1].Torso.up * 0.25f; float near = 9f; int both = 0;
                 foreach (bool left in new[] { true, false })
                 {
-                    var f = left ? R[0].ForearmL : R[0].ForearmR; var w = f.position + f.rotation * new Vector3(0, -ContactIK.Forearm, 0);
+                    var f = left ? R[0].ForearmL : R[0].ForearmR; var w = f.position + f.rotation * new Vector3(0, -R[0].Forearm, 0);
                     float q = Mathf.Clamp01(Vector3.Dot(w - a, b - a) / (b - a).sqrMagnitude), dd = (w - Vector3.Lerp(a, b, q)).magnitude; near = Mathf.Min(near, dd); if (dd < 0.36f) both++;
                     bend.Add(Vector3.Angle(-f.up, -(left ? R[0].ArmL : R[0].ArmR).up));
                 }
@@ -115,7 +115,7 @@ public static class Wraps
                 for (int k = 0; k < 14; k++) if (k != t && k != c && !s.M.All[k].B.Down) { var o = s.Views[k].Rig.Torso.position; Bad("another man inside them", -Mathf.Min((o - R[0].Torso.position).magnitude, (o - R[1].Torso.position).magnitude), here + "/" + k); }
                 for (int L = 0; L < 2; L++)
                 {
-                    Transform f = L == 0 ? R[0].ForearmL : R[0].ForearmR; float d = 9f; Vector3 e = f.position, w = e + f.rotation * new Vector3(0, -ContactIK.Forearm, 0);
+                    Transform f = L == 0 ? R[0].ForearmL : R[0].ForearmR; float d = 9f; Vector3 e = f.position, w = e + f.rotation * new Vector3(0, -R[0].Forearm, 0);
                     for (int q = 0; q <= 6; q++) { var z = Vector3.Lerp(e, w, q / 6f); d = Mathf.Min(d, (z - Vector3.Lerp(a, b, Mathf.Clamp01(Vector3.Dot(z - a, b - a) / (b - a).sqrMagnitude))).magnitude); }
                     into.Add(d);
                 }

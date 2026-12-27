@@ -40,7 +40,7 @@ namespace FootballGame.Tests
             TeamSession.PathOverride = save; ResumeStore.PathOverride = resume; ResumeStore.Clear();
             CareerSession.PathOverride = Path.Combine(Application.temporaryCachePath, "team_game_capture_career.json");
             bool offered = Tutorial.Offered; Tutorial.Offered = true; int half = GameSetup.HalfSec;
-            GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Practice = -1; GameSetup.TeamGame = null; MatchRunner.Autoplay = false;
+            FrontEnd.Opened = true; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Practice = -1; GameSetup.TeamGame = null; MatchRunner.Autoplay = false;
             try
             {
                 yield return Tour(save, "iphone", 2340, 1080, new Rect(59f / 852, 21f / 393, 1 - 118f / 852, 1 - 21f / 393), true);
@@ -66,14 +66,14 @@ namespace FootballGame.Tests
             _rt = new RenderTexture(w, h, 24);
             GameSetup.Started = false; GameSetup.TeamGame = null; GameSetup.Resume = false; TeamMode.Reopen = false; ResumeStore.Clear();   // from the title screen, not the last match
             yield return SceneManager.LoadSceneAsync("Match");
-            yield return Wait(0.5f);
+            yield return Wait(1f);
             GameSetup.HalfSec = 120;   // whatever this computer's saved setting is (the title screen has just read it)
             Press("MyTeam"); yield return Portraits();
-            Press("Btn RESERVES 6"); yield return Wait(0.1f);
-            Press("Card Rafe Colley"); yield return Wait(0.1f);
-            Press("Btn COMPARE AND SWAP"); yield return Wait(0.1f);
-            Press("Btn SWAP THESE TWO"); yield return Wait(0.1f); Shot("1_my_team");
-            Press("Btn PLAY A MATCH"); yield return Wait(0.1f); Shot("2_opponents");
+            Press("Btn RESERVES"); yield return Wait(0.9f);
+            Press("Card Rafe Colley"); yield return Wait(0.9f);
+            Press("Btn COMPARE AND SWAP"); yield return Wait(0.9f);
+            Press("Btn SWAP THESE TWO"); yield return Wait(0.9f); Shot("1_my_team");
+            Press("Btn PLAY A MATCH"); yield return Wait(0.9f); Shot("2_opponents");
 
             // kickoff
             MatchRunner.SeedOverride = 20261227;
@@ -158,7 +158,7 @@ namespace FootballGame.Tests
             Assert.IsNotNull(screen, "My Team is open");
             float t0 = Time.realtimeSinceStartup;
             while (!screen.PortraitsDone) { Rig(); yield return null; Assert.Less(Time.realtimeSinceStartup - t0, 60f, "portraits"); }
-            yield return Wait(0.1f);
+            yield return Wait(0.9f);
         }
 
         static Button Find(string name) => Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b => b.name == name);
@@ -176,6 +176,8 @@ namespace FootballGame.Tests
             var cam = Camera.main;
             if (cam == null) return;
             cam.targetTexture = _rt;
+            // on the phone the menu is drawn after the camera's color grading, so it isn't graded; here it goes through the camera
+            foreach (var v in Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)) if (v.GetType().FullName == "UnityEngine.Rendering.Volume") v.enabled = Object.FindFirstObjectByType<FrontEnd>() == null;
             foreach (var c in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
             {
                 if (!c.isRootCanvas || c.renderMode == RenderMode.WorldSpace) continue;
@@ -186,7 +188,7 @@ namespace FootballGame.Tests
             }
         }
 
-        IEnumerator Wait(float s) { float t = 0; while (t < s) { Rig(); yield return null; t += Time.unscaledDeltaTime; } Rig(); }
+        IEnumerator Wait(float s) { float t = 0; while (t < s) { Rig(); yield return null; t += FootballGame.Game.Menu.MenuMotion.Step; } Rig(); }
 
         void Shot(string name)
         {

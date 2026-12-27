@@ -195,7 +195,7 @@ namespace FootballGame.Game
             foreach (var c in AudibleChoices())
                 tab.Items.Add(new CardItem(c.Name, c.Desc, c.Id, Art.PlayArt.Defense(c), c.Cat));
             _audibleOpen = true;
-            _hud.ShowPlaybook("AUDIBLE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), "YOUR CALL: " + cur.Name + "  ·  PICK A NEW ONE OR KEEP IT",
+            _hud.ShowPlaybook("AUDIBLE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), "Your call is " + cur.Name + ". Pick a new one or keep it.",
                 new List<MatchHud.Tab> { tab }, 0, id =>
                 {
                     CloseAudible();
@@ -227,7 +227,7 @@ namespace FootballGame.Game
                 if (tab.Items.Count >= 5) break;
             }
             _audibleOpen = true;
-            _hud.ShowPlaybook("AUDIBLE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), "YOUR PLAY: " + cur.Name + "  ·  CHECK INTO ANOTHER OR KEEP IT",
+            _hud.ShowPlaybook("AUDIBLE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), "Your play is " + cur.Name + ". Pick another or keep it.",
                 new List<MatchHud.Tab> { tab }, 0, id =>
                 {
                     CloseAudible();

@@ -15,12 +15,14 @@ namespace FootballGame.FranchiseUI
     /// </summary>
     public sealed class PortraitStudio : MonoBehaviour
     {
-        const int Layer = 30, Width = 400, Height = 352;
+        const int Layer = 30, Width = 640, Height = 704;
         /// <summary>A portrait's width over its height.</summary>
         public const float Aspect = (float)Width / Height;
         static readonly Vector3 Stage = new Vector3(60f, -1000f, 0f);
 
         readonly Dictionary<string, RenderTexture> _shots = new Dictionary<string, RenderTexture>();
+        /// <summary>The one smoothed target everybody is filmed on; the finished shots are plain copies, which take a fifth of the memory.</summary>
+        RenderTexture _film;
         Camera _cam;
         static Uniform _uniform;
         static string _uniformKey;
@@ -38,9 +40,9 @@ namespace FootballGame.FranchiseUI
             s.Build();
             foreach (var p in players)
             {
-                var rt = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32) { name = "Portrait " + p.Template.Name, antiAliasing = 4 };
+                var rt = new RenderTexture(Width, Height, 0, RenderTextureFormat.ARGB32) { name = "Portrait " + p.Template.Name, wrapMode = TextureWrapMode.Clamp };
                 rt.Create();
-                var was = RenderTexture.active; RenderTexture.active = rt; GL.Clear(true, true, Color.clear); RenderTexture.active = was;
+                var was = RenderTexture.active; RenderTexture.active = rt; GL.Clear(false, true, Color.clear); RenderTexture.active = was;
                 s._shots[p.Id] = rt;
             }
             s.StartCoroutine(s.Film(id, players));
@@ -58,9 +60,11 @@ namespace FootballGame.FranchiseUI
             _cam.cullingMask = 1 << Layer;
             _cam.fieldOfView = 20f;
             _cam.nearClipPlane = 0.3f; _cam.farClipPlane = 12f;
+            _film = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32) { name = "Portrait film", antiAliasing = 4 };
+            _cam.targetTexture = _film;
             _cam.depth = -50;
-            _cam.transform.position = Stage + new Vector3(0f, 1.62f, 2.75f);
-            _cam.transform.LookAt(Stage + new Vector3(0f, 1.53f, 0f));
+            _cam.transform.position = Stage + new Vector3(0f, 1.5f, 3.8f);
+            _cam.transform.LookAt(Stage + new Vector3(0f, 1.41f, 0f));
             foreach (var c in Camera.allCameras) if (c != _cam) c.cullingMask &= ~(1 << Layer);
             Lamp(new Vector3(1.8f, 3.2f, 3.4f), new Color(1f, 0.96f, 0.9f), 13f);
             Lamp(new Vector3(-2.2f, 3f, -2.8f), new Color(0.65f, 0.8f, 1f), 14f);
@@ -89,7 +93,7 @@ namespace FootballGame.FranchiseUI
                 foreach (var p in players)
                 {
                     var t = p.Template;
-                    var model = PlayerModelBuilder.Create("Portrait", _uniform, t.Number, 1f, 0, t.Skin);
+                    var model = PlayerModelBuilder.Create("Portrait", _uniform, t.Number, 1f, 0, t.Skin, PlayerModelBuilder.BuildFor(SimRatingBook.GroupOf(t.Pos)));
                     model.transform.SetParent(transform, false);
                     model.transform.position = Stage;
                     model.transform.rotation = Quaternion.Euler(0f, 16f, 0f);
@@ -97,16 +101,15 @@ namespace FootballGame.FranchiseUI
                     var rig = model.GetComponent<PlayerRig>();
                     new PlayerAnimator(rig).Tick(0.02f, Vector3.zero, FootballGame.Presentation.Players.Pose.Normal, 0f, 0, new AnimCtx { Variation = 0.37f, Look = new Vector3(0f, 1.6f, 4f) });
                     if (rig.Skin != null) rig.Skin.Apply();
-                    _cam.targetTexture = _shots[p.Id];
                     _cam.enabled = true;
                     yield return null;   // drawn at the end of this frame
                     yield return null;
                     _cam.enabled = false;
+                    var was = RenderTexture.active; Graphics.Blit(_film, _shots[p.Id]); RenderTexture.active = was;
                     model.SetActive(false);
                     Destroy(model);
                 }
             }
-            _cam.targetTexture = null;
             Done = true;
         }
 
@@ -121,6 +124,7 @@ namespace FootballGame.FranchiseUI
         void OnDestroy()
         {
             if (_cam != null) _cam.targetTexture = null;
+            if (_film != null) { _film.Release(); Destroy(_film); }
             foreach (var t in _shots.Values) { t.Release(); Destroy(t); }
         }
     }

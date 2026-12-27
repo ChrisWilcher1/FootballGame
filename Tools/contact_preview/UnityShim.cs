@@ -159,7 +159,9 @@ namespace UnityEngine
 
     public class Object { public string name; public static void Destroy(object o) { } public static void DestroyImmediate(object o) { } public static implicit operator bool(Object o) => o != null; }
     public class Material : Object { }
-    public class Texture2D : Object { public Texture2D(int a, int b, TextureFormat f, bool m, bool l) { } public byte[] Png; public void LoadImage(byte[] b, bool r) { Png = b; } }
+    public struct Color32 { public byte r, g, b, a; }
+    public static class Application { public static bool isPlaying => true; }
+    public class Texture2D : Object { public Texture2D(int a, int b, TextureFormat f, bool m, bool l) { } public int width; public Color32[] GetPixels32() => new Color32[0]; public byte[] Png; public void LoadImage(byte[] b, bool r) { Png = b; } }
     public class TextAsset : Object { public byte[] bytes; }
     public static class Resources
     {
@@ -169,7 +171,7 @@ namespace UnityEngine
     public class Mesh : Object
     {
         public Rendering.IndexFormat indexFormat; public Vector3[] vertices, normals; public Vector2[] uv; public BoneWeight[] boneWeights; public int[] triangles; public Matrix4x4[] bindposes;
-        public void RecalculateTangents() { } public void RecalculateBounds() { } public void UploadMeshData(bool b) { }
+        public void RecalculateTangents() { } public void RecalculateNormals() { } public void RecalculateBounds() { } public void UploadMeshData(bool b) { }
     }
     public class Component : Object
     {

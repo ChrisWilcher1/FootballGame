@@ -34,7 +34,7 @@ namespace FootballGame.Tests
             Directory.CreateDirectory(Dir);
             foreach (var f in Directory.GetFiles(Dir)) File.Delete(f);
             float oldVolume = AudioListener.volume;
-            AudioListener.volume = 0f;
+            AudioListener.volume = 0f; FootballGame.Game.Menu.MenuPages.Moving = false;
             bool oldReplays = MatchRunner.ReplaysOn;
             MatchRunner.ReplaysOn = false;
             int oldHome = GameSetup.Home, oldAway = GameSetup.Away;
@@ -50,7 +50,7 @@ namespace FootballGame.Tests
             finally
             {
                 Time.timeScale = 1f;
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 MatchRunner.ReplaysOn = oldReplays;
                 MatchRunner.Autoplay = false; MatchRunner.SeedOverride = 0;
                 GameSetup.HalfSec = 120; GameSetup.Started = false; GameSetup.Home = oldHome; GameSetup.Away = oldAway;
@@ -73,17 +73,14 @@ namespace FootballGame.Tests
             if (full)
             {
                 MatchRunner.Autoplay = false; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Drill = false; GameSetup.Practice = -1;
+                FrontEnd.Opened = true;
                 yield return SceneManager.LoadSceneAsync("Match");
                 yield return Wait(1.5f);
                 Shot("01_title");
                 var front = Object.FindFirstObjectByType<FrontEnd>();
                 if (front != null)
                 {
-                    foreach (var mname in new[] { "OpenQuickGame", "OpenTeamSelect", "ShowTeamSelect", "QuickGame" })
-                    {
-                        var mi = typeof(FrontEnd).GetMethod(mname, BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
-                        if (mi != null && mi.GetParameters().Length == 0) { mi.Invoke(front, null); yield return Wait(0.6f); Shot("02_team_select"); break; }
-                    }
+                    front.ShowMatchup(); yield return Wait(1.2f); Shot("02_team_select");
                 }
             }
             GameSetup.Started = true; GameSetup.Career = false; GameSetup.Online = false; GameSetup.Drill = false; GameSetup.Practice = -1; GameSetup.HalfSec = 25;
