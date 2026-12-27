@@ -18,7 +18,7 @@ namespace FootballGame.FranchiseUI
         static readonly Color Gold = new Color(1f, 0.79f, 0.24f);
         static readonly Color Back = new Color(0.043f, 0.067f, 0.11f);
         static readonly Color Card = new Color(0.075f, 0.12f, 0.2f);
-        static readonly Color Photo = new Color(0.11f, 0.19f, 0.33f);
+        static readonly Color Photo = new Color(0.23f, 0.37f, 0.58f);
         static readonly Color Btn = new Color(0.095f, 0.145f, 0.24f);
         static readonly Color Line = new Color(0.21f, 0.29f, 0.41f);
         static readonly Color Soft = new Color(0.72f, 0.78f, 0.87f);
@@ -139,7 +139,7 @@ namespace FootballGame.FranchiseUI
             At(logo, 0, 0, 92, 92); logo.GetComponent<Image>().preserveAspect = true;
             Text(_page, 112, 2, 520, 54, 44, id.Name.ToUpperInvariant(), Color.white);
             Text(_page, 112, 56, 520, 32, 24, "14 starters, 6 reserves", Soft, style: FontStyle.Normal);
-            Text(_page, 660, 0, 200, 58, 54, Whole(Team.Power), Gold);
+            Text(_page, 660, 0, 200, 58, 54, Team.Power.ToString("0.0"), Gold);
             Text(_page, 660, 56, 260, 32, 24, "Team Power", Soft, style: FontStyle.Normal);
             Button(_page, W - 220, 0, 220, 84, "BACK", Btn, Close);
 
@@ -217,7 +217,7 @@ namespace FootballGame.FranchiseUI
         void DrawPhoto(RectTransform card, PlayerInfo p, float w, float h)
         {
             var box = At(Img(card, "Photo", _round, Photo), 0, 0, w, h);
-            At(Img(box, "Shade", _fade, new Color(0.03f, 0.06f, 0.11f, 0.75f)), 0, 0, w, h);
+            At(Img(box, "Shade", _fade, new Color(0.03f, 0.06f, 0.11f, 0.45f)), 0, 0, w, h);
             // pushed right, with the far shoulder cut off at the card's edge, to leave room for the overall
             float pw = h * PortraitStudio.Aspect * 0.88f;
             var face = UiKit.Raw(box, "Portrait", _studio != null ? _studio.Of(p.Id) : null);
@@ -250,8 +250,6 @@ namespace FootballGame.FranchiseUI
             Rarity.Uncommon => new Color(0.22f, 0.77f, 0.65f), Rarity.Rare => new Color(0.36f, 0.66f, 1f),
             Rarity.Elite => new Color(1f, 0.33f, 0.49f), _ => new Color(0.79f, 0.83f, 0.89f)
         };
-
-        static string Whole(double v) => Math.Round(v, MidpointRounding.AwayFromZero).ToString("0");
 
         /// <summary>The engine's rating names in plain words. Jumping counts only when a person picks the high catch.</summary>
         static string RatingName(string k) => k switch

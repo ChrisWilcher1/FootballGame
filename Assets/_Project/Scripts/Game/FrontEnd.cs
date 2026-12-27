@@ -121,21 +121,21 @@ namespace FootballGame.Game
                 InRow(mine, -0.5f);
                 mine.GetComponent<Image>().raycastTarget = true;
                 mine.gameObject.AddComponent<Button>().onClick.AddListener(OpenTeam);
-                Txt(mine, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(380, 96), 64, FontStyle.BoldAndItalic).text = "MY TEAM";
+                Txt(mine, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(380, 96), 52, FontStyle.BoldAndItalic).text = "MY TEAM";
             }
             // career mode: create a player and climb from the local league to the pros
             var career = Img(_root, "Career", _slant, new Color(0.16f, 0.32f, 0.78f, 0.97f));
             InRow(career, team ? 0.5f : 0f);
             career.GetComponent<Image>().raycastTarget = true;
             career.gameObject.AddComponent<Button>().onClick.AddListener(OpenCareer);
-            var ct = Txt(career, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(400, 96), 64, FontStyle.BoldAndItalic);
+            var ct = Txt(career, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(400, 96), team ? 52 : 64, FontStyle.BoldAndItalic);
             ct.text = !CareerSession.HasSave ? "NEW CAREER" : team ? "MY CAREER" : "CAREER";
             // head-to-head against a friend's phone on the same Wi-Fi
             var online = Img(_root, "Online", _slant, new Color(0.62f, 0.16f, 0.2f, 0.97f));
             InRow(online, team ? 1.5f : 1f);
             online.GetComponent<Image>().raycastTarget = true;
             online.gameObject.AddComponent<Button>().onClick.AddListener(OpenOnline);
-            var ot = Txt(online, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(400, 96), 64, FontStyle.BoldAndItalic);
+            var ot = Txt(online, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(400, 96), team ? 52 : 64, FontStyle.BoldAndItalic);
             ot.text = "HEAD-TO-HEAD";
             // the player's account (Game Center, Apple, Google, Facebook, Unity): top right
             if (Accounts.Open != null)

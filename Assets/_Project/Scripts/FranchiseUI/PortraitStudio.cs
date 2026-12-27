@@ -67,8 +67,9 @@ namespace FootballGame.FranchiseUI
             _cam.transform.position = Stage + new Vector3(0f, 1.62f, 2.75f);
             _cam.transform.LookAt(Stage + new Vector3(0f, 1.53f, 0f));
             foreach (var c in Camera.allCameras) if (c != _cam) c.cullingMask &= ~(1 << Layer);
-            Lamp(new Vector3(1.8f, 3.2f, 3.4f), new Color(1f, 0.96f, 0.9f), 6f);
-            Lamp(new Vector3(-2.2f, 3f, -2.8f), new Color(0.65f, 0.8f, 1f), 6f);
+            Lamp(new Vector3(1.8f, 3.2f, 3.4f), new Color(1f, 0.96f, 0.9f), 13f);
+            Lamp(new Vector3(-2.2f, 3f, -2.8f), new Color(0.65f, 0.8f, 1f), 14f);
+            Lamp(new Vector3(-0.9f, 1.5f, 3.4f), new Color(1f, 0.97f, 0.94f), 6f);   // from the front and low, so the face shows behind the mask
         }
 
         void Lamp(Vector3 offset, Color c, float intensity)
@@ -84,7 +85,7 @@ namespace FootballGame.FranchiseUI
 
         IEnumerator Film(TeamIdentity id, List<PlayerInfo> players)
         {
-            var runner = FindFirstObjectByType<MatchRunner>();
+            var runner = FindAnyObjectByType<MatchRunner>();
             var template = runner != null ? runner.HomeMaterial : null;
             if (template != null)
             {
