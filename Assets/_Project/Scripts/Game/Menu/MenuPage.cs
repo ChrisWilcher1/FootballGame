@@ -18,7 +18,7 @@ namespace FootballGame.Game.Menu
     }
 
     /// <summary>
-    /// One page of the front end (main menu, matchup, training, settings). A page lays itself out on a stage of
+    /// One page of the menus (main menu, matchup, training, settings, and those of My Team, which have no FrontEnd). A page lays itself out on a stage of
     /// <see cref="Width"/> x <see cref="Height"/> units, measured from the top left; <see cref="MenuStage"/> scales the
     /// stage to fit any screen. How panels and buttons look comes from <see cref="MenuStyle"/>, how pages come and go
     /// from <see cref="MenuMotion"/>.
@@ -61,6 +61,9 @@ namespace FootballGame.Game.Menu
             return rect;
         }
 
+        /// <summary>What BACK does.</summary>
+        protected virtual void GoBack() => Menu.Back();
+
         /// <summary>The page's stadium, behind everything else on it.</summary>
         protected void Behind()
         {
@@ -74,7 +77,7 @@ namespace FootballGame.Game.Menu
         {
             Piece(Style.Title(Stage, 0, line == null ? 34 : 20, 900, title, line == null ? 66 : 58));
             if (line != null) Piece(Style.Words(Stage, 2, 74, 1000, 32, line, 25, MenuTone.Soft));
-            Piece(Style.Button(Stage, Width - 150, 24, 150, 84, "BACK", MenuTone.Plain, Menu.Back));
+            Piece(Style.Button(Stage, Width - 150, 24, 150, 84, "BACK", MenuTone.Plain, GoBack));
         }
 
         public static RectTransform NewRect(Transform parent, string name)

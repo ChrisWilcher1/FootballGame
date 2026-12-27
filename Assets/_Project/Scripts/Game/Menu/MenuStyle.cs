@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace FootballGame.Game.Menu
 {
     /// <summary>What something is for; the look decides its colors.</summary>
-    public enum MenuTone { Plain, Main, Chosen, Soft, Good }
+    public enum MenuTone { Plain, Main, Chosen, Soft, Dim, Good, Bad }
     public enum MenuIcon { Profile, Settings }
 
     /// <summary>
@@ -16,11 +16,11 @@ namespace FootballGame.Game.Menu
     /// the page is for. Pages say what they need and where, in stage units from the top left, and never pick a font or a
     /// color themselves, so the menu's look lives in this one file.
     /// </summary>
-    public sealed class MenuStyle
+    public sealed partial class MenuStyle
     {
         static Color Hex(int rgb, float a = 1f) => new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, a);
 
-        static readonly Color White = Hex(0xf2f4f6), Soft = Hex(0xc3cad1), Green = Hex(0x4fd6a8), Ink = Hex(0x121417);
+        static readonly Color White = Hex(0xf2f4f6), Soft = Hex(0xc3cad1), Green = Hex(0x4fd6a8), Pink = Hex(0xff9a8f), Gray = Hex(0x8d97a2), Ink = Hex(0x121417);
         static readonly Ramp
             Edge = new Ramp(160, (0, Hex(0xeef2f5)), (0.3f, Hex(0x89929c)), (0.52f, Hex(0x4a5159)), (0.74f, Hex(0xb8c0c8)), (1, Hex(0x6c757f))),
             ButtonEdge = new Ramp(175, (0, Hex(0xe8edf1)), (0.45f, Hex(0x7a838d)), (0.55f, Hex(0x4a5159)), (1, Hex(0xaab2bb))),
@@ -129,7 +129,9 @@ namespace FootballGame.Game.Menu
             Write(parent, x, y, w, size * 0.9f, text.ToUpperInvariant(), size, White, align, "Black");
 
         public Text Words(RectTransform parent, float x, float y, float w, float h, string text, int size, MenuTone tone = MenuTone.Plain, TextAnchor align = TextAnchor.MiddleLeft, bool strong = false) =>
-            Write(parent, x, y, w, h, text, size, tone == MenuTone.Soft ? Soft : tone == MenuTone.Good ? Green : White, align, strong ? "Bold" : "Medium");
+            Write(parent, x, y, w, h, text, size, Lettering(tone), align, strong ? "Bold" : "Medium");
+
+        static Color Lettering(MenuTone t) => t switch { MenuTone.Soft => Soft, MenuTone.Dim => Gray, MenuTone.Good => Green, MenuTone.Bad => Pink, _ => White };
 
         // ------------------------------------------------------------------ plates and buttons
 

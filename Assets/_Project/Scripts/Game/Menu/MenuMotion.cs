@@ -48,9 +48,32 @@ namespace FootballGame.Game.Menu
             {
                 bool still = p.Kind == PieceKind.Backdrop || p.Kind == PieceKind.Hero;
                 float u = (t - InDelay - (still ? 0f : Mathf.Min(n++ * Stagger, MostStagger))) / InTime;
-                float scale = p.Kind == PieceKind.Card ? Mathf.LerpUnclamped(0.55f, 1f, Bounce(u)) : 1f;
-                Pose(p, new Vector2(dir * Travel(p.Kind) * (1f - EaseOut(u)), 0f), scale, Mathf.Clamp01(u * 3f));
+                In(p, u, dir);
             }
+        }
+
+        static void In(MenuPiece p, float u, int dir)
+        {
+            float scale = p.Kind == PieceKind.Card ? Mathf.LerpUnclamped(0.55f, 1f, Bounce(u)) : 1f;
+            Pose(p, new Vector2(dir * Travel(p.Kind) * (1f - EaseOut(u)), 0f), scale, Mathf.Clamp01(u * 3f));
+        }
+
+        /// <summary>Only the page's cards come in, for another set of them on the same page.</summary>
+        public IEnumerator Deal(MenuPage page, int dir)
+        {
+            var cards = page.Pieces.FindAll(p => p.Kind == PieceKind.Card);
+            for (float t = 0f; t < MostStagger + InTime; t += Step)
+            {
+                for (int i = 0; i < cards.Count; i++) In(cards[i], (t - Mathf.Min(i * Stagger, MostStagger)) / InTime, dir);
+                yield return null;
+            }
+        }
+
+        /// <summary>One card springs up where it is.</summary>
+        public IEnumerator Pop(MenuPage page, RectTransform card)
+        {
+            var piece = page.Pieces.Find(p => p.Rect == card);
+            for (float t = 0f; piece != null && t < 0.3f; t += Step) { Pose(piece, Vector2.zero, Mathf.LerpUnclamped(0.9f, 1f, Bounce(t / 0.3f)), 1f); yield return null; }
         }
 
         /// <summary>Every piece back where it belongs, fully visible.</summary>
