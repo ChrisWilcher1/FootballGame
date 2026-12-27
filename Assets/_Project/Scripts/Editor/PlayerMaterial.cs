@@ -18,7 +18,7 @@ namespace FootballGame.EditorTools
         public const string NumberPath = "Assets/_Project/Resources/JerseyDigits.mat";
 
         [InitializeOnLoadMethod]
-        static void OnLoad() => EditorApplication.delayCall += () => { Ensure(); EnsureNumber(); };
+        static void OnLoad() => EditorApplication.delayCall += () => { Ensure(); EnsureFolds(); EnsureNumber(); };
 
         /// <summary>
         /// Jersey numbers drawn as alpha-blended digits: only the digits show (no colored patch around them), and unlike
@@ -60,6 +60,35 @@ namespace FootballGame.EditorTools
             AssetDatabase.CreateAsset(m, NumberPath);
             AssetDatabase.SaveAssets();
             Debug.Log("[FootballGame] made " + NumberPath);
+            return m;
+        }
+
+        public const string FoldsPath = "Assets/_Project/Resources/PlayerBodyFolds.mat";
+        const string FlatPath = "Assets/_Project/Resources/PlayerFlatNormal.png";
+
+        /// <summary>PlayerBody plus a normal map (_NORMALMAP is a shader_feature too, and the editor drops it from a material
+        /// with no map in the slot, so this one holds a small flat map; Uniform.BodyMaterial puts each body's own in).</summary>
+        public static Material EnsureFolds()
+        {
+            var m = AssetDatabase.LoadAssetAtPath<Material>(FoldsPath);
+            if (m != null) return m;
+            var body = Ensure();
+            if (body == null) return null;
+            var t = new Texture2D(4, 4, TextureFormat.RGBA32, false, true);
+            var px = new Color32[16];
+            for (int i = 0; i < 16; i++) px[i] = new Color32(128, 128, 255, 255);
+            t.SetPixels32(px); t.Apply();
+            System.IO.File.WriteAllBytes(FlatPath, t.EncodeToPNG());
+            Object.DestroyImmediate(t);
+            AssetDatabase.ImportAsset(FlatPath);
+            if (AssetImporter.GetAtPath(FlatPath) is TextureImporter ti && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; ti.SaveAndReimport(); }
+            m = new Material(body) { name = "PlayerBodyFolds" };
+            m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(FlatPath));
+            m.SetFloat("_BumpScale", 1f);
+            m.EnableKeyword("_NORMALMAP");
+            AssetDatabase.CreateAsset(m, FoldsPath);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[FootballGame] made " + FoldsPath);
             return m;
         }
 
