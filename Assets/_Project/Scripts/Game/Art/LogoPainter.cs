@@ -153,7 +153,7 @@ namespace FootballGame.Game.Art
         {
             var em = Emblem(s);
             if (em != null) return em;
-            string key = s.Abbr + "/" + s.Name + "/" + size;
+            string key = $"{s.Abbr}/{s.Name}/{s.Mono}/{s.Shape}/{s.Primary}/{s.Secondary}/{s.Accent}/{size}";   // your own team can change its look
             if (Cache.TryGetValue(key, out var t) && t != null) return t;
             var pal = Colors(s);
             var px = new Color[size * size];

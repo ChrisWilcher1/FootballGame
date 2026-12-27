@@ -21,6 +21,9 @@ namespace FootballGame.Franchise
     {
         public TeamIdentity Identity;
         public double Power;
+        /// <summary>What the coach's suggested plays lean toward.</summary>
+        public OffenseStyle OffenseStyle;
+        public DefenseStyle DefenseStyle;
         /// <summary>The 14 starters in lineup order (<see cref="Lineup"/>).</summary>
         public SnapshotPlayer[] Starters;
     }

@@ -23,14 +23,20 @@ namespace FootballGame.Game
         public static bool Reopen;
     }
 
-    /// <summary>One game with the owner's team, which is always the home side. The match only plays it.</summary>
+    /// <summary>One game with the owner's team, on either side. The match only plays it.</summary>
     public sealed class TeamGame
     {
         /// <summary>The text it was built from: the same text builds the same game (rematch, replays, a game picked back up).</summary>
         public string Setup;
         public Func<TeamInfo> Home, Away;
         public VenueStyle Venue;
-        /// <summary>Skin tone by unit (0 offense) and slot for the home side.</summary>
+        /// <summary>The owner's side: 0 at home, 1 away.</summary>
+        public int Side;
+        /// <summary>Skin tone by unit (0 offense) and slot for the owner's players.</summary>
         public int[,] Skin;
+        /// <summary>Seconds in a half; 0 leaves the owner's usual setting.</summary>
+        public int HalfSec;
+        /// <summary>The result is written down (a season game), so the final screen offers no rematch.</summary>
+        public bool Counts;
     }
 }

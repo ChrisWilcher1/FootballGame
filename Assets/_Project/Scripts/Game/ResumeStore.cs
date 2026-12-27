@@ -104,7 +104,8 @@ namespace FootballGame.Game
             GameSetup.Started = true; GameSetup.Resume = true; GameSetup.Online = false; GameSetup.Drill = false; GameSetup.Practice = -1;
             GameSetup.Career = i.Career;
             GameSetup.TeamGame = string.IsNullOrEmpty(i.TeamGame) ? null : i.TeamGame;
-            GameSetup.Home = i.Home; GameSetup.Away = i.Away; GameSetup.Difficulty = (FootballGame.Sim.Players.Difficulty)i.Difficulty; GameSetup.HalfSec = i.HalfSec;
+            GameSetup.Home = i.Home; GameSetup.Away = i.Away; GameSetup.Difficulty = (FootballGame.Sim.Players.Difficulty)i.Difficulty; 
+            if (string.IsNullOrEmpty(i.TeamGame)) GameSetup.HalfSec = i.HalfSec;   // a team game carries its own
             MatchRunner.SeedOverride = i.Seed;
             return true;
         }

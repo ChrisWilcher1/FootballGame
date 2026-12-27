@@ -155,7 +155,7 @@ namespace FootballGame.Tests
         public void ASaveFromANewerVersionIsLeftAlone()
         {
             TeamSession.Open();
-            string newer = File.ReadAllText(Save).Replace("\"Version\":1", "\"Version\":2");
+            string newer = File.ReadAllText(Save).Replace("\"Version\":2", "\"Version\":3");
             File.WriteAllText(Save, newer);
             var team = TeamSession.Open();
             Assert.AreEqual(LoadResult.NewerVersion, team.Opened); Assert.IsFalse(team.HasTeam);
@@ -174,7 +174,7 @@ namespace FootballGame.Tests
         public void AChangeThatCantBeSavedDoesntHappen()
         {
             var disk = new FullDisk();
-            var team = new TeamService(TeamSession.LoadCatalog(), new SimRatingBook(), disk);
+            var team = new TeamService(TeamSession.LoadCatalog(), new SimRatingBook(), disk, new ClubBook());
             team.Open(); disk.Full = true;
             Assert.IsNotNull(team.Swap(Named(team, "Rondeau").Id, Named(team, "Colley").Id));
             Assert.AreEqual(0, team.Revision); Assert.AreEqual(4, Named(team, "Rondeau").Spot);

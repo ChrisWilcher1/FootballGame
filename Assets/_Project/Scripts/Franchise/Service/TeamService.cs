@@ -48,6 +48,7 @@ namespace FootballGame.Franchise
         readonly Catalog _catalog;
         readonly IRatingBook _book;
         readonly ITeamStore _store;
+        readonly IClubBook _clubs;
         FranchiseState _state;
 
         /// <summary>How opening the save went. With NewerVersion there is no team, and nothing is ever written.</summary>
@@ -55,13 +56,19 @@ namespace FootballGame.Franchise
         public bool HasTeam => _state != null;
         public TeamIdentity Identity => _state.Identity;
         public int Revision => _state.Revision;
+        public OffenseStyle OffenseStyle => _state.OffenseStyle;
+        public DefenseStyle DefenseStyle => _state.DefenseStyle;
+        public SetupStep Setup => _state.Setup;
+        /// <summary>The season being played (Number 0: none). For reading; only <see cref="RecordGame"/> changes it.</summary>
+        public SeasonState Season => _state.Season;
 
-        public TeamService(Catalog catalog, IRatingBook book, ITeamStore store) { _catalog = catalog; _book = book; _store = store; }
+        public TeamService(Catalog catalog, IRatingBook book, ITeamStore store, IClubBook clubs) { _catalog = catalog; _book = book; _store = store; _clubs = clubs; }
 
         /// <summary>Open the saved team, or make a new owner's first one.</summary>
         public void Open()
         {
             Opened = _store.Load(s => Check(s) == null, out _state);
+            if (_state != null) _state.Version = FranchiseState.CurrentVersion;   // what an older save lacks reads as its default
             if (Opened == LoadResult.Ok || Opened == LoadResult.NewerVersion) return;
             if (Opened == LoadResult.Damaged) _store.SetAside();
             var fresh = _catalog.NewTeam();
@@ -94,7 +101,8 @@ namespace FootballGame.Franchise
                 if (!used.Add(s.Starters[i])) return $"{t.Name} starts twice";
                 if (Lineup.FitAt(t, Lineup.PositionAt(i)) == Fit.NotEligible) return $"{t.Name} can't play {Lineup.NameOf(i)}";
             }
-            return null;
+            if (!Enum.IsDefined(typeof(OffenseStyle), s.OffenseStyle) || !Enum.IsDefined(typeof(DefenseStyle), s.DefenseStyle) || !Enum.IsDefined(typeof(SetupStep), s.Setup)) return "an unknown style or step";
+            return IdentityRules.Check(s.Identity) ?? SeasonRules.Check(s.Season, _clubs);
         }
 
         // ------------------------------------------------------------------ reading
@@ -120,7 +128,7 @@ namespace FootballGame.Franchise
             var men = Players().GetRange(0, Lineup.Starters);
             return new RosterSnapshot
             {
-                Identity = _state.Copy().Identity, Power = Power,
+                Identity = _state.Identity.Copy(), Power = Power, OffenseStyle = OffenseStyle, DefenseStyle = DefenseStyle,
                 Starters = men.ConvertAll(p => new SnapshotPlayer
                 {
                     OwnedId = p.Id, Name = p.Template.Name, Number = p.Template.Number, Skin = p.Template.Skin,
@@ -163,7 +171,12 @@ namespace FootballGame.Franchise
         public string Swap(string a, string b)
         {
             var after = Swapped(a, b, out string problem);
-            if (after == null) return problem;
+            return after == null ? problem : Keep(after);
+        }
+
+        /// <summary>Saves a changed copy of the team and only then makes it the team. Null when that worked; otherwise why not.</summary>
+        string Keep(FranchiseState after)
+        {
             after.Revision++;
             try { _store.Save(after); }
             catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { return "The change could not be saved. Free some space and try again."; }
@@ -187,5 +200,71 @@ namespace FootballGame.Franchise
         static string Misfit(PlayerInfo p, int spot) =>
             spot < 0 || Lineup.FitAt(p.Template, Lineup.PositionAt(spot)) != Fit.NotEligible ? null
                 : $"{p.Template.Name} can't play {Lineup.NameOf(spot)}.";
+
+        // ------------------------------------------------------------------ setting the team up (each request: null when done and saved)
+
+        /// <summary>Name, colors and badge. The letter on the badge is the team name's first.</summary>
+        public string SetIdentity(TeamIdentity id)
+        {
+            var s = _state.Copy();
+            s.Identity = id.Copy();
+            s.Identity.City = IdentityRules.Tidy(id.City); s.Identity.Name = IdentityRules.Tidy(id.Name);
+            string wrong = IdentityRules.Check(s.Identity);
+            if (wrong != null) return wrong;
+            s.Identity.Mono = s.Identity.Name.Substring(0, 1).ToUpperInvariant();
+            return Keep(s);
+        }
+
+        /// <summary>
+        /// Both playing styles. Until a new owner has accepted the roster the first players come with them; after that a
+        /// style only changes which plays are suggested.
+        /// </summary>
+        public string SetStyles(OffenseStyle offense, DefenseStyle defense)
+        {
+            if (offense == OffenseStyle && defense == DefenseStyle) return null;
+            var s = _state.Copy();
+            s.OffenseStyle = offense; s.DefenseStyle = defense;
+            if (DrawingRoster) _catalog.DrawRoster(s);
+            return Keep(s);
+        }
+
+        /// <summary>The first players still follow the styles.</summary>
+        public bool DrawingRoster => Setup != SetupStep.Done && Setup < SetupStep.Roster;
+
+        /// <summary>Where a new owner is; Done ends the setup, and nothing starts it again.</summary>
+        public string GoToStep(SetupStep step)
+        {
+            if (Setup == step) return null;
+            if (Setup == SetupStep.Done) return "The team is set up already.";
+            var s = _state.Copy(); s.Setup = step;
+            return Keep(s);
+        }
+
+        // ------------------------------------------------------------------ the season
+
+        /// <summary>Starts the first season, or another one when the last is over.</summary>
+        public string StartSeason(int seed)
+        {
+            if (Season.Number > 0 && SeasonRules.Champion(Season) < 0) return "This season isn't over yet.";
+            var s = _state.Copy();
+            s.Season = SeasonRules.Start(Season.Number + 1, seed, _clubs.FirstSeason);
+            return Keep(s);
+        }
+
+        /// <summary>
+        /// Writes down how a season game ended and plays the rest of the week. A game counts once: a result for a game
+        /// that isn't the next one is refused.
+        /// </summary>
+        public string RecordGame(int season, int round, int us, int them)
+        {
+            var s = _state.Copy();
+            var g = s.Season.Number == season && season > 0 ? SeasonRules.Next(s.Season) : null;
+            if (g == null || g.Round != round) return "That game has been played already.";
+            var power = new double[SeasonRules.Teams];
+            power[0] = Power;
+            for (int i = 1; i < power.Length; i++) power[i] = _clubs.Power(s.Season.Clubs[i - 1]) ?? power[0];
+            SeasonRules.Record(s.Season, g, us, them, power);
+            return Keep(s);
+        }
     }
 }

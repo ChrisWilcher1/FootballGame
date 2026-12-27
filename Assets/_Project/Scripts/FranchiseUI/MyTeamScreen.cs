@@ -9,11 +9,11 @@ using UnityEngine;
 namespace FootballGame.FranchiseUI
 {
     /// <summary>
-    /// MY TEAM: the owner's 20 players as cards. It keeps what is chosen and moves between its pages (the cards, one
-    /// player's details, two players side by side, who to play), which look and move like the rest of the menus. It shows
-    /// data and sends requests to <see cref="TeamService"/>; it holds no rules of its own.
+    /// MY TEAM: the owner's 20 players as cards, the season, and the steps that set a new team up. It keeps what is chosen
+    /// and moves between its pages, which look and move like the rest of the menus. It shows data and sends requests to
+    /// <see cref="TeamService"/>; it holds no rules of its own.
     /// </summary>
-    public sealed class MyTeamScreen : MonoBehaviour
+    public sealed partial class MyTeamScreen : MonoBehaviour
     {
         public Action OnClose;
         public TeamService Team { get; private set; }
@@ -27,7 +27,7 @@ namespace FootballGame.FranchiseUI
         public string Note { get; private set; }
         public MenuTone NoteTone { get; private set; }
 
-        string _chosen, _other;
+        string _chosen, _other, _filmed;
         MenuPages _pages;
         PortraitStudio _studio;
 
@@ -40,10 +40,24 @@ namespace FootballGame.FranchiseUI
             _pages = MenuPages.Open(transform, "MyTeamCanvas", 110);
             Team = TeamSession.Open();
             if (!Team.HasTeam) { _pages.Put(new NewerSavePage(this)); return; }
-            _studio = PortraitStudio.Create(transform, Team.Identity, Team.Players());
+            var result = TeamGames.TakeResult();   // how the game just played ended
+            if (result != null) { Note = result.Text; NoteTone = result.Won ? MenuTone.Good : MenuTone.Plain; }
+            if (Team.Setup != SetupStep.Done) { ShowStep(Team.Setup, 1); return; }
+            Film();
             _chosen = OnPage()[0].Id;
-            if (TeamGames.TakeResult() is (string text, bool won)) { Note = text; NoteTone = won ? MenuTone.Good : MenuTone.Plain; }   // how the game just played ended
-            _pages.Put(new CardsPage(this));
+            if (result != null && result.Kind != TeamGameKind.Friendly) ShowSeason(true);
+            else _pages.Put(new CardsPage(this));
+        }
+
+        /// <summary>Takes the players' pictures in the team's uniform as it is now, unless that is what they show already.</summary>
+        void Film()
+        {
+            var id = Team.Identity;
+            var men = Team.Players().ConvertAll(p => p.Template.Id); men.Sort(string.CompareOrdinal);   // a swap changes nobody's picture
+            string key = $"{id.Mono}/{id.Badge}/{id.Primary}/{id.Secondary}/{id.Accent}/{string.Join(",", men)}";
+            if (_studio != null && _filmed == key) return;
+            if (_studio != null) Destroy(_studio.gameObject);
+            _studio = PortraitStudio.Create(transform, id, Team.Players()); _filmed = key;
         }
 
         // ------------------------------------------------------------------ moving around (buttons, tests and captures)
@@ -97,13 +111,16 @@ namespace FootballGame.FranchiseUI
             _pages.Turn(new CardsPage(this), -1);
         }
 
+        /// <summary>A friendly against this club.</summary>
+        public void Play(Opponent club) => KickOff(club, false, () => { TeamGames.ArmFriendly(Team, club); return true; });
+
         /// <summary>Kicks it off: the scene reloads into the game with the starters as they are now.</summary>
-        public void Play(Opponent club)
+        void KickOff(Opponent club, bool away, Func<bool> arm)
         {
             _pages.FinishMove();
             _pages.Block();
-            KickoffDoors.Run(_pages.Style, "KICK OFF", SnapshotToTeam.StyleOf(Team.Identity), club.Style, gameObject.scene.name,
-                () => { TeamGames.Arm(Team, club); return true; }, null);
+            var mine = SnapshotToTeam.StyleOf(Team.Identity);
+            KickoffDoors.Run(_pages.Style, "KICK OFF", away ? club.Style : mine, away ? mine : club.Style, gameObject.scene.name, arm, null);
         }
 
         public void Close()

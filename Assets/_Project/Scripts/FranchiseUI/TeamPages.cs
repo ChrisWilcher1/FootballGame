@@ -79,12 +79,14 @@ namespace FootballGame.FranchiseUI
             var logo = At(UiKit.Img(Stage, "Badge", LogoPainter.Sprite(SnapshotToTeam.StyleOf(id), 256), Color.white), 0, 24, 84, 84);
             logo.GetComponent<Image>().preserveAspect = true; Piece(logo);
             Piece(Style.Title(Stage, 100, 20, 330, id.Name, 54));
-            Piece(Style.Words(Stage, 101, 72, 330, 32, $"Team Power {Team.Power:0.0}", 26, MenuTone.Soft));
+            Piece(Style.Words(Stage, 101, 72, 330, 32, Team.Setup != SetupStep.Done ? Screen.StepLine : $"Team Power {Team.Power:0.0}", 26, MenuTone.Soft));
             Tab(0, "OFFENSE", !Screen.Bench && !Screen.Defense, false, false);
             Tab(1, "DEFENSE", !Screen.Bench && Screen.Defense, true, false);
             Tab(2, "RESERVES", Screen.Bench, Screen.Defense, true);
-            Piece(Style.Button(Stage, 942, 24, 236, 84, "PLAY A MATCH", MenuTone.Main, Screen.ShowOpponents));
-            Piece(Style.Button(Stage, Width - 150, 24, 150, 84, "BACK", MenuTone.Plain, Screen.Close));
+            bool setup = Team.Setup != SetupStep.Done;
+            if (setup) Piece(Style.Button(Stage, 942, 24, 236, 84, "NEXT", MenuTone.Main, Screen.NextStep));
+            else Piece(Style.Button(Stage, 942, 24, 236, 84, "PLAY A MATCH", MenuTone.Main, () => Screen.ShowSeason()));
+            Piece(Style.Button(Stage, Width - 150, 24, 150, 84, "BACK", MenuTone.Plain, setup ? Screen.PreviousStep : (Action)Screen.Close));
 
             var players = Screen.OnPage();
             var me = Screen.Chosen;
@@ -111,7 +113,7 @@ namespace FootballGame.FranchiseUI
             Style.Button(strip, 774, 20, 190, 84, "DETAILS", MenuTone.Plain, Screen.ShowDetails);
             CompareButton(strip, me, 976, 20, 330, 84, MenuTone.Plain);
             if (Screen.Note != null) Style.Words(strip, 836, 120, 470, 44, Screen.Note, 28, Screen.NoteTone, TextAnchor.MiddleRight, true);
-            else Style.Words(strip, 986, 132, 320, 32, "Upgrades come later", 23, MenuTone.Dim, TextAnchor.MiddleRight);
+            else Style.Words(strip, 836, 126, 470, 36, setup ? "These are your players. You can change who starts any time." : "Upgrades come later", 24, setup ? MenuTone.Soft : MenuTone.Dim, TextAnchor.MiddleRight);
         }
 
         void Tab(int i, string label, bool on, bool defense, bool bench) =>
@@ -223,39 +225,6 @@ namespace FootballGame.FranchiseUI
 
         void Value(RectTransform box, float x, float y, float h, int v, int against, int size, TextAnchor side) =>
             Style.Words(box, x, y, 100, h, v.ToString(), size, v > against ? MenuTone.Good : v == against ? MenuTone.Plain : MenuTone.Dim, side, true);
-    }
-
-    /// <summary>Who your team plays.</summary>
-    sealed class OpponentsPage : TeamPage
-    {
-        public override string Name => "Opponents";
-        public override int Depth => 2;
-        public OpponentsPage(MyTeamScreen screen) : base(screen) { }
-
-        protected override void Build()
-        {
-            Behind();
-            Head("Play a match", $"Your 14 starters take the field. Your Team Power is {Team.Power:0.0}.");
-            const float gap = 20, y = 124, h = 484;
-            float w = (Width - (Opponents.All.Length - 1) * gap) / Opponents.All.Length;
-            for (int i = 0; i < Opponents.All.Length; i++)
-            {
-                var club = Opponents.All[i]; var s = club.Style;
-                var card = Piece(Style.Panel(Stage, i * (w + gap), y, w, h), PieceKind.Card); card.name = "Club " + s.Name;
-                Style.Paint(card, LogoPainter.C(s.Primary), LogoPainter.C(s.Secondary));
-                Style.Words(card, 30, 20, 200, 36, club.Level.Substring(0, 1) + club.Level.Substring(1).ToLowerInvariant(), 27, MenuTone.Plain, TextAnchor.MiddleLeft, true);
-                var logo = At(UiKit.Img(card, "Logo", LogoPainter.Sprite(s, 256), Color.white), (w - 190) / 2, 36, 190, 190);
-                logo.GetComponent<Image>().preserveAspect = true;
-                Style.Words(card, 20, 232, w - 40, 32, s.City, 26, MenuTone.Plain, TextAnchor.MiddleCenter);
-                Style.Name(card, 20, 264, w - 40, s.Name, 58, TextAnchor.MiddleCenter);
-                double d = Math.Round(club.Power, 1) - Math.Round(Team.Power, 1);
-                string than = Math.Abs(d) < 0.05 ? "the same as yours" : $"{Math.Abs(d):0.0} {(d > 0 ? "above" : "below")} yours";
-                Style.Words(card, 20, 322, w - 40, 34, $"Team Power {club.Power:0.0}, {than}", 26, MenuTone.Plain, TextAnchor.MiddleCenter, true);
-                Style.Button(card, 30, h - 112, w - 60, 84, "PLAY THE " + s.Name.ToUpperInvariant(), MenuTone.Chosen, () => Screen.Play(club));
-            }
-            string level = GameSetup.Difficulty == Difficulty.AllPro ? "All-Pro" : GameSetup.Difficulty.ToString();
-            Piece(Style.Words(Stage, 0, 624, Width, 36, $"{level} level, {GameSetup.HalfSec / 60} minute halves. You can change both under PLAY on the main menu.", 25, MenuTone.Soft, TextAnchor.MiddleCenter));
-        }
     }
 
     /// <summary>The team was saved by a newer version of the game: nothing to show, nothing changed.</summary>

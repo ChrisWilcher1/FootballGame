@@ -53,6 +53,13 @@ namespace FootballGame.Game.Menu
             Press(rt, rt.GetComponent<MenuPlate>(), click);
         }
 
+        /// <summary>Two colors that go together, to choose as one.</summary>
+        public void Pair(RectTransform parent, float x, float y, float w, float h, Color deep, Color bright, bool chosen, Action click)
+        {
+            var rt = Plate(parent, "Pair", x, y, w, h, 14, chosen ? 6 : 3, chosen ? Bright : ButtonEdge, new Ramp(118, (0, deep), (0.58f, deep), (0.581f, bright), (1, bright)));
+            Press(rt, rt.GetComponent<MenuPlate>(), click);
+        }
+
         /// <summary>A box to type in; a tap opens the keyboard.</summary>
         public InputField Field(RectTransform parent, float x, float y, float w, float h, string value, string hint, int size, int most)
         {

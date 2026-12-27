@@ -42,7 +42,7 @@ namespace FootballGame.Tests
 
         static TeamGame Arm(TeamService team, string club = "copperbay")
         {
-            TeamGames.Arm(team, Opponents.Find(club));
+            TeamGames.ArmFriendly(team, Opponents.Find(club));
             return TeamGames.Build(GameSetup.TeamGame);
         }
 
@@ -65,6 +65,7 @@ namespace FootballGame.Tests
                     Assert.AreEqual(p.Ratings.TryGetValue(r.ToString(), out int v) ? v : (double?)null, spots[i].Athlete.Ratings.Get(r), p.Template.Name + " " + r);
             }
             Assert.AreEqual("Your", home.Style.City); Assert.AreEqual("Team", home.Style.Name);
+            Assert.AreEqual(0, game.Side); Assert.IsFalse(game.Counts); Assert.AreEqual(GameSetup.HalfSec, game.HalfSec, "a friendly uses the owner's own half length");
             Assert.AreEqual(62, home.Style.Overall);
             Assert.IsTrue(GameSetup.Started && !GameSetup.Career && !GameSetup.Online && !GameSetup.Resume);
         }
@@ -98,11 +99,15 @@ namespace FootballGame.Tests
         }
 
         [Test]
-        public void TheThreeClubsStepUp()
+        public void TheSevenClubsStepUp()
         {
             double mine = TeamSession.Open().Power;
             var p = Opponents.All.Select(o => o.Power).ToArray();
-            Assert.That(p[0], Is.InRange(mine - 5, mine - 2)); Assert.That(p[1], Is.InRange(mine - 1, mine + 1)); Assert.That(p[2], Is.InRange(mine + 3, mine + 6.5));
+            Assert.AreEqual(7, p.Length);
+            Assert.That(p.Take(2).Average(), Is.InRange(mine - 5, mine - 2), "a new team should win its first games");
+            Assert.That(p.Skip(2).Take(3).Average(), Is.InRange(mine - 1.5, mine + 1.5), "then it meets its equals");
+            Assert.That(p.Skip(5).Average(), Is.InRange(mine + 2, mine + 6), "and the best two come last");
+            Assert.Less(Opponents.First.Power, mine - 2, "the first match is one to win");
             foreach (var o in Opponents.All)
             {
                 var men = Spots(o.Build());
@@ -141,10 +146,12 @@ namespace FootballGame.Tests
             var game = Arm(TeamSession.Open());
             var m = new Match(game.Home(), game.Away(), 1, Difficulty.Pro, -1) { Score = new Score { H = 21, A = 14 } };
             TeamGames.Finish(game, m);
-            Assert.AreEqual(("You beat the Copper Bay Herons 21 to 14.", true), TeamGames.TakeResult());
+            var won = TeamGames.TakeResult();
+            Assert.AreEqual("You beat the Copper Bay Herons 21 to 14.", won.Text); Assert.IsTrue(won.Won); Assert.AreEqual(TeamGameKind.Friendly, won.Kind);
             Assert.IsNull(TeamGames.TakeResult());
             m.Score = new Score { H = 7, A = 10 }; TeamGames.Finish(game, m);
-            Assert.AreEqual(("You lost to the Copper Bay Herons 10 to 7.", false), TeamGames.TakeResult());
+            var lost = TeamGames.TakeResult();
+            Assert.AreEqual("You lost to the Copper Bay Herons 10 to 7.", lost.Text); Assert.IsFalse(lost.Won);
         }
     }
 }

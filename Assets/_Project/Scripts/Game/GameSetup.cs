@@ -18,7 +18,7 @@ namespace FootballGame.Game
         public static bool Online;
         /// <summary>A practice drill from the title screen (a <see cref="FootballGame.Sim.Matches.DrillKind"/>), or -1.</summary>
         public static int Practice = -1;
-        /// <summary>A tutorial lesson (index into <see cref="Tutorial.Lessons"/>), or -1.</summary>
+        /// <summary>A tutorial lesson (<see cref="FootballGame.Game.Tutorial.Get"/>), or -1.</summary>
         public static int Tutorial = -1;
         /// <summary>The title screen opens the tutorial's lesson list (ALL LESSONS after a lesson).</summary>
         public static bool OpenTutorial;

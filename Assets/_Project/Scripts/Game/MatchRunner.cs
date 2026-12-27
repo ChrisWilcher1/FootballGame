@@ -102,7 +102,7 @@ namespace FootballGame.Game
             uint seed = SeedOverride != 0 ? SeedOverride : Seed != 0 ? Seed : (uint)System.Environment.TickCount;
             // a tutorial lesson is read once: RUN IT AGAIN and NEXT LESSON set it again (Leave), anything else starts clean
             int tutorial = GameSetup.Tutorial; GameSetup.Tutorial = -1;
-            if (GameSetup.Started && GameSetup.TeamGame != null && !GameSetup.Career && !GameSetup.Online && GameSetup.Practice < 0 && tutorial < 0)
+            if (GameSetup.Started && GameSetup.TeamGame != null && !GameSetup.Career && !GameSetup.Online && GameSetup.Practice < 0 && (tutorial < 0 || Tutorial.IsTeam(tutorial)))
             {
                 _teamGame = TeamMode.Build?.Invoke(GameSetup.TeamGame);
                 if (_teamGame == null)   // nothing to play it with: back to the title screen
@@ -118,7 +118,7 @@ namespace FootballGame.Game
             if (_attract) { hi = (int)(seed % (uint)n); ai = (hi + 1 + (int)((seed >> 8) % (uint)(n - 1))) % n; }
             TeamInfo home, away;
             System.Func<TeamInfo> mkHome = null, mkAway = null;   // the same teams again, for the replay match
-            int humanSide = 0;
+            int humanSide = _teamGame != null ? _teamGame.Side : 0;
             _peer = !_attract && GameSetup.Started && GameSetup.Online ? OnlineSession.Peer : null;
             if (_peer == null && GameSetup.Online) OnlineSession.End();
             if (_peer != null)
@@ -162,10 +162,10 @@ namespace FootballGame.Game
                 home = mkHome(); away = mkAway();
                 _venue = _teamGame != null ? _teamGame.Venue : Venues.ForTeam(hi);
                 // a practice drill picked on the title screen: ten reps, your team against the other as the scout team
-                if (!_attract && GameSetup.Started && tutorial >= 0 && tutorial < Tutorial.Lessons.Length)
+                if (!_attract && GameSetup.Started && tutorial >= 0 && tutorial < Tutorial.Total)
                 {
                     // the tutorial: one lesson, its drill runs until every step is done
-                    var lesson = Tutorial.Lessons[tutorial];
+                    var lesson = Tutorial.Get(tutorial);
                     _tutLesson = tutorial;
                     _drill = new DrillMode { Kind = lesson.Kind, Reps = DrillMode.NoLimit, Los = lesson.Los };
                     GameSetup.Practice = -1;
@@ -196,7 +196,7 @@ namespace FootballGame.Game
             var back = GameSetup.Resume && _drill == null ? ResumeStore.Peek() : null;
             if (back != null) { _m.AssistStrength = back.Assist; _m.HumanWrapReach = back.Reach; _m.InputBuffer = back.Buffer; _m.AutoSwitchOnThrow = back.AutoSwitch; }
             // quick games can play longer halves (O5); career, drills and online keep the standard length
-            int halfSec = _career == null && _drill == null && _peer == null && !_attract && !CpuOnly && !Autoplay && GameSetup.Started ? GameSetup.HalfSec : 0;
+            int halfSec = _career == null && _drill == null && _peer == null && !_attract && !CpuOnly && !Autoplay && GameSetup.Started ? _teamGame != null && _teamGame.HalfSec > 0 ? _teamGame.HalfSec : GameSetup.HalfSec : 0;
             if (halfSec > 0 && halfSec != (int)ArcadeRules.PeriodSec) _m.SetHalfLength(halfSec);
             // every offline game goes on tape: a second match built the same way and fed the tape replays any play
             if (_peer == null && _drill == null && !_attract && mkHome != null)
@@ -266,7 +266,7 @@ namespace FootballGame.Game
                         var team = t == 0 ? home : away;
                         var spot = unit == 0 ? team.Offense[slot] : team.Defense[slot];
                         float bulk = spot.Group == PositionGroup.OL || spot.Group == PositionGroup.DL ? 1.18f : spot.Group == PositionGroup.LB ? 1.06f : 1f;
-                        int tone = _career != null && spot == _mySpot ? _career.Player.Skin : _teamGame != null && t == 0 ? _teamGame.Skin[unit, slot] : -1;
+                        int tone = _career != null && spot == _mySpot ? _career.Player.Skin : _teamGame != null && t == _teamGame.Side ? _teamGame.Skin[unit, slot] : -1;
                         var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk, t * 97 + unit * 13 + slot, tone, PlayerModelBuilder.BuildFor(spot.Group));
                         go.transform.SetParent(transform, false);
                         if (_career != null && tone >= 0 && _career.Player.Height > 0)
@@ -337,7 +337,7 @@ namespace FootballGame.Game
             {
                 string level = difficulty == Difficulty.AllPro ? "All-Pro" : difficulty.ToString();
                 if (_tutLesson >= 0)
-                    _hud.ShowMatchup(home.Style, away.Style, $"Tutorial lesson {_tutLesson + 1} of {Tutorial.Lessons.Length}: {MenuWords.Inside(Tutorial.Lessons[_tutLesson].Name)}");
+                    _hud.ShowMatchup(home.Style, away.Style, $"Tutorial lesson {Tutorial.Place(_tutLesson) + 1} of {Tutorial.CountIn(_tutLesson)}: {MenuWords.Inside(Tutorial.Get(_tutLesson).Name)}");
                 else if (_drill != null)
                     _hud.ShowMatchup(home.Style, away.Style, $"{MenuWords.Plain(_drill.Name)} drill, {_drill.Reps} reps. {_drill.Goal}");
                 else
@@ -1013,16 +1013,19 @@ namespace FootballGame.Game
                         head = (_m.ForfeitSide == me ? "YOU FORFEIT  ·  No moves for " : "YOU WIN BY FORFEIT  ·  No moves from your opponent for ") + (int)Match.IdleLimit + " seconds";
                     if (_tutorial != null)
                     {
-                        int next = _tutLesson + 1;
-                        bool last = next >= Tutorial.Lessons.Length;
+                        int next = _tutLesson + 1, n = Tutorial.Place(next) + 1;
+                        bool team = _teamGame != null, last = Tutorial.Place(_tutLesson) + 1 >= Tutorial.CountIn(_tutLesson);
+                        string name = Tutorial.Get(_tutLesson).Name;
                         var items = new List<CardItem>();
-                        if (!last) items.Add(new CardItem("NEXT LESSON", $"Lesson {next + 1}: {Tutorial.Lessons[next].Name.ToLowerInvariant()}", "tnext", null, Tutorial.Lessons[next].Name));
+                        if (!last) items.Add(new CardItem("NEXT LESSON", $"Lesson {n}: {Tutorial.Get(next).Name.ToLowerInvariant()}", "tnext", null, Tutorial.Get(next).Name));
+                        else if (team) items.Add(new CardItem("CONTINUE", "Your first match is next", "team", null, "READY"));
                         else items.Add(new CardItem("PLAY A GAME", "Pick your teams and kick it off", "menu", null, "READY"));
-                        items.Add(new CardItem("RUN IT AGAIN", $"The {Tutorial.Lessons[_tutLesson].Name.ToLowerInvariant()} lesson from the start", "tagain"));
-                        items.Add(new CardItem("ALL LESSONS", "Pick any lesson", "tmenu"));
-                        if (!last) items.Add(new CardItem("MAIN MENU", "Back to the title screen", "menu"));
-                        _hud.ShowCards(last ? "TUTORIAL COMPLETE  ·  You're ready to play" : $"LESSON {_tutLesson + 1} COMPLETE  ·  {MenuWords.Plain(Tutorial.Lessons[_tutLesson].Name)}",
-                                       $"{Tutorial.Lessons[_tutLesson].Steps.Length} moves learned", items, Leave);
+                        items.Add(new CardItem("RUN IT AGAIN", $"The {name.ToLowerInvariant()} lesson from the start", "tagain"));
+                        if (!team) items.Add(new CardItem("ALL LESSONS", "Pick any lesson", "tmenu"));
+                        if (team && !last) items.Add(new CardItem("MY TEAM", "Back to your team", "team"));
+                        else if (!last) items.Add(new CardItem("MAIN MENU", "Back to the title screen", "menu"));
+                        _hud.ShowCards(last ? team ? "CONTROLS LEARNED  ·  You're ready for your first match" : "TUTORIAL COMPLETE  ·  You're ready to play" : $"LESSON {n - 1} COMPLETE  ·  {MenuWords.Plain(name)}",
+                                       $"{Tutorial.Get(_tutLesson).Steps.Length} moves learned", items, Leave);
                     }
                     else if (_drill != null && _career == null)
                     {
@@ -1089,7 +1092,11 @@ namespace FootballGame.Game
                             new CardItem("REMATCH", "Same teams, new game", "again"),
                             _teamGame != null ? new CardItem("MY TEAM", "Back to your team", "team") : new CardItem("MAIN MENU", "Pick new teams", "menu"),
                         };
-                        if (_teamGame != null) TeamMode.Finished?.Invoke(_teamGame, _m);
+                        if (_teamGame != null)
+                        {
+                            TeamMode.Finished?.Invoke(_teamGame, _m);
+                            if (_teamGame.Counts) items = new List<CardItem> { new CardItem("CONTINUE", "Back to your team", "team") };
+                        }
                         _hud.ShowGameStats(head, null, _m, items, Leave);
                     }
                 }
@@ -1203,14 +1210,14 @@ namespace FootballGame.Game
                     new CardItem("RESUME", null, "resume"),
                     new CardItem("SETTINGS", null, "settings"),
                     new CardItem("RESTART LESSON", null, "again"),
-                    new CardItem("ALL LESSONS", null, "tmenu"),
-                    new CardItem("QUIT TO MAIN MENU", null, "quit"),
                 };
+            if (_tutorial != null && _teamGame != null) items.Add(new CardItem("QUIT TO MY TEAM", null, "team"));
+            else if (_tutorial != null) { items.Add(new CardItem("ALL LESSONS", null, "tmenu")); items.Add(new CardItem("QUIT TO MAIN MENU", null, "quit")); }
             bool game = _tutorial == null && _drill == null;   // a drill keeps no score worth showing
-            string line = _tutorial != null ? $"Tutorial lesson {_tutLesson + 1}: {MenuWords.Inside(Tutorial.Lessons[_tutLesson].Name)}" : _drill != null ? $"{MenuWords.Plain(_drill.Name)} drill, {_drill.Good} good reps so far" : null;
+            string line = _tutorial != null ? $"Tutorial lesson {Tutorial.Place(_tutLesson) + 1}: {MenuWords.Inside(Tutorial.Get(_tutLesson).Name)}" : _drill != null ? $"{MenuWords.Plain(_drill.Name)} drill, {_drill.Good} good reps so far" : null;
             _hud.ShowPause(line, game ? LiveMatch : null, items, id =>
             {
-                if (id == "tmenu") { Leave("tmenu"); return; }
+                if (id == "tmenu" || id == "team") { Leave(id); return; }
                 if (id == "resume") { _paused = false; Time.timeScale = 1f; _hud.HideMenu(); return; }
                 if (id == "settings") { ShowSettingsMenu(); return; }
                 if (id == "stats")
@@ -1554,11 +1561,11 @@ namespace FootballGame.Game
             if (GameSetup.Online) OnlineSession.End();
             if (id == "menu") { GameSetup.Started = false; GameSetup.Career = false; GameSetup.Practice = -1; }
             // tutorial: the next lesson, this one again, or the lesson list on the title screen
-            if (id == "tnext" && _tutLesson >= 0) GameSetup.Tutorial = System.Math.Min(_tutLesson + 1, Tutorial.Lessons.Length - 1);
+            if (id == "tnext" && _tutLesson >= 0) GameSetup.Tutorial = System.Math.Min(_tutLesson + 1, Tutorial.Total - 1);
             if ((id == "tagain" || id == "again") && _tutLesson >= 0) GameSetup.Tutorial = _tutLesson;   // the pause menu's RESTART too
             if (id == "tmenu") { GameSetup.Started = false; GameSetup.OpenTutorial = true; }
             Tips.Suppressed = false;
-            if (id != "again") GameSetup.TeamGame = null;
+            if (id != "again" && id != "tagain" && id != "tnext") GameSetup.TeamGame = null;   // these play on with the same team
             if (id == "team") { GameSetup.Started = false; TeamMode.Reopen = true; }
             if (id == "career") { GameSetup.Started = false; GameSetup.Drill = false; CareerSession.OpenHub = true; }
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);

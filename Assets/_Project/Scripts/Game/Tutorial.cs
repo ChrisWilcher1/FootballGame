@@ -123,6 +123,28 @@ namespace FootballGame.Game
             },
         };
 
+        static Lesson Short(int of, string blurb, params int[] steps) =>
+            new Lesson { Name = Lessons[of].Name, Blurb = blurb, Kind = Lessons[of].Kind, Los = Lessons[of].Los, Steps = Array.ConvertAll(steps, i => Lessons[of].Steps[i]) };
+
+        /// <summary>
+        /// The same moves, only the ones a first match needs: a new owner plays these with the new team before its first
+        /// match (My Team). Their numbers follow on from <see cref="Lessons"/>.
+        /// </summary>
+        public static readonly Lesson[] TeamLessons =
+        {
+            Short(0, "Snap it, throw it, catch it and run", 0, 1, 2, 3),
+            Short(1, "Take the handoff, sprint and juke", 0, 1, 2),
+            Short(2, "Pick your man, switch and tackle", 0, 2, 3),
+        };
+
+        public static int Total => Lessons.Length + TeamLessons.Length;
+        public static bool IsTeam(int lesson) => lesson >= Lessons.Length;
+        static Lesson[] SetOf(int lesson) => IsTeam(lesson) ? TeamLessons : Lessons;
+        /// <summary>Where a lesson stands in its set, from 0.</summary>
+        public static int Place(int lesson) => IsTeam(lesson) ? lesson - Lessons.Length : lesson;
+        public static int CountIn(int lesson) => SetOf(lesson).Length;
+        public static Lesson Get(int lesson) => SetOf(lesson)[Place(lesson)];
+
         const string DoneKey = "fg.tutorial.done.", OfferedKey = "fg.tutorial.offered";
         public static bool IsDone(int lesson) => PlayerPrefs.GetInt(DoneKey + lesson, 0) == 1;
         public static void MarkDone(int lesson) { PlayerPrefs.SetInt(DoneKey + lesson, 1); PlayerPrefs.Save(); }
@@ -136,7 +158,7 @@ namespace FootballGame.Game
             GameSetup.Home = home; GameSetup.Away = away;
             GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Online = false;
             GameSetup.Practice = -1; GameSetup.Resume = false;
-            GameSetup.Tutorial = Mathf.Clamp(lesson, 0, Lessons.Length - 1);
+            GameSetup.Tutorial = Mathf.Clamp(lesson, 0, Total - 1);
             UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
         }
     }
@@ -176,7 +198,7 @@ namespace FootballGame.Game
 
         public void Init(int lesson, Match m, MatchControls ctl)
         {
-            LessonIndex = lesson; Lesson = Tutorial.Lessons[lesson]; _m = m; _ctl = ctl;
+            LessonIndex = lesson; Lesson = Tutorial.Get(lesson); _m = m; _ctl = ctl;
             _goodAtStep = m.Drill != null ? m.Drill.Good : 0;
             Build();
             ShowStep();
@@ -279,7 +301,7 @@ namespace FootballGame.Game
         void ShowStep()
         {
             var s = Lesson.Steps[StepIndex];
-            _count.text = $"TUTORIAL  ·  LESSON {LessonIndex + 1} OF {Tutorial.Lessons.Length}  ·  {Lesson.Name}";
+            _count.text = $"TUTORIAL  ·  LESSON {Tutorial.Place(LessonIndex) + 1} OF {Tutorial.CountIn(LessonIndex)}  ·  {Lesson.Name}";
             if (Complete)
             {
                 _head.text = "LESSON COMPLETE!"; _head.color = Green;

@@ -25,11 +25,11 @@ namespace FootballGame.FranchiseUI
             TeamMode.Finished = TeamGames.Finish;
         }
 
-        /// <summary>Only reads: a player who has never opened My Team gets no file from looking at the menu.</summary>
+        /// <summary>The menu's line about the team. Only reads: a player who has never opened My Team gets no file from looking at the menu.</summary>
         static string Status()
         {
             if (!File.Exists(FilePath)) return null;
-            try { return $"Team Power {Open().Power:0.0}"; }
+            try { var t = Open(); return t.HasTeam && t.Setup != SetupStep.Done ? "Finish setting up your team" : $"Team Power {t.Power:0.0}"; }
             catch (Exception e) { Debug.LogWarning("Team Power for the menu: " + e.Message); return null; }
         }
 
@@ -42,7 +42,7 @@ namespace FootballGame.FranchiseUI
 
         public static TeamService Open()
         {
-            var service = new TeamService(LoadCatalog(), new SimRatingBook(), new TeamStore(FilePath));
+            var service = new TeamService(LoadCatalog(), new SimRatingBook(), new TeamStore(FilePath), new ClubBook());
             service.Open();
             return service;
         }

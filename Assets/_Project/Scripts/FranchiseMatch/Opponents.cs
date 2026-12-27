@@ -7,8 +7,11 @@ namespace FootballGame.FranchiseMatch
     /// <summary>A club your team can play.</summary>
     public sealed class Opponent
     {
-        public string Id, Level;
+        public string Id;
+        /// <summary>How it likes to play, in a sentence.</summary>
+        public string About;
         public TeamStyle Style;
+        public VenueStyle Ground;
         /// <summary>Its strength on the engine's own scale (a club made at 57 averages about 62 on the cards).</summary>
         internal double Strength;
         internal uint Seed;
@@ -39,29 +42,52 @@ namespace FootballGame.FranchiseMatch
     }
 
     /// <summary>
-    /// The three clubs of phase 1B: one a new team should beat, one like itself and one it has to grow into. A real
-    /// first season replaces them (phase 2).
+    /// The seven clubs of the first season, in the order your team meets them: from one a new team should beat to one it
+    /// has to grow into. Any of them can also be played in a friendly.
     /// </summary>
     public static class Opponents
     {
         public static readonly Opponent[] All =
         {
-            Make("fernwick", "EASIER", "Fernwick", "Badgers", "FWB", "F", 0x2F5D3A, 0xE6D9B8, 0xFFFFFF, LogoShape.Circle, 51.5, 72),
-            Make("copperbay", "EVEN", "Copper Bay", "Herons", "CBH", "H", 0x9A4A22, 0x8FD0D6, 0xFFFFFF, LogoShape.Hexagon, 57, 89),
-            Make("granitepass", "TOUGHER", "Granite Pass", "Bison", "GPB", "G", 0x3A3F47, 0xE2572B, 0xFFFFFF, LogoShape.Badge, 63, 203),
+            Make("millbrook", "Millbrook", "Otters", "MBO", "O", 0x1F6F78, 0xF2E3C6, LogoShape.Circle, 50.5, 24, OffScheme.Control, DefScheme.Balanced,
+                "Short passes and long drives.", "Millbrook Field", 6500, BowlKind.Horseshoe, SkyKind.Day, Backdrop.Hills),
+            Make("fernwick", "Fernwick", "Badgers", "FWB", "F", 0x2F5D3A, 0xE6D9B8, LogoShape.Circle, 51.5, 72, OffScheme.Ground, DefScheme.Balanced,
+                "They run the ball and run it again.", "Badger Park", 7200, BowlKind.Bowl, SkyKind.Overcast, Backdrop.Hills),
+            Make("stonebridge", "Stonebridge", "Mules", "STM", "M", 0x5A1F2E, 0xB9BEC6, LogoShape.Badge, 54.5, 35, OffScheme.Balanced, DefScheme.Man,
+                "Man coverage all afternoon.", "Quarry Road Stadium", 8400, BowlKind.Horseshoe, SkyKind.Dusk, Backdrop.Hills),
+            Make("drycreek", "Dry Creek", "Jackals", "DCJ", "J", 0x7A4B1E, 0xF0B24A, LogoShape.Diamond, 57, 167, OffScheme.AirRaid, DefScheme.Balanced,
+                "They throw it deep and often.", "Red Bluff Field", 7800, BowlKind.Bowl, SkyKind.Day, Backdrop.Mesas),
+            Make("copperbay", "Copper Bay", "Herons", "CBH", "H", 0x9A4A22, 0x8FD0D6, LogoShape.Hexagon, 57, 89, OffScheme.Spread, DefScheme.Zone,
+                "Spread out, with zone coverage behind it.", "Bayside Field", 9100, BowlKind.Horseshoe, SkyKind.Night, Backdrop.Water),
+            Make("portalder", "Port Alder", "Lanterns", "PAL", "L", 0x3D2466, 0xF4C94B, LogoShape.Shield, 59.5, 174, OffScheme.Balanced, DefScheme.Pressure,
+                "They blitz from everywhere.", "Lantern Point Stadium", 10400, BowlKind.Bowl, SkyKind.Night, Backdrop.Water),
+            Make("granitepass", "Granite Pass", "Bison", "GPB", "G", 0x3A3F47, 0xE2572B, LogoShape.Badge, 61.5, 203, OffScheme.Ground, DefScheme.Pressure,
+                "The best team in the league, on the ground and up front.", "Summit Field", 11800, BowlKind.Bowl, SkyKind.Overcast, Backdrop.Hills),
         };
+
+        /// <summary>The club in a new owner's first match, played with one-minute halves.</summary>
+        public static Opponent First => Find("fernwick");
 
         public static Opponent Find(string id) => Array.Find(All, o => o.Id == id);
 
-        static Opponent Make(string id, string level, string city, string name, string abbr, string mono, uint a, uint b, uint c, LogoShape shape, double strength, uint seed)
+        static Opponent Make(string id, string city, string name, string abbr, string mono, uint a, uint b, LogoShape shape, double strength, uint seed,
+            OffScheme off, DefScheme def, string about, string ground, int seats, BowlKind bowl, SkyKind sky, Backdrop back)
         {
             var o = new Opponent
             {
-                Id = id, Level = level, Strength = strength, Seed = seed,
-                Style = new TeamStyle { City = city, Name = name, Abbr = abbr, Mono = mono, Primary = a, Secondary = b, Accent = c, Shape = shape, Mask = b }
+                Id = id, About = about, Strength = strength, Seed = seed,
+                Style = new TeamStyle { City = city, Name = name, Abbr = abbr, Mono = mono, Primary = a, Secondary = b, Accent = 0xFFFFFF, Shape = shape, Mask = b, OffScheme = off, DefScheme = def },
+                Ground = new VenueStyle { Name = ground, Nick = ground, Capacity = seats, Roof = RoofKind.Open, Bowl = bowl, Sky = sky, Backdrop = back, Decks = 1, Seats = a, Concrete = 0x8C9097 }
             };
             o.Style.Overall = (int)Math.Round(o.Power, MidpointRounding.AwayFromZero);
             return o;
         }
+    }
+
+    /// <summary>Tells the season's rules about the clubs.</summary>
+    public sealed class ClubBook : IClubBook
+    {
+        public string[] FirstSeason => Array.ConvertAll(Opponents.All, o => o.Id);
+        public double? Power(string club) => Opponents.Find(club)?.Power;
     }
 }

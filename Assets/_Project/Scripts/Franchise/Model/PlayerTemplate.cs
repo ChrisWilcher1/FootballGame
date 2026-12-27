@@ -40,7 +40,17 @@ namespace FootballGame.Franchise
     {
         public int Version;
         public PlayerTemplate[] Players;
-        /// <summary>The first team: 14 starters in lineup order (<see cref="Lineup"/>), then the reserves.</summary>
+        /// <summary>The players a new team starts with: one list for every offense style and one for every defense style.</summary>
+        public FirstPlayers[] Offense, Defense;
+    }
+
+    /// <summary>One side of a new team: seven starters in lineup order (<see cref="Lineup"/>), then three reserves.</summary>
+    [Serializable]
+    public sealed class FirstPlayers
+    {
+        public const int ReservesPerSide = Lineup.Reserves / 2;
+        /// <summary>The <see cref="OffenseStyle"/> or <see cref="DefenseStyle"/> they suit.</summary>
+        public string Style;
         public string[] Starters, Reserves;
     }
 }

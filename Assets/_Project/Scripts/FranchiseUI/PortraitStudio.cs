@@ -88,7 +88,7 @@ namespace FootballGame.FranchiseUI
             var template = runner != null ? runner.HomeMaterial : null;
             if (template != null)
             {
-                string key = id.Mono + id.Primary + "/" + id.Secondary + "/" + id.Accent;
+                string key = id.Mono + id.Badge + "/" + id.Primary + "/" + id.Secondary + "/" + id.Accent;
                 if (_uniform == null || _uniformKey != key || _uniform.Template != template) { _uniform = Uniform.ForTeam(template, SnapshotToTeam.StyleOf(id), true); _uniformKey = key; }
                 foreach (var p in players)
                 {

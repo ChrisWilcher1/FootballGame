@@ -33,20 +33,37 @@ namespace FootballGame.Franchise
                 foreach (var a in p.Also) CheckKeys(p, a, book);
                 _byId[p.Id] = p;
             }
-            if (file.Starters?.Length != Lineup.Starters || file.Reserves?.Length != Lineup.Reserves) throw new FormatException("The first team needs 14 starters and 6 reserves.");
+            foreach (OffenseStyle o in Enum.GetValues(typeof(OffenseStyle))) First(file.Offense, o.ToString());
+            foreach (DefenseStyle d in Enum.GetValues(typeof(DefenseStyle))) First(file.Defense, d.ToString());
         }
 
-        /// <summary>A new owner's team.</summary>
+        /// <summary>A new owner's team, at the first step of setting it up.</summary>
         public FranchiseState NewTeam()
         {
-            var s = new FranchiseState { Players = new OwnedPlayer[Lineup.Roster], Starters = new string[Lineup.Starters] };
+            var s = new FranchiseState { Setup = SetupStep.Identity, OffenseStyle = OffenseStyle.Balanced, DefenseStyle = DefenseStyle.Balanced };
+            DrawRoster(s);
+            return s;
+        }
+
+        /// <summary>Gives the team the first players of its two styles, in place of the ones it has.</summary>
+        public void DrawRoster(FranchiseState s)
+        {
+            var o = First(_file.Offense, s.OffenseStyle.ToString()); var d = First(_file.Defense, s.DefenseStyle.ToString());
+            var ids = new List<string>(Lineup.Roster);
+            ids.AddRange(o.Starters); ids.AddRange(d.Starters); ids.AddRange(o.Reserves); ids.AddRange(d.Reserves);
+            s.Players = new OwnedPlayer[Lineup.Roster]; s.Starters = new string[Lineup.Starters];
             for (int i = 0; i < Lineup.Roster; i++)
             {
-                string t = i < Lineup.Starters ? _file.Starters[i] : _file.Reserves[i - Lineup.Starters];
-                s.Players[i] = new OwnedPlayer { OwnedId = "o" + (i + 1), TemplateId = t };
+                s.Players[i] = new OwnedPlayer { OwnedId = "o" + (i + 1), TemplateId = ids[i] };
                 if (i < Lineup.Starters) s.Starters[i] = s.Players[i].OwnedId;
             }
-            return s;
+        }
+
+        static FirstPlayers First(FirstPlayers[] side, string style)
+        {
+            var f = side == null ? null : Array.Find(side, x => x.Style == style);
+            if (f?.Starters?.Length != Lineup.PerSide || f.Reserves?.Length != FirstPlayers.ReservesPerSide) throw new FormatException($"The first players for {style} need {Lineup.PerSide} starters and {FirstPlayers.ReservesPerSide} reserves.");
+            return f;
         }
 
         static void CheckKeys(PlayerTemplate p, Position job, IRatingBook book)
