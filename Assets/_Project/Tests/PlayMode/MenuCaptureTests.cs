@@ -23,34 +23,43 @@ namespace FootballGame.Tests
         int _w, _h; string _dev; RenderTexture _rt;
         FrontEnd _menu;
 
+        int[] _kept; int _home, _away, _half; Sim.Players.Difficulty _level; bool _offered; float _volume;
+
+        [SetUp]
+        public void Keep()
+        {
+            _kept = Keys.Select(k => PlayerPrefs.HasKey(k) ? PlayerPrefs.GetInt(k) : int.MinValue).ToArray();
+            _home = GameSetup.Home; _away = GameSetup.Away; _half = GameSetup.HalfSec; _level = GameSetup.Difficulty;
+            _offered = Tutorial.Offered; _volume = AudioListener.volume;
+        }
+
+        /// <summary>Puts the player's own choices back. Not a finally in the test: a failed check in a nested step skips that.</summary>
+        [TearDown]
+        public void PutBack()
+        {
+            Time.captureFramerate = 0;
+            foreach (var cam in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) if (cam.targetTexture == _rt) cam.targetTexture = null;
+            for (int i = 0; i < Keys.Length; i++) if (_kept[i] == int.MinValue) PlayerPrefs.DeleteKey(Keys[i]); else PlayerPrefs.SetInt(Keys[i], _kept[i]);
+            GameSetup.Home = _home; GameSetup.Away = _away; GameSetup.HalfSec = _half; GameSetup.Difficulty = _level; GameSetup.Started = false;
+            if (ResumeStore.PathOverride != null) ResumeStore.Clear();
+            ResumeStore.PathOverride = null; CareerSession.PathOverride = null;
+            Tutorial.Offered = _offered; PlayerPrefs.Save();
+            AudioListener.volume = _volume; SafeFrame.Override = null; FrontEnd.Opened = true;
+        }
+
         [UnityTest, Timeout(900000)]
         public IEnumerator FromLaunchToKickoff()
         {
             Directory.CreateDirectory(Dir);
             foreach (var f in Directory.GetFiles(Dir, "*.png")) File.Delete(f);
-            float volume = AudioListener.volume; AudioListener.volume = 0f;
+            AudioListener.volume = 0f; Tutorial.Offered = true;
             Time.timeScale = 1f;
-            var kept = Keys.Select(k => PlayerPrefs.HasKey(k) ? PlayerPrefs.GetInt(k) : int.MinValue).ToArray();
-            int home = GameSetup.Home, away = GameSetup.Away, half = GameSetup.HalfSec; var level = GameSetup.Difficulty;
-            bool offered = Tutorial.Offered; Tutorial.Offered = true;
             string resume = Path.Combine(Application.temporaryCachePath, "menu_capture"); Directory.CreateDirectory(resume);
             ResumeStore.PathOverride = resume; ResumeStore.Clear();
             CareerSession.PathOverride = Path.Combine(resume, "career.json");
-            try
-            {
-                yield return Tour("iphone", 2340, 1080, new Rect(59f / 852, 21f / 393, 1 - 118f / 852, 1 - 21f / 393), true);
-                yield return Tour("iphone_se", 1334, 750, new Rect(0, 0, 1, 1), false);
-                yield return Tour("ipad", 1640, 1140, new Rect(0, 20f / 820, 1, 1 - 20f / 820), false);
-            }
-            finally
-            {
-                foreach (var cam in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) if (cam.targetTexture == _rt) cam.targetTexture = null;
-                for (int i = 0; i < Keys.Length; i++) if (kept[i] == int.MinValue) PlayerPrefs.DeleteKey(Keys[i]); else PlayerPrefs.SetInt(Keys[i], kept[i]);
-                PlayerPrefs.Save();
-                GameSetup.Home = home; GameSetup.Away = away; GameSetup.HalfSec = half; GameSetup.Difficulty = level; GameSetup.Started = false;
-                ResumeStore.Clear(); ResumeStore.PathOverride = null; CareerSession.PathOverride = null;
-                AudioListener.volume = volume; Tutorial.Offered = offered; SafeFrame.Override = null; FrontEnd.Opened = true;
-            }
+            yield return Tour("iphone", 2340, 1080, new Rect(59f / 852, 21f / 393, 1 - 118f / 852, 1 - 21f / 393), true);
+            yield return Tour("iphone_se", 1334, 750, new Rect(0, 0, 1, 1), false);
+            yield return Tour("ipad", 1640, 1140, new Rect(0, 20f / 820, 1, 1 - 20f / 820), false);
         }
 
         IEnumerator Tour(string dev, int w, int h, Rect safe, bool film)
