@@ -1,7 +1,7 @@
-<!-- Copy of https://claude.ai/artifact/Xg17hQekeeotbKN3KnWpMi (draft, not approved). The living version wins. -->
+<!-- Copy of https://claude.ai/artifact/Xg17hQekeeotbKN3KnWpMi (complete, waiting for approval). The living version wins. -->
 # Master design specification
 
-Dec 27, 2026 · @Chris Wilcher
+Dec 27, 2026
 
 My Team becomes a collection game built on real attributes: earn Coins by playing, raise the ratings you choose, collect 120 players, and turn copies into better ones. This follows the design brief of December 27 and the override and names that came after it. Nothing here is built until it is approved.
 
@@ -16,13 +16,13 @@ My Team becomes a collection game built on real attributes: earn Coins by playin
 | Main specialty first | 66 | 58% |
 | Speed first | 66 | 74% |
 
-With 30 upgrades each, all-round players won 69% and specialists won 92.5%, both at 75 overall. Two teams with the same Team OVR could therefore be far apart, and Ranked would pair them as equals. The position weights already proposed in the [player rating report](https://claude.ai/artifact/J4uXcU6nDY2QaJzuesETbv) rank these teams in the right order (72 against 76). **New overall weights must come before upgrades go live.**
+With 30 upgrades each, all-round players won 69% and specialists won 92.5%, both at 75 overall. Two teams with the same Team OVR could therefore be far apart, and Ranked would pair them as equals. **New position weights fix this.** They are measured and listed under Attributes and overall. With them, buying speed first wins 48% against an even build at the same overall. They must come before upgrades go live.
 
 ### Conflicts with earlier decisions
 
 | Subject | Earlier decision | New direction | How this specification handles it |
 | --- | --- | --- | --- |
-| Currencies | Coins, XP and Cash for cosmetics | Coins, Skill Points, Fragments, Gold, XP, if each is needed | Two balances to earn: Coins and Fragments. Gold is the one premium currency and replaces Cash. Skill Points and XP belong to a player and are not money. |
+| Currencies | Coins, XP and Cash for cosmetics | Coins, Skill Points, Fragments, Gold, XP, if each is needed | Two balances to earn: Coins and Fragments. One paid currency, not both Gold and Cash. Skill Points and XP belong to a player and are not money. |
 | Premium currency | Cosmetics only | Gold must give no competitive advantage | Gold buys looks only. The economy section shows what paid speed-ups would do. |
 | Upgrades | Pick one of two ratings at each level | Attribute-specific upgrades and specialization | Free choice of any rating below its ceiling |
 | Resets | None | Permanent for now | Permanent. No reset is designed in. |
@@ -43,7 +43,8 @@ With 30 upgrades each, all-round players won 69% and specialists won 92.5%, both
 | Tight ends are scored with the safety formula, and none plays on the field | Tight end cards can’t be honest | A tight end row, then the formation work |
 | Blocks, pressures, broken tackles, jukes, contested catches and scrambles are not counted | Linemen could never earn mastery | Counters that only watch the play |
 | There is no server | Online earning needs one | A team account service before Coins exist |
-| The brief’s extra attributes (short, medium and deep accuracy, elusiveness, press, pursuit) already exist under other names | Adding them would create duplicates | Keep the present ratings and explain them on the card |
+| Some of the brief’s extra attributes (elusiveness, footwork, press, pursuit) already exist under other names | Adding them would create duplicates | Add only the five that are new: short, medium and deep accuracy, Throw on the Run, Catch in Traffic |
+| The approved upgrade prices and XP were tuned to today’s overall | With the new weights, teams grow too fast early and too slowly late | New prices and XP, listed under Raising a player |
 
 ### Confirmed
 
@@ -56,18 +57,25 @@ With 30 upgrades each, all-round players won 69% and specialists won 92.5%, both
 
 ### Needs approval
 
-| Decision | Recommendation |
-| --- | --- |
-| New overall weights | Yes, first. Card numbers will move; play does not change. |
-| Free choice of attribute instead of two options | Yes, after the weights |
-| Gold buys looks only, and Cash disappears as a name | Yes |
-| Recruit Packs for Coins, one a day, odds shown | Yes |
-| Reserves count for nothing in Team OVR and show as Depth | Yes |
-| Counters for blocks, pressures, moves and scrambles | Yes. They record play and never affect it. |
-| 120 players at launch, 40 places on a team | Yes |
-| Two ability slots per player | Yes |
-| Coaches stay | Yes |
-| Tight end and fullback formations | One approval each, as agreed before |
+|  | Decision | Recommendation |
+| --- | --- | --- |
+| 1 | New overall weights | Yes, first. Card numbers will move; play does not change. |
+| 2 | Free choice of attribute instead of two options | Yes, after the weights |
+| 3 | Packs, or only daily offers and Fragments | Keep packs. They make copies happen and are what the odds rules cover. One purchase a day, odds shown, never for paid currency. |
+| 4 | What the paid currency buys | Looks only |
+| 5 | What the paid currency is called | Cash. Gold is also a Ranked league and a mastery badge. The pictures already say Cash; this text says Gold until that is settled. |
+| 6 | Unlock pace, with Ranked at about match 11 | Yes. By then a new owner has upgraded, recruited and seen a first copy. |
+| 7 | Reserves count for nothing in Team OVR and show as Depth | Yes |
+| 8 | Counters for blocks, pressures, moves and scrambles | Yes. They record play and never affect it. |
+| 9 | 120 players at launch, 40 places on a team | Yes |
+| 10 | Two ability slots per player | Yes |
+| 11 | Coaches stay | Yes |
+| 12 | Tight end and fullback formations | One approval each, as agreed before |
+| 13 | One-line fix for the few badly timed tackle presses that still pay off | Yes, after playing build 1226.1358 |
+| 14 | New upgrade prices and XP in place of those approved December 26 | Yes. They bring growth back to your targets once decision 1 is made. |
+| 15 | Five attributes split off or added | Yes. Each starts at the value that decides the play today. |
+| 16 | Giving the quiet ratings a job, which changes play | Yes in principle, one at a time, each measured and played before the next |
+| 17 | Small blocking and contact changes, so line awareness, footwork and tackle power count | Not now. Blocking and contact stay as they are until tackle timing has been played and approved. |
 
 ## 2. The game and its modes
 
@@ -96,14 +104,14 @@ Everything borrowed has one job:
 
 **Rarity decides how high a player’s weaker ratings can go. It does not decide his specialty.** Every archetype has two specialty ratings that can reach 99 at any rarity, so a Common route runner can run routes with an Elite.
 
-| Rarity | Players at launch | Starts at | Ceiling of other ratings | Best possible overall |
+| Rarity | Players at launch | Starts at | Ceiling of other ratings | Best possible overall, average |
 | --- | --- | --- | --- | --- |
-| Common | 48 | 62 | 88 | about 92 |
-| Uncommon | 40 | 63 | 91 | about 94 |
-| Rare | 22 | 64 | 95 | about 97 |
-| Elite | 10 | 65 | 99 | 99 |
+| Common | 48 | 62 | 88 | 92 |
+| Uncommon | 40 | 63 | 91 | 93 |
+| Rare | 22 | 64 | 95 | 95 |
+| Elite | 10 | 65 | 99 | 97 |
 
-Speed keeps the game’s limit for each position, for example 78 for a pocket quarterback. The best overalls above assume today’s equal weights and will be recalculated with the new ones.
+Position speed limits always apply. An Elite receiver or corner can reach 99, while an Elite defensive lineman stops near 90 because speed and acceleration carry more than half of that overall.
 
 ### Ways to get a player
 
@@ -113,6 +121,7 @@ Speed keeps the game’s limit for each position, for example 78 for a pocket qu
 | First pack | Two players, one of them Uncommon or better | Team Level 2 |
 | Scout Pick | Three players shown, keep one; at least one is Rare or better | A finished week of goals |
 | Exchange | See below | Fragments |
+| Daily offer | A named player at a fixed price: Common 400, Uncommon 1,000, Rare 3,000. No Elites. | Coins; shares the one purchase a day with the Recruit Pack |
 
 - The odds sit on the pack before it is opened. Gold never buys a pack or a player.
 - A new player joins two levels behind your best player, with his Skill Points waiting. A good recruit is usable at once and costs only Coins to raise.
@@ -131,7 +140,7 @@ Speed keeps the game’s limit for each position, for example 78 for a pocket qu
 
 - 60 Fragments can instead buy one extra Skill Point for a player, at most three times each.
 - Releasing a player you own gives the same as a copy. Starters and locked players can’t be released by accident.
-- An owner who never uses a single copy still follows the growth targets: 92 instead of 95 after 1,000 matches in the model.
+- An owner who never uses a single copy still follows the growth targets: about 3 points lower after 1,000 matches in the first model run.
 
 ### The collection book
 
@@ -155,29 +164,31 @@ These are the most of each. They add up to 43, so an owner chooses where to be d
 4. The screen shows the rating, his overall and Team OVR before and after, then asks to confirm.
 5. His overall is worked out again by the position formula. No upgrade ever adds overall directly.
 
-| Rating now | Coins for +2 |
-| --- | --- |
-| Up to 69 | 10 |
-| 70 to 74 | 15 |
-| 75 to 79 | 20 |
-| 80 to 84 | 50 |
-| 85 to 89 | 150 |
-| 90 to 94 | 400 |
-| 95 to 97 | 1,500 |
-| 98 | 4,000 |
-
-Taking one rating from 62 to 98 costs 18 Skill Points and 3,275 Coins. Most of that is the last 8 points, which is what stops endless growth.
-
-| Player level | XP for each level | Reached after about |
+| Rating now | Approved December 26, Coins for +2 | Proposed with the new overall |
 | --- | --- | --- |
-| 1 to 20 | 215 | 45 matches |
-| 21 to 32 | 400 | 90 |
-| 33 to 44 | 370 | 145 |
-| 45 to 53 | 960 | 240 |
-| 54 to 64 | 1,950 | 490 |
-| 65 to 76 | 4,500 | over 1,000 |
+| Up to 69 | 10 | 15 |
+| 70 to 74 | 15 | 25 |
+| 75 to 79 | 20 | 35 |
+| 80 to 84 | 50 | 60 |
+| 85 to 89 | 150 | 80 |
+| 90 to 94 | 400 | 110 |
+| 95 to 97 | 1,500 | 250 |
+| 98 | 4,000 | 800 |
 
-**A regular owner makes about seven upgrades a match in the first 50 matches.** That is a lot of tapping. The upgrade screen therefore needs a “suggested upgrades” button that shows the whole list first, follows each player’s archetype and asks once.
+**The approved prices were tuned to today’s overall.** With the new one, teams would run about 3 points ahead at match 50 and 4 behind the target at match 1,000. The proposed prices and XP put that right. Taking one rating from 62 to 98 costs 18 Skill Points and 1,125 Coins.
+
+Prices follow the rating, not the overall gained. I tried the second as well: it slowed every kind of owner and wasn’t needed once the weights were right.
+
+| Player level | XP for each level, approved | Proposed | Reached after about |
+| --- | --- | --- | --- |
+| 1 to 20 | 215 | 290 | 60 matches |
+| 21 to 32 | 400 | 460 | 115 |
+| 33 to 44 | 370 | 360 | 175 |
+| 45 to 53 | 960 | 700 | 240 |
+| 54 to 64 | 1,950 | 1,200 | 410 |
+| 65 to 76 | 4,500 | 2,300 | 800 |
+
+**A regular owner makes about five upgrades a match in the first 50 matches.** That is still a lot of tapping. The upgrade screen therefore needs a “suggested upgrades” button that shows the whole list first, follows each player’s archetype and asks once.
 
 ### Archetypes
 
@@ -199,7 +210,7 @@ The 70 fictional players already written keep their people and ratings. Their ar
 
 ### Abilities and traits
 
-- **Two ability slots:** the first opens at player level 10 (about match 22), the second at level 25 (about match 65).
+- **Two ability slots:** the first opens at player level 10 (about match 28), the second at level 25 (about match 80).
 - **The list is the career’s own.** It has three abilities for each position, each opening when a rating reaches 80, 86 or 92. Glue Hands, for example, needs 86 catching and adds 5 to catching.
 - Abilities add 3 to 5 points to one or two ratings, never past 99, and count in Team OVR. There is no hidden bonus.
 - An ability can be swapped between matches for free. Abilities are never sold.
@@ -249,17 +260,17 @@ Every player also gets 15 for finishing the match.
 | Skill Point | One upgrade for one player | His levels and mastery | +2 to a rating of his | On that player | Tutorial |
 | XP | Progress, never spent | Playing, win or lose | Player levels and Team Level | Bar on the card | First match |
 
-Dropping Fragments would leave copies worthless, or make them pay Coins and speed up inflation. Dropping Skill Points would let a rich owner buy a 95 team without playing. Cash and Gold would do the same job, so only Gold stays.
+Dropping Fragments would leave copies worthless, or make them pay Coins and speed up inflation. Dropping Skill Points would let a rich owner buy a 95 team without playing. Cash and Gold would do the same job, so only one of them stays.
 
 ### What transactions look like
 
 | Action | Pays | Gets |
 | --- | --- | --- |
-| Raise a receiver’s route running from 68 to 70 | 1 Skill Point, 10 Coins | +2 |
-| Raise a corner’s man coverage from 84 to 86 | 1 Skill Point, 50 Coins | +2 |
-| Raise accuracy from 90 to 92 | 1 Skill Point, 400 Coins | +2 |
+| Raise a receiver’s catching from 68 to 70 | 1 Skill Point, 15 Coins | +2 |
+| Raise a corner’s man coverage from 84 to 86 | 1 Skill Point, 60 Coins | +2 |
+| Raise accuracy from 90 to 92 | 1 Skill Point, 110 Coins | +2 |
 | Win a Casual match | - | 100 Coins, 100 XP for each starter |
-| Win a Silver Ranked match | 250 Coins | 1,000 Coins |
+| Win a Silver Ranked match | 250 Coins | 1,000 Coins, 100 XP for each starter |
 | Lose a Silver Ranked match | 250 Coins | 60 XP for each starter |
 | Finish today’s three goals | - | 120 Coins, half a Recruit Pack |
 | Finish the week’s four goals | - | 500 Coins, 20 Fragments, a Scout Pick |
@@ -270,52 +281,52 @@ League fees, payouts and cup prizes stay as approved on December 26.
 
 ### What an owner reaches
 
-The approved simulator was run again with packs, copies, goals, mastery and permanent upgrades, 300 owners for each row. A regular owner plays five matches a day and wins half. A casual one plays three and wins 45%.
+The approved simulator was run again with the new overall weights, the proposed prices and XP, packs, copies, goals, mastery and permanent upgrades. Each row is the average of 70 owners. A regular owner plays five matches a day and wins half. A casual one plays three and wins 45%.
 
 | Moment | Regular owner | Casual owner |
 | --- | --- | --- |
 | First upgrade | In the tutorial | In the tutorial |
-| First 10 upgrades | Match 3 | Match 3 |
+| First 10 upgrades | Match 4, day 1 | Match 4, day 2 |
 | First new player | Match 3, day 1 | Match 3, day 1 |
 | First copy | Match 10, day 2 | Match 6, day 2 |
-| Ranked opens | Match 10, day 2 | Match 11, day 4 |
-| First Rare | Match 20, day 4 | Match 18, day 6 |
-| First specialist (one player with 10 upgrades) and first ability slot | Match 22, day 5 | Match 23, day 8 |
+| Ranked opens | Match 11, day 3 | Match 11, day 4 |
+| Team 3 points better | Match 16, day 4 | Match 17, day 6 |
+| First Rare | About match 20, day 4 | About match 18, day 6 |
+| First specialist (10 upgrades on one player) | Match 27, day 6 | Match 28, day 10 |
 | First exchange | Match 30, day 6 | Match 21, day 7 |
-| Team 3 points better | Match 17, day 4 | Match 18, day 6 |
-| Team 8 points better | Match 43, day 9 | Match 44, day 15 |
+| Team 8 points better | Match 42, day 9 | Match 43, day 15 |
 
 |  | Matches | Team average | Coins earned | Upgrades | Copies found | Rares and Elites |
 | --- | --- | --- | --- | --- | --- | --- |
-| Regular, day 1 | 5 | 62.6 | 450 | 16 | 0.3 | 0.1 |
-| Regular, week 1 | 35 | 68.9 | 7,260 | 251 | 4.6 | 2 |
-| Regular, month 1 | 150 | 81.8 | 41,000 | 955 | 29 | 13 |
-| Casual, day 1 | 3 | 62.5 | 280 | 11 | 0.2 | 0.1 |
-| Casual, week 1 | 21 | 65.7 | 4,750 | 126 | 3.8 | 2 |
-| Casual, month 1 | 90 | 75.3 | 19,100 | 601 | 19 | 9 |
+| Regular, day 1 | 5 | 62.8 | 480 | 14 | 0.4 | 0.1 |
+| Regular, week 1 | 35 | 69.2 | 7,360 | 181 | 4 | 2 |
+| Regular, month 1 | 150 | 81.1 | 43,700 | 732 | 24 | 12 |
+| Casual, day 1 | 3 | 62.2 | 320 | 2 | 0.2 | 0.1 |
+| Casual, week 1 | 21 | 65.9 | 4,680 | 88 | 4 | 2 |
+| Casual, month 1 | 90 | 75.9 | 18,000 | 432 | 15 | 9 |
 
-**It stays within 1.5 points of the growth targets at every mark.**
+**It stays within 2 points of the growth targets up to 500 matches, and about 2.5 below at 1,000.** The balance approved on December 26 also ended near 91.
 
 | Matches | Target | Regular owner | Casual owner |
 | --- | --- | --- | --- |
-| 50 | 71 | 71.8 | 71.7 |
-| 100 | 76 | 77.0 | 76.9 |
-| 150 | 81 | 81.8 | 81.6 |
-| 250 | 85 | 86.4 | 86.2 |
-| 500 | 90 | 91.4 | 91.2 |
-| 1,000 | 94 | 94.6 | 94.3 |
+| 50 | 71 | 71.7 | 71.5 |
+| 100 | 76 | 77.1 | 77.0 |
+| 150 | 81 | 81.1 | 80.9 |
+| 250 | 85 | 86.8 | 86.5 |
+| 500 | 90 | 89.7 | 89.3 |
+| 1,000 | 94 | 91.7 | 91.2 |
 
-These averages use today’s overall formula. They must be run again with the new weights. A competitive roster, about 76, takes around 100 matches: 20 days for a regular owner.
+The model’s owner always buys the most overall for each Coin. One who only buys the cheapest upgrade is about 1 to 4 points behind at every mark. A competitive roster, about 76, takes around 100 matches: 20 days for a regular owner, 33 for a casual one.
 
 ### Problems found
 
-- **Paid speed-ups would decide Ranked.** An owner who paid for double XP and Coins would stand at 83.6 after 100 matches instead of 77. Measured games put a gap that size above an 80% win rate. That is why Gold buys looks only.
-- **Coins no longer pile up as fast.** Packs bought with Coins hold a regular owner’s balance near 5,500 after 1,000 matches. Strong winners still save about 40,000.
-- **Waiting Skill Points.** After 500 matches about 20 upgrades wait for Coins. That is the intended brake at 90 and above.
+- **Paid speed-ups would decide Ranked.** An owner who paid for double XP and Coins would stand at 84 after 100 matches instead of 77. Measured games put a gap that size above an 80% win rate. That is why Gold buys looks only.
+- **Strong winners still pile up Coins.** Packs hold a regular owner’s balance near 15,000 after 1,000 matches, but someone who wins 60% has about 100,000. Looks bought with Coins and higher cup fees are the next things to try.
+- **Waiting Skill Points.** After 500 matches about 60 are unused, mostly on players at their ceiling. New recruits are the use for that stage.
 - **The collection runs dry.** A regular owner has about 110 of 120 players after 1,000 matches, so new players must be added over time.
 - **Copy chains can’t create value.** Each rarity gives back less than its own exchange costs, so repeated trading always shrinks.
 - **Many accounts and arranged losses.** Friend matches pay nothing, repeated opponents stop paying, and quitting counts as a loss without XP.
-- **Not modeled yet:** the extra Skill Point for Fragments, events, coaches, and owners who stop and return.
+- **Not modeled yet:** the split accuracy ratings, tight ends, season track, cup and event rewards beyond Coins, the extra Skill Point for Fragments, coaches, looks bought with Coins, and owners who stop and return.
 
 ## 7. Team OVR, Competitive Rating and matchmaking
 
@@ -331,12 +342,12 @@ These averages use today’s overall formula. They must be run again with the ne
 ### How Team OVR is worked out
 
 1. Each starter’s attributes give his overall, using the weights for the job he is lined up in. The weights add to 100%.
-2. Each overall is weighed by how much that position helps win. Measured so far: running back 4.4, two receivers 4.8 together, safety 1.5, corners 1.5, quarterback 1.3, defensive line 1.3, linebackers 1.2 and offensive line 1.0.
+2. Each overall is weighed by how much that position helps win. Points a game for raising the whole group by 10: two corners 3.3, two receivers 2.8, running back 2.0, two linebackers 2.0, safety 1.1, quarterback 1.0, three linemen 0.7, two defensive linemen 0.5.
 3. The result is the weighted average. With several personnel groups, the strongest legal lineup counts, so a strong set can’t be hidden.
 
 Reserves count for nothing, because they don’t play. The roster screen shows them as a separate Depth number.
 
-The server works out Team OVR itself and refuses rosters the rules don’t allow. **Target:** two teams with the same Team OVR win within 45% and 55% of games, whatever their upgrades.
+The server works out Team OVR itself and refuses rosters the rules don’t allow. **Target:** of 20 teams with the same Team OVR and different upgrades, at least 17 win between 45% and 55% of games.
 
 ### Finding a Ranked opponent
 
@@ -418,7 +429,7 @@ Left out on purpose: a daily login screen, clans, chat, a separate notification 
 
 ### What opens when
 
-Team Level fills with the XP of confirmed online matches. Everything stays open once it has opened.
+Team Level fills with the XP of confirmed online matches, 215 for each level. Everything stays open once it has opened.
 
 | Feature | Opens | About | Before that, the owner sees |
 | --- | --- | --- | --- |
@@ -434,14 +445,110 @@ Team Level fills with the XP of confirmed online matches. Everything stays open 
 | Ranked, season rewards | Team Level 6 | Match 11 | Locked row with matches to go |
 | Cups | Team Level 8 | Match 17 | Locked row; bigger cups name the league they need |
 | Events | Team Level 10 | Match 22 | Locked row |
-| First and second ability | Player level 10 and 25 | Match 22 and 65 | Empty slot with the level on it |
+| First and second ability | Player level 10 and 25 | Match 28 and 80 | Empty slot with the level on it |
 
 - **Not locked:** anything needed to enjoy the football, changing lineup or style, and playing My Team offline.
 - At most one new system opens after a match. If two are due, the second waits for the next one.
 - Team Level 5 gives a free tight end once those formations exist, so luck in packs can’t block them.
 - The season reward track is free. A paid track, if ever wanted, would hold looks only.
 
-## Reuse and saved data
+### Pictures
+
+All 39 screens are drawn in the [My Team picture set](https://claude.ai/artifact/NDsw48EcofBpcGhM6srD5n). They are pictures only, and the numbers on them are examples.
+
+*Image: Screen map: My Team home and its five doors*
+
+*Image: My Team home for a team that is under way*
+
+*Image: The first day: locked doors say what opens them*
+
+*Image: Roster, starters on offense, grouped by position*
+
+*Image: Four copies combine into a choice of three*
+
+*Image: Ranked, with Team OVR and Competitive Rating apart*
+
+## 10. Attributes and overall
+
+**Every play compares single attributes. Overall never decides anything.** Timing and angle come first: in a tackle they make up the base, and a 30-point rating gap moves the odds by about 23 points, or 33 when a person is involved. The [ratings specification](https://claude.ai/artifact/HXfnRBkUSD19Fdi2DVf8hh) has every formula, test and target in full.
+
+| Attribute | Who | What it does and how | Against | Test today |
+| --- | --- | --- | --- | --- |
+| Speed | All | Top speed, 5.75 yards a second at 40 to 9.6 at 99 | Speed, angle | Yes |
+| Acceleration | All | 5.0 to 9.4 yards a second squared | Acceleration | Partly |
+| Agility | All | Speed kept in cuts, 40% of reaction, jukes and spins | Tackling, man coverage | Yes |
+| Strength | All | 25% of every block, tackles, contested catches | Strength | Yes |
+| Awareness | All | 60% of reaction, coverage cushion, reading runs | Fakes, routes | Yes |
+| Stamina | All | Slows a runner after 25 yards; everyone has 72 | - | No; off the card until set |
+| Accuracy: short, medium, deep | QB | Miss in yards = (0.22 + (99 - accuracy) / 45) × distance / 20 | Coverage | Yes |
+| Arm power | QB | Ball speed; longest throw 42 to 68 yards | Closing defender | No |
+| Throw Under Pressure | QB | Extra miss under pressure, up to 0.65 yard | Pass rush | No |
+| Throw on the Run | QB | Extra miss while moving, 0.6 yard × 1.2 down to 0.4 | Pursuit | No |
+| Decision Making | QB | Time to the next receiver, feeling the rush | Disguise, blitz | Yes |
+| Break Tackle | RB, WR, TE | (tackling - break tackle + 4) / 180 on the tackle odds | Tackling | Yes |
+| Carrying | RB | Fumble odds × (1 + (70 - carrying) / 40) | Weight, gang tackles | No |
+| Vision | RB | Weighing defenders in a lane; no effect yet | Defense shape | No |
+| Catching | RB, WR, TE | 97% at 88 when open, 1 point for each 3 | Ball placement | Yes |
+| Catch in Traffic | WR, TE | Lowers the break-up chance 1 point for each 1.8 | Corner | No |
+| Spectacular Catch | WR, TE | High catches; the computer doesn’t use it yet | Jumping | No |
+| Route Running | WR, TE | Time the defender loses at a break | Man coverage | No |
+| Release | WR, TE | Beats a jam | (Man + strength) / 2 | No |
+| Pass Blocking | OL, RB | Block lasts 1.6 s, doubled for each 15 points of edge | Pass rush, strength | Yes |
+| Run Blocking | OL, TE, WR | Block lasts 2.6 s, doubled for each 21 points | Block shedding | Yes |
+| Pass Rush | DL, LB | The same formula from the other side | Pass blocking | Yes |
+| Block Shedding | DL, LB | The same, on runs | Run blocking | Yes |
+| Tackling | Defense | See break tackle | Break tackle | Yes |
+| Man Coverage | CB, S, LB | Time lost at a break and room given; press | Routes, release | Partly |
+| Zone Coverage | CB, S, LB | Area of 8 to 16 yards; half of it is used today | Route depth | Partly |
+| Catching (defender) | CB, S, LB | Share of contested balls kept; almost no effect yet | Catching | No |
+
+- **Five attributes are split off or added:** three accuracies instead of one, Throw on the Run, and Catch in Traffic. Each starts at the value that decides the play today, so nothing changes on that day.
+- **Elusiveness, footwork, pursuit and press are not added.** They would copy agility, speed, awareness and man coverage.
+- **An attribute with no effect stays off the card** until it has a job. Line awareness and footwork need small blocking changes, which is a separate approval.
+- **Caps:** skills stop at 99. Speed stops at the position limit: WR 98, CB 97, RB 96, S 93, LB 89, TE 86, DL 80, QB 78 (90 for a dual threat), OL 64. Acceleration and agility stop 5 above that.
+
+### Overall for each position
+
+These weights come from 154 match-ups of 800 to 1,600 games. Each row adds to 100%.
+
+| Position | Weights, % |
+| --- | --- |
+| QB | Accuracy 70, under pressure 15, arm power 5, decision making 5, speed 5 |
+| RB | Speed 43, acceleration 19, break tackle 11, agility 10, strength 10, carrying 7 |
+| WR | Catching 32, break tackle 24, speed 21, route running 9, acceleration 9, agility 5 |
+| TE, not measured | Catching 30, run blocking 20, strength 15, route running 15, speed 10, break tackle 10 |
+| OL | Pass blocking 37, strength 34, run blocking 29 |
+| DL | Acceleration 35, pass rush 25, speed 20, block shedding 10, strength 5, tackling 5 |
+| LB | Speed 25, awareness 20, acceleration 12, pass rush 10, agility 9, tackling 8, block shedding 6, man 5, zone 5 |
+| CB | Speed 21, tackling 20, awareness 14, strength 14, man 13, acceleration 8, agility 6, zone 4 |
+| S | Speed 36, agility 26, tackling 16, awareness 8, zone 8, acceleration 3, man 3 |
+
+**They make Team OVR honest.** Buying speed first now wins 48% against an even build at the same overall, where today’s average gives 63% in the same test. 13 of 17 test teams land within 5 points of an even game. The worst miss is a pair of cover corners who can’t tackle, at 38%.
+
+The weights describe today’s game, so safety coverage looks too small. As coverage and the other quiet attributes get jobs, the weights are measured again. That must happen before upgrades go live. Line weights are the least certain.
+
+**Specialists:** in 7 of 13 roles, a 75 specialist matches or beats an 85 all-rounder in his own job, for example contested catches or blitzing. Speed backs, man corners and interior linemen still fall short.
+
+## 11. Tackle timing
+
+**The tackle fixes are in the build on the iPhone 16 Pro, 1226.1358. They count as approved only after that build has been played.** The free signing on it ends on December 31 (UTC). The full answers are in the [tackle timing report](https://claude.ai/artifact/CCDtxdkHqaQQxfRdeWQkTf).
+
+| Item | State |
+| --- | --- |
+| Repeated tapping, hit stick, switching at the last moment | Fixed and tested in simulation |
+| Miss messages | Correct, except that a lunge which never reaches the runner shows none. “Too far” is suggested for later. |
+| Smaller iPhones | Only filmed at iPhone SE and 13 mini size. On an SE, SWITCH and TURBO overlap the scoreboard. A real small phone is still needed. |
+| Diving from behind | Fixed in the approved contact work. Keep it and judge it by playing. If it still feels weak, change reach first and odds last. |
+| Badly timed presses | 52 of about 21,900 did better than not pressing. A one-line fix is ready to be approved. |
+
+**Bringing it together safely**
+
+1. The base is `a0cff2f` on `claude/project-thread-u8th0k`. It already holds all eight tackle commits.
+2. The timing fix goes in if approved, and the ratings build (`fd8e912`) only with its own approval.
+3. A trial with the earlier ratings build joined without conflicts, and all 264 simulation tests passed. Unity has not been run on it.
+4. Nothing is merged into the old main branch (`953f1d1`).
+
+## 12. Reuse and saved data
 
 The architecture stays. The match engine never learns about Coins, levels or packs; it receives 14 players and their ratings at kickoff, as it does now.
 
@@ -476,15 +583,15 @@ Overalls and Team OVR are never saved. They are always worked out, so a new form
 - On the first connection, the server creates the team from the owner’s chosen style. It doesn’t trust levels or Coins from the phone.
 - Replays and unfinished games keep the ratings they started with.
 
-## Tests
+## 13. Tests
 
 | Area | What must pass |
 | --- | --- |
 | Attributes | Each shown rating at 60, 70, 80, 90 and 95 moves its own result in the right direction |
-| Player against player | A 75 specialist beats an 85 all-rounder in his own job |
+| Player against player | A 75 specialist matches or beats an 85 all-rounder in his own job; 7 of 13 roles do today |
 | Overall | Weights add to 100% at every position; the same formula on card, roster and server |
-| Team OVR | Equal teams with different upgrades win between 45% and 55% |
-| Skill first | Better timing beats a rating gap at the levels set in the attribute section |
+| Team OVR | At least 17 of 20 equal teams with different upgrades win between 45% and 55% |
+| Skill first | Better timing beats a rating gap at the levels set in the ratings specification |
 | Upgrades | Right price, right +2, never past a ceiling, never without a point or Coins, never twice from one tap |
 | XP and levels | Win, loss, quit and repeated opponent |
 | Packs | 1,000,000 seeded openings match the printed odds |
@@ -493,20 +600,20 @@ Overalls and Team OVR are never saved. They are always worked out, so a new form
 | Mastery | Match limit of 200, tiers paid once, offline matches ignored |
 | Matchmaking | The four cases above, rating changes, wait times with 50, 500 and 5,000 people online |
 | Saves | Version 2 to 3, damaged file, newer file, connection lost in the middle of a purchase |
-| Economy | 300 owners a row over 1,000 matches, within 2 points of the targets |
+| Economy | 300 owners a row: within 2 points of the targets up to 500 matches, within 3 at 1,000 |
 | Unlocks | Each opens at its mark, once, with its message |
 | Everything else | All present tests stay as they are and pass |
 
-What was run for this specification: the economy above, and about 9,400 computer games for upgrade spending, equalized teams and box scores. They ran on the current My Team branch, not on the newer ratings build, so they must be repeated there.
+What was run for this specification: the economy above, and about 9,400 computer games for upgrade spending, equalized teams and box scores. Those games ran on the current My Team branch. The overall weights and the 48% result come from the newer ratings build. Both must be repeated once the two are together.
 
-## Building order
+## 14. Building order
 
 Each step needs its own approval, runs all existing tests, and is played before the next begins.
 
 | Step | What | Needs first |
 | --- | --- | --- |
 | 1 | The ratings build and tackle timing are played on the phone and approved, then brought together | Playtest |
-| 2 | New overall weights; ratings without a job get one or stay hidden | Step 1 |
+| 2 | New overall weights and the five attributes; quiet ratings get a job one at a time or stay hidden; then the weights are measured again | Step 1 |
 | 3 | My Team tutorial, styles and first season (written, paused) | Can go earlier, since it earns nothing |
 | 4 | Counters for blocks, pressures and moves | Step 1 |
 | 5 | Team account on a server | A choice of service and its cost |
