@@ -67,6 +67,8 @@ namespace FootballGame.Game.Menu
             pic.gameObject.AddComponent<MenuCover>().Apply();
             float shade = page == "Opening" ? 0.12f : page == "Main" ? 0.42f : 0.74f;
             UiKit.Bleed(UiKit.Img(all, "Shade", null, Hex(0x07080a, shade)));
+            // darker behind the lettering on the left, so a floodlight never sits right behind a word
+            if (star) UiKit.Fill(Plate(all, "Left", 0, 0, 100, 100, 0, 0, null, new Ramp(90, (0, Hex(0x07080a, 0.72f)), (0.32f, Hex(0x07080a, 0.6f)), (0.66f, Hex(0x07080a, 0)), (1, Hex(0x07080a, 0)))));
             return all;
         }
 

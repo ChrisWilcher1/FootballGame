@@ -131,9 +131,10 @@ namespace FootballGame.Tests
             Time.captureFramerate = 0;
         }
 
+        /// <summary>Taps a button by name; of two with the same name, the one further left on the screen.</summary>
         static void Press(string name)
         {
-            var b = Object.FindObjectsByType<Button>(FindObjectsSortMode.InstanceID).Where(x => x.name == name).OrderBy(x => x.transform.position.x).FirstOrDefault();
+            var b = Object.FindObjectsByType<Button>(FindObjectsSortMode.InstanceID).Where(x => x.name == name).OrderBy(x => Camera.main.WorldToScreenPoint(x.transform.position).x).FirstOrDefault();
             Assert.IsNotNull(b, "button " + name);
             b.onClick.Invoke();
         }
@@ -144,6 +145,8 @@ namespace FootballGame.Tests
             var cam = Camera.main;
             if (cam == null) return;
             cam.targetTexture = _rt;
+            // on the phone the menu is drawn after the camera's color grading, so it isn't graded; here it goes through the camera
+            foreach (var v in Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)) if (v.GetType().FullName == "UnityEngine.Rendering.Volume") v.enabled = Object.FindFirstObjectByType<FrontEnd>() == null;
             foreach (var c in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
             {
                 if (!c.isRootCanvas || c.renderMode == RenderMode.WorldSpace) continue;
