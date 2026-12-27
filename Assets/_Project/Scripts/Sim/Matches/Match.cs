@@ -178,6 +178,14 @@ namespace FootballGame.Sim.Matches
         public const double IdleLimit = 60;
         /// <summary>Online the ball can't be snapped before this: the other player gets a look at the formation. An earlier tap counts then.</summary>
         public const double SetTime = 1.0;
+        /// <summary>
+        /// The same for a punt or field goal formation, real or fake (Chris, Dec 27: "if you see FG or punt formation you
+        /// know what to do"): time to read it and check into block, return or safe. A kick let go earlier goes then.
+        /// </summary>
+        public const double KickLook = 4.0;
+        double LookTime => LooksLike != KickKind.None ? KickLook : SetTime;
+        /// <summary>Seconds until a snap or kick already asked for goes (online, while the defense has its look); -1 when none waits.</summary>
+        public double EarlySnapLeft => _snapEarly && Phase == Phase.PreSnap ? Math.Max(0, LookTime - PhaseT) : -1;
         /// <summary>Overtimes an online game plays (a possession each) before it ends in a tie.</summary>
         public const int OnlineOvertimes = 4;
         /// <summary>Seconds before the snap (or kick) happens by itself when a human sits on it.</summary>

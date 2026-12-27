@@ -264,8 +264,10 @@ namespace FootballGame.Sim.Matches
             if (DefHuman && _inp[ks].Select > 0) InSide(ks, () => SelectDefender(_inp[ks].Select - 1));
             if (OffHuman)
             {
-                if (Kick != KickKind.None && _inp[os].KickGo) { InSide(os, TakeHumanKick); Snap(); }
-                else if (Versus && PhaseT < SetTime) _snapEarly |= _inp[os].Snap;
+                bool kicked = Kick != KickKind.None && _inp[os].KickGo;
+                if (kicked) InSide(os, TakeHumanKick);
+                if (Versus && PhaseT < LookTime) _snapEarly |= kicked || _inp[os].Snap;
+                else if (kicked) Snap();
                 else if (_inp[os].Snap || _snapEarly || PhaseT > SnapLimit) Snap();
             }
             else if (PhaseT > _aiSnapT) Snap();

@@ -108,6 +108,35 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void AKickFormationGivesTheDefenseTimeToChangeItsUnitRealOrFake()
+        {
+            foreach (var play in new[] { "punt", "fakepuntrun", "fg", "fakefgpass" })
+            {
+                var s = Versus(59);
+                bool punt = play.Contains("punt");
+                Assert.IsTrue(RunUntil(s, x => x.Phase == Phase.PlayCall && x.NeedOffenseCall && x.NeedDefenseCall && x.Conv == ConvType.None));
+                var m = s.Match;
+                m.SetSituation(4, punt ? 40 : 80, punt ? 48 : 88);
+                byte off = (byte)m.Poss, def = (byte)(1 - m.Poss);
+                s.Apply(new NetCommand { Kind = CmdKind.Offense, Side = off, Id = play });
+                s.Apply(new NetCommand { Kind = CmdKind.Defense, Side = def, Id = punt ? "puntret" : "fgsafe" });
+                while (m.Phase == Phase.PlayCall) s.Step();
+                Assert.AreEqual(punt ? KickKind.Punt : KickKind.FieldGoal, m.LooksLike, play + ": the defense sees a kick formation");
+                bool real = m.Kick != KickKind.None;
+                s.Apply(new NetCommand { Kind = CmdKind.Input, Side = off, Input = real ? new MatchInput { KickGo = true, KickPower = 0.8 } : new MatchInput { Snap = true } });
+                s.Step();
+                s.Apply(new NetCommand { Kind = CmdKind.Input, Side = off, Input = new MatchInput() });
+                int ticks = 1;
+                while (m.Phase == Phase.PreSnap && ticks < 900)
+                {
+                    if (ticks == 180) { s.Apply(new NetCommand { Kind = CmdKind.Audible, Side = def, Id = punt ? "puntblock" : "fgblock" }); Assert.AreEqual(StMode.Block, m.Call.St, play + ": it checks into the block"); }
+                    s.Step(); ticks++;
+                }
+                Assert.AreEqual(Match.KickLook, ticks * MatchSession.Dt, 0.1, play + ": the early kick or snap waits for the defense's look");
+            }
+        }
+
+        [Test]
         public void AnEarlySnapWaitsUntilTheDefenseHasSeenTheFormation()
         {
             var s = Versus(53);

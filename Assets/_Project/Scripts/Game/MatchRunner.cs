@@ -1453,7 +1453,8 @@ namespace FootballGame.Game
             bool owe = _m.Phase == Phase.PlayCall && (_m.NeedOffenseCall && Mine(true) || _m.NeedDefenseCall && Mine(false) || _m.NeedConvChoice && Mine(true));
             if (idle < 15) _hud.PlayClock("FORFEIT IN " + Mathf.CeilToInt((float)idle) + "  ·  MAKE A MOVE", true);
             else if (owe && clock >= 0) _hud.PlayClock("PLAY CLOCK  " + Mathf.CeilToInt((float)clock), clock < 6);
-            else if (_m.SnapClockLeft >= 0 && _m.SnapClockLeft <= 6) _hud.PlayClock((_m.Kick == KickKind.None ? "SNAP IN  " : "KICK IN  ") + Mathf.CeilToInt((float)_m.SnapClockLeft), _m.SnapClockLeft < 3);
+            else if (_m.HumanOnOffense && _m.EarlySnapLeft > 0.5) _hud.PlayClock("DEFENSE SETTING  " + Mathf.CeilToInt((float)_m.EarlySnapLeft));
+            else if (_m.SnapClockLeft >= 0 && _m.SnapClockLeft <= 6) _hud.PlayClock((_m.LooksLike == KickKind.None ? "SNAP IN  " : "KICK IN  ") + Mathf.CeilToInt((float)_m.SnapClockLeft), _m.SnapClockLeft < 3);
             else _hud.PlayClock(null);
             if (_peer.Waiting > 180) _hud.Hint("WAITING FOR " + OnlineSession.Them + "  ·  " + Mathf.Max(1, Mathf.CeilToInt((limit - _peer.Waiting) / 60f)));
             else if (_peer.Waiting > 30) _hud.Hint("WAITING FOR " + OnlineSession.Them);
