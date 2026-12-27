@@ -70,6 +70,7 @@ namespace FootballGame.Tests
             yield return SceneManager.LoadSceneAsync("Match");
             float t = 0f; while (GameObject.Find("Matchup") == null && t < 10f) { yield return Frame(); t += Time.unscaledDeltaTime; }
             yield return Moment(1.2f); Shot("01_matchup");
+            Assert.AreEqual(ControlMode.Hidden, Object.FindFirstObjectByType<MatchControls>().Mode, "no buttons while the teams meet");
             var runner = Object.FindFirstObjectByType<MatchRunner>();
             var hud = Get<MatchHud>(runner, "_hud"); var m = Get<Match>(runner, "_m");
             Set(runner, "_tape", null);
@@ -119,6 +120,7 @@ namespace FootballGame.Tests
 
             Call(runner, "Pause"); yield return Frame(); Assert.IsTrue(hud.MenuOpen); Shot("13_pause");
             Press("Btn SETTINGS"); yield return Frame(); Shot("14_settings");
+            Assert.IsTrue(System.Array.Exists(Object.FindObjectsByType<Text>(FindObjectsSortMode.None), x => x.isActiveAndEnabled && x.text == (FootballGame.Game.Controls.ControlSettings.LeftHanded ? "Left" : "Right")), "the settings show their values");
             bool tags = MatchRunner.RatingTagsOn; Flip("Ratings before the snap"); Assert.AreNotEqual(tags, MatchRunner.RatingTagsOn, "the switch works"); Flip("Ratings before the snap");
             Press("Btn BACK"); yield return Frame();
             Press("Btn TEAM RATINGS"); yield return Frame(); Shot("15_ratings"); Press("Btn BACK"); yield return Frame();

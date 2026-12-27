@@ -368,7 +368,7 @@ namespace FootballGame.Game
         {
             if (_cam == null) return;
             float k = 1f - Mathf.Clamp01(_flyT / FlyDur), e = Mathf.SmoothStep(0f, 1f, k);
-            bool inside = _venue.Roof == RoofKind.Dome || _venue.Roof == RoofKind.Translucent;
+            bool inside = _venue.Roof != RoofKind.Open;   // from above, a roof hides the field even when it is drawn back
             const float Y = PlayerView.YardsToMeters;
             Vector3 center = new Vector3(0f, 0f, 50f * Y);
             float ang = Mathf.Lerp(inside ? 235f : 215f, 160f, e) * Mathf.Deg2Rad;
@@ -988,7 +988,7 @@ namespace FootballGame.Game
             if (_m.Phase == Phase.Live && _m.ReturnerInEndZone && _m.Returner == _m.Ctrl && _m.Human >= 0)
                 hint = _m.KneelProgress > 0.05 ? "TAKING A KNEE..." : "RUN IT OUT · OR STAND STILL TO TAKE A KNEE";
             if (_fastForward) hint = _m.HumanUnit == 0 ? "YOUR DEFENSE IS ON THE FIELD" : "YOUR OFFENSE HAS THE BALL";
-            if (Replaying || _cutting) hint = "";   // the replay and the drive tracker have the screen
+            if (Replaying || _cutting || _flyT > 0f) hint = "";   // the replay, the drive tracker or the teams meeting have the screen
             if (_tutorial != null) hint = "";   // the tutorial's coach card says what to do (the hint line ran under it)
             _hud.Hint(hint);
         }
@@ -1624,7 +1624,7 @@ namespace FootballGame.Game
         void UpdateControlsMode()
         {
             ControlMode mode = ControlMode.Hidden;
-            if (_m.Human >= 0 && !_hud.MenuOpen && !Replaying && !_cutting)
+            if (_m.Human >= 0 && !_hud.MenuOpen && !Replaying && !_cutting && _flyT <= 0f)
             {
                 if (_m.Phase == Phase.PreSnap)
                     mode = _m.HumanKicks ? ControlMode.Kick : _m.Kick == KickKind.Kickoff ? ControlMode.Hidden : _m.HumanOnOffense ? ControlMode.PreSnapOffense : ControlMode.PreSnapDefense;

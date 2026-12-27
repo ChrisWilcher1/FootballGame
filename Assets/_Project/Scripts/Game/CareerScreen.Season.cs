@@ -126,7 +126,7 @@ namespace FootballGame.Game
                 if (part.Length < 3) { Style.Words(box, 30, y, 600, 34, b.Leaders[i], 24); continue; }
                 Style.Words(box, 30, y, 130, 34, Plain(part[0]), 25, MenuTone.Soft);
                 Style.Words(box, 160, y, 220, 34, part[1], 25, MenuTone.Plain, TextAnchor.MiddleLeft, true);
-                Style.Words(box, 380, y, 250, 34, Plain(part[2]), 24, MenuTone.Plain, TextAnchor.MiddleRight);
+                Style.Words(box, 380, y, 250, 34, MenuWords.Numbers(part[2]), 24, MenuTone.Plain, TextAnchor.MiddleRight);
             }
         }
 

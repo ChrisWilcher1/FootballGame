@@ -46,6 +46,13 @@ namespace FootballGame.Game.Menu
             return s.Length > 1 && char.IsUpper(s[0]) && char.IsLower(s[1]) ? char.ToLowerInvariant(s[0]) + s.Substring(1) : s;
         }
 
+        /// <summary>A player's numbers from a box score: "6, 2 SACK" is "6, 2 sacks", "20/31, 180 YDS" has its yards written out.</summary>
+        public static string Numbers(string line)
+        {
+            string s = Plain(line).Replace(" yds", " yards");
+            return System.Text.RegularExpressions.Regex.Replace(s, @"\b(\d+) sack\b", m => m.Groups[1].Value == "1" ? m.Value : m.Value + "s");
+        }
+
         static int Find(string text, string word, int from)
         {
             for (int at = text.IndexOf(word, from, System.StringComparison.OrdinalIgnoreCase); at >= 0; at = text.IndexOf(word, at + 1, System.StringComparison.OrdinalIgnoreCase))

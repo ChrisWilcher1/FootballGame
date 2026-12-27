@@ -76,6 +76,9 @@ namespace FootballGame.Game
                 _tipText = TextAt(_tip, new Vector2(0f, 0f), new Vector2(34, 12), new Vector2(1040, 64), 30, TextAnchor.MiddleLeft, new Vector2(0f, 0f));
                 _tipText.resizeTextForBestFit = true; _tipText.resizeTextMinSize = 18;
             }
+            // on an iPad the thumb buttons reach in further: the tip moves to the side they are not on
+            var room = ((RectTransform)_canvas.transform).rect;
+            _tip.anchoredPosition = new Vector2(room.width > room.height * 1.6f ? 0f : FootballGame.Game.Controls.ControlSettings.LeftHanded ? 170f : -170f, 440f);
             _tipHead.text = head; _tipText.text = text;
             _tipT = secs;
             _tip.SetAsLastSibling();
@@ -157,7 +160,7 @@ namespace FootballGame.Game
                 if (!string.IsNullOrEmpty(r.Down)) sb.Append(r.Down).Append("   ");
                 sb.Append(r.Text);
             }
-            var pbp = TextAt(_drive, new Vector2(0.5f, 0f), new Vector2(-120, 112), new Vector2(1120, 176), 30, TextAnchor.LowerLeft);
+            var pbp = TextAt(_drive, new Vector2(0.5f, 0f), new Vector2(-200, 112), new Vector2(944, 176), 30, TextAnchor.LowerLeft);
             pbp.text = sb.ToString(); _driveBits.Add(pbp.transform.parent.gameObject);
         }
 
@@ -191,12 +194,12 @@ namespace FootballGame.Game
             UiKit.Place(_driveRows, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(FieldW, FieldH));
             // the play-by-play sits over the field (the midfield logo): a dark panel behind it
             var pbpBg = MenuStyle.Steel(_drive, "PbpPlate", 20, 3);
-            UiKit.Place(pbpBg, new Vector2(0.5f, 0f), new Vector2(-120, 112), new Vector2(1180, 200));
+            UiKit.Place(pbpBg, new Vector2(0.5f, 0f), new Vector2(-200, 112), new Vector2(1004, 200));
             var scoreBg = MenuStyle.Steel(_drive, "Score", 16, 3);
-            UiKit.Place(scoreBg, new Vector2(0.5f, 0f), new Vector2(560, 210), new Vector2(380, 70));
+            UiKit.Place(scoreBg, new Vector2(0.5f, 0f), new Vector2(512, 177), new Vector2(380, 70));
             _driveScore = TextAt(scoreBg, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360, 60), 34, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
             _driveSkip = MenuStyle.Steel(_drive, "Skip", 18, 3);
-            UiKit.Place(_driveSkip, new Vector2(0.5f, 0f), new Vector2(560, 112), new Vector2(380, 84));
+            UiKit.Place(_driveSkip, new Vector2(0.5f, 0f), new Vector2(512, 71), new Vector2(380, 118));
             _driveSkip.GetComponent<Graphic>().raycastTarget = true;
             var st = TextAt(_driveSkip, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360, 70), 34, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
             st.text = "SKIP";

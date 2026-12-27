@@ -112,7 +112,7 @@ namespace FootballGame.Game
                 if (part.Length < 3) { s.Style.Words(p, 110, top, w - 126, row, leaders[i], 23); continue; }
                 s.Style.Words(p, 110, top, 92, row, MenuWords.Plain(part[0]), 23, MenuTone.Soft);
                 s.Style.Words(p, 206, top, 150, row, part[1], 24, MenuTone.Plain, TextAnchor.MiddleLeft, true);
-                s.Style.Words(p, 360, top, w - 376, row, MenuWords.Plain(part[2]).Replace(" yds", " yards"), 23, MenuTone.Plain, TextAnchor.MiddleRight);
+                s.Style.Words(p, 360, top, w - 376, row, MenuWords.Numbers(part[2]), 23, MenuTone.Plain, TextAnchor.MiddleRight);
             }
         }
 

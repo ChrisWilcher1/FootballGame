@@ -85,7 +85,7 @@ namespace FootballGame.Game.Menu
         /// <summary>No more taps: something else has taken over.</summary>
         public void Block() => _touch.blocksRaycasts = false;
 
-        void Make() => Page.Create(null, (RectTransform)transform, Style);
+        void Make() { Page.Create(null, (RectTransform)transform, Style); Page.Refresh(); }
         static void Drop(MenuPage page) { if (page != null) { page.Root.gameObject.SetActive(false); Destroy(page.Root.gameObject); } }
 
         IEnumerator Run(IEnumerator move) { yield return move; EndMove(); }
