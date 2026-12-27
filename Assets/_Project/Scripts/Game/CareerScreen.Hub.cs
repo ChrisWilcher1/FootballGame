@@ -107,7 +107,7 @@ namespace FootballGame.Game
             Style.Words(box, 32, 18, 560, 32, "Next game, " + (ng.Kind == "semi" ? "playoff semifinal" : ng.Kind == "final" ? "championship" : "week " + ng.Week), 26, MenuTone.Soft);
             Style.Name(box, 31, 52, 590, FullName(opp), 58);
             Style.Words(box, 32, 108, 590, 32, (ng.Home ? "At home, " : "Away, ") + CareerTeams.VenueFor(L, ng.Home ? 0 : ng.Opp).Name, 26);
-            Style.Words(box, 32, 140, 590, 32, $"Team overall {L.Teams[ng.Opp].Str}, record {Record(L, ng.Opp)}", 26, MenuTone.Soft);
+            Style.Words(box, 32, 140, 590, 32, $"Team overall {TeamOverall(save, ng.Opp)}, record {Record(L, ng.Opp)}", 26, MenuTone.Soft);
             Style.Image(box, 634, 16, 156, 156, LogoPainter.Sprite(opp, 256));
             int left = PracticeLeft(save);
             Style.Button(box, 28, 188, 340, 76, left > 0 ? $"PRACTICE, {left} TO DO" : "PRACTICE, ALL DONE", MenuTone.Plain, ShowPractice, 32);
@@ -331,7 +331,7 @@ namespace FootballGame.Game
                 return;
             }
             int next = CareerRules.NextCap(save);
-            string captain = CareerRise.RoleIndex(save.Trust) < 3 && save.TierNo < 3 ? $" Becoming captain raises that by {CareerRules.CaptainBonus}." : "";
+            string captain = CareerRise.RoleIndex(save.Trust) < 3 && save.TierNo < 3 ? $" As captain your ratings can go {CareerRules.CaptainBonus} higher." : "";
             Style.Words(box, 30, 464, 740, 72, full ? $"Every rating is as high as it can go for now." + (next > 0 ? $" Move up to the {CareerRules.Tiers[save.TierNo + 1].Name} and it rises to {next}." : "")
                 : save.Dev.Bank > 0 ? "Tap + to plan where your points go, then confirm. One point is worth +1." + captain
                 : "Win, play well and practice to earn skill points." + captain, 25, MenuTone.Soft);

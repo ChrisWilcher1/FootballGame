@@ -186,7 +186,7 @@ namespace FootballGame.Game
                 var mu = p.Box(0, 268, 420, 292);
                 Style.Words(mu, 20, 10, 380, 34, "Your matchup", 25, MenuTone.Soft, TextAnchor.MiddleCenter);
                 int mine = MyOvr(save);
-                var me = new CastMember { Role = "you", Skin = Mathf.Clamp(save.Player.Skin * 4 / Mathf.Max(1, Uniform.ToneCount), 0, 3), Hair = (int)(Hash(save.Player.Last) % 5u), Shirt = 0 };
+                var me = new CastMember { Role = "you", Skin = FaceFor[Mathf.Abs(save.Player.Skin) % FaceFor.Length], Hair = (int)(Hash(save.Player.Last) % 5u), Shirt = 0 };
                 // the rival star is one of YOUR PEOPLE: same face here as on that page
                 CastMember known = null;
                 if (save.Cast != null) foreach (var c in save.Cast) if (c.Name == card.StarName) known = c;
@@ -216,6 +216,9 @@ namespace FootballGame.Game
             }, ShowHub);
         }
 
+        /// <summary>The portrait whose skin is nearest to each of the tones you can pick: the tones run dark to light with the darkest one last, the portraits light to dark.</summary>
+        static readonly int[] FaceFor = { 3, 3, 2, 2, 1, 0, 3 };
+
         void Side(MenuSheet p, LeagueSeason L, List<Standing> table, int club, int side)
         {
             var style = CareerTeams.StyleFor(L, club);
@@ -227,7 +230,7 @@ namespace FootballGame.Game
             var align = side == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
             float x = side == 0 ? 150 : 28;
             Style.Name(box, x, 26, 432, FullName(style), 42, align);
-            Style.Words(box, x, 70, 432, 34, $"Overall {L.Teams[club].Str}" + (rec != null ? $", {rec.W}-{rec.L}, number {rank} in the table" : ""), 25, MenuTone.Plain, align);
+            Style.Words(box, x, 70, 432, 34, $"Overall {TeamOverall(CareerSession.Save, club)}" + (rec == null ? "" : $", {rec.W}-{rec.L}" + (rec.W + rec.L > 0 ? $", number {rank} in the table" : "")), 25, MenuTone.Plain, align);
         }
 
         void Man(RectTransform box, int side, CastMember face, string name, string job, int overall, bool better)

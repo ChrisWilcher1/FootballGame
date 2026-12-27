@@ -253,6 +253,9 @@ namespace FootballGame.Game
             return team;
         }
 
+        /// <summary>A club's overall as its roster page shows it.</summary>
+        static int TeamOverall(CareerSave save, int club) => new RosterBook { Build = i => WithYou(save, CareerTeams.Build(save, i, 0), i), Count = save.League.Teams.Count, Index = club }.Overall;
+
         void ShowStandings()
         {
             var save = CareerSession.Save;
