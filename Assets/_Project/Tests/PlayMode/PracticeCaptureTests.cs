@@ -24,7 +24,7 @@ namespace FootballGame.Tests
         {
             Directory.CreateDirectory("Logs/practice");
             float oldVolume = AudioListener.volume;
-            AudioListener.volume = 0f;
+            AudioListener.volume = 0f; FootballGame.Game.Menu.MenuPages.Moving = false;
             var kinds = new[] { DrillKind.Pass, DrillKind.Run, DrillKind.Tackle };
             var saved = new int[3];
             for (int i = 0; i < 3; i++) { saved[i] = Practice.Best(kinds[i]); PlayerPrefs.DeleteKey("fg.practice.best." + (int)kinds[i]); }
@@ -82,7 +82,7 @@ namespace FootballGame.Tests
                     if (saved[i] >= 0) PlayerPrefs.SetInt(key, saved[i]); else PlayerPrefs.DeleteKey(key);
                 }
                 PlayerPrefs.Save();
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 File.WriteAllText("Logs/practice/practice_report.txt", log.ToString());
             }
         }

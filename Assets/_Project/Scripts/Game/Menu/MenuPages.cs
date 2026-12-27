@@ -21,7 +21,8 @@ namespace FootballGame.Game.Menu
         MenuPage _leaving;
         Coroutine _move;
 
-        public static MenuPages Open(Transform parent, string name, int order)
+        /// <summary>Pages opened over the field of a match have nothing of their own behind them.</summary>
+        public static MenuPages Open(Transform parent, string name, int order, bool overField = false)
         {
             var go = new GameObject(name, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup));
             go.transform.SetParent(parent, false);
@@ -32,7 +33,7 @@ namespace FootballGame.Game.Menu
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            UiKit.Fill(UiKit.Img(go.transform, "Night", null, new Color(0.027f, 0.031f, 0.039f))).GetComponent<Image>().raycastTarget = true;   // nothing underneath can be tapped
+            UiKit.Fill(UiKit.Img(go.transform, "Night", null, overField ? Color.clear : new Color(0.027f, 0.031f, 0.039f))).GetComponent<Image>().raycastTarget = true;   // nothing underneath can be tapped
             var pages = go.AddComponent<MenuPages>();
             pages._touch = go.GetComponent<CanvasGroup>();
             return pages;
@@ -115,12 +116,13 @@ namespace FootballGame.Game.Menu
     {
         readonly Action<MenuSheet> _build;
         readonly Action _back;
+        readonly bool _overField;
         public override string Name { get; }
         public override int Depth { get; }
 
-        public MenuSheet(string name, int depth, Action<MenuSheet> build, Action back) { Name = name; Depth = depth; _build = build; _back = back; }
+        public MenuSheet(string name, int depth, Action<MenuSheet> build, Action back, bool overField = false) { Name = name; Depth = depth; _build = build; _back = back; _overField = overField; }
 
-        protected override void Build() { Behind(); _build(this); }
+        protected override void Build() { if (_overField) Piece(Style.Veil(Root), PieceKind.Backdrop).SetAsFirstSibling(); else Behind(); _build(this); }
         protected override void GoBack() => _back();
 
         /// <summary>A panel that moves as one piece.</summary>

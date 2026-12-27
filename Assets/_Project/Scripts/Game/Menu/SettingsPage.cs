@@ -5,13 +5,21 @@ using UnityEngine;
 
 namespace FootballGame.Game.Menu
 {
-    /// <summary>Every setting that is also in the pause menu, before a game starts. A change is saved right away.</summary>
+    /// <summary>Every setting, from the main menu or a paused game (which has a few of its own). A change is saved right away.</summary>
     public sealed class SettingsPage : MenuPage
     {
         public override string Name => "Settings";
         public override int Depth => 2;
         const float RowH = 78f;
         readonly List<Action> _show = new List<Action>();
+        readonly Action _back, _changed;
+        readonly bool _career;
+
+        public SettingsPage() { }
+        /// <summary>In a match: what BACK and a change do, and whether it is a career game.</summary>
+        public SettingsPage(Action back, Action changed, bool career) { _back = back; _changed = changed; _career = career; }
+
+        protected override void GoBack() { if (_back != null) _back(); else base.GoBack(); }
 
         protected override void Build()
         {
@@ -26,10 +34,14 @@ namespace FootballGame.Game.Menu
             Choice(l, 4, "Buttons on", () => ControlSettings.LeftHanded ? "Left" : "Right", d => ControlSettings.LeftHanded = !ControlSettings.LeftHanded);
             Toggle(l, 5, "Vibration", () => ControlSettings.HapticsOn, v => ControlSettings.HapticsOn = v);
             Toggle(l, 6, "Swipe moves", () => ControlSettings.Gestures, v => ControlSettings.Gestures = v);
-            var r = Piece(Style.Panel(Stage, 684, 120, 656, 3 * RowH + 12));
+            int rows = _back == null ? 3 : _career ? 5 : 4;
+            var r = Piece(Style.Panel(Stage, 684, 120, 656, rows * RowH + 12));
             Toggle(r, 0, "Instant replays", () => MatchRunner.ReplaysOn, v => MatchRunner.ReplaysOn = v);
             Toggle(r, 1, "Coach tips", () => Tips.On, v => { Tips.On = v; if (v) Tips.Reset(); });
             Toggle(r, 2, "Pass target", () => PassTargetView.On, v => PassTargetView.On = v);
+            if (rows > 3) Toggle(r, 3, "Ratings before the snap", () => MatchRunner.RatingTagsOn, v => MatchRunner.RatingTagsOn = v);
+            if (rows > 4) Choice(r, 4, "Your other unit", () => MatchRunner.WatchLive ? "Live" : "Tracker", d => MatchRunner.WatchLive = !MatchRunner.WatchLive);
+            if (_back != null) return;
             var stamp = Resources.Load<TextAsset>("build_stamp");
             Piece(Style.Words(Stage, 688, 388, 640, 60, "To report a problem, pause a game and tap REPORT A PROBLEM.", 24, MenuTone.Soft));
             Piece(Style.Words(Stage, 688, 448, 640, 32, stamp != null ? stamp.text.Trim() : "Development build", 22, MenuTone.Soft));
@@ -65,7 +77,7 @@ namespace FootballGame.Game.Menu
             _show.Add(() => set(value()));
         }
 
-        void Keep() { ControlSettings.Save(); Refresh(); }
+        void Keep() { ControlSettings.Save(); _changed?.Invoke(); Refresh(); }
         public override void Refresh() { foreach (var s in _show) s(); }
     }
 }

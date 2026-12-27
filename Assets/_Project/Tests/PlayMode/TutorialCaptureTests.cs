@@ -54,7 +54,7 @@ namespace FootballGame.Tests
             foreach (var f in Directory.GetFiles(Dir)) File.Delete(f);
             Time.timeScale = 1f;
             float oldVolume = AudioListener.volume;
-            AudioListener.volume = 0f;
+            AudioListener.volume = 0f; FootballGame.Game.Menu.MenuPages.Moving = false;
             bool oldReplays = MatchRunner.ReplaysOn;
             MatchRunner.ReplaysOn = false;
             int n = Tutorial.Lessons.Length;
@@ -103,7 +103,7 @@ namespace FootballGame.Tests
             finally
             {
                 Time.timeScale = 1f;
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 MatchRunner.ReplaysOn = oldReplays;
                 MatchRunner.Autoplay = false; MatchRunner.SeedOverride = 0;
                 GameSetup.Started = false; GameSetup.Tutorial = -1; GameSetup.OpenTutorial = false;

@@ -168,7 +168,7 @@ namespace FootballGame.Game
         readonly RectTransform[] _rings = new RectTransform[3];
         Text _head, _text, _count;
         Image[] _dots;
-        Image _edge;
+        Graphic _edge;
         int _goodAtStep;
         bool _rebase;
         float _held, _flashT, _t;
@@ -238,7 +238,6 @@ namespace FootballGame.Game
             _canvas.sortingOrder = 92;   // over the touch controls (90), so the ring shows around a button
             _root = go.GetComponent<RectTransform>();
             var safe = UiKit.SetupCanvas(go);
-            var round = UiKit.RoundRect(64, 14);
             var ring = RingSprite();
             for (int i = 0; i < _rings.Length; i++)
             {
@@ -247,15 +246,14 @@ namespace FootballGame.Game
                 _rings[i].gameObject.SetActive(false);
             }
 
-            _panel = UiKit.Img(safe, "CoachCard", round, Panel);
-            _panel.GetComponent<Image>().type = Image.Type.Sliced;
+            _panel = Menu.MenuStyle.Steel(safe, "CoachCard", 20, 3);
             UiKit.Place(_panel, new Vector2(0f, 1f), new Vector2(36, -30), new Vector2(640, 214), new Vector2(0f, 1f));
-            _edge = UiKit.Img(_panel, "Edge", round, Gold).GetComponent<Image>();
-            UiKit.Place(_edge.rectTransform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(10, 214), new Vector2(0f, 0.5f));
+            _edge = Menu.MenuStyle.Chip(_panel, "Edge", Gold, 0).GetComponent<Graphic>();
+            UiKit.Place(_edge.rectTransform, new Vector2(0f, 0.5f), new Vector2(3, 0), new Vector2(8, 170), new Vector2(0f, 0.5f));
             _count = Label(_panel, new Vector2(0f, 1f), new Vector2(30, -12), new Vector2(590, 30), 22, TextAnchor.UpperLeft, Soft, FontStyle.BoldAndItalic);
             _head = Label(_panel, new Vector2(0f, 1f), new Vector2(30, -42), new Vector2(590, 44), 36, TextAnchor.UpperLeft, Gold, FontStyle.BoldAndItalic);
             _text = Label(_panel, new Vector2(0f, 1f), new Vector2(30, -90), new Vector2(590, 92), 26, TextAnchor.UpperLeft, Color.white, FontStyle.Bold);
-            _text.resizeTextForBestFit = true; _text.resizeTextMinSize = 18; _text.resizeTextMaxSize = 26;
+            _text.resizeTextForBestFit = true; _text.resizeTextMinSize = 18;
             _dots = new Image[Lesson.Steps.Length];
             var circle = UiKit.Circle(32);
             for (int i = 0; i < _dots.Length; i++)
@@ -265,16 +263,14 @@ namespace FootballGame.Game
                 _dots[i] = d.GetComponent<Image>();
             }
             // SKIP: a step you can't get to happen (or already know) shouldn't hold the lesson up
-            var skip = UiKit.Img(_panel, "Skip", round, new Color(1f, 1f, 1f, 0.12f));
-            skip.GetComponent<Image>().type = Image.Type.Sliced;
+            var skip = Menu.MenuStyle.Chip(_panel, "Skip", new Color(1f, 1f, 1f, 0.12f));
             UiKit.Place(skip, new Vector2(1f, 0f), new Vector2(-14, 12), new Vector2(150, 44), new Vector2(1f, 0f));
-            skip.GetComponent<Image>().raycastTarget = true;
+            skip.GetComponent<Graphic>().raycastTarget = true;
             skip.gameObject.AddComponent<Button>().onClick.AddListener(() => Advance(true));
             Label(skip, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(140, 40), 22, TextAnchor.MiddleCenter, Soft, FontStyle.BoldAndItalic).text = "SKIP STEP";
             ((RectTransform)_text.rectTransform.parent).sizeDelta = new Vector2(430, 92);   // clear of SKIP (the label fills its holder)
 
-            _doneFlash = UiKit.Img(safe, "Nice", round, new Color(Green.r * 0.6f, Green.g * 0.6f, Green.b * 0.6f, 0.95f));
-            _doneFlash.GetComponent<Image>().type = Image.Type.Sliced;
+            _doneFlash = Menu.MenuStyle.Chip(safe, "Nice", new Color(Green.r * 0.6f, Green.g * 0.6f, Green.b * 0.6f, 0.95f), 14);
             UiKit.Place(_doneFlash, new Vector2(0f, 1f), new Vector2(36, -256), new Vector2(360, 60), new Vector2(0f, 1f));
             Label(_doneFlash, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(340, 54), 32, TextAnchor.MiddleCenter, Color.white, FontStyle.BoldAndItalic).name = "NiceText";
             _doneFlash.gameObject.SetActive(false);
@@ -362,7 +358,7 @@ namespace FootballGame.Game
             var holder = new GameObject("Text", typeof(RectTransform)).GetComponent<RectTransform>();
             holder.SetParent(parent, false);
             UiKit.Place(holder, anchor, pos, size, anchor);
-            return UiKit.Label(holder, "", fontSize, color, align, style);
+            return Menu.MenuStyle.Dress(UiKit.Label(holder, "", fontSize, color, align, style), style);
         }
     }
 }

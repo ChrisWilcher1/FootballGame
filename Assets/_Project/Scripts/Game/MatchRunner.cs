@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using FootballGame.Game.Menu;
 using FootballGame.Presentation.BallViews;
 using FootballGame.Presentation.CameraRig;
 using FootballGame.Presentation.Players;
@@ -334,13 +335,13 @@ namespace FootballGame.Game
             }
             else if (!CpuOnly && !_resumed)
             {
-                string diff = difficulty == Difficulty.AllPro ? "ALL-PRO" : difficulty.ToString().ToUpperInvariant();
+                string level = difficulty == Difficulty.AllPro ? "All-Pro" : difficulty.ToString();
                 if (_tutLesson >= 0)
-                    _hud.ShowMatchup(home.Style, away.Style, $"TUTORIAL  ·  LESSON {_tutLesson + 1} OF {Tutorial.Lessons.Length}  ·  {Tutorial.Lessons[_tutLesson].Name}");
+                    _hud.ShowMatchup(home.Style, away.Style, $"Tutorial lesson {_tutLesson + 1} of {Tutorial.Lessons.Length}: {MenuWords.Inside(Tutorial.Lessons[_tutLesson].Name)}");
                 else if (_drill != null)
-                    _hud.ShowMatchup(home.Style, away.Style, $"PRACTICE  ·  {_drill.Name} DRILL  ·  {_drill.Reps} REPS  ·  {_drill.Goal.ToUpperInvariant()}");
+                    _hud.ShowMatchup(home.Style, away.Style, $"{MenuWords.Plain(_drill.Name)} drill, {_drill.Reps} reps. {_drill.Goal}");
                 else
-                    _hud.ShowMatchup(home.Style, away.Style, $"LIVE FROM {_venue.Name.ToUpperInvariant()}  ·  {(_teamGame != null ? "" : home.Style.City.ToUpperInvariant() + "  ·  ")}{diff}{(_weather.Falling ? "  ·  " + _weather.Label : "")}");
+                    _hud.ShowMatchup(home.Style, away.Style, $"Live from {_venue.Name}{(_teamGame != null ? "" : ", " + home.Style.City)}. {level} level.{(_weather.Falling ? " " + MenuWords.Plain(_weather.Label) + "." : "")}");
                 _flyT = FlyDur; _flyCut = true;
             }
             Tips.Suppressed = _tutLesson >= 0;
@@ -841,8 +842,9 @@ namespace FootballGame.Game
                         if (e.Text == "SACKED!") { _audio.Roar(0.5f); Haptics.Medium(); }
                         break;
                     case EvKind.Score:
-                        _hud.Banner(e.Text, 2.2f); _audio.Roar(1f); Haptics.Heavy();
+                        _audio.Roar(1f); Haptics.Heavy();
                         _celeTeam = _m.Score.H != _seenH ? 0 : _m.Score.A != _seenA ? 1 : _m.Poss;
+                        if (e.Text == "TOUCHDOWN!") _hud.Touchdown(_m.Teams[_celeTeam].Style); else _hud.Banner(e.Text, 2.2f);
                         _celeT = 3.2f;
                         if (e.Text == "TOUCHDOWN!") _td.Begin(_m, _views, _celeTeam, e.X, e.Z, _director != null ? _audio.Booth : null);
                         break;
@@ -1005,10 +1007,10 @@ namespace FootballGame.Game
                     int us = me == 0 ? _m.Score.H : _m.Score.A, them = me == 0 ? _m.Score.A : _m.Score.H;
                     // Dec 21 (Chris): a mercy-rule finish gives the reason with the result; a second line under the header ran into the score band on iPhone
                     bool mercy = _m.WhyFinal == "mercy";
-                    string head = (us > them ? (mercy ? "YOU WIN BY MERCY RULE  " : "YOU WIN  ") : us < them ? (mercy ? "YOU LOSE BY MERCY RULE  " : "YOU LOSE  ") : _m.WhyFinal == "tie" ? "IT'S A TIE  " : "FINAL  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
+                    string head = us > them ? (mercy ? "YOU WIN BY MERCY RULE" : "YOU WIN") : us < them ? (mercy ? "YOU LOSE BY MERCY RULE" : "YOU LOSE") : _m.WhyFinal == "tie" ? "IT'S A TIE" : "FINAL";
                     // head-to-head: whoever sat idle too long forfeits, whatever the score
                     if (_m.ForfeitSide >= 0)
-                        head = (_m.ForfeitSide == me ? "YOU FORFEIT  ·  NO MOVES FOR " : "YOU WIN BY FORFEIT  ·  NO MOVES FROM YOUR OPPONENT FOR ") + (int)Match.IdleLimit + " SECONDS";
+                        head = (_m.ForfeitSide == me ? "YOU FORFEIT  ·  No moves for " : "YOU WIN BY FORFEIT  ·  No moves from your opponent for ") + (int)Match.IdleLimit + " seconds";
                     if (_tutorial != null)
                     {
                         int next = _tutLesson + 1;
@@ -1019,8 +1021,8 @@ namespace FootballGame.Game
                         items.Add(new CardItem("RUN IT AGAIN", $"The {Tutorial.Lessons[_tutLesson].Name.ToLowerInvariant()} lesson from the start", "tagain"));
                         items.Add(new CardItem("ALL LESSONS", "Pick any lesson", "tmenu"));
                         if (!last) items.Add(new CardItem("MAIN MENU", "Back to the title screen", "menu"));
-                        _hud.ShowCards(last ? "TUTORIAL COMPLETE  ·  YOU'RE READY TO PLAY" : $"LESSON {_tutLesson + 1} COMPLETE  ·  {Tutorial.Lessons[_tutLesson].Name}",
-                                       $"TUTORIAL  ·  {Tutorial.Lessons[_tutLesson].Steps.Length} MOVES LEARNED", items, Leave);
+                        _hud.ShowCards(last ? "TUTORIAL COMPLETE  ·  You're ready to play" : $"LESSON {_tutLesson + 1} COMPLETE  ·  {MenuWords.Plain(Tutorial.Lessons[_tutLesson].Name)}",
+                                       $"{Tutorial.Lessons[_tutLesson].Steps.Length} moves learned", items, Leave);
                     }
                     else if (_drill != null && _career == null)
                     {
@@ -1030,40 +1032,40 @@ namespace FootballGame.Game
                             new CardItem("RUN IT AGAIN", $"Another {_drill.Reps} reps of the {_drill.Name.ToLowerInvariant()} drill", "again"),
                             new CardItem("MAIN MENU", "Back to the title screen", "menu"),
                         };
-                        _hud.ShowCards($"PRACTICE COMPLETE  ·  {_drill.Good} OF {_drill.Reps} GOOD REPS", best ? $"{_drill.Name} DRILL  ·  NEW BEST!" : $"{_drill.Name} DRILL  ·  BEST {Practice.Best(_drill.Kind)} OF {_drill.Reps}", items, Leave);
+                        _hud.ShowCards("PRACTICE COMPLETE", $"{MenuWords.Plain(_drill.Name)} drill: {_drill.Good} of {_drill.Reps} good reps. " + (best ? "That's your best yet!" : $"Your best is {Practice.Best(_drill.Kind)}."), items, Leave);
                     }
                     else if (_drill != null)
                     {
                         int pts = RecordDrill();
-                        var drillName = CareerRules.DrillName(CareerRules.DrillFor(_career.Player.Pos)).ToUpperInvariant();
-                        _hud.ShowCards($"DRILL COMPLETE  ·  {_drill.Good} OF {_drill.Reps} GOOD REPS", $"{drillName}  ·  +{pts} SKILL POINTS", new List<CardItem> { new CardItem("CONTINUE", "Back to your career", "career") }, Leave);
+                        var drillName = MenuWords.Plain(CareerRules.DrillName(CareerRules.DrillFor(_career.Player.Pos)).ToUpperInvariant());
+                        _hud.ShowCards("DRILL COMPLETE", $"{drillName}: {_drill.Good} of {_drill.Reps} good reps. +{pts} skill points", new List<CardItem> { new CardItem("CONTINUE", "Back to your career", "career") }, Leave);
                     }
                     else if (_career != null)
                     {
                         var o = RecordCareerGame(us, them);
                         var line = _m.Stats.For(_mySpot);
-                        // the post-game grade card: your grade, where the development came from, what the coach thinks
+                        // your grade, where the skill points came from, what the coach thinks
                         var why = new List<string>();
                         int gradePts = o.Grade >= 90 ? 4 : o.Grade >= 80 ? 3 : o.Grade >= 70 ? 2 : o.Grade >= 60 ? 1 : 0;
-                        if (gradePts > 0) why.Add($"GRADE +{gradePts}");
-                        if (o.BigPlays > 0) why.Add($"BIG PLAYS +{o.BigPlays}");
-                        if (o.Met) why.Add("COACH'S ASK +2");
-                        if (o.Win) why.Add("WIN +1");
-                        if (o.DailyMet) why.Add("DAILY REP +1");
-                        var items = new List<CardItem>
+                        if (gradePts > 0) why.Add($"Your grade +{gradePts}");
+                        if (o.BigPlays > 0) why.Add($"Big plays +{o.BigPlays}");
+                        if (o.Met) why.Add("Coach's ask +2");
+                        if (o.Win) why.Add("The win +1");
+                        if (o.DailyMet) why.Add("Daily rep +1");
+                        string role = MenuWords.Inside(o.Role);
+                        var facts = new List<CardItem>
                         {
-                            new CardItem("GRADE " + o.Letter, CareerStatText(line), "career", null, _career.Player.Pos.ToString()),
-                            new CardItem($"+{o.DevPoints} SKILL POINTS", why.Count > 0 ? string.Join("  ·  ", why) : "NO BONUS POINTS THIS TIME", "career", null, "PROGRESS"),
-                            new CardItem($"COACH TRUST {o.Trust}", (o.TrustDelta >= 0 ? "+" : "") + o.TrustDelta + (o.RoleUp ? "  ·  YOU'RE NOW " + o.Role + "!" : o.RoleDown ? "  ·  DOWN TO " + o.Role : "  ·  " + o.Role), "career", null, "COACH"),
-                            new CardItem("GAME STATS", "Box score, team stats and leaders", "stats", null, "FINAL"),
-                            new CardItem("CONTINUE", "Back to your career", "career"),
+                            new CardItem(o.Letter, CareerStatText(line), null, null, "Your grade"),
+                            new CardItem("+" + o.DevPoints, why.Count > 0 ? string.Join("\n", why) : "No bonus points this time", null, null, "Skill points"),
+                            new CardItem(o.Trust.ToString(), $"{(o.TrustDelta >= 0 ? "Up" : "Down")} {System.Math.Abs(o.TrustDelta)}\n" + (o.RoleUp ? $"You're now {role}!" : o.RoleDown ? $"Down to {role}" : MenuWords.Plain(o.Role)), null, null, "Coach's trust"),
                         };
-                        if (o.GoalMet && o.Goal != null) items.Insert(items.Count - 2, new CardItem("STATEMENT MADE", (o.Goal.Text + "  ·  " + o.GoalReward).ToUpperInvariant(), "career", null, "STORY"));
-                        string sub = CareerTeams.Tag(_career.Player) + (o.Challenge != null ? "  ·  COACH'S ASK " + (o.Met ? "DELIVERED" : "MISSED") : "") + (o.GoalMet ? "  ·  STATEMENT MADE" : "");
-                        void Cards() => _hud.ShowCards(head, sub, items, id =>
+                        if (o.GoalMet && o.Goal != null) facts.Add(new CardItem("MADE", MenuWords.Plain(o.Goal.Text) + "\n" + MenuWords.Plain(o.GoalReward), null, null, "Your statement"));
+                        var ways = new List<CardItem> { new CardItem("GAME STATS", null, "stats"), new CardItem("CONTINUE", null, "career") };
+                        string sub = $"{hs.Name} {_m.Score.H}, {aws.Name} {_m.Score.A}." + (o.Challenge != null ? " Coach's ask " + (o.Met ? "delivered." : "missed.") : "");
+                        void Cards() => _hud.ShowReport(head, sub, facts, ways, id =>
                         {
                             if (id != "stats") { Leave(id); return; }
-                            _hud.ShowGameStats(head, sub, _m, new List<CardItem> { new CardItem("CONTINUE", null, "career"), new CardItem("BACK", null, "back") },
+                            _hud.ShowGameStats(head, null, _m, new List<CardItem> { new CardItem("CONTINUE", null, "career"), new CardItem("BACK", null, "back") },
                                                b => { if (b == "back") Cards(); else Leave(b); });
                         });
                         Cards();
@@ -1076,7 +1078,7 @@ namespace FootballGame.Game
                         OnlineSession.Record(won < 0 ? 0 : won == me ? 1 : -1, us, them);
                         string name = OnlineSession.TheirName;
                         if (name != null && _m.ForfeitSide < 0 && won >= 0)
-                            _finalHead = (won == me ? "YOU BEAT " + name : name + " BEATS YOU") + (mercy ? " BY MERCY RULE  " : "  ") + $"{hs.Abbr} {_m.Score.H}  -  {aws.Abbr} {_m.Score.A}";
+                            _finalHead = (won == me ? "YOU BEAT " + name : name + " BEATS YOU") + (mercy ? " BY MERCY RULE" : "");
                         ShowOnlineFinal();
                     }
                     else
@@ -1107,7 +1109,7 @@ namespace FootballGame.Game
                 if (!_menuShown)
                 {
                     _menuShown = true;
-                    _hud.ShowMenu("TOUCHDOWN! GO FOR...", new List<(string, string, string)> { ("1 POINT", "One play from the 3", "1"), ("2 POINTS", "One play from the 10", "2") },
+                    _hud.ShowMenu("TOUCHDOWN! GO FOR", new List<(string, string, string)> { ("1 POINT", "One play from the 3", "1"), ("2 POINTS", "One play from the 10", "2") },
                         id => { CallConv(id); _menuShown = false; _hud.HideMenu(); });
                 }
                 return;
@@ -1129,8 +1131,8 @@ namespace FootballGame.Game
         {
             var m = LiveMatch;   // paused in the middle of a replay: the game's score, not the replay's
             var h = m.Teams[0]; var a = m.Teams[1];
-            string clock = m.Ot.Active ? "OVERTIME" : $"{(m.Half == 1 ? "1ST" : "2ND")} HALF  {(int)(m.Clock / 60)}:{(int)(m.Clock % 60):00}";
-            return $"{h.Abbr} {m.Score.H}  -  {a.Abbr} {m.Score.A}   ·   {clock}";
+            string clock = m.Ot.Active ? "Overtime" : $"{(m.Half == 1 ? "First" : "Second")} half, {(int)(m.Clock / 60)}:{(int)(m.Clock % 60):00} left";
+            return $"{h.Abbr} {m.Score.H}, {a.Abbr} {m.Score.A}. {clock}";
         }
 
         void Pause()
@@ -1152,7 +1154,7 @@ namespace FootballGame.Game
         }
 
         const string TagsKey = "fg.ratingtags";
-        static bool RatingTagsOn { get => PlayerPrefs.GetInt(TagsKey, 1) == 1; set { PlayerPrefs.SetInt(TagsKey, value ? 1 : 0); PlayerPrefs.Save(); } }
+        public static bool RatingTagsOn { get => PlayerPrefs.GetInt(TagsKey, 1) == 1; set { PlayerPrefs.SetInt(TagsKey, value ? 1 : 0); PlayerPrefs.Save(); } }
 
         static string PosLabel(Player p) => p.Offense ? Roles.ShortName(p.ORole) : Roles.ShortName(p.DRole);
 
@@ -1169,47 +1171,19 @@ namespace FootballGame.Game
             return sb.ToString();
         }
 
-        int _rosterPage;   // 0 home offense, 1 home defense, 2 away offense, 3 away defense
-
-        /// <summary>
-        /// The ratings page: one unit at a time, every player with his position overall and the ratings that make it,
-        /// plus the team's identity. NEXT flips through both teams' offense and defense.
-        /// </summary>
+        /// <summary>Both teams' ratings, opened on the unit you are playing with.</summary>
         void ShowRatingsMenu()
         {
-            int side = _rosterPage / 2; bool def = (_rosterPage & 1) == 1;
-            var team = _m.Teams[side];
-            var unit = def ? team.Defense : team.Offense;
-            var items = new List<CardItem>();
-            for (int r = 0; r < unit.Length; r++)
+            _hud.ShowRatings(new RosterBook
             {
-                var sp = unit[r];
-                string pos = def ? Roles.ShortName((DefRole)r) : Roles.ShortName((OffRole)r);
-                string last = sp.Name.Contains(" ") ? sp.Name.Substring(sp.Name.LastIndexOf(' ') + 1) : sp.Name;
-                items.Add(new CardItem($"{pos} {sp.Overall}  #{sp.Number} {last.ToUpperInvariant()}", KeyLine(sp, 5), "noop"));
-            }
-            string[] pages = { "OFFENSE", "DEFENSE" };
-            int nextPage = (_rosterPage + 1) % 4;
-            var nt = _m.Teams[nextPage / 2];
-            items.Add(new CardItem("NEXT", $"{nt.Abbr} {pages[nextPage & 1].ToLowerInvariant()}", "next"));
-            items.Add(new CardItem("TAGS: " + (RatingTagsOn ? "ON" : "OFF"), "Ratings under players before the snap", "tags"));
-            items.Add(new CardItem("DONE", "Back to pause", "done"));
-            string ident = team.Style != null && !string.IsNullOrEmpty(team.Style.Identity) ? team.Style.Identity : "";
-            int ti = team.Style != null ? League.IndexOf(team.Style) : -1;
-            int uo = 0; foreach (var sp in unit) uo += sp.Overall; uo = (int)System.Math.Round(uo / (double)unit.Length);
-            string head = $"{team.City} {team.Name}".ToUpperInvariant() + $"  ·  {pages[def ? 1 : 0]} {uo}";
-            string sub = (ti >= 0 ? $"TEAM OVR {League.Grades(ti).Ovr}   " : "") + ident;
-            _hud.ShowCards(head, sub, items, id =>
-            {
-                if (id == "next") { _rosterPage = nextPage; ShowRatingsMenu(); return; }
-                if (id == "tags") { RatingTagsOn = !RatingTagsOn; ShowRatingsMenu(); return; }
-                if (id == "done") { ShowPauseMenu(); return; }
-            });
+                Count = 2, Build = i => _m.Teams[i], Index = _m.Human >= 0 ? _m.Human : 0, Defense = _m.HumanOnDefense,
+                Highlight = p => _career != null && p == _mySpot,
+            }, ShowPauseMenu);
         }
 
         /// <summary>
-        /// Pause (Dec 17 cleanup, Chris: simpler, better put together): one column, RESUME first. CONTROLS and GAME
-        /// OPTIONS are one SETTINGS page; quitting asks first; REPORT A PROBLEM is a quiet link at the bottom.
+        /// Pause (Dec 17, Chris: simpler, better put together): RESUME first and biggest. CONTROLS and GAME OPTIONS are one
+        /// SETTINGS page; quitting asks first.
         /// </summary>
         void ShowPauseMenu()
         {
@@ -1219,9 +1193,9 @@ namespace FootballGame.Game
                 new CardItem("SETTINGS", null, "settings"),
                 new CardItem("GAME STATS", null, "stats"),
                 new CardItem("TEAM RATINGS", null, "ratings"),
+                new CardItem("REPORT A PROBLEM", null, "report"),
                 new CardItem("RESTART GAME", null, "again"),
                 new CardItem(_career != null ? "QUIT TO CAREER" : _teamGame != null ? "QUIT TO MY TEAM" : "QUIT TO MAIN MENU", null, "quit"),
-                new CardItem("REPORT A PROBLEM", null, "~report"),
             };
             if (_tutorial != null)
                 items = new List<CardItem>
@@ -1232,29 +1206,31 @@ namespace FootballGame.Game
                     new CardItem("ALL LESSONS", null, "tmenu"),
                     new CardItem("QUIT TO MAIN MENU", null, "quit"),
                 };
-            _hud.ShowList("PAUSED", _tutorial != null ? $"TUTORIAL  ·  LESSON {_tutLesson + 1}  ·  {Tutorial.Lessons[_tutLesson].Name}" : Situation(), items, id =>
+            bool game = _tutorial == null && _drill == null;   // a drill keeps no score worth showing
+            string line = _tutorial != null ? $"Tutorial lesson {_tutLesson + 1}: {MenuWords.Inside(Tutorial.Lessons[_tutLesson].Name)}" : _drill != null ? $"{MenuWords.Plain(_drill.Name)} drill, {_drill.Good} good reps so far" : null;
+            _hud.ShowPause(line, game ? LiveMatch : null, items, id =>
             {
                 if (id == "tmenu") { Leave("tmenu"); return; }
                 if (id == "resume") { _paused = false; Time.timeScale = 1f; _hud.HideMenu(); return; }
                 if (id == "settings") { ShowSettingsMenu(); return; }
                 if (id == "stats")
                 {
-                    _hud.ShowGameStats("GAME STATS", Situation(), LiveMatch, new List<CardItem> { new CardItem("RESUME", null, "resume"), new CardItem("BACK", null, "back") },
+                    _hud.ShowGameStats("GAME STATS", null, LiveMatch, new List<CardItem> { new CardItem("RESUME", null, "resume"), new CardItem("BACK", null, "back") },
                                        b => { if (b == "resume") { _paused = false; Time.timeScale = 1f; _hud.HideMenu(); } else ShowPauseMenu(); });
                     return;
                 }
                 if (id == "report") { Report(); return; }
-                if (id == "ratings") { _rosterPage = (_m.Human >= 0 ? _m.Human : 0) * 2 + (_m.HumanOnDefense ? 1 : 0); ShowRatingsMenu(); return; }
+                if (id == "ratings") { ShowRatingsMenu(); return; }
                 if (id == "again" && _tutorial != null) { Leave("again"); return; }
                 if (id == "again") { ConfirmLeave("RESTART THIS GAME?", "From the opening kickoff, same teams", "again"); return; }
-                if (id == "quit") { ConfirmLeave("QUIT THIS GAME?", _career != null ? "It won't count in your career" : _teamGame != null ? "Back to your team" : "Back to team select", _career != null ? "career" : _teamGame != null ? "team" : "menu"); return; }
-            }, primaryFirst: true);
+                if (id == "quit") { ConfirmLeave("QUIT THIS GAME?", _career != null ? "It won't count in your career" : _teamGame != null ? "Back to your team" : "Back to the main menu", _career != null ? "career" : _teamGame != null ? "team" : "menu"); return; }
+            });
         }
 
         void ConfirmLeave(string head, string sub, string leaveId)
         {
-            var items = new List<CardItem> { new CardItem("KEEP PLAYING", null, "back"), new CardItem("YES", null, "yes") };
-            _hud.ShowList(head, sub, items, id => { if (id == "yes") Leave(leaveId); else ShowPauseMenu(); }, primaryFirst: true);
+            var items = new List<CardItem> { new CardItem("KEEP PLAYING", null, "back"), new CardItem(leaveId == "again" ? "RESTART" : "QUIT", null, "yes") };
+            _hud.ShowCards(head, sub, items, id => { if (id == "yes") Leave(leaveId); else ShowPauseMenu(); });
         }
 
         /// <summary>The post-game second line: total yards and turnovers for both teams.</summary>
@@ -1262,54 +1238,10 @@ namespace FootballGame.Game
         {
             var a = CareerRules.BoxFor(_m.Teams[0], _m.Stats, ""); var b = CareerRules.BoxFor(_m.Teams[1], _m.Stats, "");
             string ha = _m.Teams[0].Style.Abbr, hb = _m.Teams[1].Style.Abbr;
-            return $"TOTAL YARDS  {ha} {a.PassYd + a.RushYd} - {hb} {b.PassYd + b.RushYd}  ·  TURNOVERS  {ha} {a.Turnovers} - {hb} {b.Turnovers}";
+            return $"Total yards: {ha} {a.PassYd + a.RushYd}, {hb} {b.PassYd + b.RushYd}. Turnovers: {ha} {a.Turnovers}, {hb} {b.Turnovers}";
         }
 
-        /// <summary>Every setting on one page, in two groups; tapping a row changes it and saves right away.</summary>
-        void ShowSettingsMenu()
-        {
-            Controls.ControlSettings.EnsureLoaded();
-            string Pct(float v) => Mathf.RoundToInt(v * 100) + "%";
-            string On(bool v) => v ? "ON" : "OFF";
-            var items = new List<CardItem>
-            {
-                new CardItem("CONTROLS", null, null),
-                new CardItem("Button layout", null, "scheme", null, Controls.ControlSettings.Scheme.ToString().ToUpperInvariant()),
-                new CardItem("Control help", null, "assist", null, Controls.ControlSettings.Assist.ToString().ToUpperInvariant()),
-                new CardItem("Button size", null, "size", null, Pct(Controls.ControlSettings.ButtonScale)),
-                new CardItem("Button opacity", null, "opacity", null, Pct(Controls.ControlSettings.Opacity)),
-                new CardItem("Buttons on", null, "hand", null, Controls.ControlSettings.LeftHanded ? "LEFT" : "RIGHT"),
-                new CardItem("Vibration", null, "haptics", null, On(Controls.ControlSettings.HapticsOn)),
-                new CardItem("Swipe moves", null, "gestures", null, On(Controls.ControlSettings.Gestures)),
-                new CardItem("GAME", null, null),
-                new CardItem("Instant replays", null, "replays", null, On(ReplaysOn)),
-                new CardItem("Coach tips", null, "tips", null, On(Tips.On)),
-                new CardItem("Pass target", null, "passtarget", null, On(PassTargetView.On)),
-            };
-            if (_career != null) items.Add(new CardItem("Your other unit", null, "simview", null, WatchLive ? "LIVE" : "TRACKER"));
-            items.Add(new CardItem("DONE", null, "done"));
-            _hud.ShowList("SETTINGS", "TAP A ROW TO CHANGE IT", items, id =>
-            {
-                switch (id)
-                {
-                    case "scheme": Controls.ControlSettings.Scheme = Controls.ControlSettings.Scheme == Controls.ControlScheme.Arcade ? Controls.ControlScheme.Classic : Controls.ControlScheme.Arcade; break;
-                    case "assist": Controls.ControlSettings.Assist = (Controls.AssistLevel)(((int)Controls.ControlSettings.Assist + 1) % 3); break;
-                    case "size": Controls.ControlSettings.ButtonScale = Controls.ControlSettings.ButtonScale >= 1.29f ? 0.85f : Controls.ControlSettings.ButtonScale + 0.15f; break;
-                    case "opacity": Controls.ControlSettings.Opacity = Controls.ControlSettings.Opacity >= 0.84f ? 0.4f : Controls.ControlSettings.Opacity + 0.15f; break;
-                    case "hand": Controls.ControlSettings.LeftHanded = !Controls.ControlSettings.LeftHanded; break;
-                    case "haptics": Controls.ControlSettings.HapticsOn = !Controls.ControlSettings.HapticsOn; break;
-                    case "gestures": Controls.ControlSettings.Gestures = !Controls.ControlSettings.Gestures; break;
-                    case "replays": ReplaysOn = !ReplaysOn; break;
-                    case "passtarget": PassTargetView.On = !PassTargetView.On; break;
-                    case "simview": WatchLive = !WatchLive; break;
-                    case "tips": Tips.On = !Tips.On; if (Tips.On) Tips.Reset(); break;
-                    case "done": ShowPauseMenu(); return;
-                }
-                Controls.ControlSettings.Save();
-                ApplyAssists();
-                ShowSettingsMenu();
-            });
-        }
+        void ShowSettingsMenu() => _hud.ShowSettings(_career != null, ApplyAssists, ShowPauseMenu);
 
         /// <summary>
         /// The career game is over: your stat line and the score go into the career (grade, development points,
@@ -1405,7 +1337,7 @@ namespace FootballGame.Game
                 _peer.AskRematch();
                 _hud.HideMenu();
                 if (!_peer.RematchReady)
-                    _hud.ShowCards(_finalHead, "REMATCH  ·  WAITING FOR " + OnlineSession.Them, new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+                    _hud.ShowCards(_finalHead, "Waiting for " + (OnlineSession.TheirName ?? "your opponent"), new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
             }, SeriesChip());
         }
 
@@ -1457,7 +1389,7 @@ namespace FootballGame.Game
             {
                 _onlineOver = true;
                 if (left) RecordOnline(1);
-                _hud.ShowCards(left ? "YOU WIN BY FORFEIT  ·  " + OnlineSession.Them + " LEFT" : why, left ? "HEAD-TO-HEAD  ·  " + FinalStatLine() : away ? "Leaving the app ends an online game" : "This game doesn't count for either of you", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+                _hud.ShowCards(left ? $"YOU WIN BY FORFEIT  ·  {OnlineSession.TheirName ?? "Your opponent"} left" : why, left ? FinalStatLine() : away ? "Leaving the app ends an online game" : "This game doesn't count for either of you", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
                 return;
             }
             double clock = _m.CallClockLeft, idle = _m.IdleLeft(_peer.Side);
@@ -1492,7 +1424,7 @@ namespace FootballGame.Game
             _paused = true; Time.timeScale = 0f;
             bool theirBall = _m.Poss != me;
             string unit = theirBall ? "DEFENSE" : "OFFENSE";
-            string sub = $"{(us > them ? "UP" : us < them ? "DOWN" : "TIED")} {(us == them ? "" : System.Math.Abs(us - them).ToString())}  ·  {(int)(_m.Clock / 60)}:{(int)(_m.Clock % 60):00} LEFT";
+            string sub = $"{(us > them ? "Up " + (us - them) : us < them ? "Down " + (them - us) : "Tied")} with {(int)(_m.Clock / 60)}:{(int)(_m.Clock % 60):00} left";
             var items = new List<CardItem>
             {
                 new CardItem("PLAY THIS SERIES", theirBall ? "Take the defense and make the stop" : "Take the offense and win it", "clutch", null, "CLUTCH"),
