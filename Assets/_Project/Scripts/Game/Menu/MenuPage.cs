@@ -18,7 +18,7 @@ namespace FootballGame.Game.Menu
     }
 
     /// <summary>
-    /// One page of the menus (main menu, matchup, training, settings, and those of My Team, which have no FrontEnd). A page lays itself out on a stage of
+    /// One page of the menus (the main menu's have a FrontEnd, those of a screen with <see cref="MenuPages"/> of its own have none). A page lays itself out on a stage of
     /// <see cref="Width"/> x <see cref="Height"/> units, measured from the top left; <see cref="MenuStage"/> scales the
     /// stage to fit any screen. How panels and buttons look comes from <see cref="MenuStyle"/>, how pages come and go
     /// from <see cref="MenuMotion"/>.
@@ -54,7 +54,7 @@ namespace FootballGame.Game.Menu
         public virtual void Tick(float dt) { }
 
         /// <summary>Marks something as a piece of its own for the transitions.</summary>
-        protected T Piece<T>(T rect, PieceKind kind = PieceKind.Panel) where T : Component
+        public T Piece<T>(T rect, PieceKind kind = PieceKind.Panel) where T : Component
         {
             var rt = (RectTransform)rect.transform;
             Pieces.Add(new MenuPiece { Rect = rt, Kind = kind, Home = rt.anchoredPosition, Group = rt.gameObject.AddComponent<CanvasGroup>() });
@@ -65,7 +65,7 @@ namespace FootballGame.Game.Menu
         protected virtual void GoBack() => Menu.Back();
 
         /// <summary>The page's stadium, behind everything else on it.</summary>
-        protected void Behind()
+        public void Behind()
         {
             var back = Style.Backdrop(Root, Name);
             back.SetAsFirstSibling();
@@ -73,7 +73,7 @@ namespace FootballGame.Game.Menu
         }
 
         /// <summary>The page's title, an optional line under it, and BACK at the top right.</summary>
-        protected void Head(string title, string line = null)
+        public void Head(string title, string line = null)
         {
             Piece(Style.Title(Stage, 0, line == null ? 34 : 20, 900, title, line == null ? 66 : 58));
             if (line != null) Piece(Style.Words(Stage, 2, 74, 1000, 32, line, 25, MenuTone.Soft));

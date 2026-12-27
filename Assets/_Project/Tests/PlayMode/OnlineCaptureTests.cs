@@ -45,6 +45,7 @@ namespace FootballGame.Tests
             Directory.CreateDirectory("Logs/online");
             float oldVolume = AudioListener.volume;
             AudioListener.volume = 0f;
+            FootballGame.Game.Menu.MenuPages.Moving = false;   // only finished pages
             var log = new System.Text.StringBuilder();
             LanMatch guest = null;
             try
@@ -122,7 +123,7 @@ namespace FootballGame.Tests
                 guest?.Dispose();
                 OnlineSession.End();
                 GameSetup.Started = false; GameSetup.Online = false;
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 File.WriteAllText("Logs/online/online_report.txt", log.ToString());
             }
         }
@@ -139,6 +140,7 @@ namespace FootballGame.Tests
             Directory.CreateDirectory("Logs/online");
             float oldVolume = AudioListener.volume;
             AudioListener.volume = 0f;
+            FootballGame.Game.Menu.MenuPages.Moving = false;   // only finished pages
             var log = new System.Text.StringBuilder();
             LanMatch guest = null;
             try
@@ -237,7 +239,7 @@ namespace FootballGame.Tests
                 guest?.Dispose();
                 OnlineSession.End();
                 GameSetup.Started = false; GameSetup.Online = false;
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 File.WriteAllText("Logs/online/full_game_report.txt", log.ToString());
             }
         }
@@ -291,6 +293,7 @@ namespace FootballGame.Tests
             Directory.CreateDirectory("Logs/online");
             float oldVolume = AudioListener.volume;
             AudioListener.volume = 0f;
+            FootballGame.Game.Menu.MenuPages.Moving = false;   // only finished pages
             try
             {
                 MatchRunner.Autoplay = false; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Online = false;
@@ -304,7 +307,7 @@ namespace FootballGame.Tests
                 Shot("11_account");
                 File.WriteAllText("Logs/online/account_report.txt", "status: " + Accounts.Status());
             }
-            finally { AudioListener.volume = oldVolume; }
+            finally { AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true; }
         }
 
         static IEnumerator Wait(float seconds)

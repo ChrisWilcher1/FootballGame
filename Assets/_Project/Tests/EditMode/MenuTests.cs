@@ -48,6 +48,18 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void LinesInCapitalsBecomeSentences()
+        {
+            Assert.AreEqual("Ball security", MenuWords.Plain("BALL SECURITY"));
+            Assert.AreEqual("Connected. Checking the line", MenuWords.Plain("CONNECTED  \u00b7  CHECKING THE LINE"));
+            Assert.AreEqual("3 TD, no INT", MenuWords.Plain("3 TD, NO INT"));
+            Assert.AreEqual("Turn on Wi-Fi", MenuWords.Plain("TURN ON WI-FI"));
+            Assert.AreEqual("Already said by Dave", MenuWords.Plain("Already said by Dave"), "a sentence stays as it was written");
+            Assert.AreEqual("speed", MenuWords.Inside("SPEED")); Assert.AreEqual("TD passes", MenuWords.Inside("TD PASSES"));
+            Assert.AreEqual("", MenuWords.Plain(null));
+        }
+
+        [Test]
         public void MovesEndWhereTheyShould()
         {
             Assert.AreEqual(1f, MenuMotion.Bounce(1f), 1e-4f); Assert.AreEqual(0f, MenuMotion.Bounce(0f), 1e-4f);

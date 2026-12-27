@@ -74,7 +74,8 @@ namespace FootballGame.Game
         /// <summary>Build (or rebuild) the model for this player in this team's home uniform.</summary>
         public void Show(CreatedPlayer p, TeamStyle team)
         {
-            string key = p.Pos + "|" + p.Skin + "|" + p.Number + "|" + p.Height + "|" + p.Weight + "|" + team.Abbr;
+            _cam.enabled = true;
+            string key = p.Pos + "|" + p.Skin + "|" + p.Number + "|" + p.Height + "|" + p.Weight + "|" + team.City + team.Name;
             if (key == _built && _model != null) return;
             _built = key;
             if (_model != null) Destroy(_model);
@@ -92,6 +93,18 @@ namespace FootballGame.Game
             _anim = _rig != null ? new PlayerAnimator(_rig) : null;
             Tick(0.02f);
         }
+
+        /// <summary>Films him standing still from the hips up, or whole and turning.</summary>
+        public void Frame(bool close)
+        {
+            _cam.transform.position = Stage + (close ? new Vector3(0f, 1.42f, 3.1f) : new Vector3(0f, 1.18f, 6.4f));
+            _cam.transform.LookAt(Stage + new Vector3(0f, close ? 1.38f : 1.02f, 0f));
+            if (close) _yaw = 16f;
+            _spin = close ? 0f : 12f;
+        }
+
+        /// <summary>No page shows him now: the last picture stays, and nothing is drawn until he is shown again.</summary>
+        public void Rest() => _cam.enabled = false;
 
         static Material FindTemplate()
         {

@@ -28,6 +28,7 @@ namespace FootballGame.Tests
             Directory.CreateDirectory("Logs/skill_career");
             float oldVolume = AudioListener.volume;
             AudioListener.volume = 0f;
+            FootballGame.Game.Menu.MenuPages.Moving = false;   // only finished pages
             CareerSession.PathOverride = Path.Combine(Application.temporaryCachePath, "skill_career_capture_test.json");
             CareerSession.Delete(); ResumeStore.Clear();
             var log = new System.Text.StringBuilder();
@@ -87,7 +88,7 @@ namespace FootballGame.Tests
                 GameSetup.Started = false; GameSetup.Career = false; CareerSession.OpenHub = false;
                 CareerSession.Delete(); ResumeStore.Clear();
                 CareerSession.PathOverride = null;
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 File.WriteAllText("Logs/skill_career/report.txt", log.ToString());
             }
         }

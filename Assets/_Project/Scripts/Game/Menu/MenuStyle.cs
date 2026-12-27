@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace FootballGame.Game.Menu
 {
     /// <summary>What something is for; the look decides its colors.</summary>
-    public enum MenuTone { Plain, Main, Chosen, Soft, Dim, Good, Bad }
+    public enum MenuTone { Plain, Main, Chosen, Soft, Dim, Good, Bad, Star }
     public enum MenuIcon { Profile, Settings }
 
     /// <summary>
@@ -20,7 +20,7 @@ namespace FootballGame.Game.Menu
     {
         static Color Hex(int rgb, float a = 1f) => new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, a);
 
-        static readonly Color White = Hex(0xf2f4f6), Soft = Hex(0xc3cad1), Green = Hex(0x4fd6a8), Pink = Hex(0xff9a8f), Gray = Hex(0x8d97a2), Ink = Hex(0x121417);
+        static readonly Color White = Hex(0xf2f4f6), Soft = Hex(0xc3cad1), Green = Hex(0x4fd6a8), Pink = Hex(0xff9a8f), Gray = Hex(0x8d97a2), Yellow = Hex(0xffd269), Ink = Hex(0x121417);
         static readonly Ramp
             Edge = new Ramp(160, (0, Hex(0xeef2f5)), (0.3f, Hex(0x89929c)), (0.52f, Hex(0x4a5159)), (0.74f, Hex(0xb8c0c8)), (1, Hex(0x6c757f))),
             ButtonEdge = new Ramp(175, (0, Hex(0xe8edf1)), (0.45f, Hex(0x7a838d)), (0.55f, Hex(0x4a5159)), (1, Hex(0xaab2bb))),
@@ -28,7 +28,7 @@ namespace FootballGame.Game.Menu
             Dark = new Ramp(180, (0, Hex(0x30353b)), (1, Hex(0x1a1d21))),
             Red = new Ramp(180, (0, Hex(0xf0243d)), (1, Hex(0x980b1e))),
             Light = new Ramp(180, (0, Color.white), (1, Hex(0xcfd5db))),
-            Off = Ramp.Flat(Hex(0x3a4047)), On = Ramp.Flat(Hex(0xd3162c));
+            Off = Ramp.Flat(Hex(0x3a4047)), On = Ramp.Flat(Hex(0xd3162c)), Idle = Ramp.Flat(Hex(0x16191c));
         // the letters sit between about 14% and 82% of the text's own height, so the steps are squeezed into the middle
         static readonly Ramp Letters = new Ramp(180, (0.05f, Hex(0xfdfeff)), (0.36f, Hex(0xc9d0d7)), (0.52f, Hex(0x8b949e)), (0.74f, Hex(0xdfe4e9)), (0.98f, Hex(0x9aa3ad)));
 
@@ -125,13 +125,13 @@ namespace FootballGame.Game.Menu
         }
 
         /// <summary>A name in heavy capitals: a team, a lesson, a group of panels.</summary>
-        public Text Name(RectTransform parent, float x, float y, float w, string text, int size, TextAnchor align = TextAnchor.MiddleLeft) =>
-            Write(parent, x, y, w, size * 0.9f, text.ToUpperInvariant(), size, White, align, "Black");
+        public Text Name(RectTransform parent, float x, float y, float w, string text, int size, TextAnchor align = TextAnchor.MiddleLeft, MenuTone tone = MenuTone.Plain) =>
+            Write(parent, x, y, w, size * 0.9f, text.ToUpperInvariant(), size, Lettering(tone), align, "Black");
 
         public Text Words(RectTransform parent, float x, float y, float w, float h, string text, int size, MenuTone tone = MenuTone.Plain, TextAnchor align = TextAnchor.MiddleLeft, bool strong = false) =>
             Write(parent, x, y, w, h, text, size, Lettering(tone), align, strong ? "Bold" : "Medium");
 
-        static Color Lettering(MenuTone t) => t switch { MenuTone.Soft => Soft, MenuTone.Dim => Gray, MenuTone.Good => Green, MenuTone.Bad => Pink, _ => White };
+        static Color Lettering(MenuTone t) => t switch { MenuTone.Soft => Soft, MenuTone.Dim => Gray, MenuTone.Good => Green, MenuTone.Bad => Pink, MenuTone.Star => Yellow, MenuTone.Chosen => Ink, _ => White };
 
         // ------------------------------------------------------------------ plates and buttons
 
@@ -149,7 +149,7 @@ namespace FootballGame.Game.Menu
         public void Paint(RectTransform panel, Color deep, Color bright) =>
             panel.GetComponent<MenuPlate>().Look(28, 4, Edge, new Ramp(180, (0, Color.Lerp(deep, bright, 0.55f)), (0.45f, Color.Lerp(deep, bright, 0.22f)), (1, Color.Lerp(deep, Color.black, 0.35f))));
 
-        static Ramp Fill(MenuTone t) => t == MenuTone.Main ? Red : t == MenuTone.Chosen ? Light : Dark;
+        static Ramp Fill(MenuTone t) => t == MenuTone.Main ? Red : t == MenuTone.Chosen ? Light : t == MenuTone.Dim ? Idle : Dark;
 
         static Button Press(RectTransform rt, Graphic target, Action click)
         {
@@ -165,7 +165,7 @@ namespace FootballGame.Game.Menu
         public Button Button(RectTransform parent, float x, float y, float w, float h, string label, MenuTone tone, Action click, int size = 34)
         {
             var rt = Plate(parent, "Btn " + label, x, y, w, h, tone == MenuTone.Main && h > 100 ? 24 : 14, tone == MenuTone.Main && h > 100 ? 5 : 3, ButtonEdge, Fill(tone));
-            Write(rt, 12, 0, w - 24, h, label, size, tone == MenuTone.Chosen ? Ink : White, TextAnchor.MiddleCenter, size > 60 ? "Black" : "Bold");
+            Write(rt, 12, 0, w - 24, h, label, size, tone == MenuTone.Main ? White : Lettering(tone), TextAnchor.MiddleCenter, size > 60 ? "Black" : "Bold");
             return Press(rt, rt.GetComponent<MenuPlate>(), click);
         }
 
