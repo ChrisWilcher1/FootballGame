@@ -324,6 +324,8 @@ Matchmaking looks for the closest Competitive Rating first, then the closest Fra
 
 ### Offline progress and cheating
 
+**Replaced on December 27.** Chris decided that nothing that improves the team is earned offline. The server owns the roster and confirms every change; TEAM_DESIGN_SPEC.md, section 1, has the rule.
+
 An offline save can be edited by its owner. No check on the phone prevents that. The server therefore checks every ranked roster against the same rules: real templates, legal levels, legal upgrades and 20 players. An edited save can at best look like a fully developed legal franchise.
 
 Normalization limits what that is worth, but does not remove it. A maximum roster of about 89 against a new one of 67 would still win roughly three games in four. If that proves too much, the fallback is a ranked roster that the server owns.

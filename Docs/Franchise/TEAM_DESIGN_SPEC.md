@@ -12,9 +12,11 @@ Ranked uses real teams, matched by online rating and Team Power. The economy fol
 
 The owner has one team: one name, one roster, one coach and one wallet of Coins. It plays offline and online.
 
+**Nothing that improves the team is earned offline (Chris, December 27).** Coins, XP, upgrades, new players and coaches need an internet connection, and a server confirms each one. Without a connection, the owner can still play matches and change the lineup, using the team as the server last confirmed it. Offline results are never paid out later.
+
 | Mode | Team used | Coins | Needs a connection |
 | --- | --- | --- | --- |
-| Team matches and seasons | Your team | None in the approved balance | No |
+| Team matches and seasons | Your team | None in the approved balance; nothing at all offline | No |
 | Ranked | Your team, at its real strength | Entry fee; the winner takes the payout | Yes |
 | Unranked | Your team, with its own rating | 100 for a win, up to 10 paid wins a day | Yes |
 | Private matches | Your team | None | Yes |
@@ -23,8 +25,8 @@ The owner has one team: one name, one roster, one coach and one wallet of Coins.
 | My Career | One created player | Its own points | No |
 | Practice | League teams or your team | None | No |
 
-- The lineup is saved on the phone. Once the online economy exists, Coins, XP and upgrades are kept on a server, so an edited save gains nothing. Ranked and Unranked keep separate ratings, and both pay XP and Coins as in the framework.
-- Offline seasons pay no Coins in the approved balance. Any offline rewards need their own simulator run and Chris’s decision.
+- The lineup is saved on the phone. The roster, levels, upgrades, coaches, Coins and XP belong on a server, so an edited save gains nothing. Ranked and Unranked keep separate ratings, and both pay XP and Coins as in the framework.
+- Seasons against the computer pay no Coins in the approved balance. Paying for them while connected would need its own simulator run and Chris’s decision.
 - Cloud backup stays optional.
 
 **Architecture:** unchanged. The planned `Franchise`, `FranchiseMatch` and `FranchiseUI` modules carry the team. Only the names on screen change to Team and Team Power.
@@ -59,7 +61,7 @@ The owner has one team: one name, one roster, one coach and one wallet of Coins.
 That is about 7.5 minutes. All times are estimates except the match, which is scaled from computer games. A full match with two-minute halves takes at least 7 minutes alone, so the first one must be shorter. The game already supports shorter halves.
 
 - The existing four lessons stay under Practice. The tutorial reuses their steps for snap, throw, catch, sprint, juke, switch and tackle.
-- Closing the app resumes at the same step.
+- Closing the app resumes at the same step. The first upgrade and the first reward wait for a connection; the other steps work without one.
 - After the first completion, a new team can skip straight from step 4 to step 7. An owner who already finished today’s lessons can skip step 5.
 - It works with the network off.
 
@@ -103,7 +105,7 @@ Only Pressure falls short, and its starting roster needs tuning. The target for 
 
 ### Upgrading a player
 
-1. Playing matches earns XP, even after a loss. XP raises a player’s level.
+1. Playing matches while connected earns XP, even after a loss. XP raises a player’s level.
 2. Each level offers two attribute choices that suit his position and role. The owner picks one.
 3. **UPGRADE** adds 2 points to that attribute and costs Coins. Higher attributes cost more, from 10 Coins up to 69 to 4,000 at 98.
 4. The overall is recalculated with the game’s existing formula for the position.
@@ -137,7 +139,7 @@ Still open: Coins pile up after about 2,000 matches, and rarity limits are not s
 
 ### Coaches
 
-Every team starts with a coach who has no perks. Better coaches are unlocked by playing, one coach leads the team at a time, and changing between matches is free.
+Every team starts with a coach who has no perks. Better coaches are unlocked by playing while connected, one coach leads the team at a time, and changing between matches is free.
 
 | Example coach | Perk | How it is unlocked |
 | --- | --- | --- |
@@ -227,7 +229,7 @@ Real ratings count again, so an offline save edited by its owner matters more th
 - The server calculates Team Power from the roster itself, so an edited strong team meets other strong teams.
 - It refuses players, levels, upgrades or coaches that the rules don’t allow.
 - It compares each team with its last ranked visit and flags growth that no amount of play could explain.
-- If this isn’t enough, the fallback is a ranked team kept on the server.
+- The team used online is the one kept on the server, so a save edited on the phone never reaches an online match.
 
 **Friend games** (Private Matches) use league teams or real teams. They pay no Coins and change no rating.
 
@@ -267,7 +269,7 @@ A specialization is a label and a set of favored ratings on the player’s card.
 | Not eligible | Guard at receiver | The lineup refuses it |
 
 - The overall drops by itself when a player does a job his ratings don’t suit. No second penalty is needed.
-- Playing 10 matches at an eligible second position makes a player Trained there. Until then he plays with 3 fewer awareness points.
+- Playing 10 matches at an eligible second position while connected makes a player Trained there. Until then he plays with 3 fewer awareness points.
 - Players never cross between offense and defense.
 - The owner sets one lineup per personnel group. The 2 WR lineup counts for Team Power until the other sets arrive. After that, the strongest lineup counts, so nobody can hide a strong set from matchmaking.
 - Six reserves cover it: two tight ends, one fullback, one defensive lineman, one linebacker and one defensive back. Your team has no injuries, so backups at quarterback and guard are optional.
@@ -302,11 +304,12 @@ Every solution fits the existing architecture. The last column says when the mat
 
 ### Order of work
 
-The phases stay the same, with one addition:
+The phases stay the same, with two additions:
 
 1. **1A:** My Team, with the UPGRADE button shown but not active.
 2. **1B:** one offline match with your roster.
 3. **New step:** the player ratings build, already made in separate work, is approved and taken in.
-4. **2:** tutorial, styles, Coins, upgrades, recruiting, coaches and the team season.
-5. **3:** one tight end, two tight ends, I-Formation, then Spread.
-6. **4 to 6:** cups, the online foundation, Cash, Ranked and Unranked.
+4. **New step:** a team account on a server, moved up from the online foundation. Coins, upgrades, recruiting and coach unlocks in phase 2 depend on it. The tutorial, styles and season schedule don’t.
+5. **2:** tutorial, styles, Coins, upgrades, recruiting, coaches and the team season.
+6. **3:** one tight end, two tight ends, I-Formation, then Spread.
+7. **4 to 6:** cups, the online foundation, Cash, Ranked and Unranked.
