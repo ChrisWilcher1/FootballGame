@@ -49,7 +49,9 @@ namespace FootballGame.Game.Menu
         static Texture2D Picture(string name)
         {
             if (_pictures.TryGetValue(name, out var t) && t != null) return t;
-            return _pictures[name] = Resources.Load<Texture2D>("Menu/" + name);
+            t = Resources.Load<Texture2D>("Menu/" + name);
+            if (t != null) t.wrapMode = TextureWrapMode.Clamp;   // or the bottom of a cutout shows as a hairline above its top
+            return _pictures[name] = t;
         }
 
         static Sprite Glyph(string name)
