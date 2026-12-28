@@ -796,16 +796,16 @@ namespace FootballGame.Game
             _cover = room >= open ? 2 : room < covered ? 0 : 1;
             _aimImg.color = CoverColors[_cover];
             _aimTagText.text = AimBullet ? "BULLET" : "LOB";
-            // the fill is dark enough for white letters: amber for a firm bullet, red for the hardest
+            // purple, because green, yellow and red say how covered the spot is
             float zip = AimBullet ? AimPower / 100f : 0f;
-            _aimTagText.color = !AimBullet ? new Color(0.65f, 0.9f, 1f) : zip > 0.05f ? Color.white : new Color(1f, 0.75f, 0.3f);
+            _aimTagText.color = !AimBullet ? new Color(0.65f, 0.9f, 1f) : zip > 0.05f ? Color.white : new Color(0.82f, 0.72f, 1f);
             _aimFill.anchorMax = new Vector2(zip, 1f);
             _aimFillImg.color = ZipColor(zip) * new Color(0.75f, 0.75f, 0.75f, 0.9f);
             _aimTag.localScale = Vector3.one * _pt * 0.8f;
             _aimTag.anchoredPosition = (Vector2)screen + new Vector2(0, 38f * _pt);   // above it: the buttons and the thumb are below
         }
 
-        static Color ZipColor(float p) => Color.Lerp(new Color(1f, 0.62f, 0.1f), new Color(1f, 0.16f, 0.1f), p);
+        static Color ZipColor(float p) => Color.Lerp(new Color(0.62f, 0.5f, 1f), new Color(0.72f, 0.2f, 1f), p);
 
         void Draw(float radiusPx, bool stickOn)
         {
