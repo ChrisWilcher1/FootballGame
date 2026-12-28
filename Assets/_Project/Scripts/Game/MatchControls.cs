@@ -652,12 +652,15 @@ namespace FootballGame.Game
             return true;
         }
 
-        /// <summary>The floating stick's base in screen pixels, when it is showing (the tutorial rings it for a sprint).</summary>
+        /// <summary>Set each frame by the tutorial's sprint steps: the turbo ring flashes, full strength, until the next draw.</summary>
+        public bool TeachTurbo;
+
+        /// <summary>The floating stick's base in screen pixels, when it is showing.</summary>
         public bool StickScreenRect(out Rect r)
         {
             r = default;
             if (_base == null || !_base.gameObject.activeInHierarchy) return false;
-            var c = new Vector3[4]; _turboRing.GetWorldCorners(c);   // out to the turbo ring, so the tutorial's gold ring doesn't cover it
+            var c = new Vector3[4]; _base.GetWorldCorners(c);
             r = Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y);
             return r.width > 1f;
         }
@@ -811,6 +814,8 @@ namespace FootballGame.Game
             bool low = TurboEnergy < 0.2f || TurboGassed;
             float pulse = burning ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 18f) : 1f;
             _turboRingImg.color = low ? new Color(1f, 0.25f, 0.2f, 0.8f * a) : new Color(1f, 0.55f, 0.1f, (burning ? 1f : 0.55f) * a * pulse);
+            if (TeachTurbo && !low) _turboRingImg.color = Color.Lerp(new Color(1f, 0.55f, 0.1f, 1f), new Color(1f, 0.9f, 0.55f, 1f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f));
+            TeachTurbo = false;
             var tag = (RectTransform)_turboTag.transform.parent;
             tag.anchoredPosition = origin + new Vector2(0, -_turboRing.sizeDelta.y * 0.5f - 16 * _pt);
             tag.localScale = Vector3.one * (_pt * (burning || dry ? 1.15f : 1f));

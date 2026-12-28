@@ -323,8 +323,9 @@ namespace FootballGame.Game
             if (keys != null && _ctl != null)
                 foreach (var k in keys)
                 {
-                    Rect r;
-                    if (shown >= _rings.Length || !(k == "stick" ? _ctl.StickScreenRect(out r) : _ctl.ButtonScreenRect(k, out r))) continue;
+                    // the stick has its own ring to push past: that one flashes, because a gold one hid it or the TURBO tag
+                    if (k == "stick") { _ctl.TeachTurbo = true; continue; }
+                    if (shown >= _rings.Length || !_ctl.ButtonScreenRect(k, out var r)) continue;
                     var ring = _rings[shown++];
                     float scale = _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
                     float pulse = 1.18f + 0.12f * Mathf.Sin(_t * 6f);
