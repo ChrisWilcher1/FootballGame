@@ -68,6 +68,8 @@ namespace FootballGame.Sim.Matches
             return run <= most + LeadReach;
         }
 
+        /// <summary>Yards from a receiver at which a defender is in his way (for the ring's guess of where he will be).</summary>
+        public double HeldUp = 0.8;
         Body _runner, _ahead;   // stand-ins who run somewhere to see how long it takes; never on the field
 
         static Body StandIn(Body r, ref Body g)
@@ -84,10 +86,12 @@ namespace FootballGame.Sim.Matches
         {
             const double dt = 1.0 / 60;
             var g = StandIn(r.B, ref _ahead);
+            // with a defender leaning on him he isn't getting any faster before the ball is out
+            double most = 99; foreach (var d in Def) if (!d.B.Down && Dist(d, r) < HeldUp) { most = r.B.Speed; break; }
             int leg = r.Ri, n = r.Route.Count; double brk = r.BrkT, keep = r.BrkK;
             for (int i = (int)Math.Round(wait / dt); i > 0; i--)
             {
-                double sp = g.Caps.Top;
+                double sp = Math.Min(g.Caps.Top, most);
                 if (brk > 0) { brk -= dt; sp *= SimMath.Lerp(1, keep, Math.Max(0, brk) / 0.3); }
                 if (leg < n)
                 {

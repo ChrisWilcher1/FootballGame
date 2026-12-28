@@ -119,7 +119,7 @@ namespace FootballGame.Game
         Canvas _canvas;
         RectTransform _base, _knob, _rim, _aimMark, _turboRing;
         Image _turboRingImg; Text _turboTag;
-        RectTransform _aimTag; Text _aimTagText;   // LOB or BULLET, under the aiming ring
+        RectTransform _aimTag; Text _aimTagText;   // LOB or BULLET, over the aiming ring
         /// <summary>The controlled player's turbo bar, 0..1, pushed in each frame by the match.</summary>
         public float TurboEnergy = 1f;
         /// <summary>Dec 21: what the sim did with the turbo ask this tick (on, or refused because the bar ran dry).
@@ -738,7 +738,8 @@ namespace FootballGame.Game
         /// <summary>Kick preview: the spot the kick comes down (or crosses the posts). carries=false paints it red (short).</summary>
         public void ShowKickAt(Vector3 screen, bool show, bool carries)
         {
-            show &= KickAiming && screen.z > 0;
+            if (!KickAiming) return;   // ShowAimAt, called just before, owns the marker then: this used to hide the passing ring every frame
+            show &= screen.z > 0;
             if (_aimMark.gameObject.activeSelf != show) _aimMark.gameObject.SetActive(show);
             if (!show) return;
             _aimMark.anchoredPosition = (Vector2)screen;
@@ -776,7 +777,7 @@ namespace FootballGame.Game
             _aimTagText.text = AimBullet ? "BULLET" : "LOB";
             _aimTagText.color = AimBullet ? new Color(1f, 0.75f, 0.3f) : new Color(0.65f, 0.9f, 1f);
             _aimTag.localScale = Vector3.one * _pt * 0.8f;
-            _aimTag.anchoredPosition = (Vector2)screen - new Vector2(0, 38f * _pt);
+            _aimTag.anchoredPosition = (Vector2)screen + new Vector2(0, 38f * _pt);   // above it: the buttons and the thumb are below
         }
 
         void Draw(float radiusPx, bool stickOn)
