@@ -137,7 +137,7 @@ namespace FootballGame.Game
             GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Online = false;
             GameSetup.Practice = -1; GameSetup.Resume = false;
             GameSetup.Tutorial = Mathf.Clamp(lesson, 0, Lessons.Length - 1);
-            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+            LoadingScreen.Load(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
         }
     }
 

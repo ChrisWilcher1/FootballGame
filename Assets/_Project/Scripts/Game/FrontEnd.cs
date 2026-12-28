@@ -96,7 +96,7 @@ namespace FootballGame.Game
                 res.GetComponent<Image>().raycastTarget = true;
                 res.gameObject.AddComponent<Button>().onClick.AddListener(() =>
                 {
-                    if (ResumeStore.Arm()) UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+                    if (ResumeStore.Arm()) LoadingScreen.Load(gameObject.scene.name);
                 });
                 var rt = Txt(res, new Vector2(0.5f, 0.5f), new Vector2(0, 12), new Vector2(370, 40), 30, FontStyle.BoldAndItalic); rt.text = "RESUME GAME"; rt.color = Ink;
                 rt.GetComponent<Shadow>().enabled = false;
@@ -313,7 +313,7 @@ namespace FootballGame.Game
             GameSetup.Career = false;
             GameSetup.Practice = -1; GameSetup.Tutorial = -1;
             ResumeStore.Clear();   // a new game replaces the one left unfinished
-            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+            LoadingScreen.Load(gameObject.scene.name);
         }
 
         static RectTransform Img(Transform parent, string name, Sprite sprite, Color c)
