@@ -725,6 +725,7 @@ namespace FootballGame.Game
             // the tag, in the scorebug's dark blue with a hairline edge
             var round = UiKit.RoundRect(64, 24);
             _aimTag = Rounded(_canvas.transform, "AimTag", round, new Color(0.34f, 0.39f, 0.47f));
+            _aimTagGroup = _aimTag.gameObject.AddComponent<CanvasGroup>(); _aimTagGroup.blocksRaycasts = _aimTagGroup.interactable = false;
             _aimBody = Rounded(_aimTag, "Body", round, new Color(0.075f, 0.095f, 0.145f));
             _aimTagText = UiKit.Label(_aimTag, "LOB", 20, Color.white);
             _aimTrack = Rounded(_aimTag, "Power", round, new Color(0.17f, 0.2f, 0.27f));
@@ -834,7 +835,7 @@ namespace FootballGame.Game
 
         const float AimTagW = 76f, AimTagWLob = 48f, AimTagH = 26f;   // points
         Vector2 _aimAt; float _aimHalf;   // where the aiming ring is on screen, and half its width (0: no ring)
-        int _aimSide; Vector2 _aimOff;    // which side of the ring the tag is on, and how far it has slid there
+        int _aimSide; CanvasGroup _aimTagGroup;   // which side of the ring the tag is on (TagOffset)
 
         /// <summary>The pass being aimed: the ring itself lies on the grass (<see cref="AimRingView"/>), this is its tag, LOB or
         /// BULLET with a bar for the power. screen: the middle of the ring; halfPx: half its width; players and marks: the men and the receiver
@@ -849,19 +850,25 @@ namespace FootballGame.Game
             _aimAt = screen;
             var size = new Vector2((AimBullet ? AimTagW : AimTagWLob) * _pt, AimTagH * _pt);
             // right, left, over or under the ring: wherever it hides the least. It stays put unless another side is clearly better.
-            float best = float.MaxValue, now = float.MaxValue; int pick = 0;
+            // A marker is never worth staying for.
+            float best = float.MaxValue, now = float.MaxValue, onMark = 0f; int pick = 0;
             for (int i = 0; i < 4; i++)
             {
-                float cost = TagCost(new Rect(_aimAt + TagOffset(i, size) - size / 2f, size), players, marks) + 0.05f * i * size.x * size.y;
+                var box = new Rect(_aimAt + TagOffset(i, size) - size / 2f, size);
+                float mark = MarkCost(box, marks), cost = mark + TagCost(box, players) + 0.05f * i * size.x * size.y;
                 if (cost < best) { best = cost; pick = i; }
-                if (i == _aimSide) now = cost;
+                if (i == _aimSide) { now = cost; onMark = mark; }
             }
-            if (fresh || best < now - 0.25f * size.x * size.y) _aimSide = pick;
-            var to = TagOffset(_aimSide, size);
-            _aimOff = fresh ? to : Vector2.Lerp(_aimOff, to, 1f - Mathf.Exp(-22f * Time.unscaledDeltaTime));
+            if (fresh || best < now - (onMark > 0f ? 0.05f : 0.25f) * size.x * size.y)
+            {
+                // it comes up on the new side; sliding there would take it across the ring
+                if (fresh || pick != _aimSide) _aimTagGroup.alpha = 0f;
+                _aimSide = pick;
+            }
+            _aimTagGroup.alpha = Mathf.MoveTowards(_aimTagGroup.alpha, 1f, Time.unscaledDeltaTime / 0.1f);
             float w = size.x;
             _aimTag.sizeDelta = size;
-            _aimTag.anchoredPosition = _aimAt + _aimOff;
+            _aimTag.anchoredPosition = _aimAt + TagOffset(_aimSide, size);
             SetSlice(_aimTag, 7f); SetSlice(_aimBody, 6f);
             UiKit.Fill(_aimBody, _pt, _pt, _pt, _pt);
             _aimTagText.text = AimBullet ? "BULLET" : "LOB";
@@ -885,16 +892,22 @@ namespace FootballGame.Game
         }
 
         /// <summary>How much a tag there would hide, in square pixels: players, buttons and the scoreboard. Off the screen is worst.</summary>
-        float TagCost(Rect tag, List<Rect> players, List<Rect> marks)
+        float TagCost(Rect tag, List<Rect> players)
         {
             float cost = tag.xMin < _safe.xMin || tag.xMax > _safe.xMax || tag.yMin < _safe.yMin || tag.yMax > _safe.yMax ? 1e6f : 0f;
             if (players != null) foreach (var r in players) cost += Shared(tag, r);
-            // a marker says who is open: hiding even a corner of one outweighs a player
-            float air = 4f * _pt;
-            if (marks != null) foreach (var r in marks) cost += 6f * Shared(tag, new Rect(r.x - air, r.y - air, r.width + 2f * air, r.height + 2f * air));
             foreach (var b in _btn.Values)
                 if (b.Visible) cost += 2f * Shared(tag, new Rect(b.Rt.anchoredPosition - b.Rt.sizeDelta / 2f, b.Rt.sizeDelta));
             return cost + 2f * Shared(tag, TurboTagAvoid);
+        }
+
+        /// <summary>The same for the receiver markers, with some air around them. A marker says who is open, so hiding even a corner
+        /// of one outweighs a player.</summary>
+        float MarkCost(Rect tag, List<Rect> marks)
+        {
+            float cost = 0f, air = 4f * _pt;
+            if (marks != null) foreach (var r in marks) cost += 6f * Shared(tag, new Rect(r.x - air, r.y - air, r.width + 2f * air, r.height + 2f * air));
+            return cost;
         }
 
         static float Shared(Rect a, Rect b) =>
