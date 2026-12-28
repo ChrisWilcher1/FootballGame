@@ -713,6 +713,7 @@ namespace FootballGame.Game
             Add("high", "HIGH\nPOINT", new Color(0.25f, 0.75f, 1f), Slot.A, ControlArt.Circle);
             Add("secure", "SECURE", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
             Add("stride", "IN\nSTRIDE", new Color(1f, 0.6f, 0.2f), Slot.C, ControlArt.Circle);
+            _aimMark.SetAsLastSibling(); _aimTag.SetAsLastSibling();   // over the buttons: a ball slid down or across can land behind one
             BuildKickHint();
             _tackleLabel = _btn["tackle"].Label;
             // the triangle reads smaller than a circle at the same box size
