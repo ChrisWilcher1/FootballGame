@@ -76,7 +76,11 @@ namespace FootballGame.Tests
             yield return Whistle(21, 14);
             yield return Reload(() => Press("Btn CONTINUE"));
             yield return Portraits(); Shot("14_week_2");
+            // the first draw decides who receives: a seed where you kick, so KICK is in the picture on every device
+            uint seed = 1; while (new FootballGame.Sim.Core.SimRandom(seed).Next() >= 0.5) seed++;
+            MatchRunner.SeedOverride = seed;
             yield return Reload(() => Press("Btn PLAY GAME"));
+            MatchRunner.SeedOverride = 0;
             yield return Wait(1.6f); Shot("15_away_matchup");
             Assert.AreEqual(1, Game.Human, "you are the visitor"); Assert.AreEqual("Foxes", Game.Teams[1].Style.Name);
             float t0 = Time.realtimeSinceStartup;

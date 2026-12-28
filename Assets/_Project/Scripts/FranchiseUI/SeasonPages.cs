@@ -136,7 +136,7 @@ namespace FootballGame.FranchiseUI
                 Style.Words(row, 16, 0, 130, h, SeasonRules.RoundName(g.Round), 25, MenuTone.Soft);
                 Style.Image(row, 150, (h - 46) * 0.5f, 46, 46, LogoPainter.Sprite(Screen.StyleOf(them), 64));
                 Style.Words(row, 210, 0, 330, h, (home ? "" : "at ") + FullName(them), 28, g == next ? MenuTone.Star : MenuTone.Plain, TextAnchor.MiddleLeft, true);
-                if (!g.Played) { Style.Words(row, 540, 0, 156, h, g == next ? "Next" : $"Power {Screen.ClubOf(them).Power:0}", 25, g == next ? MenuTone.Star : MenuTone.Soft, TextAnchor.MiddleRight); continue; }
+                if (!g.Played) { Style.Words(row, 540, 0, 156, h, g == next ? "Next" : $"Team OVR {Screen.ClubOf(them).Power:0}", 25, g == next ? MenuTone.Star : MenuTone.Soft, TextAnchor.MiddleRight); continue; }
                 int how = Outcome(g);
                 Style.Tag(row, 552, (h - 44) * 0.5f, 144, 44, (how > 0 ? "W " : how < 0 ? "L " : "T ") + Score(g), 27, how > 0 ? MenuTone.Good : how < 0 ? MenuTone.Bad : MenuTone.Plain);
             }
