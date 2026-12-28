@@ -50,7 +50,7 @@ namespace FootballGame.Sim.Matches
             double sx = Passer.B.X, sz = Passer.B.Z;
             double s0 = NearestDefender(r.B.X, r.B.Z);
             Sep.Throws++; Sep.SumThrow += Math.Min(s0, 10); if (s0 >= 2) Sep.OpenAtThrow++;
-            double spd = Attr.ThrowVelocity(Passer.A, pt.Type, Ctx(Passer));
+            double spd = Attr.ThrowVelocity(Passer.A, pt.Type, Ctx(Passer)) * (pt.ByHand ? HandSpeed(pt.Power) : 1);
             var spot = pt.HasAim ? PlacedSpot(r.B, r.B.X, r.B.Z, sx, sz, spd, pt.Type, pt.AimX, pt.AimZ) : AutoSpot(sx, sz, r.B.X, r.B.Z, r.B.Vx, r.B.Vz, spd, pt.ByHand);
             double px = spot.X, pz = spot.Z, TT = spot.T, back = 100 + Field.EndZoneDepth;
             double d = SimMath.Hypot(px - sx, pz - sz);
@@ -66,7 +66,7 @@ namespace FootballGame.Sim.Matches
             pz = Math.Min(pz, back + 1.5);   // a miss can land just past the end line, not in the seats
             Ball.Holder = null;
             Ball.Fl = new Flight { Sx = sx, Sz = sz, Sy = 2.1, Ex = px, Ez = pz, Ix = px0, Iz = pz0, T = TT, t = 0, H = ContactMath.ArcHeight(TT), Tgt = r, T0 = PlayT, Type = pt.Type, Wind = pt.Wound,
-                ByHand = pt.ByHand, Placed = pt.HasAim, OffX = spot.OffX, OffZ = spot.OffZ, 
+                ByHand = pt.ByHand, Placed = pt.HasAim, OffX = spot.OffX, OffZ = spot.OffZ, Power = pt.ByHand ? Math.Max(0, pt.Power) : 0,
                 InStride = pt.HasAim ? spot.OffX * r.B.Vx + spot.OffZ * r.B.Vz > 0 : pt.ByHand && pt.Type != AttributeModel.ThrowType.Bullet };
             Target = r;
             if (OffHuman) _ctrl[Poss] = r;
@@ -221,10 +221,11 @@ namespace FootballGame.Sim.Matches
                 bool led = f.InStride && rec == tgt;
                 if (led) racPen = Math.Max(racPen, f.Placed ? LeadCatch + (contested ? LeadTraffic : 0) : RunCatch + (contested ? RunTraffic : 0));
                 pc -= racPen;
+                if (rec == tgt && !contested) pc -= HardToHold(rec, f);
                 if (contested)
                 {
                     double r = Rng.Next();
-                    double pInt = Attr.InterceptionChance(dfd.A, mode, _intMult, Ctx(dfd));
+                    double pInt = Attr.InterceptionChance(dfd.A, mode, _intMult, Ctx(dfd)) * (1 - BulletStings * f.Power);
                     double edge = pc - Attr.CatchChance(rec.A, mode, bulletClose, null, Ctx(rec)) + SimMath.Clamp((Dist(dfd, px, pz) - Dist(rec, px, pz)) * 0.05, -0.06, 0.06) - racPen;
                     if (human && cm == 2) edge += 0.05;   // secures it through the contact
                     if (r < pInt - edge * 0.3) { Interception(dfd); return; }

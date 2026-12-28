@@ -64,9 +64,9 @@ namespace FootballGame.Game
                                Done = p => p.Mode == ControlMode.Receiver && p.Presses.Catch > 0 },
                     new Step { Head = "RUN AFTER THE CATCH", Text = "Steer with your left thumb. Push the stick past the orange ring to sprint (or hold TURBO with Classic controls).", Ring = new[] { "turbo", "stick" },
                                HoldSecs = 0.5f, Hold = p => Carrying(p) && p.Turbo, Done = p => false },
-                    new Step { Head = "THROW A BULLET", Text = "Touch and hold a numbered button, then let go: a hard, flat throw that gets there before the defender.", Ring = new[] { "t1", "t2", "t3" },
+                    new Step { Head = "THROW A BULLET", Text = "Touch and hold a numbered button, then let go. The longer you hold, the harder it goes: it beats a close defender, but an open man may drop it.", Ring = new[] { "t1", "t2", "t3" },
                                Done = p => p.Mode == ControlMode.Quarterback && p.Presses.PassBullet },
-                    new Step { Head = "PLACE THE PASS", Text = "Slide your thumb off a numbered button to put the ball away from the defender: up if he's trailing, down toward you if he's deeper. The ring shows where it lands.", Ring = new[] { "t1", "t2", "t3" },
+                    new Step { Head = "PLACE THE PASS", Text = "Slide your thumb off a numbered button to put the ball away from the defender: up if he's trailing, down toward you if he's deeper. The ring shows where it lands: green is open, red is covered.", Ring = new[] { "t1", "t2", "t3" },
                                Done = p => p.Mode == ControlMode.Quarterback && (p.Presses.Pass1 || p.Presses.Pass2 || p.Presses.Pass3) && Mathf.Abs(p.Presses.AimX) + Mathf.Abs(p.Presses.AimZ) > 0.6f },
                 }
             },

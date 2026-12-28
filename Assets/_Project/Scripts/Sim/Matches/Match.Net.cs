@@ -21,8 +21,9 @@ namespace FootballGame.Sim.Matches
         /// 28: blockers follow the design of the play and read blitzes; trick plays (Dec 27).
         /// 29: broken tackles, chasing from behind (Dec 28).
         /// 30: a placed pass stays within the receiver's reach, and he runs to the ball himself (Dec 28).
+        /// 31: holding a bullet longer throws it harder (Dec 28).
         /// </summary>
-        public const int RulesVersion = 30;
+        public const int RulesVersion = 31;
 
         /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position and velocity,

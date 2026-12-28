@@ -19,6 +19,8 @@ namespace FootballGame.Game
         public bool Pass1, Pass2, Pass3, Action, Spin, Switch, Snap;
         /// <summary>Receiver button was held, then released: a bullet. AimX/AimZ (yards) place it, or a lob, if the thumb slid.</summary>
         public bool PassBullet;
+        /// <summary>How hard a bullet, 0..100, by how long he held it.</summary>
+        public int BulletPower;
         public float AimX, AimZ;
         public bool ThrowAway, StiffArm, HitStick;
         /// <summary>The KICK button was pulled back and released: kick with this power (0..1) and aim (degrees, + = screen right).</summary>
@@ -50,7 +52,7 @@ namespace FootballGame.Game
     /// three context buttons, always in the same three slots, so muscle memory carries from offense to defense:
     ///   slot A (big): SNAP · receiver 1 · JUKE · TACKLE/SWAT · HIGH POINT;  slot B: receiver 2 · SPIN · SWITCH · SECURE;
     ///   slot C: RB · STIFF ARM · PICK · IN STRIDE. On defense a quick tap on a defender takes control of him.
-    /// Receiver buttons: tap = lofted pass (fires on lift; very short ones still go on a line), hold 0.18 s = bullet (drag to place it), release to throw,
+    /// Receiver buttons: tap = lofted pass (fires on lift; very short ones still go on a line), hold 0.18 s = bullet (harder the longer it's held still; drag to place it), release to throw,
     /// drag back onto the button to cancel. Other buttons fire on touch-down. Swipes on the right half: left/right = juke
     /// that way, up = stiff arm (carrier) or hit stick (defense, also a flick up off TACKLE), down = throw it away (QB).
     /// Sizes are in points from the safe-area corners so they stay thumb-sized on every iPhone and iPad.
@@ -76,6 +78,8 @@ namespace FootballGame.Game
         [Tooltip("Closer than this to the edge of the screen the thumb has no room left: the ring's edge counts as past it (points).")]
         public float EdgeRoomPt = 14f;
         public float HoldToAim = 0.18f;
+        [Tooltip("Seconds from the first of a bullet (HoldToAim) to the hardest one.")]
+        public float BulletFillTime = 0.55f;
         public float AimYardsPerPt = 5f / 60f;
         public float SwipeMinPt = 28f, SwipeMaxTime = 0.30f;
 
@@ -88,6 +92,8 @@ namespace FootballGame.Game
         public Vector2 AimYards { get; private set; }
         /// <summary>The throw being aimed is a bullet (he held the button before he slid), not a lob.</summary>
         public bool AimBullet { get; private set; }
+        /// <summary>How hard the bullet being aimed is so far, 0..100: it fills while the thumb is still, and stays put once it slides.</summary>
+        public int AimPower { get; private set; }
 
         /// <summary>Receiver colors, matched by the receiver markers on the field (pair with <see cref="TargetShape"/>).</summary>
         public static readonly Color[] TargetColors = { new Color(0.2f, 0.62f, 1f), new Color(1f, 0.78f, 0.15f), new Color(0.3f, 0.85f, 0.4f) };
@@ -108,7 +114,7 @@ namespace FootballGame.Game
         {
             public FingerKind Kind; public Btn Btn;
             public Vector2 Start; public float T0;
-            public bool Aiming, Cancel, Fired, Dragged, Bullet;
+            public bool Aiming, Cancel, Fired, Dragged, Bullet, Slid; public int Power;
         }
 
         ControlPresses _p;
@@ -127,6 +133,7 @@ namespace FootballGame.Game
         Canvas _canvas;
         RectTransform _base, _knob, _rim, _aimMark, _turboRing;
         Image _turboRingImg; Text _turboTag;
+        RectTransform _aimFill, _zipMeter; Image _aimFillImg, _zipImg;   // the bullet's power, on the tag and around the button
         RectTransform _aimTag; Text _aimTagText;   // LOB or BULLET, over the aiming ring
         /// <summary>The controlled player's turbo bar, 0..1, pushed in each frame by the match.</summary>
         public float TurboEnergy = 1f;
@@ -153,7 +160,7 @@ namespace FootballGame.Game
         public Vector2? StickHold;
         public bool TurboHold, KickAimHold;
         /// <summary>Tests: a thumb on this receiver button (0-2), slid by AimHoldYards; a lob unless AimHoldBullet.</summary>
-        public int AimHold = -1; public Vector2 AimHoldYards; public bool AimHoldBullet;
+        public int AimHold = -1; public Vector2 AimHoldYards; public bool AimHoldBullet; public int AimHoldPower;
         bool _keyView;
 
         void OnEnable() { EnhancedTouchSupport.Enable(); }
@@ -300,7 +307,7 @@ namespace FootballGame.Game
             // tests: a thumb held on the stick / at its edge, or pulling back on KICK (the tutorial's capture test)
             if (StickHold.HasValue && !hidden && stickOn) { Stick = StickHold.Value; Turbo = TurboHold; }
             if (KickAimHold && Mode == ControlMode.Kick) KickAiming = true;
-            if (AimHold >= 0 && Mode == ControlMode.Quarterback) { AimReceiver = AimHold; AimYards = AimHoldYards; AimBullet = AimHoldBullet; }
+            if (AimHold >= 0 && Mode == ControlMode.Quarterback) { AimReceiver = AimHold; AimYards = AimHoldYards; AimBullet = AimHoldBullet; AimPower = AimHoldPower; }
             Draw(radiusPx, stickOn);
         }
 
@@ -369,7 +376,14 @@ namespace FootballGame.Game
             }
             if (f.Aiming)
             {
-                AimReceiver = ReceiverIndex(f.Btn); AimBullet = f.Bullet;
+                if (dp.magnitude > 14f) f.Slid = true;   // aiming takes time, so sliding sets how hard it is: he can look before he lets go
+                if (f.Bullet && !f.Slid)
+                {
+                    int pow = Mathf.RoundToInt(100f * Mathf.Clamp01((Time.unscaledTime - f.T0 - HoldToAim) / BulletFillTime));
+                    if (pow >= 100 && f.Power < 100) Haptics.Heavy();
+                    f.Power = pow;
+                }
+                AimReceiver = ReceiverIndex(f.Btn); AimBullet = f.Bullet; AimPower = f.Power;
                 if (dp.magnitude > 24f) f.Dragged = true;
                 // dragged out and brought back onto the button = cancel the throw
                 f.Cancel = f.Dragged && dp.magnitude < 12f;
@@ -429,7 +443,7 @@ namespace FootballGame.Game
             int i = ReceiverIndex(f.Btn);
             if (f.Aiming && f.Cancel) { AimReceiver = -1; AimYards = Vector2.zero; return; }
             if (i == 0) _p.Pass1 = true; else if (i == 1) _p.Pass2 = true; else _p.Pass3 = true;
-            if (f.Aiming) { _p.PassBullet = f.Bullet; _p.AimX = AimYards.x; _p.AimZ = AimYards.y; }
+            if (f.Aiming) { _p.PassBullet = f.Bullet; _p.BulletPower = f.Power; _p.AimX = AimYards.x; _p.AimZ = AimYards.y; }
             f.Fired = true;
             AimReceiver = -1; AimYards = Vector2.zero;
             Haptics.Light();
@@ -558,9 +572,9 @@ namespace FootballGame.Game
             if (k != Vector2.zero) raw = k.normalized * (kb.leftShiftKey.isPressed ? 1f : 0.9f);
             if (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed) turbo = true;
             bool lob = kb.leftAltKey.isPressed || kb.rightAltKey.isPressed;
-            if (kb.digit1Key.wasPressedThisFrame) { _p.Pass1 = true; _p.PassBullet = lob; }
-            if (kb.digit2Key.wasPressedThisFrame) { _p.Pass2 = true; _p.PassBullet = lob; }
-            if (kb.digit3Key.wasPressedThisFrame) { _p.Pass3 = true; _p.PassBullet = lob; }
+            if (kb.digit1Key.wasPressedThisFrame) { _p.Pass1 = true; _p.PassBullet = lob; _p.BulletPower = lob ? 50 : 0; }
+            if (kb.digit2Key.wasPressedThisFrame) { _p.Pass2 = true; _p.PassBullet = lob; _p.BulletPower = lob ? 50 : 0; }
+            if (kb.digit3Key.wasPressedThisFrame) { _p.Pass3 = true; _p.PassBullet = lob; _p.BulletPower = lob ? 50 : 0; }
             if (kb.spaceKey.wasPressedThisFrame) _p.Action = true;
             if (kb.eKey.wasPressedThisFrame) _p.Spin = true;
             if (kb.fKey.wasPressedThisFrame) _p.StiffArm = true;
@@ -693,6 +707,8 @@ namespace FootballGame.Game
             _aimMark.gameObject.SetActive(false);
             _aimTag = UiKit.Img(_canvas.transform, "AimTag", null, new Color(0.04f, 0.06f, 0.1f, 0.75f));
             _aimTag.sizeDelta = new Vector2(96, 30);
+            _aimFill = UiKit.Img(_aimTag, "Fill", null, Color.white); _aimFillImg = _aimFill.GetComponent<Image>();   // fills with the bullet's power
+            _aimFill.anchorMin = Vector2.zero; _aimFill.anchorMax = Vector2.zero; _aimFill.offsetMin = _aimFill.offsetMax = Vector2.zero;
             _aimTagText = UiKit.Label(_aimTag, "LOB", 20, Color.white);
             _aimTag.gameObject.SetActive(false);
             // turbo meter: a ring around the stick that drains while sprinting, and a tag that lights up
@@ -713,6 +729,11 @@ namespace FootballGame.Game
             _kickMeterImg.type = Image.Type.Filled; _kickMeterImg.fillMethod = Image.FillMethod.Radial360;
             _kickMeterImg.fillOrigin = (int)Image.Origin360.Bottom; _kickMeterImg.fillClockwise = true;
             _kickMeter.gameObject.SetActive(false);
+            _zipMeter = UiKit.Img(_canvas.transform, "ZipMeter", ControlArt.Ring, Color.white);
+            _zipImg = _zipMeter.GetComponent<Image>();
+            _zipImg.type = Image.Type.Filled; _zipImg.fillMethod = Image.FillMethod.Radial360;
+            _zipImg.fillOrigin = (int)Image.Origin360.Bottom; _zipImg.fillClockwise = true;
+            _zipMeter.gameObject.SetActive(false);
             Add("t1", "1", TargetColors[0], Slot.A, ControlArt.Shape(0));
             Add("t2", "2", TargetColors[1], Slot.B, ControlArt.Shape(1));
             Add("t3", "RB", TargetColors[2], Slot.C, ControlArt.Shape(2));
@@ -775,10 +796,9 @@ namespace FootballGame.Game
         static Color KickColor(float pow, bool carries) =>
             !carries || pow > KickSweetMax ? new Color(1f, 0.3f, 0.25f, 0.95f) : pow >= KickSweetMin ? new Color(0.3f, 1f, 0.45f, 0.95f) : new Color(1, 1, 1, 0.9f);
 
-        // The aiming ring's color: how much room the spot has (Match.SpotRoom, in yards). Thrown 1,393 times
-        // each way in the pass probe, green was caught about 85-90% of
-        // the time (a lob slid all the way up: 71%), yellow 55-75%, red 45-70% with the most interceptions.
-        const double OpenRoom = -1, CoveredRoom = -5, RoomSlack = 0.4;
+        // The aiming ring's color: how much room the spot has (Match.SpotRoom, in yards). Over 18,000 staged throws of every kind
+        // (pass probe), about a third each: green was caught 86% of the time with 1% intercepted, yellow 69% and 5%, red 62% and 7%.
+        const double OpenRoom = -1, CoveredRoom = -4, RoomSlack = 0.4;
         static readonly Color[] CoverColors = { new Color(1f, 0.27f, 0.22f, 0.95f), new Color(1f, 0.85f, 0.2f, 0.95f), new Color(0.3f, 1f, 0.45f, 0.95f) };
         int _cover = -1;   // 0 covered, 1 tight, 2 open; -1 while no ring is up
 
@@ -800,10 +820,16 @@ namespace FootballGame.Game
             _cover = room >= open ? 2 : room < covered ? 0 : 1;
             _aimImg.color = CoverColors[_cover];
             _aimTagText.text = AimBullet ? "BULLET" : "LOB";
-            _aimTagText.color = AimBullet ? new Color(1f, 0.75f, 0.3f) : new Color(0.65f, 0.9f, 1f);
+            // purple, because green, yellow and red say how covered the spot is
+            float zip = AimBullet ? AimPower / 100f : 0f;
+            _aimTagText.color = !AimBullet ? new Color(0.65f, 0.9f, 1f) : zip > 0.05f ? Color.white : new Color(0.82f, 0.72f, 1f);
+            _aimFill.anchorMax = new Vector2(zip, 1f);
+            _aimFillImg.color = ZipColor(zip) * new Color(0.75f, 0.75f, 0.75f, 0.9f);
             _aimTag.localScale = Vector3.one * _pt * 0.8f;
             _aimTag.anchoredPosition = (Vector2)screen + new Vector2(0, 38f * _pt);   // above it: the buttons and the thumb are below
         }
+
+        static Color ZipColor(float p) => Color.Lerp(new Color(0.62f, 0.5f, 1f), new Color(0.72f, 0.2f, 1f), p);
 
         void Draw(float radiusPx, bool stickOn)
         {
@@ -836,6 +862,16 @@ namespace FootballGame.Game
             _turboTag.text = burning ? "TURBO!" : dry ? "GASSED" : TurboGassed ? "RECOVERING" : low ? "TURBO LOW" : "TURBO";
             _turboTag.color = burning ? new Color(1f, 0.7f, 0.2f, 1f) : dry ? new Color(1f, 0.35f, 0.3f, 1f)
                 : new Color(1, 1, 1, (arcade && !active ? 0.6f : 0.4f) * a);
+
+            // bullet meter: a ring around the receiver's button, wide enough to show past the thumb
+            bool zip = AimReceiver >= 0 && AimBullet && Mode == ControlMode.Quarterback;
+            if (_zipMeter.gameObject.activeSelf != zip) _zipMeter.gameObject.SetActive(zip);
+            if (zip)
+            {
+                var tb = _btn[AimReceiver == 0 ? "t1" : AimReceiver == 1 ? "t2" : "t3"].Rt;
+                _zipMeter.anchoredPosition = tb.anchoredPosition; _zipMeter.sizeDelta = tb.sizeDelta * 1.5f;
+                _zipImg.fillAmount = AimPower / 100f; _zipImg.color = ZipColor(AimPower / 100f);
+            }
 
             // kick meter
             bool meter = KickAiming && Mode == ControlMode.Kick;
