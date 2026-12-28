@@ -880,7 +880,13 @@ namespace FootballGame.Game
                         break;
                     case EvKind.FirstDown: _hud.Banner(e.Text, 1.2f); _audio.Roar(0.35f); break;
                     case EvKind.Toast:
-                        _hud.Toast(e.Text);
+                        bool timeout = e.Text.StartsWith(Match.TimeoutText);
+                        _hud.Toast(e.Text, timeout ? 1.8f : 1f);
+                        if (timeout)
+                        {
+                            _audio.PlayWhistle();
+                            if (_m.Human >= 0 && e.Text == Match.TimeoutText + _m.Teams[_m.Human].Abbr) _timeoutSaid = Time.unscaledTime + 1.4f;
+                        }
                         if (e.Text == "FUMBLE... HE FELL ON IT") GameplayLog.Note("fumble_fell_on", Vector3.zero);
                         if (e.Text == "JUKED!" || e.Text == "SPUN AWAY!" || e.Text == "STIFF ARM!" || e.Text == "TRUCKED!" || Match.IsBrokenTackle(e.Text)) { _audio.Roar(0.45f); Haptics.Light(); }
                         break;
@@ -1018,6 +1024,7 @@ namespace FootballGame.Game
             if (Replaying || _cutting) hint = "";   // the replay and the drive tracker have the screen
             if (_tutorial != null) hint = "";   // the tutorial's coach card says what to do (the hint line ran under it)
             _hud.Hint(hint);
+            UpdateTimeouts();
         }
 
         void UpdateMenus()
@@ -1773,7 +1780,7 @@ namespace FootballGame.Game
         /// <summary>Tap-to-select: the defender whose body (feet to chest) is nearest the screen point, within radiusPx.</summary>
         int DefenderAt(Vector2 screen, float radiusPx)
         {
-            if (_camera == null || _m == null) return -1;
+            if (_camera == null || _m == null || _hud.OnTimeoutButton(screen)) return -1;   // that tap was for the clock
             int best = -1; float bd = radiusPx;
             for (int i = 0; i < _m.All.Count; i++)
             {
