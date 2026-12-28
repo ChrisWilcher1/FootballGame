@@ -213,7 +213,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>A lob's miss against the passer's normal one.</summary>
         public double LobTouch = 0.75;
         /// <summary>Yards from which a bullet starts to sail, and how much more it misses for each yard past that.</summary>
-        public double BulletFar = 24, BulletSail = 0.2;
+        public double BulletFar = 24, BulletSail = 0;   // 0.2 until the ratings came in (Dec 28): a poor ball now costs the catch itself (PassMath.CatchCost)
 
         // Dec 28 (Chris picked it): the longer he holds before letting go, the harder the bullet. Harder beats a defender to the
         // spot; the receiver has less time to get his hands around it.

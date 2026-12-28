@@ -86,8 +86,11 @@ namespace FootballGame.Sim.Teams
             return true;
         }
 
+        /// <summary>How often QB DRAW is called, next to other trick plays: a change-up, not a staple.</summary>
+        public static double DrawOften = 0.5;
+
         public static double Weight(OffPlay p, CallSituation s, OffScheme k) =>
-            Fits(p, s) ? CatWeight(p.Cat, s) * SchemeWeight(p.Cat, k) : 0;
+            Fits(p, s) ? CatWeight(p.Cat, s) * SchemeWeight(p.Cat, k) * (p.Id == "qbdraw" ? DrawOften : 1) : 0;
 
         /// <summary>
         /// The coach's picks: the career's featured plays that fit (up to 3), then the best-weighted plays from
