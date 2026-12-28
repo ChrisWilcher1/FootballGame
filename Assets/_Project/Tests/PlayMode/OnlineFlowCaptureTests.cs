@@ -165,7 +165,7 @@ namespace FootballGame.Tests
             _guest.Dispose(); _guest = null;
             yield return Wait(0.8f);
             Assert.IsTrue(Showing("OPPONENT LEFT"), "the friend leaving shows");
-            Assert.IsTrue(Showing("TEAM STATS"), "the stats stay up");
+            Assert.IsTrue(Showing("Total yards"), "the stats stay up");
             Shot("8_opponent_left");
             OnlineSession.End();
         }

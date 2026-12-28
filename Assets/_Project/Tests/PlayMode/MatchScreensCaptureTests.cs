@@ -135,7 +135,7 @@ namespace FootballGame.Tests
                 new List<CardItem> { new CardItem("GAME STATS", null, "s"), new CardItem("CONTINUE", null, "c") }, id => { }); yield return Frame(); Shot("20_career_report");
             hud.HideMenu();
             var rows = new List<DriveRow> { new DriveRow { From = 25, To = 32, Down = "1ST & 10", Text = "Run for 7" }, new DriveRow { From = 32, To = 58, Down = "2ND & 3", Text = "Pass for 26", Big = true }, new DriveRow { From = 58, To = 100, Down = "1ST & 10", Text = "Pass for 42, TOUCHDOWN", Score = true } };
-            hud.ShowDrive("YOUR OFFENSE  ·  DRIVE", "Your offense is on the field", Color.blue, Color.red, rows, 3, "RIV 7  -  LIT 0", () => { }); yield return Frame(); Shot("21_drive"); hud.HideDrive();
+            hud.ShowDrive("YOUR OFFENSE  ·  DRIVE", "Your offense is on the field", new Color(0.05f, 0.22f, 0.36f), new Color(0.72f, 0.28f, 0.08f), rows, 3, "RIV 7  -  LIT 0", () => { }); yield return Frame(); Shot("21_drive"); hud.HideDrive();
 
             m.Score = new Score { H = 24, A = 17 }; Call(m, "Final", "clock");
             t = 0f; while (!hud.MenuOpen && t < 10f) { yield return Frame(); t += Time.unscaledDeltaTime; }

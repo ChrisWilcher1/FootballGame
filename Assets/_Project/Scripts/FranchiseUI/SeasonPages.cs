@@ -68,7 +68,7 @@ namespace FootballGame.FranchiseUI
             Style.Words(p, 34, 78, 420, 36, s.City, 30, MenuTone.Plain, TextAnchor.MiddleLeft, true);
             Style.Name(p, 34, 116, 440, s.Name, 84);
             Style.Words(p, 34, 196, 460, 34, club.About, 26);
-            Style.Words(p, 34, 230, 460, 34, $"Team Power {club.Power:0.0}, yours {Team.Power:0.0}. Record {Record(table.Find(x => x.Team == them))}.", 26);
+            Style.Words(p, 34, 230, 460, 34, $"Team OVR {club.Power:0.0}, yours {Team.Power:0.0}. Record {Record(table.Find(x => x.Team == them))}.", 26);
             Style.Words(p, 34, 264, 460, 34, (home ? TeamGames.Ground(Team.Identity) : club.Ground).Name, 26);
             Style.Image(p, 500, 44, 230, 230, LogoPainter.Sprite(s, 256));
             string level = GameSetup.Difficulty == Difficulty.AllPro ? "All-Pro" : GameSetup.Difficulty.ToString();
@@ -179,7 +179,7 @@ namespace FootballGame.FranchiseUI
         protected override void Build()
         {
             Behind();
-            Head("Play a friendly", $"At home against any club. It doesn't count in the season. Your Team Power is {Team.Power:0.0}.");
+            Head("Play a friendly", $"At home against any club. It doesn't count in the season. Your Team OVR is {Team.Power:0.0}.");
             var all = Opponents.All;
             const float gap = 10, y = 124, h = 548;
             float w = (Width - (all.Length - 1) * gap) / all.Length;
@@ -192,7 +192,7 @@ namespace FootballGame.FranchiseUI
                 Style.Words(card, 10, 182, w - 20, 30, s.City, 25, MenuTone.Plain, TextAnchor.MiddleCenter);
                 Style.Name(card, 10, 212, w - 20, s.Name, 42, TextAnchor.MiddleCenter);
                 Style.Words(card, 14, 262, w - 28, 104, club.About, 23, MenuTone.Plain, TextAnchor.MiddleCenter);
-                Style.Words(card, 10, 376, w - 20, 28, "Team Power", 22, MenuTone.Plain, TextAnchor.MiddleCenter);
+                Style.Words(card, 10, 376, w - 20, 28, "Team OVR", 22, MenuTone.Plain, TextAnchor.MiddleCenter);
                 Style.Name(card, 10, 402, w - 20, $"{club.Power:0.0}", 40, TextAnchor.MiddleCenter);
                 Style.Button(card, 16, h - 98, w - 32, 78, "PLAY", MenuTone.Chosen, () => Screen.Play(club)).name = "Btn PLAY THE " + s.Name.ToUpperInvariant();
             }

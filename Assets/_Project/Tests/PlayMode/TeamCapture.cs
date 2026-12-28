@@ -131,7 +131,7 @@ namespace FootballGame.Tests
                 c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = cam;
                 c.planeDistance = cam.nearClipPlane + 0.1f + 0.001f * (1000 - c.sortingOrder);
                 var sc = c.GetComponent<CanvasScaler>(); if (sc != null) sc.enabled = false;
-                c.scaleFactor = Mathf.Min(_w / 1920f, _h / 1080f);
+                c.scaleFactor = sc != null ? Mathf.Min(_w / 1920f, _h / 1080f) : 1f;   // the touch controls lay themselves out in pixels
             }
         }
 

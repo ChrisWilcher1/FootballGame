@@ -50,6 +50,7 @@ namespace FootballGame.Tests
             {
                 yield return Reload(() => Press("TeamLesson0"));
                 yield return Wait(2.5f); Shot("09_lesson");
+                Assert.IsTrue(Says("Lesson 1 of 3. Next: snap the ball."), "the playbook says what the coach card under it says");
                 Assert.AreEqual("Foxes", Game.Teams[0].Style.Name); Assert.AreEqual("Miles Farraday", Game.Teams[0].Offense[3].Name);
                 yield return Reload(() => Call(Runner, "Leave", "team"));
                 yield return Wait(0.9f);

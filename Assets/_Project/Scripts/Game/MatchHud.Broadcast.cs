@@ -76,9 +76,11 @@ namespace FootballGame.Game
                 _tipText = TextAt(_tip, new Vector2(0f, 0f), new Vector2(34, 12), new Vector2(1040, 64), 30, TextAnchor.MiddleLeft, new Vector2(0f, 0f));
                 _tipText.resizeTextForBestFit = true; _tipText.resizeTextMinSize = 18;
             }
-            // on an iPad the thumb buttons reach in further: the tip moves to the side they are not on
+            // on an iPad the thumb buttons reach in further and there is room under the backs: the tip moves to the side
+            // the buttons are not on, and down to just above the score, off the quarterback
             var room = ((RectTransform)_canvas.transform).rect;
-            _tip.anchoredPosition = new Vector2(room.width > room.height * 1.6f ? 0f : FootballGame.Game.Controls.ControlSettings.LeftHanded ? 170f : -170f, 440f);
+            bool wide = room.width > room.height * 1.6f;
+            _tip.anchoredPosition = wide ? new Vector2(0f, 440f) : new Vector2(FootballGame.Game.Controls.ControlSettings.LeftHanded ? 170f : -170f, 185f);
             _tipHead.text = head; _tipText.text = text;
             _tipT = secs;
             _tip.SetAsLastSibling();

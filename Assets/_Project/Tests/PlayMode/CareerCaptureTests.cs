@@ -246,7 +246,7 @@ namespace FootballGame.Tests
         static IEnumerator Wait(float seconds)
         {
             float t = 0f;
-            while (t < seconds) { yield return null; t += Time.unscaledDeltaTime; }
+            while (t < seconds) { yield return null; t += FootballGame.Game.Menu.MenuMotion.Step; }
         }
 
         /// <summary>Renders the main camera with every overlay canvas drawn into it (overlay UI isn't part of a camera render).</summary>

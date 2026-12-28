@@ -29,8 +29,8 @@ namespace FootballGame.FranchiseUI
         static string Status()
         {
             if (!File.Exists(FilePath)) return null;
-            try { var t = Open(); return t.HasTeam && t.Setup != SetupStep.Done ? "Finish setting up your team" : $"Team Power {t.Power:0.0}"; }
-            catch (Exception e) { Debug.LogWarning("Team Power for the menu: " + e.Message); return null; }
+            try { var t = Open(); return t.HasTeam && t.Setup != SetupStep.Done ? "Finish setting up your team" : $"Team OVR {t.Power:0.0}"; }
+            catch (Exception e) { Debug.LogWarning("Team OVR for the menu: " + e.Message); return null; }
         }
 
         public static Catalog LoadCatalog()

@@ -212,8 +212,8 @@ namespace FootballGame.FranchiseUI
             Behind();
             Head("Your first match", Screen.StepLine + ". A warm-up at home with one-minute halves. It doesn't count in the season.");
             var club = Opponents.First;
-            Side(0, SnapshotToTeam.StyleOf(Team.Identity), $"Team Power {Team.Power:0.0}");
-            Side(720, club.Style, $"Team Power {club.Power:0.0}");
+            Side(0, SnapshotToTeam.StyleOf(Team.Identity), $"Team OVR {Team.Power:0.0}");
+            Side(720, club.Style, $"Team OVR {club.Power:0.0}");
             Piece(Style.Title(Stage, 620, 306, 100, "VS", 72, TextAnchor.MiddleCenter));
             if (Screen.Note != null) Piece(Style.Words(Stage, 2, 588, 400, 76, Screen.Note, 27, Screen.NoteTone));
             Piece(Style.Button(Stage, 420, 576, 500, 96, "PLAY YOUR FIRST MATCH", MenuTone.Main, Screen.PlayFirstMatch, 42));

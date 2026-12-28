@@ -64,7 +64,7 @@ namespace FootballGame.Online
             var career = CareerSession.Load();
             Fact(p, 1, "Career", career != null ? "SEASON " + career.Season : "NOT STARTED");
             string power = TeamMode.Status?.Invoke();
-            Fact(p, 2, "Team Power", power != null ? power.Replace("Team Power ", "") : "NO TEAM YET");
+            Fact(p, 2, "Team OVR", power != null ? power.Replace("Team OVR ", "") : "NO TEAM YET");
         }
 
         /// <summary>What just happened, or how things stand.</summary>

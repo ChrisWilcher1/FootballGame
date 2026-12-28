@@ -39,7 +39,7 @@ namespace FootballGame.Franchise
     public enum SetupStep { Done, Identity, Offense, Defense, Roster, Controls, FirstMatch }
 
     /// <summary>
-    /// Everything the owner's team is, as saved. No calculated numbers are kept here (ratings, overalls and Team Power
+    /// Everything the owner's team is, as saved. No calculated numbers are kept here (ratings, overalls and Team OVR
     /// are worked out from the catalog), so a balance change reaches every team.
     /// </summary>
     [Serializable]

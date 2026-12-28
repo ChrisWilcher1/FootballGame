@@ -79,7 +79,7 @@ namespace FootballGame.FranchiseUI
             var logo = At(UiKit.Img(Stage, "Badge", LogoPainter.Sprite(SnapshotToTeam.StyleOf(id), 256), Color.white), 0, 24, 84, 84);
             logo.GetComponent<Image>().preserveAspect = true; Piece(logo);
             Piece(Style.Title(Stage, 100, 20, 330, id.Name, 54));
-            Piece(Style.Words(Stage, 101, 72, 330, 32, Team.Setup != SetupStep.Done ? Screen.StepLine : $"Team Power {Team.Power:0.0}", 26, MenuTone.Soft));
+            Piece(Style.Words(Stage, 101, 72, 330, 32, Team.Setup != SetupStep.Done ? Screen.StepLine : $"Team OVR {Team.Power:0.0}", 26, MenuTone.Soft));
             Tab(0, "OFFENSE", !Screen.Bench && !Screen.Defense, false, false);
             Tab(1, "DEFENSE", !Screen.Bench && Screen.Defense, true, false);
             Tab(2, "RESERVES", Screen.Bench, Screen.Defense, true);
@@ -210,7 +210,7 @@ namespace FootballGame.FranchiseUI
                 double d = Math.Round(swap.PowerAfter, 1) - Math.Round(swap.PowerBefore, 1);
                 string change = Math.Abs(d) < 0.05 ? "stays" : d > 0 ? "goes up to" : "drops to";
                 Piece(Style.Words(Stage, 2, 584, 560, 36, Standing(me) + " " + Standing(other), 27, MenuTone.Plain, TextAnchor.MiddleLeft, true));
-                Piece(Style.Words(Stage, 2, 620, 560, 36, $"If they swap, Team Power {change} {swap.PowerAfter:0.0}.", 27, Math.Abs(d) < 0.05 ? MenuTone.Soft : d > 0 ? MenuTone.Good : MenuTone.Bad));
+                Piece(Style.Words(Stage, 2, 620, 560, 36, $"If they swap, Team OVR {change} {swap.PowerAfter:0.0}.", 27, Math.Abs(d) < 0.05 ? MenuTone.Soft : d > 0 ? MenuTone.Good : MenuTone.Bad));
             }
             else Piece(Style.Words(Stage, 2, 578, 560, 84, Screen.Note ?? swap.Problem, 27, MenuTone.Bad));
             if (with.Count > 1)

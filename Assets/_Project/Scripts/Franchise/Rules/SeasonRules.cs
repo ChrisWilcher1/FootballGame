@@ -8,7 +8,7 @@ namespace FootballGame.Franchise
     {
         /// <summary>Seven clubs, in the order the owner's team meets them.</summary>
         string[] FirstSeason { get; }
-        /// <summary>The club's Team Power, or null for a club this version doesn't have.</summary>
+        /// <summary>The club's Team OVR, or null for a club this version doesn't have.</summary>
         double? Power(string club);
     }
 
@@ -113,7 +113,7 @@ namespace FootballGame.Franchise
 
         /// <summary>
         /// Puts in the owner's score, then plays everything that doesn't wait for the owner: the rest of the week, and
-        /// the playoffs they didn't reach. <paramref name="power"/> has a Team Power for every team.
+        /// the playoffs they didn't reach. <paramref name="power"/> has a Team OVR for every team.
         /// </summary>
         public static void Record(SeasonState s, SeasonGame game, int us, int them, double[] power)
         {
@@ -149,7 +149,7 @@ namespace FootballGame.Franchise
 
         /// <summary>
         /// A likely score for a game nobody plays: about 15 points between them, as in the engine's own games. The stronger
-        /// side wins about 58% of the time when its Team Power is 2 above, 65% at 4 and 73% at 6 (a tie counts half).
+        /// side wins about 58% of the time when its Team OVR is 2 above, 65% at 4 and 73% at 6 (a tie counts half).
         /// </summary>
         static void Play(SeasonState s, SeasonGame g, double[] power)
         {

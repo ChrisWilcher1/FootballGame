@@ -41,6 +41,8 @@ namespace FootballGame.Game
         public sealed class Lesson
         {
             public string Name, Blurb;
+            /// <summary>What to do in the playbook, which covers the coach card: the title of its page says it instead.</summary>
+            public string Pick;
             public DrillKind Kind;
             public double Los;
             public Step[] Steps;
@@ -53,7 +55,7 @@ namespace FootballGame.Game
         {
             new Lesson
             {
-                Name = "PASSING", Blurb = "SNAP IT, THROW IT,\nCATCH IT AND RUN", Kind = DrillKind.Pass, Los = 35,
+                Name = "PASSING", Pick = "PICK ANY PLAY", Blurb = "SNAP IT, THROW IT,\nCATCH IT AND RUN", Kind = DrillKind.Pass, Los = 35,
                 Steps = new[]
                 {
                     new Step { Head = "SNAP THE BALL", Text = "Pick any play from the playbook, then tap SNAP to start it.", Ring = new[] { "snap" },
@@ -72,7 +74,7 @@ namespace FootballGame.Game
             },
             new Lesson
             {
-                Name = "RUNNING", Blurb = "HIT THE HOLE AND\nMAKE THEM MISS", Kind = DrillKind.Run, Los = 35,
+                Name = "RUNNING", Pick = "PICK A RUN PLAY", Blurb = "HIT THE HOLE AND\nMAKE THEM MISS", Kind = DrillKind.Run, Los = 35,
                 Steps = new[]
                 {
                     new Step { Head = "TAKE THE HANDOFF", Text = "Pick a run play and tap SNAP. The quarterback hands it to your back and you take over.", Ring = new[] { "snap" },
@@ -91,7 +93,7 @@ namespace FootballGame.Game
             },
             new Lesson
             {
-                Name = "DEFENSE", Blurb = "PICK YOUR MAN,\nREAD IT, BRING HIM DOWN", Kind = DrillKind.Tackle, Los = 35,
+                Name = "DEFENSE", Pick = "PICK ANY DEFENSE", Blurb = "PICK YOUR MAN,\nREAD IT, BRING HIM DOWN", Kind = DrillKind.Tackle, Los = 35,
                 Steps = new[]
                 {
                     new Step { Head = "PICK YOUR MAN", Text = "Pick any defense, then tap any defender on the field to play him (SWITCH works too). The ring shows who you are.", Ring = new[] { "switch" },
@@ -110,7 +112,7 @@ namespace FootballGame.Game
             },
             new Lesson
             {
-                Name = "KICKING", Blurb = "POWER, AIM AND\nSPLIT THE UPRIGHTS", Kind = DrillKind.Kick, Los = 82,
+                Name = "KICKING", Pick = "PICK FIELD GOAL", Blurb = "POWER, AIM AND\nSPLIT THE UPRIGHTS", Kind = DrillKind.Kick, Los = 82,
                 Steps = new[]
                 {
                     new Step { Head = "SET THE POWER", Text = "Pick FIELD GOAL, then put your thumb on KICK and pull back the way the arrow points. The further you pull, the harder the kick.", Ring = new[] { "kick" },
@@ -124,7 +126,7 @@ namespace FootballGame.Game
         };
 
         static Lesson Short(int of, string blurb, params int[] steps) =>
-            new Lesson { Name = Lessons[of].Name, Blurb = blurb, Kind = Lessons[of].Kind, Los = Lessons[of].Los, Steps = Array.ConvertAll(steps, i => Lessons[of].Steps[i]) };
+            new Lesson { Name = Lessons[of].Name, Blurb = blurb, Pick = Lessons[of].Pick, Kind = Lessons[of].Kind, Los = Lessons[of].Los, Steps = Array.ConvertAll(steps, i => Lessons[of].Steps[i]) };
 
         /// <summary>
         /// The same moves, only the ones a first match needs: a new owner plays these with the new team before its first
@@ -205,6 +207,9 @@ namespace FootballGame.Game
         }
 
         public Tutorial.Step Current => Complete ? null : Lesson.Steps[StepIndex];
+
+        /// <summary>Under the playbook's title: the lesson, and the move that comes once a play is picked.</summary>
+        public string NextUp => $"Lesson {Tutorial.Place(LessonIndex) + 1} of {Tutorial.CountIn(LessonIndex)}. Next: {Menu.MenuWords.Inside(Lesson.Steps[StepIndex].Head)}.";
 
         /// <summary>Feeds the coach what the player did since the last frame's read.</summary>
         public void Observe(ControlPresses presses)

@@ -105,6 +105,14 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void NoClubEverWearsYourBadge()
+        {
+            // yours has the first letter of its name, whatever that is; theirs have two
+            foreach (var club in Opponents.All) Assert.AreEqual(2, club.Style.Mono.Length, club.Style.Name);
+            CollectionAssert.AllItemsAreUnique(System.Array.ConvertAll(Opponents.All, c => c.Style.Mono));
+        }
+
+        [Test]
         public void ANameHasToFitAndTheTeamKeepsTheOldOneOtherwise()
         {
             var team = TeamSession.Open(); string before = team.Identity.Name;
