@@ -481,7 +481,7 @@ namespace FootballGame.Game
                     if (Controls.ControlSettings.DefenseFlicks)
                     {
                         if (!Tips.Show(_hud, "flicks", "Tap TACKLE when you're close. Flick it up for a big hit, down to dive, or sideways to STRIP the ball (you'll probably miss the tackle)."))
-                            Tips.Show(_hud, "shed", "Blocked? Flick TACKLE left or right, toward the ball, to SHED him. Go once, just after he gets his hands on you.");
+                            Tips.Show(_hud, "shed", "Blocked? Flick TACKLE left or right, toward the ball, to SHED him. Go once, just after he gets his hands on you. Defenders with a high Block Shed rating (BSH) get off far more often.");
                         break;
                     }
                     if (!Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit. STRIP goes for the ball: it can pop loose, but you'll probably miss the tackle."))

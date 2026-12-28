@@ -349,12 +349,16 @@ namespace FootballGame.Sim.Matches
         /// <summary>He is locked up with a man who is blocking him (not blocking somebody himself).</summary>
         public static bool IsBlocked(Player p) => p != null && p.Eng != null && p.Eng.BlockOn == p;
 
+        /// <summary>His Block Shedding against the blocker's run or pass blocking, whichever this play asks for.</summary>
+        double ShedEdge(Player bl, Player man) =>
+            BlockMath.ShedEdge(Eff(man, Rating.BSH), Eff(bl, BlockIsRun || OnWall(bl) ? Rating.RBK : Rating.PBK), Eff(man, Rating.STR), Eff(bl, Rating.STR));
+
         void TryShed(Player p, double dir)
         {
             if (PlayT < p.ShedNext) return;
             var bl = p.Eng; var g = BlockFrom(p, BlockFor());
             double tx = g.X - p.B.X, tz = g.Z - p.B.Z, tm = Math.Max(1e-6, SimMath.Hypot(tx, tz)); tx /= tm; tz /= tm;
-            double odds = BlockMath.ShedOdds(BlockEdge(bl, p), PlayT - p.BlkAt, dir * (g.X - p.B.X), p.ShedTries);
+            double odds = BlockMath.ShedOdds(ShedEdge(bl, p), PlayT - p.BlkAt, dir * (g.X - p.B.X), p.ShedTries);
             p.ShedTries++; p.ShedNext = PlayT + ShedAgain;
             if (_blockRng.Next() >= odds)
             {

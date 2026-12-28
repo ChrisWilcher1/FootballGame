@@ -14,10 +14,11 @@ static class Probe
 
     sealed class Tally { public int Plays, Blocks, Shed, Held, Sacks, Points, HisTackles; public double OnBlock, Yards; }
 
-    static Tally Game(uint seed, string pol)
+    static Tally Game(uint seed, string pol, int bsh)
     {
         var g = new Tally();
         var m = new Match(League.Build((int)(seed % 10), seed), League.Build((int)((seed + 3) % 10), seed + 5), seed, Difficulty.Pro, human: 0);
+        if (bsh > 0) m.Teams[0].Defense[(int)DefRole.DL].Athlete.Ratings.Set(Rating.BSH, bsh);
         var rng = new Random((int)seed); var hands = new Random((int)seed ^ 0x5bd1);
         double los = 0, block = 0, flickAt = 0; bool was = false, armed = false, press = true; int tick = 0;
         m.OnTackleTry = t => { if (t.Human && t.Made) g.HisTackles++; };
@@ -67,13 +68,14 @@ static class Probe
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         int n = int.Parse(a[0]);
-        foreach (var pol in a[1].Split(','))
+        var rated = a.Length > 2 ? a[2].Split(',').Select(int.Parse).ToArray() : new[] { 0 };
+        foreach (var pol in a[1].Split(',')) foreach (int bsh in rated)
         {
             var r = new Tally[n];
-            Parallel.For(0, n, i => r[i] = Game((uint)(1000 + i * 37), pol));
+            Parallel.For(0, n, i => r[i] = Game((uint)(1000 + i * 37), pol, bsh));
             double S(Func<Tally, double> f) => r.Sum(f);
             double tries = S(x => x.Shed + x.Held);
-            Console.WriteLine($"{pol,-6} games {n}  blocks {S(x => x.Blocks):0}  seconds on each {S(x => x.OnBlock) / S(x => x.Blocks):0.00}  sheds {S(x => x.Shed):0} of {tries:0} = {100 * S(x => x.Shed) / Math.Max(1, tries):0}%" +
+            Console.WriteLine($"{pol,-6} {(bsh > 0 ? "BSH " + bsh : "own BSH")}  games {n}  blocks {S(x => x.Blocks):0}  seconds on each {S(x => x.OnBlock) / S(x => x.Blocks):0.00}  sheds {S(x => x.Shed):0} of {tries:0} = {100 * S(x => x.Shed) / Math.Max(1, tries):0}%" +
                 $"  sacks/g {S(x => x.Sacks) / n:0.00}  his tackles/g {S(x => x.HisTackles) / n:0.00}  yd/play {S(x => x.Yards) / S(x => x.Plays):0.00}  allowed {S(x => x.Points) / n:0.00}");
         }
     }

@@ -79,7 +79,19 @@ namespace FootballGame.Tests
             Assert.Greater(O(), O(age: 0.02), "before the hands are on him"); Assert.Greater(O(), O(age: 1.2), "once he has settled");
             Assert.Greater(O(edge: 15), O() + 0.1); Assert.Less(O(edge: -15), O() - 0.1);
             Assert.Greater(O(), O(toward: -3), "away from the ball"); Assert.Greater(O(), O(tries: 1) * 2, "the second try is far worse");
-            foreach (double e in new[] { -60.0, 60 }) Assert.That(O(edge: e), Is.InRange(0.04, 0.7));
+            foreach (double e in new[] { -60.0, 60 }) Assert.That(O(edge: e), Is.InRange(BlockMath.ShedMin, BlockMath.ShedMax));
+            // Chris, Dec 28: the rating decides it. Perfect timing doesn't make up for a poor one
+            double Bsh(double b, double age = 0.3) => O(BlockMath.ShedEdge(b, 82, 85, 85), age);
+            Assert.Less(Bsh(60), 0.1); Assert.That(Bsh(82), Is.InRange(0.3, 0.4)); Assert.Greater(Bsh(96), 0.55);
+            Assert.Greater(Bsh(96, age: 1.2), Bsh(70) * 1.5, "a great shedder late beats a poor one on time");
+        }
+
+        [Test]
+        public void EveryDefenderHasABlockSheddingRating()
+        {
+            foreach (uint seed in new uint[] { 1, 2, 3 })
+                for (int t = 0; t < 10; t++)
+                    foreach (var p in League.Build(t, seed).Defense) Assert.IsTrue(p.Athlete.Ratings.Get(Rating.BSH).HasValue, p.Group + " " + p.Name);
         }
 
         /// <summary>

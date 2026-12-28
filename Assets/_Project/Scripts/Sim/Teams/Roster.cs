@@ -178,6 +178,8 @@ namespace FootballGame.Sim.Teams
         {
             var a = new Athlete { Weight = WeightOf(g) };
             Template(a.Ratings, g, team, star, spdExtra, runningQb && g == PositionGroup.QB, rng, noise);
+            // Dec 28: corners and safeties carry Block Shedding too (it decides a SHED), the value the engine stood in for them before
+            if ((g == PositionGroup.CB || g == PositionGroup.S) && a.Ratings.Get(Rating.STR) is double str) a.Ratings.Set(Rating.BSH, str - 15);
             string nm = First[(int)(rng.Next() * First.Length)] + " " + Last[(int)(rng.Next() * Last.Length)];
             a.Ratings.Set(Rating.STA, StaminaOf(a.Ratings, g, nm, num, team, star, runningQb && g == PositionGroup.QB, noise));
             return new RosterSpot { Name = nm, Number = num, Group = g, Athlete = a, Overall = PositionOverall(a.Ratings, g) };
