@@ -133,8 +133,7 @@ namespace FootballGame.Game
         Canvas _canvas;
         RectTransform _base, _knob, _rim, _aimMark, _turboRing;
         Image _turboRingImg; Text _turboTag;
-        RectTransform _aimTag, _aimBody, _aimTrack, _aimFill; Text _aimTagText;   // LOB or BULLET beside the aiming ring, with a bar for the bullet's power
-        RectTransform _zipTrack, _zipGlow, _zipMeter, _zipHead, _zipTail; Image _zipImg, _zipGlowImg;   // the same power around the button
+        RectTransform _zipTrack, _zipGlow, _zipMeter, _zipHead, _zipTail; Image _zipImg, _zipGlowImg;   // the bullet's power, around the button
         /// <summary>The controlled player's turbo bar, 0..1, pushed in each frame by the match.</summary>
         public float TurboEnergy = 1f;
         /// <summary>Dec 21: what the sim did with the turbo ask this tick (on, or refused because the bar ran dry).
@@ -722,15 +721,6 @@ namespace FootballGame.Game
             _knob = UiKit.Img(_canvas.transform, "StickKnob", ControlArt.Circle, new Color(1, 1, 1, 0.5f)); _knobImg = _knob.GetComponent<Image>();
             _aimMark = UiKit.Img(_canvas.transform, "AimSpot", ControlArt.Ring, Color.white); _aimImg = _aimMark.GetComponent<Image>();
             _aimMark.gameObject.SetActive(false);
-            // the tag, in the scorebug's dark blue with a hairline edge
-            var round = UiKit.RoundRect(64, 24);
-            _aimTag = Rounded(_canvas.transform, "AimTag", round, new Color(0.34f, 0.39f, 0.47f));
-            _aimTagGroup = _aimTag.gameObject.AddComponent<CanvasGroup>(); _aimTagGroup.blocksRaycasts = _aimTagGroup.interactable = false;
-            _aimBody = Rounded(_aimTag, "Body", round, new Color(0.075f, 0.095f, 0.145f));
-            _aimTagText = UiKit.Label(_aimTag, "LOB", 20, Color.white);
-            _aimTrack = Rounded(_aimTag, "Power", round, new Color(0.17f, 0.2f, 0.27f));
-            _aimFill = Rounded(_aimTrack, "Fill", round, Color.white);
-            _aimTag.gameObject.SetActive(false);
             // turbo meter: a ring around the stick that drains while sprinting, and a tag that lights up
             _turboRing = UiKit.Img(_canvas.transform, "TurboRing", ControlArt.Ring, new Color(1f, 0.55f, 0.1f, 0.6f));
             _turboRingImg = _turboRing.GetComponent<Image>();
@@ -782,20 +772,13 @@ namespace FootballGame.Game
             Add("high", "HIGH\nPOINT", new Color(0.25f, 0.75f, 1f), Slot.A, ControlArt.Circle);
             Add("secure", "SECURE", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
             Add("stride", "IN\nSTRIDE", new Color(1f, 0.6f, 0.2f), Slot.C, ControlArt.Circle);
-            _aimMark.SetAsLastSibling(); _aimTag.SetAsLastSibling();   // over the buttons
+            _aimMark.SetAsLastSibling();   // over the buttons
             BuildKickHint();
             _tackleLabel = _btn["tackle"].Label;
             // the triangle reads smaller than a circle at the same box size
             _btn["t2"].SizeMul = 1.08f;
             _btn["t2"].Label.rectTransform.offsetMin = new Vector2(0, -6);
             SetMode(ControlMode.Hidden);
-        }
-
-        static RectTransform Rounded(Transform parent, string name, Sprite round, Color c)
-        {
-            var rt = UiKit.Img(parent, name, round, c);
-            rt.GetComponent<Image>().type = Image.Type.Sliced;
-            return rt;
         }
 
         static Image Radial(RectTransform rt)
@@ -833,88 +816,17 @@ namespace FootballGame.Game
         static Color KickColor(float pow, bool carries) =>
             !carries || pow > KickSweetMax ? new Color(1f, 0.3f, 0.25f, 0.95f) : pow >= KickSweetMin ? new Color(0.3f, 1f, 0.45f, 0.95f) : new Color(1, 1, 1, 0.9f);
 
-        const float AimTagW = 76f, AimTagWLob = 48f, AimTagH = 26f;   // points
         Vector2 _aimAt; float _aimHalf;   // where the aiming ring is on screen, and half its width (0: no ring)
-        int _aimSide; CanvasGroup _aimTagGroup;   // which side of the ring the tag is on (TagOffset)
 
-        /// <summary>The pass being aimed: the ring itself lies on the grass (<see cref="AimRingView"/>), this is its tag, LOB or
-        /// BULLET with a bar for the power. screen: the middle of the ring; halfPx: half its width; players and marks: the men and the receiver
-        /// markers on screen, which the tag keeps clear of.</summary>
-        public void ShowAimAt(Vector3 screen, bool show, float halfPx = 0, List<Rect> players = null, List<Rect> marks = null)
+        /// <summary>The pass being aimed: the ring itself lies on the grass (<see cref="AimRingView"/>), and a button over it goes
+        /// faint. screen: the middle of the ring; halfPx: half its width. Dec 28 (Chris): nothing here names the throw, lob or
+        /// bullet; only the meter around the passer's own button does.</summary>
+        public void ShowAimAt(Vector3 screen, bool show, float halfPx = 0)
         {
             show &= !KickAiming && AimReceiver >= 0 && screen.z > 0;
-            bool fresh = show && !_aimTag.gameObject.activeSelf;
-            if (_aimTag.gameObject.activeSelf != show) _aimTag.gameObject.SetActive(show);
             _aimHalf = show ? halfPx : 0f;
-            if (!show) return;
-            _aimAt = screen;
-            var size = new Vector2((AimBullet ? AimTagW : AimTagWLob) * _pt, AimTagH * _pt);
-            // right, left, over or under the ring: wherever it hides the least. It stays put unless another side is clearly better.
-            // A marker is never worth staying for.
-            float best = float.MaxValue, now = float.MaxValue, onMark = 0f; int pick = 0;
-            for (int i = 0; i < 4; i++)
-            {
-                var box = new Rect(_aimAt + TagOffset(i, size) - size / 2f, size);
-                float mark = MarkCost(box, marks), cost = mark + TagCost(box, players) + 0.05f * i * size.x * size.y;
-                if (cost < best) { best = cost; pick = i; }
-                if (i == _aimSide) { now = cost; onMark = mark; }
-            }
-            if (fresh || best < now - (onMark > 0f ? 0.05f : 0.25f) * size.x * size.y)
-            {
-                // it comes up on the new side; sliding there would take it across the ring
-                if (fresh || pick != _aimSide) _aimTagGroup.alpha = 0f;
-                _aimSide = pick;
-            }
-            _aimTagGroup.alpha = Mathf.MoveTowards(_aimTagGroup.alpha, 1f, Time.unscaledDeltaTime / 0.1f);
-            float w = size.x;
-            _aimTag.sizeDelta = size;
-            _aimTag.anchoredPosition = _aimAt + TagOffset(_aimSide, size);
-            SetSlice(_aimTag, 7f); SetSlice(_aimBody, 6f);
-            UiKit.Fill(_aimBody, _pt, _pt, _pt, _pt);
-            _aimTagText.text = AimBullet ? "BULLET" : "LOB";
-            _aimTagText.color = AimBullet ? Color.white : new Color(0.65f, 0.9f, 1f);   // ice blue: the landing ring's color
-            _aimTagText.fontSize = _aimTagText.resizeTextMaxSize = Mathf.RoundToInt(12.5f * _pt);
-            _aimTagText.rectTransform.offsetMin = new Vector2(0f, AimBullet ? 7f * _pt : 0f);
-            if (_aimTrack.gameObject.activeSelf != AimBullet) _aimTrack.gameObject.SetActive(AimBullet);
-            if (!AimBullet) return;
-            float bar = w - 16f * _pt, high = 3f * _pt;
-            UiKit.Place(_aimTrack, new Vector2(0.5f, 0f), new Vector2(0f, 5f * _pt), new Vector2(bar, high), new Vector2(0.5f, 0f));
-            UiKit.Place(_aimFill, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(AimPower > 0 ? Mathf.Max(high, bar * AimPower / 100f) : 0f, high), new Vector2(0f, 0.5f));
-            SetSlice(_aimTrack, 1.5f); SetSlice(_aimFill, 1.5f);
+            if (show) _aimAt = screen;
         }
-
-        /// <summary>From the middle of the ring to the middle of the tag: 0 right, 1 left, 2 over, 3 under.</summary>
-        Vector2 TagOffset(int side, Vector2 size)
-        {
-            float gap = 11f * _pt;
-            return side < 2 ? new Vector2((_aimHalf + gap + size.x / 2f) * (side == 0 ? 1f : -1f), 0f)
-                : new Vector2(0f, (_aimHalf * 0.45f + gap + size.y / 2f) * (side == 2 ? 1f : -1f));
-        }
-
-        /// <summary>How much a tag there would hide, in square pixels: players, buttons and the scoreboard. Off the screen is worst.</summary>
-        float TagCost(Rect tag, List<Rect> players)
-        {
-            float cost = tag.xMin < _safe.xMin || tag.xMax > _safe.xMax || tag.yMin < _safe.yMin || tag.yMax > _safe.yMax ? 1e6f : 0f;
-            if (players != null) foreach (var r in players) cost += Shared(tag, r);
-            foreach (var b in _btn.Values)
-                if (b.Visible) cost += 2f * Shared(tag, new Rect(b.Rt.anchoredPosition - b.Rt.sizeDelta / 2f, b.Rt.sizeDelta));
-            return cost + 2f * Shared(tag, TurboTagAvoid);
-        }
-
-        /// <summary>The same for the receiver markers, with some air around them. A marker says who is open, so hiding even a corner
-        /// of one outweighs a player.</summary>
-        float MarkCost(Rect tag, List<Rect> marks)
-        {
-            float cost = 0f, air = 4f * _pt;
-            if (marks != null) foreach (var r in marks) cost += 6f * Shared(tag, new Rect(r.x - air, r.y - air, r.width + 2f * air, r.height + 2f * air));
-            return cost;
-        }
-
-        static float Shared(Rect a, Rect b) =>
-            Mathf.Max(0f, Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin)) * Mathf.Max(0f, Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin));
-
-        /// <summary>Corner radius of a rounded box, in points (the sprite's corners are 24 pixels).</summary>
-        void SetSlice(RectTransform rt, float pt) { var img = rt.GetComponent<Image>(); img.pixelsPerUnitMultiplier = 24f / Mathf.Max(0.5f, pt * _pt); }
 
         void Draw(float radiusPx, bool stickOn)
         {

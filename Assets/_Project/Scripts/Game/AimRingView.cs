@@ -32,7 +32,7 @@ namespace FootballGame.Game
 
         public bool Visible => _root.gameObject.activeSelf;
         public Vector3 Position => _root.position;
-        /// <summary>Half the ring's width on screen, in pixels, so the tag can sit beside it.</summary>
+        /// <summary>Half the ring's width on screen, in pixels, so a button over it can go faint.</summary>
         public float HalfWidthPx { get; private set; }
 
         public AimRingView(Transform parent, Material baseMat, Func<double, double, double, Vector3> world, float yardsToMeters)

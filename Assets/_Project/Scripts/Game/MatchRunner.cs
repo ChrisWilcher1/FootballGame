@@ -512,7 +512,6 @@ namespace FootballGame.Game
         CoverageView _coverage;
         readonly List<Rect> _ltgBlockers = new List<Rect>();
         AimRingView _aimRing;   // where a throw would land, while it is being aimed
-        readonly List<Rect> _aimBlockers = new List<Rect>(), _aimMarks = new List<Rect>();
         PassTargetView _passTarget;   // Dec 20: where a thrown ball will land
         TurboMeterView _turboMeter;   // Dec 21: turbo left, on the grass around your man
 
@@ -931,20 +930,6 @@ namespace FootballGame.Game
             _seenH = _m.Score.H; _seenA = _m.Score.A;
         }
 
-        /// <summary>Where the players stand on screen: the pass tag keeps clear of them.</summary>
-        void PlayerRects()
-        {
-            _aimBlockers.Clear();
-            for (int i = 0; i < _m.All.Count; i++)
-            {
-                var foot = _views[i].transform.position;
-                Vector3 a = _camera.WorldToScreenPoint(foot), b = _camera.WorldToScreenPoint(foot + Vector3.up * 1.9f);
-                if (a.z <= 0f || b.z <= 0f) continue;
-                float h = b.y - a.y, half = h * 0.28f;
-                _aimBlockers.Add(new Rect(a.x - half, a.y, half * 2f, h));
-            }
-        }
-
         void UpdateHud()
         {
             var h = _m.Teams[0]; var aw = _m.Teams[1];
@@ -1006,8 +991,7 @@ namespace FootballGame.Game
                 var r = recv[ai];
                 var at = _m.PredictPass(r, _ctl.AimBullet, _ctl.AimYards.x, _ctl.AimYards.y, _ctl.AimPower / 100.0);
                 _aimRing.Show(ai, at.X, at.Z, _m.SpotRoom(at, _ctl.AimBullet), _camera, _ctl.PointPx);
-                PlayerRects(); _hud.MarkerScreenRects(_aimMarks);
-                _ctl.ShowAimAt(_camera.WorldToScreenPoint(_aimRing.Position), true, _aimRing.HalfWidthPx, _aimBlockers, _aimMarks);
+                _ctl.ShowAimAt(_camera.WorldToScreenPoint(_aimRing.Position), true, _aimRing.HalfWidthPx);
             }
             else { _aimRing.Hide(); _ctl.ShowAimAt(Vector3.zero, false); }
             // kick preview while KICK is pulled back

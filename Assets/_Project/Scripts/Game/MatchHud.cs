@@ -103,13 +103,6 @@ namespace FootballGame.Game
             return true;
         }
 
-        /// <summary>The receiver markers now showing, in screen pixels; the pass tag must not cover them.</summary>
-        public void MarkerScreenRects(List<Rect> into)
-        {
-            into.Clear();
-            foreach (var m in _markers) if (m.gameObject.activeInHierarchy) into.Add(ScreenRect(m));
-        }
-
         Rect ScreenRect(RectTransform rt)
         {
             rt.GetWorldCorners(_corners);
