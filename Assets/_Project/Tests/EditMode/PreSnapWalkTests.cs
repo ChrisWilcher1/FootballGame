@@ -54,6 +54,15 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void TurningBackDoesNotCarryHimSideways()
+        {
+            var m = AtTheLine(7);
+            var me = m.CtrlOf(0); double x = me.B.X;
+            Push(m, 0, 1, 0.6); Push(m, 0, -1, 0.4);
+            Assert.AreEqual(x, me.B.X, 0.05, "a straight push back and forth keeps him on his line");
+        }
+
+        [Test]
         public void TheLineOfScrimmageStopsHim()
         {
             for (uint seed = 1; seed <= 6; seed++)
