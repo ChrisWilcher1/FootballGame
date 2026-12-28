@@ -786,7 +786,8 @@ namespace FootballGame.Game
             bool burning = Turbo && TurboActive, dry = Turbo && !TurboActive && (TurboGassed || TurboEnergy < 0.05f);
             _rimImg.color = burning ? new Color(1f, 0.55f, 0.1f, 0.95f) : dry ? new Color(1f, 0.25f, 0.2f, 0.7f * a) : new Color(1, 1, 1, 0.3f * a);
             _turboRing.gameObject.SetActive(stickOn); _turboTag.transform.parent.gameObject.SetActive(stickOn);
-            _turboRing.sizeDelta = _base.sizeDelta * (ControlSettings.Scheme == ControlScheme.Arcade ? SprintOn : 1.16f);   // out where turbo starts _turboRing.anchoredPosition = origin;
+            _turboRing.sizeDelta = _base.sizeDelta * (ControlSettings.Scheme == ControlScheme.Arcade ? SprintOn : 1.16f);   // out where turbo starts
+            _turboRing.anchoredPosition = origin;
             _turboRingImg.fillAmount = Mathf.Clamp01(TurboEnergy);
             bool low = TurboEnergy < 0.2f || TurboGassed;
             float pulse = burning ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 18f) : 1f;
