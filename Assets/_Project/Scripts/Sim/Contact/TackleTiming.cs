@@ -14,6 +14,12 @@ namespace FootballGame.Sim.Contact
     {
         /// <summary>Added to <see cref="ContactMath.TackleWindow"/>: the lunge has to travel before contact (seconds).</summary>
         public const double WindowSlack = 0.12;
+        /// <summary>
+        /// The most added to the window in a stern chase (Dec 28; see Chase).
+        /// </summary>
+        public const double ChaseSlack = 0.3;
+        /// <summary>Quality from here up is a well timed press.</summary>
+        public const double WellTimed = 0.9;
         /// <summary>A press before the window falls to EarlyFloor over EarlyFall seconds.</summary>
         public const double EarlyFloor = 0.5, EarlyFall = 0.35;
         /// <summary>A press at the instant of contact is worth LateFloor, rising to 1 at LateTime seconds before it.</summary>
@@ -45,6 +51,13 @@ namespace FootballGame.Sim.Contact
             }
             return q;
         }
+
+        /// <summary>
+        /// Seconds added to the window for a man running a runner down from behind (rear 0..1, closing in yards a second). He
+        /// gains so slowly that his lunge takes far longer to land: two presses in three from behind were judged too early,
+        /// however well he picked the moment. At 3 yards a second and up he is closing like anyone else, and gets nothing.
+        /// </summary>
+        public static double Chase(double rear, double closing) => ChaseSlack * SimMath.Clamp(rear, 0, 1) * SimMath.Clamp((3 - closing) / 1.5, 0, 1);
 
         /// <summary>The most time a lunge is counted to have saved (seconds): a stern chase would otherwise have no end.</summary>
         public const double MaxHeadStart = 0.2;

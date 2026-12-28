@@ -8,11 +8,14 @@
 /[Uu]ser[Ss]ettings/
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
+# Written on opening the editor; holds an account's environment id
+/ProjectSettings/Packages/com.unity.services.core/
 # IDE
 .vs/
 .vscode/
 .idea/
 *.csproj
+!/Tools/**/*.csproj
 *.sln
 *.suo
 *.user

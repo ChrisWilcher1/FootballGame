@@ -131,6 +131,10 @@ namespace FootballGame.Sim.Movement
         // GassedRestart, and it refills only SprintRefill as fast while he is still running flat out (you catch your
         // breath when you ease up, not mid-sprint). A full-field sprint: one burst to about the 30, a short kick late.
         public double GassedRestart = 0.3, SprintRefill = 0.35, SprintShare = 0.75;
+
+        // Dec 28 (Chris: "the turbo needs to last longer for someone with better stamina"): how long a full bar lasts against
+        // DrainSec, for a man with 50, with 72 (what everybody counted as before) and with 99 Stamina.
+        public double StaminaLow = 0.8, StaminaHigh = 1.6;
     }
 
     public static class TurboMath
@@ -138,8 +142,13 @@ namespace FootballGame.Sim.Movement
         public static double Tick(double tb, bool on, double dt, TurboTuning t) => Tick(tb, on, false, dt, t);
 
         /// <summary>One tick of the bar. sprinting: still running near top speed (refills at SprintRefill of the rate).</summary>
-        public static double Tick(double tb, bool on, bool sprinting, double dt, TurboTuning t) =>
-            on ? Math.Max(0, tb - dt / t.DrainSec) : Math.Min(1, tb + dt / t.RefillSec * (sprinting ? t.SprintRefill : 1));
+        public static double Tick(double tb, bool on, bool sprinting, double dt, TurboTuning t, double lasts = 1) =>
+            on ? Math.Max(0, tb - dt / (t.DrainSec * lasts)) : Math.Min(1, tb + dt / t.RefillSec * (sprinting ? t.SprintRefill : 1));
+
+        /// <summary>How long his turbo lasts against the usual: longer with better Stamina.</summary>
+        public static double Lasts(double sta, TurboTuning t) => sta >= 72
+            ? SimMath.Lerp(1, t.StaminaHigh, SimMath.Clamp((sta - 72) / 27, 0, 1))
+            : SimMath.Lerp(t.StaminaLow, 1, SimMath.Clamp((sta - 50) / 22, 0, 1));
 
         /// <summary>Top-speed boost: 12%, moved up to +/-3% by speed rating (SPD 55 gives 9%, 95 gives 15%).</summary>
         public static double Boost(double spd, TurboTuning t) => t.Speed + t.RatingSwing * SimMath.Clamp((spd - 75) / 20, -1, 1);

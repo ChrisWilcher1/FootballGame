@@ -64,12 +64,12 @@ namespace FootballGame.Game
                                Done = p => p.Mode == ControlMode.Quarterback && (p.Presses.Pass1 || p.Presses.Pass2 || p.Presses.Pass3) && !p.Presses.PassBullet },
                     new Step { Head = "MAKE THE CATCH", Text = "While the ball's in the air you're the receiver: tap HIGH POINT, SECURE or IN STRIDE to choose how to catch it.", Ring = new[] { "high", "secure", "stride" },
                                Done = p => p.Mode == ControlMode.Receiver && p.Presses.Catch > 0 },
-                    new Step { Head = "RUN AFTER THE CATCH", Text = "Steer with your left thumb. Push the stick all the way to the edge to sprint (or hold TURBO with Classic controls).", Ring = new[] { "turbo", "stick" },
+                    new Step { Head = "RUN AFTER THE CATCH", Text = "Steer with your left thumb. Push the stick past the orange ring to sprint (or hold TURBO with Classic controls).", Ring = new[] { "turbo", "stick" },
                                HoldSecs = 0.5f, Hold = p => Carrying(p) && p.Turbo, Done = p => false },
-                    new Step { Head = "THROW A BULLET", Text = "Touch and hold a numbered button, then let go: a hard, flat throw that gets there before the defender.", Ring = new[] { "t1", "t2", "t3" },
+                    new Step { Head = "THROW A BULLET", Text = "Touch and hold a numbered button, then let go. The longer you hold, the harder it goes: it beats a close defender, but an open man may drop it.", Ring = new[] { "t1", "t2", "t3" },
                                Done = p => p.Mode == ControlMode.Quarterback && p.Presses.PassBullet },
-                    new Step { Head = "PLACE THE PASS", Text = "Hold a numbered button and slide your thumb to lead the receiver away from the defender. The ring shows where it lands. Let go to throw.", Ring = new[] { "t1", "t2", "t3" },
-                               Done = p => p.Mode == ControlMode.Quarterback && p.Presses.PassBullet && Mathf.Abs(p.Presses.AimX) + Mathf.Abs(p.Presses.AimZ) > 0.6f },
+                    new Step { Head = "PLACE THE PASS", Text = "Slide your thumb off a numbered button to put the ball away from the defender: up if he's trailing, down toward you if he's deeper. The ring shows where it lands: green is open, red is covered.", Ring = new[] { "t1", "t2", "t3" },
+                               Done = p => p.Mode == ControlMode.Quarterback && (p.Presses.Pass1 || p.Presses.Pass2 || p.Presses.Pass3) && Mathf.Abs(p.Presses.AimX) + Mathf.Abs(p.Presses.AimZ) > 0.6f },
                 }
             },
             new Lesson
@@ -79,7 +79,7 @@ namespace FootballGame.Game
                 {
                     new Step { Head = "TAKE THE HANDOFF", Text = "Pick a run play and tap SNAP. The quarterback hands it to your back and you take over.", Ring = new[] { "snap" },
                                Done = Carrying },
-                    new Step { Head = "SPRINT", Text = "Push the stick all the way to the edge to sprint (or hold TURBO with Classic controls). Sprinting tires him out, so pick your moment.", Ring = new[] { "turbo", "stick" },
+                    new Step { Head = "SPRINT", Text = "Push the stick past the orange ring to sprint (or hold TURBO with Classic controls). Sprinting tires him out, so pick your moment.", Ring = new[] { "turbo", "stick" },
                                HoldSecs = 0.5f, Hold = p => Carrying(p) && p.Turbo, Done = p => false },
                     new Step { Head = "JUKE", Text = "Tap JUKE, or swipe left or right on the right side, to cut past a tackler.", Ring = new[] { "juke" },
                                Done = p => Carrying(p) && p.Presses.Action },
@@ -96,7 +96,7 @@ namespace FootballGame.Game
                 Name = "DEFENSE", Pick = "PICK ANY DEFENSE", Blurb = "PICK YOUR MAN,\nREAD IT, BRING HIM DOWN", Kind = DrillKind.Tackle, Los = 35,
                 Steps = new[]
                 {
-                    new Step { Head = "PICK YOUR MAN", Text = "Pick any defense, then tap any defender on the field to play him (SWITCH works too). The ring shows who you are.", Ring = new[] { "switch" },
+                    new Step { Head = "PICK YOUR MAN", Text = "Pick any defense, then tap any defender on the field to play him (SWITCH works too). The stick moves him before the snap. The ring shows who you are.", Ring = new[] { "switch" },
                                Done = p => p.M.Phase == Phase.PreSnap && (p.Presses.Select > 0 || p.Presses.Switch) },
                     new Step { Head = "READ THE OFFENSE", Text = "Hold ZOOM OUT to see the whole field and every defender's job. The game waits. Let go to get back to the play.", Ring = new[] { "view" },
                                Done = p => p.ViewHeld },
@@ -346,8 +346,9 @@ namespace FootballGame.Game
             if (keys != null && _ctl != null)
                 foreach (var k in keys)
                 {
-                    Rect r;
-                    if (shown >= _rings.Length || !(k == "stick" ? _ctl.StickScreenRect(out r) : _ctl.ButtonScreenRect(k, out r))) continue;
+                    // the stick has its own ring to push past: that one flashes, because a gold one hid it or the TURBO tag
+                    if (k == "stick") { _ctl.TeachTurbo = true; continue; }
+                    if (shown >= _rings.Length || !_ctl.ButtonScreenRect(k, out var r)) continue;
                     var ring = _rings[shown++];
                     float scale = _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
                     float pulse = 1.18f + 0.12f * Mathf.Sin(_t * 6f);

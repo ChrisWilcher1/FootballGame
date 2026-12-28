@@ -61,7 +61,7 @@ namespace FootballGame.FranchiseUI
             "AWR" => "Awareness", "STR" => "Strength", "CAR" => "Carrying", "BTK" => "Break tackle", "VIS" => "Vision",
             "CTH" => "Catching", "RTE" => "Routes", "REL" => "Release", "JMP" => "High catches", "RBK" => "Run block",
             "PBK" => "Pass block", "MCV" => "Man coverage", "ZCV" => "Zone coverage", "TAK" => "Tackling",
-            "PRS" => "Pass rush", "BSH" => "Block shedding", "CMP" => "Composure", _ => k
+            "PRS" => "Pass rush", "BSH" => "Block shedding", "CMP" => "Composure", "STA" => "Stamina", _ => k
         };
     }
 

@@ -59,7 +59,7 @@ namespace FootballGame.Sim.Movement
             return 1 - FatigueMax * u * SimMath.Lerp(1.15, 0.7, sta);
         }
 
-        private double TurboTop(Body e) => e.TurboOn ? 1 + TurboMath.Boost(Attr.Eff(e.Athlete, Rating.SPD), Turbo) : 1;
+        internal double TurboTop(Body e) => e.TurboOn ? 1 + TurboMath.Boost(Attr.Eff(e.Athlete, Rating.SPD), Turbo) : 1;
         private double TurboAccel(Body e) => (e.TurboOn ? 1 + Turbo.Accel : 1) * (e.Breakaway ? BreakawayAccel : 1);
         /// <summary>Extra acceleration for a carrier in the open with everyone behind him (the reference engine's 1.3).</summary>
         public double BreakawayAccel = 1.3;
@@ -147,7 +147,7 @@ namespace FootballGame.Sim.Movement
             double need = e.TurboGassed ? Turbo.GassedRestart : human ? 0.02 : Turbo.MinStart;
             bool on = wants && moving && !e.Down && (e.TurboOn || e.TurboEnergy > need);
             bool sprinting = !e.Down && e.Speed > e.Caps.Top * Turbo.SprintShare;
-            e.TurboEnergy = TurboMath.Tick(e.TurboEnergy, on, sprinting, dt, Turbo);
+            e.TurboEnergy = TurboMath.Tick(e.TurboEnergy, on, sprinting, dt, Turbo, on ? TurboMath.Lasts(Attr.Eff(e.Athlete, Rating.STA), Turbo) : 1);
             if (e.TurboEnergy <= 0) { on = false; e.TurboGassed = true; }
             else if (e.TurboGassed && e.TurboEnergy >= Turbo.GassedRestart) e.TurboGassed = false;
             e.TurboOn = on;

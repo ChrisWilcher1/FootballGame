@@ -39,6 +39,12 @@ namespace FootballGame.Sim.Matches
         /// <summary>Where the back's path crosses the line: what a run is blocked for until he has the ball.</summary>
         (double X, double Z) RunHole()
         {
+            if (Play.Chain != null && Play.Type == PlayType.Run)
+            {
+                // a trick run is blocked for where the last man ends up
+                var path = Play.Last == OffRole.X ? Play.XPath : Play.Last == OffRole.Z ? Play.ZPath : Play.RunPath;
+                foreach (var l in path) if (l.Fwd >= 0) return (Bx + PlaySide * l.In, Los);
+            }
             var rb = O(OffRole.RB); double px = rb.B.X, pz = rb.B.Z;
             foreach (var pt in rb.Route)
             {
@@ -48,17 +54,26 @@ namespace FootballGame.Sim.Matches
             return (px, Los);
         }
 
+        /// <summary>A blitzer read before the snap counts this much less while he is still off the line: the men on it get there first,
+        /// and with one too many coming the back has the time to take the deep one.</summary>
+        public double OffTheLine = 3;
+
         /// <summary>Who the blocks are for. At the lineup the ball is still where the last play left it, so it's the passer until the snap.</summary>
-        Player BlockHolder => Phase == Phase.Live ? Ball.Holder : QB;
+        Player BlockHolder => Phase == Phase.Live ? Ball.Holder : Passer;
 
         /// <summary>What the blockers keep defenders away from: the hole before the handoff, the runner a step ahead, the passer, or a loose ball.</summary>
         (double X, double Z) BlockFor()
         {
             var h = BlockHolder;
             if (h == null && (Ball.Loose || Thrown)) return (Ball.X, Ball.Z);
-            if (Kick == KickKind.None && Play.Type == PlayType.Run && !Handed && (h == null || h == QB)) return RunHole();
-            if (h == null) return (QB.B.X, QB.B.Z);
-            double lead = h == QB && !Scramble ? 0 : 0.3;
+            if (Kick == KickKind.None && Play.Type == PlayType.Run && (!Handed && (h == null || h == Passer) || Exchanging)) return RunHole();
+            if (Play.TrickPass && Exchanging)
+            {
+                var at = Play.Last == OffRole.QB ? (X: Bx, Z: Los - 6.5) : LinkSpot(Play.Chain.Length - 1);   // where the pass will come from
+                return at;
+            }
+            if (h == null) return (Passer.B.X, Passer.B.Z);
+            double lead = h == Passer && !Scramble ? 0 : 0.3;
             return (h.B.X + h.B.Vx * lead, h.B.Z + h.B.Vz * lead);
         }
 
@@ -68,8 +83,12 @@ namespace FootballGame.Sim.Matches
         /// </summary>
         (double X, double Z) BlockFrom(Player man, (double X, double Z) g)
         {
-            if (Kick != KickKind.None || man.Offense || Play.Type != PlayType.Run || Handed || man.Job.Type != JobType.Rush) return g;
-            var rb = O(OffRole.RB).B;
+            if (Kick != KickKind.None || man.Offense) return g;
+            var on = man.Eng;
+            if (on != null && OnWall(on) && !Handed && Ball.Holder != O(OffRole.RB)) { var r = O(OffRole.RB).B; return (r.X, r.Z); }
+            if (Play.Type != PlayType.Run || Handed && !Exchanging || man.Job.Type != JobType.Rush) return g;
+            var rb = (Exchanging && Ball.Holder != null && Ball.Holder != QB ? Ball.Holder : Exchanging && _link == 0 ? NextHands : O(OffRole.RB)).B;
+            if (Exchanging) return ((g.X + 2 * rb.X) / 3, SimMath.Lerp(Los, rb.Z, 0.7));
             return ((g.X + rb.X) / 2, SimMath.Lerp(Los, rb.Z, 0.7));
         }
 
@@ -93,7 +112,7 @@ namespace FootballGame.Sim.Matches
             double ts = start ? t.B.Speed : Math.Max(t.B.Speed, t.B.Caps.Top * 0.8), es = start ? e.B.Speed : top;
             late = 0;
             double vx = t.B.X, vz = t.B.Z;
-            if (!t.Offense && Kick == KickKind.None && !Handed && !Scramble && !Thrown && t.Job.Blitz && !t.LaneDone) (vx, vz) = DefenseCalls.RushPoint(t.Job, t.LaneX, Los, QB.B.Z);
+            if (!t.Offense && Kick == KickKind.None && !Handed && !Scramble && !Thrown && t.Job.Blitz && !t.LaneDone) (vx, vz) = DefenseCalls.RushPoint(t.Job, t.LaneX, Los, Passer.B.Z);
             double l1 = SimMath.Hypot(vx - t.B.X, vz - t.B.Z), l2 = SimMath.Hypot(gx - vx, gz - vz);
             x = t.B.X; z = t.B.Z;
             for (time = 0; time < 2; time += 0.1)
@@ -124,7 +143,7 @@ namespace FootballGame.Sim.Matches
         bool RushSeen(Player d)
         {
             if (d.Job.Type != JobType.Rush) return false;
-            if (!d.Job.Delay && d.B.Z < Los + 1.8) return true;
+            if (d.BlitzRead && !(d.Job.Delay && Play.Type == PlayType.Run) || (!d.Job.Delay && d.B.Z < Los + 1.8)) return true;
             var c = O(OffRole.C);
             return Phase == Phase.Live && PlayT > (d.Job.Delay ? BlitzDelay : 0) + 0.6 * Attr.Recognize(c.A, Ctx(c));
         }
@@ -134,13 +153,14 @@ namespace FootballGame.Sim.Matches
         {
             if (d.B.Down || d.Eng != null || d.Shed > 0 || d.Wrapping != null) return 0;
             double k = Dist(d, gx, gz);
-            if (!run) return RushSeen(d) ? 10 + 12 * Math.Exp(-k / 5) : 0;
+            if (!run) return RushSeen(d) ? 10 + 12 * Math.Exp(-k / 5) - (d.B.Z > Los + 1.8 && !d.Job.Delay ? OffTheLine : 0) : 0;
             var h = BlockHolder;
-            if (h != null && h != QB && h.Offense && d.B.Z < h.B.Z - 1) return 0;   // the runner is already by him
+            if (h != null && h != Passer && h.Offense && !Exchanging && d.B.Z < h.B.Z - 1) return 0;   // the runner is already by him
             double danger = 12 * Math.Exp(-k / 7);
             // before the handoff a man already coming is in the backfield long before a linebacker reads the run
-            if (Play.Type != PlayType.Run || Handed || !RushSeen(d)) return danger;
+            if (Play.Type != PlayType.Run || Handed && !Exchanging || !RushSeen(d)) return danger;
             // with more men coming than blockers, the one left alone is on the back side, where the run is going away from him
+            if (Exchanging) return 9 + danger * 0.3;   // the ball stays behind the line a long time: nobody may get through first
             double back = (RunHole().X - d.B.X) * Flip * Play.Side;
             return 8 + danger * 0.6 - 4 * SimMath.Clamp((back - 1.5) / 2.5, 0, 1);
         }
@@ -153,7 +173,8 @@ namespace FootballGame.Sim.Matches
             // at the lineup the ball is still where the last play left it (an interception, a fumble): that isn't this play's
             if (Phase == Phase.Live && (Returning || (Ball.Loose && !_looseIsPass))) return;
             bool run = RunBlocking;
-            if (!run && Thrown) return;
+            bool wall = Play.Front == FrontBlock.Wall && !Returning && Phase == Phase.Live;
+            if (!run && Thrown && !wall) return;
             bool sell = !run && Play.Fake == FakeKind.FieldGoal;
             if (sell)
             {
@@ -168,25 +189,39 @@ namespace FootballGame.Sim.Matches
             {
                 if (e.B.Down || e.Eng != null || e == Ball.Holder) continue;
                 var r = e.ORole;
+                if (WaitsForBall(e) || IsHuman(e) && Play.Chain != null && !IsLineman(e)) continue;
+                if (!run && Thrown && !OnWall(e)) continue;
                 bool blocks = (IsLineman(e) && !sell) || (Play.Type == PlayType.Run && (r == OffRole.X || r == OffRole.Z))
-                    || (r == OffRole.RB && !run && !sell && IqPass && !Play.Screen && Phase == Phase.Live && Ball.Holder == QB && (PlayT < 1.6 || e.BlockOn != null) && RbStays(e));
+                    || (Play.Type == PlayType.Run && Play.Chain != null && Phase == Phase.Live && (r == OffRole.RB || r == OffRole.QB && Play.QbLeads && Handed))
+                    || (r == OffRole.RB && !run && !sell && IqPass && !Play.Screen && !Play.TrickPass && Phase == Phase.Live && Ball.Holder == Passer && (PlayT < 1.6 || e.BlockOn != null) && RbStays(e));
                 if (blocks) _blockers[n++] = e;
             }
             if (n == 0) return;
             var all = BlockFor();
+            bool boot = Play.PlayAction && !run && PlayT < 1.45;
+            CheckPull();
             int nd = Def.Length;
             for (int j = 0; j < nd; j++)
             {
                 var d = Def[j]; var g = BlockFrom(d, all);
-                double threat = Threat(d, run, g.X, g.Z);
+                double threat = Threat(d, run, g.X, g.Z), wallThreat = 0;
+                // with one too many coming on a bootleg, the man on the side he rolls to can't be the one left alone
+                if (boot && threat > 0) threat += 4 * SimMath.Clamp((d.B.X - Bx) * -Flip / 3, -1, 1);
+                var back = O(OffRole.RB).B;
+                if (wall && !run) wallThreat = Threat(d, true, back.X, back.Z);
                 for (int i = 0; i < n; i++)
                 {
-                    var e = _blockers[i]; double w = 0;
-                    if (threat > 0 && !JustLost(e, d))
+                    var e = _blockers[i]; double w = 0, th = threat, gx = g.X, gz = g.Z, job = 0;
+                    if (OnJob(e) || Phase != Phase.Live && Play.LeaveAt <= 0 && e.Front != FrontJob.None)
                     {
-                        bool meets = MeetHim(e, d, g.X, g.Z, out _, out _, out double tm, out double late);
-                        w = meets ? threat + 3 - tm * 3 : threat * 0.25 - 1 - late * 0.3;
-                        if (!IsLineman(e) && e.ORole != OffRole.RB && d.DRole <= DefRole.OLBL) w -= 6;   // a receiver doesn't take on the front
+                        job = JobWorth(e, d);
+                        if (e.Front == FrontJob.Wall && !run) { th = wallThreat; gx = back.X; gz = back.Z; }
+                    }
+                    if (th > 0 && job > -50 && !JustLost(e, d))
+                    {
+                        bool meets = MeetHim(e, d, gx, gz, out _, out _, out double tm, out double late);
+                        w = meets ? th + 3 - tm * 3 + job : th * 0.25 - 1 - late * 0.3 + Math.Min(job, 1);
+                        if (!IsLineman(e) && e.ORole != OffRole.RB && e.Front != FrontJob.Crack && d.DRole <= DefRole.OLBL) w -= 6;   // a receiver doesn't take on the front
                         if (e.BlockOn == d) w += Sticky;
                     }
                     _worth[i * nd + j] = w;
@@ -230,13 +265,15 @@ namespace FootballGame.Sim.Matches
             if (e.Eng != null) return;   // Engagements moves both men of a block
             var b = e.B; var t = e.BlockOn;
             if (t == null || t.B.Down || t.Eng != null || t.Shed > 0) { e.BlockOn = null; IdleBlocker(e, dt); return; }
-            var g = BlockFrom(t, BlockFor());
+            var g = BlockFrom(t, BlockFor()); bool wall = OnWall(e) && Ball.Holder != O(OffRole.RB);
+            if (wall) { var r = O(OffRole.RB).B; g = (r.X, r.Z); }
             if (TryBlock(e, t, g.X, g.Z)) return;
+            if (Dist(e, t) > 3.5 && GoToJob(e, dt)) return;
             bool meets = MeetHim(e, t, g.X, g.Z, out double x, out double z, out _, out _);
             // a yard to the ball's side of where they meet, so he arrives in the way and not alongside
             double ux = g.X - x, uz = g.Z - z, um = Math.Max(1e-6, SimMath.Hypot(ux, uz)), k = meets ? Math.Min(0.6, um) : 0;
             x += ux / um * k; z += uz / um * k;
-            if (Kick == KickKind.None && !RunBlocking) z = Math.Min(z, Los + 0.4);   // pass protection stays home
+            if (Kick == KickKind.None && (!RunBlocking || Play.Front == FrontBlock.PassSet && !Handed)) z = Math.Min(z, Los + (wall ? Thrown ? 6 : 1.5 : Play.Front == FrontBlock.PassSet && !Handed ? -0.6 : 0.4));   // pass protection stays home
             Move.MoveToward(b, x, z, b.Caps.Top, dt, 8);
         }
 
@@ -244,16 +281,17 @@ namespace FootballGame.Sim.Matches
         void IdleBlocker(Player e, double dt)
         {
             var car = Ball.Holder; var b = e.B;
+            if (GoToJob(e, dt)) return;
             if (e.BeatenBy != null && PlayT - e.BeatenAt < BeatenLag)
             {
                 Move.MoveToward(b, b.X, b.Z, 0, dt);
                 b.FaceAt = Math.Atan2(e.BeatenBy.B.X - b.X, e.BeatenBy.B.Z - b.Z);   // he looks at the man who threw him, not where he was thrown
                 return;
             }
-            if (car != null && car != e && car.Offense == e.Offense && (Kick != KickKind.None || RunBlocking) && (car != QB || Scramble)) { Escort(e, car, dt); return; }
+            if (car != null && car != e && car.Offense == e.Offense && (Kick != KickKind.None || RunBlocking) && (car != Passer || Scramble)) { Escort(e, car, dt); return; }
             if (!e.Offense || !IsLineman(e)) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
             if (RunBlocking) { var g = BlockFor(); Move.MoveToward(b, g.X, Los + 3, b.Caps.Top * 0.8, dt, 8); return; }
-            Move.MoveToward(b, SimMath.Lerp(b.X, QB.B.X, 0.3), Math.Max(QB.B.Z + 1.5, b.Z - 0.5), 2.5, dt);
+            Move.MoveToward(b, SimMath.Lerp(b.X, Passer.B.X, 0.3), Math.Max(Passer.B.Z + 1.5, b.Z - 0.5), 2.5, dt);
         }
 
         /// <summary>Starts the block if he is close enough and in the man's way; a man already past him is gone.</summary>
@@ -267,7 +305,7 @@ namespace FootballGame.Sim.Matches
             double dx = e.B.X - t.B.X, dz = e.B.Z - t.B.Z, m = Math.Max(1e-6, SimMath.Hypot(dx, dz));
             double man = (t.B.Vx * dx + t.B.Vz * dz) / m * t.A.Weight, blk = -(e.B.Vx * dx + e.B.Vz * dz) / m * e.A.Weight;
             e.Eng = t; t.Eng = e; e.BlockOn = t; t.BlockOn = null;
-            t.BlkHold = BlockMath.Hold(BlockEdge(e, t), BlockIsRun, _blockRng.Next()) * (Kick == KickKind.None && t.B.Z > Los + 3 ? OpenFieldHold : 1);
+            t.BlkHold = BlockMath.Hold(BlockEdge(e, t), BlockIsRun || OnWall(e), _blockRng.Next()) * (Kick == KickKind.None && t.B.Z > Los + 3 ? OpenFieldHold : 1);
             t.BlkWin = BlockMath.StartWin(inside, man - blk);
             PickMove(t, e);
             e.B.InContact = true; t.B.InContact = true; e.B.FaceAt = null;
@@ -280,7 +318,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>Rating points the blocked man has over his blocker: rush and pass block on a pass, shed and run block on a run.</summary>
         double BlockEdge(Player bl, Player man)
         {
-            bool run = BlockIsRun;
+            bool run = BlockIsRun || OnWall(bl);
             return BlockMath.Edge(Eff(man, run ? Rating.BSH : Rating.PRS), Eff(bl, run ? Rating.RBK : Rating.PBK), Eff(man, Rating.STR), Eff(bl, Rating.STR));
         }
 
@@ -330,7 +368,7 @@ namespace FootballGame.Sim.Matches
                 double sx = 0, sz = 0; bool hum = IsHuman(p);
                 if (hum) { sx = _inp[p.TeamIdx & 1].MoveX; sz = _inp[p.TeamIdx & 1].MoveZ; if (SimMath.Hypot(sx, sz) > 0.5) rate *= 1.5; } // fighting the block
                 // the passer gets outside him: a rusher stops fighting the block and peels off to chase (contain)
-                if (!p.Offense && p.Job.Type == JobType.Rush && Ball.Holder == QB && !Thrown && !Handed && _qbRunT > 0.3 && Math.Abs(QB.B.X - p.B.X) > 2.5) rate += 2;
+                if (!p.Offense && p.Job.Type == JobType.Rush && Ball.Holder == Passer && !Thrown && !Handed && _qbRunT > 0.3 && Math.Abs(Passer.B.X - p.B.X) > 2.5) rate += 2;
                 if (Ball.Loose && !_looseIsPass) rate += 5;
                 p.BlkWin += dt / p.BlkHold * rate;
                 if (p.BlkWin >= 1)

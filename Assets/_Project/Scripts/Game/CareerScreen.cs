@@ -197,6 +197,7 @@ namespace FootballGame.Game
                 case Rating.ACL: return "ACCELERATION";
                 case Rating.AGI: return "AGILITY";
                 case Rating.STR: return "STRENGTH";
+                case Rating.STA: return "STAMINA";
                 case Rating.AWR: return "AWARENESS";
                 case Rating.ACC: return "ACCURACY";
                 case Rating.PWR: return "ARM POWER";

@@ -93,8 +93,8 @@ namespace FootballGame.Game.Menu
         public override int Depth => _depth + 1;
 
         static readonly Rating[]
-            Offense = { Rating.SPD, Rating.ACL, Rating.AGI, Rating.STR, Rating.AWR, Rating.ACC, Rating.PWR, Rating.CTH, Rating.RTE, Rating.CAR, Rating.BTK, Rating.PBK, Rating.RBK },
-            Defense = { Rating.SPD, Rating.ACL, Rating.AGI, Rating.STR, Rating.AWR, Rating.TAK, Rating.PRS, Rating.BSH, Rating.MCV, Rating.ZCV, Rating.CTH, Rating.JMP };
+            Offense = { Rating.SPD, Rating.ACL, Rating.AGI, Rating.STA, Rating.STR, Rating.AWR, Rating.ACC, Rating.PWR, Rating.CTH, Rating.RTE, Rating.CAR, Rating.BTK, Rating.PBK, Rating.RBK },
+            Defense = { Rating.SPD, Rating.ACL, Rating.AGI, Rating.STA, Rating.STR, Rating.AWR, Rating.TAK, Rating.PRS, Rating.BSH, Rating.MCV, Rating.ZCV, Rating.CTH, Rating.JMP };
 
         readonly RosterBook _book;
         readonly int _slot, _depth;

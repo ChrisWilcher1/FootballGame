@@ -20,6 +20,44 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void Stick_TurboIsASecondPushPastTheRing()
+        {
+            // Dec 28 (Chris: "I feel like I'm always using turbo on the joystick")
+            const float On = 1.25f, Off = 1.08f;
+            Assert.IsFalse(MatchControls.PastRing(1f, false, false, On, Off), "the whole ring runs at full speed without turbo");
+            Assert.IsFalse(MatchControls.PastRing(1.2f, false, false, On, Off));
+            Assert.IsTrue(MatchControls.PastRing(1.3f, false, false, On, Off));
+            Assert.IsTrue(MatchControls.PastRing(1.15f, true, false, On, Off), "a thumb that wavers keeps it");
+            Assert.IsFalse(MatchControls.PastRing(1f, true, false, On, Off), "easing back to the ring lets go");
+            Assert.IsTrue(MatchControls.PastRing(1f, false, true, On, Off), "against the edge of the screen the ring is as far as he can push");
+        }
+
+        [Test]
+        public void TurboTag_KeepsClearOfTheScorebug()
+        {
+            // iPhone SE: 1334 x 750 px, 2 px a point; the scorebug starts at 253 px
+            var safe = new Rect(0, 0, 1334, 750); var bug = new Rect(253, 11, 828, 60);
+            foreach (float w in new[] { 140f, 180f, 290f })
+            {
+                var (x, k) = MatchControls.TagPlace(220, w, 38, 48, bug, safe, 8);
+                Assert.LessOrEqual(x + w * k / 2, 245.01f, "clear of the scorebug"); Assert.GreaterOrEqual(x - w * k / 2, -0.01f, "and on the screen");
+                var (mx, mk) = MatchControls.TagPlace(1114, w, 38, 48, bug, safe, 8);
+                Assert.AreEqual(1334 - x, mx, 0.01f, "the same left-handed"); Assert.AreEqual(k, mk, 0.001f);
+            }
+            Assert.AreEqual((220f, 1f), MatchControls.TagPlace(220, 140, 200, 48, bug, safe, 8), "above it: left alone");
+            Assert.AreEqual((220f, 1f), MatchControls.TagPlace(220, 140, 38, 48, Rect.zero, safe, 8), "no scorebug: left alone");
+        }
+
+        [Test]
+        public void Stick_NoRoomOnlyTowardTheEdge()
+        {
+            Assert.IsTrue(MatchControls.NoRoom(new Vector2(5, 200), new Vector2(-50, 10), 14, 800, 400));
+            Assert.IsFalse(MatchControls.NoRoom(new Vector2(5, 200), new Vector2(50, 10), 14, 800, 400), "pushing away from it");
+            Assert.IsFalse(MatchControls.NoRoom(new Vector2(100, 200), new Vector2(-50, 10), 14, 800, 400), "room left");
+            Assert.IsTrue(MatchControls.NoRoom(new Vector2(100, 5), new Vector2(3, -50), 14, 800, 400));
+        }
+
+        [Test]
         public void Stick_FullSpeedBeforeTheEdge()
         {
             Assert.AreEqual(1f, S(new Vector2(0, 0.75f)).magnitude, 1e-4f);

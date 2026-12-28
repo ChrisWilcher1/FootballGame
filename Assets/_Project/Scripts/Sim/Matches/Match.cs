@@ -126,6 +126,7 @@ namespace FootballGame.Sim.Matches
             Attr.Config.ThrowVelocity = new LinRange(Attr.Config.ThrowVelocity.R0, Attr.Config.ThrowVelocity.V0 * ArcadeRules.ThrowScale, Attr.Config.ThrowVelocity.R1, Attr.Config.ThrowVelocity.V1 * ArcadeRules.ThrowScale);
             Move = new MovementSystem(Attr);
             Move.FatigueOn = true;   // Dec 18: legs tire on a long run
+            Move.FatigueStart = 15;  // Dec 28 (Chris: "trying to catch them, it's tough"): sooner, from 25
             // Dec 18 (Chris: "on breakaways the receiver is way faster than the entire defense"): no extra burst for a
             // man in the open (it pulled him away from pursuers of the same speed), and turbo widens a speed gap less
             Move.BreakawayAccel = 1.0;
@@ -145,6 +146,9 @@ namespace FootballGame.Sim.Matches
         public Player O(OffRole r) => Off[(int)r];
         public Player D(DefRole r) => Def[(int)r];
         public Player QB => Off[(int)OffRole.QB];
+        Player _passer;
+        /// <summary>The man who throws on this play: the quarterback, or on a trick pass whoever has been given the ball to throw it.</summary>
+        public Player Passer => _passer ?? QB;
         public bool IsHuman(Player p) => p != null && Human >= 0 && _ctrl[p.TeamIdx & 1] == p && SideHuman(p.TeamIdx) && !_inp[p.TeamIdx & 1].Auto;
         AttrContext Ctx(Player p) => new AttrContext { Cpu = Human >= 0 && p.TeamIdx != Human && !Versus };
         double Eff(Player p, Rating r) => Attr.Eff(p.A, r, Ctx(p));

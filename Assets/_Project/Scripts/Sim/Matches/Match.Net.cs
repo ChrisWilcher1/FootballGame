@@ -15,9 +15,17 @@ namespace FootballGame.Sim.Matches
         /// 7: blocking (Phase 2, Dec 24). 8: tackle geometry (Phase 2, Dec 24).
         /// 9: pursuit, pass rush, scrambles. 10: coverage and passes (Phase 2, Dec 25). 11, 12: other branches.
         /// 20: a lunge keeps its press when the human switches away (Dec 25). 21: that and Phase 2 together, balance (Dec 25).
-        /// 22: Rookie and All-Pro opponents think slower and faster (Dec 26); Pro plays as in 21.
+        /// 22: Rookie and All-Pro opponents think slower and faster (Dec 26); Pro plays as in 21. 23, 24: the ratings, now in 32. 25: another branch.
+        /// 26: a badly timed press gains nothing from a lunge that straightens a bad line (Dec 27).
+        /// 27: the CPU runs on 1st down and on schedule, not only in short yardage (Dec 27).
+        /// 28: blockers follow the design of the play and read blitzes; trick plays (Dec 27).
+        /// 29: broken tackles, chasing from behind (Dec 28).
+        /// 30: a placed pass stays within the receiver's reach, and he runs to the ball himself (Dec 28).
+        /// 31: holding a bullet longer throws it harder (Dec 28).
+        /// 32: quarterback and line ratings count: throw pressure, poor balls, scrambles, quicker throws to an open man (approved Dec 28).
+        /// 34 (33 is the timeouts): every player has a Stamina rating, and turbo lasts as long as it says (Dec 28).
         /// </summary>
-        public const int RulesVersion = 22;
+        public const int RulesVersion = 34;
 
         /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position and velocity,

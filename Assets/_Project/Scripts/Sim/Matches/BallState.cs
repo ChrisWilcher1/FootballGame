@@ -7,8 +7,14 @@ namespace FootballGame.Sim.Matches
     {
         public double Sx, Sz, Sy, Ex, Ez, Ix, Iz, T, t, H, T0;
         public double Wind; // seconds the throwing motion took before the ball left
+        public double Pressure; // how much the rush bothered the throw, 0..1
         public Player Tgt;
         public AttributeModel.ThrowType Type;
+        public bool Placed; // a person moved it off the auto spot, by OffX/OffZ yards
+        public double OffX, OffZ;
+        public bool ByHand; // a person threw it (see Match.Placement)
+        public bool InStride; // it leads the receiver: he catches it on the run
+        public double Power;            // a person's bullet: 0 firm .. 1 as hard as he can
         public bool Away; // thrown away out of bounds
         public bool Snap; // a long snap to the punter or the holder
         public bool Kick; // a kicked ball (kickoff, punt, field goal): tumbles end over end
@@ -34,10 +40,10 @@ namespace FootballGame.Sim.Matches
     {
         public Player To;
         public AttributeModel.ThrowType Type;
-        public double LeadX, LeadZ;
-        public bool HasLead;
-        public bool HasAim;             // a placed touch pass: AimX/AimZ in yards from the auto spot
+        public bool HasAim;             // the thumb slid: AimX/AimZ in yards from the auto spot
         public double AimX, AimZ;
+        public bool ByHand;
+        public double Power;            // a person's bullet: 0 firm .. 1 as hard as he can
         public double Delay, Wound;
     }
 }

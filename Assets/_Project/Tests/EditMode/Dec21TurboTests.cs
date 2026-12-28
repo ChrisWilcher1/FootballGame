@@ -1,5 +1,6 @@
 using FootballGame.Sim.Matches;
 using FootballGame.Sim.Movement;
+using FootballGame.Sim.Players;
 using FootballGame.Sim.Teams;
 using NUnit.Framework;
 
@@ -59,6 +60,45 @@ namespace FootballGame.Tests
             while (b2.TurboGassed && easyT < 20) { m2.Move.UpdateTurbo(b2, true, true, Dt); m2.Move.Drive(b2, 0, b2.Caps.Top * 0.5, Dt, 9); m2.Move.Integrate(new[] { b2 }, Dt); easyT += Dt; }
             Assert.That(easyT, Is.InRange(1.2, 2.0), "jogging, the bar is back to the restart mark in about 1.5 s");
             Assert.That(sprintT, Is.GreaterThan(easyT * 2.5), "still flat out, it takes far longer");
+        }
+
+        /// <summary>Yards a full bar takes him from a standing start.</summary>
+        static double Burst(double sta)
+        {
+            var (m, b) = Runner();
+            var keep = b.Athlete.Ratings; b.Athlete.Ratings = keep.Clone().Set(Rating.STA, sta);
+            m.Move.RefreshCaps(b);
+            while (!b.TurboGassed) Step(m, b, true);
+            return b.Z;
+        }
+
+        [Test]
+        public void BetterStaminaMakesTurboLastLonger()
+        {
+            double low = Burst(55), mid = Burst(72), good = Burst(85), best = Burst(97);
+            TestContext.WriteLine($"a full bar carries him: STA 55 {low:0.0} yd, 72 {mid:0.0}, 85 {good:0.0}, 97 {best:0.0}");
+            Assert.Greater(mid, low + 3); Assert.Greater(good, mid + 5, "you can feel it"); Assert.Greater(best, good + 4);
+            Assert.Less(best, 60, "nobody has it for a whole field");
+        }
+
+        [Test]
+        public void EveryPlayerHasHisOwnStamina()
+        {
+            double backLo = 99, backHi = 0, line = 0, back = 0; int n = League.Teams.Length;
+            for (int t = 0; t < n; t++)
+            {
+                var team = League.Build(t, 11); var again = League.Build(t, 11);
+                for (int i = 0; i < Roles.Count; i++)
+                {
+                    Assert.IsTrue(team.Offense[i].Athlete.Ratings.Has(Rating.STA)); Assert.IsTrue(team.Defense[i].Athlete.Ratings.Has(Rating.STA));
+                    Assert.AreEqual(team.Offense[i].Athlete.Ratings.Get(Rating.STA), again.Offense[i].Athlete.Ratings.Get(Rating.STA), "the same every time");
+                }
+                double rb = team.Offense[(int)OffRole.RB].Athlete.Ratings.Get(Rating.STA).Value;
+                back += rb / n; line += team.Offense[0].Athlete.Ratings.Get(Rating.STA).Value / n;
+                backLo = System.Math.Min(backLo, rb); backHi = System.Math.Max(backHi, rb);
+            }
+            TestContext.WriteLine($"running backs {backLo:0}-{backHi:0}, average {back:0}; linemen {line:0}");
+            Assert.Greater(backHi - backLo, 8, "backs differ"); Assert.Greater(back, line + 6, "a back outlasts a lineman");
         }
 
         [Test]
