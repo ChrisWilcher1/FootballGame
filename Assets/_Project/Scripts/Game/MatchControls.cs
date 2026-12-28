@@ -770,19 +770,30 @@ namespace FootballGame.Game
         static Color KickColor(float pow, bool carries) =>
             !carries || pow > KickSweetMax ? new Color(1f, 0.3f, 0.25f, 0.95f) : pow >= KickSweetMin ? new Color(0.3f, 1f, 0.45f, 0.95f) : new Color(1, 1, 1, 0.9f);
 
-        public void ShowAimAt(Vector3 screen, bool show)
+        // The aiming ring's color: how much room the spot has (Match.SpotRoom, in yards). Thrown 1,393 times
+        // each way in the pass probe, green was caught about 85-90% of
+        // the time (a lob slid all the way up: 71%), yellow 55-75%, red 45-70% with the most interceptions.
+        const double OpenRoom = -1, CoveredRoom = -5, RoomSlack = 0.4;
+        static readonly Color[] CoverColors = { new Color(1f, 0.27f, 0.22f, 0.95f), new Color(1f, 0.85f, 0.2f, 0.95f), new Color(0.3f, 1f, 0.45f, 0.95f) };
+        int _cover = -1;   // 0 covered, 1 tight, 2 open; -1 while no ring is up
+
+        /// <summary>Marks where the pass comes down, colored by how open that spot is. It holds a color until the room is clearly
+        /// past the line, so the ring doesn't flicker.</summary>
+        public void ShowAimAt(Vector3 screen, bool show, double room = 0)
         {
             bool pass = show && !KickAiming && AimReceiver >= 0 && screen.z > 0;
             if (_aimTag.gameObject.activeSelf != pass) _aimTag.gameObject.SetActive(pass);
             if (KickAiming) return;   // the kick preview owns the marker
             show = pass;
             if (_aimMark.gameObject.activeSelf != show) _aimMark.gameObject.SetActive(show);
-            if (!show) return;
+            if (!show) { _cover = -1; return; }
             _aimMark.anchoredPosition = (Vector2)screen;
             float s = 46f * _pt * (1f + 0.08f * Mathf.Sin(Time.unscaledTime * 10f));
             _aimMark.sizeDelta = Vector2.one * s;
-            var c = TargetColors[Mathf.Clamp(AimReceiver, 0, 2)]; c.a = 0.95f;
-            _aimImg.color = c;
+            double open = OpenRoom, covered = CoveredRoom;
+            if (_cover >= 0) { open += _cover == 2 ? -RoomSlack : RoomSlack; covered += _cover == 0 ? RoomSlack : -RoomSlack; }
+            _cover = room >= open ? 2 : room < covered ? 0 : 1;
+            _aimImg.color = CoverColors[_cover];
             _aimTagText.text = AimBullet ? "BULLET" : "LOB";
             _aimTagText.color = AimBullet ? new Color(1f, 0.75f, 0.3f) : new Color(0.65f, 0.9f, 1f);
             _aimTag.localScale = Vector3.one * _pt * 0.8f;

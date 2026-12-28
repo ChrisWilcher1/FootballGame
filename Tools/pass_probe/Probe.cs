@@ -30,7 +30,7 @@ static class Probe
 
     sealed class Res
     {
-        public bool Thrown, Caught, Int, Pbu, Drop, InReach; public double Air, T, Off, OffZ, Sep, SepSpot, Gain, After, High, Top; public Lay Lay; public double From, Lane = 9; public double SpeedAtCatch;
+        public bool Thrown, Caught, Int, Pbu, Drop, InReach; public double Air, T, Off, OffZ, Sep, SepSpot, Gain, After, High, Top; public Lay Lay; public double From, Lane = 9, Room = 99; public double SpeedAtCatch;
     }
 
     static double Near(Match m, double x, double z, out Player who)
@@ -38,6 +38,9 @@ static class Probe
         who = null; double b = 99; foreach (var d in m.Def) { if (d.B.Down) continue; double k = SimMath.Hypot(d.B.X - x, d.B.Z - z); if (k < b) { b = k; who = d; } }
         return b;
     }
+
+    // looked up by name, so that versions without them still build
+    static readonly MethodInfo SpotOf = typeof(Match).GetMethod("PredictPass"), RoomOf = typeof(Match).GetMethod("SpotRoom");
 
     static readonly string[] Plays = Playbook.Plays.Where(p => p.Type == PlayType.Pass && !p.Screen && !p.PlayAction && p.Id != "qbdraw" && p.Id != "fades" && p.Cat.ToString() != "Trick").Select(p => p.Id).ToArray();
     static readonly string[] Calls = DefenseCalls.Calls.Where(c => !c.Goal && c.Id != "prevent").Select(c => c.Id).ToArray();
@@ -75,6 +78,7 @@ static class Probe
                     Near(m, to.B.X, to.B.Z, out var dn);
                     inp.AimX = w.Away && dn != null ? (dn.B.X > to.B.X ? -1 : 1) * w.Ax : w.Ax; inp.AimZ = w.Az;
                     if (dn != null) { double dz = dn.B.Z - to.B.Z; r.Lay = dz < -0.7 ? Lay.Trail : dz > 0.7 ? Lay.Top : Lay.Side; }
+                    if (RoomOf != null) r.Room = (double)RoomOf.Invoke(m, new[] { SpotOf.Invoke(m, new object[] { to, w.Hold, inp.AimX, inp.AimZ }), w.Hold });
                     threw = true;
                 }
             }
@@ -177,7 +181,7 @@ static class Probe
     {
         foreach (var x in a.Where(x => x.Contains('='))) Set.Add((x.Split('=')[0], double.Parse(x.Split('=')[1])));
         a = a.Where(x => !x.Contains('=')).ToArray();
-        int n = a.Length > 0 ? int.Parse(a[0]) : 2000; bool lay = a.Contains("lay"), far = a.Contains("far"); string only = a.Skip(1).FirstOrDefault(x => x != "lay" && x != "far");
+        int n = a.Length > 0 ? int.Parse(a[0]) : 2000; bool lay = a.Contains("lay"), far = a.Contains("far"), room = a.Contains("room"); string only = a.Skip(1).FirstOrDefault(x => x != "lay" && x != "far" && x != "room");
         if (only == "games") { Games(n); return; }
         var ways = new List<Way>
         {
@@ -197,6 +201,7 @@ static class Probe
             var t = res.Where(x => x.Thrown).ToList(); Row(w.Name, t);
             if (far) foreach (var (lo, hi) in new[] { (0, 14), (14, 20), (20, 99) }) Row($"   receiver {lo}-{hi} yd away", t.Where(x => x.From >= lo && x.From < hi).ToList());
             if (far) { Row("   a defender in the lane", t.Where(x => x.Lane < 1.5).ToList()); Row("   clear lane", t.Where(x => x.Lane >= 1.5).ToList()); }
+            if (room) foreach (var (lo, hi) in new[] { (-99, -12), (-12, -9), (-9, -7), (-7, -5), (-5, -3), (-3, -1), (-1, 1), (1, 99) }) Row($"   room {lo} to {hi} yd", t.Where(x => x.Room >= lo && x.Room < hi).ToList());
             if (lay) foreach (Lay l in Enum.GetValues(typeof(Lay))) Row("   defender " + (l == Lay.Trail ? "trailing" : l == Lay.Top ? "over the top" : "level"), t.Where(x => x.Lay == l).ToList());
         }
     }
