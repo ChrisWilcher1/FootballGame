@@ -20,7 +20,7 @@ namespace FootballGame.Tests
         const double Dt = 1.0 / 60;
         static readonly string[] Plays = Playbook.Plays.Where(p => p.Type == PlayType.Pass && !p.Screen && !p.PlayAction && p.Cat != PlayCat.Trick && p.Id != "qbdraw").Select(p => p.Id).ToArray();
 
-        struct Throw { public double Off, Sep, SpotX, SpotZ, RingX, RingZ, Room, AutoZ, AutoX, Speed; public Flight F; public bool Caught, Made; }
+        struct Throw { public double Off, Sep, SpotX, SpotZ, RingX, RingZ, AutoZ, AutoX, Speed; public Flight F; public bool Caught, Made; }
 
         /// <summary>One snap with a person at quarterback: he throws to the most open man, this way, and keeps pushing the stick (or not).</summary>
         static Throw One(uint seed, bool bullet, double ax, double az, double stick = 0)
@@ -40,7 +40,7 @@ namespace FootballGame.Tests
                         inp.PassX = to == open[0] && to == m.Off[(int)OffRole.X]; inp.PassZ = !inp.PassX;
                         inp.PassBullet = bullet; inp.AimX = ax; inp.AimZ = az;
                         var ring = m.PredictPass(to, bullet, ax, az); var auto = m.PredictPass(to, bullet, 0, 0);
-                        r.Room = m.SpotRoom(ring, bullet); r.RingX = ring.X; r.RingZ = ring.Z; r.AutoX = auto.X; r.AutoZ = auto.Z;
+                        r.RingX = ring.X; r.RingZ = ring.Z; r.AutoX = auto.X; r.AutoZ = auto.Z;
                     }
                 }
                 if (to != null && m.Phase == Phase.Live) inp.MoveZ = stick;
@@ -125,19 +125,6 @@ namespace FootballGame.Tests
         }
 
         [Test]
-        public void AGreenRingIsAnEasierThrowThanAYellowOrRedOne()
-        {
-            foreach (bool bullet in new[] { false, true })
-            {
-                var t = Many(bullet, 0, 0); var open = t.Where(q => q.Room >= -1).ToList(); var tight = t.Where(q => q.Room < -1).ToList();
-                double a = Share(open, q => q.Caught), b = Share(tight, q => q.Caught);
-                TestContext.WriteLine($"{(bullet ? "bullet" : "lob")}: open {a:P0} of {open.Count}, tight or covered {b:P0} of {tight.Count}");
-                Assert.Greater(open.Count, 15); Assert.Greater(tight.Count, 15);
-                Assert.Greater(a, b + 0.08);
-            }
-        }
-
-        [Test]
         public void AskingForTheRingChangesNothing()
         {
             Match New() => new Match(League.Build(1, 7), League.Build(4, 9), 7, new DrillMode { Kind = DrillKind.Pass, Reps = DrillMode.NoLimit }, human: 0);
@@ -145,7 +132,7 @@ namespace FootballGame.Tests
             for (int i = 0; i < 60 * 40; i++)
             {
                 foreach (var m in new[] { a, b }) if (m.Phase == Phase.PlayCall) { if (m.NeedOffenseCall) m.ChooseOffense("curl"); m.ChooseDefense(DefenseCalls.Calls[0].Id); }
-                if (b.Phase == Phase.Live && b.Ball.Holder == b.Passer) b.SpotRoom(b.PredictPass(b.Off[(int)OffRole.X], i % 2 == 0, 2, 4), i % 2 == 0);
+                if (b.Phase == Phase.Live && b.Ball.Holder == b.Passer) b.PredictPass(b.Off[(int)OffRole.X], i % 2 == 0, 2, 4);
                 var inp = new MatchInput { Snap = true, Auto = true };
                 a.Tick(inp, Dt); b.Tick(inp, Dt); a.Events.Clear(); b.Events.Clear();
                 Assert.AreEqual(a.StateHash(), b.StateHash(), $"tick {i}");

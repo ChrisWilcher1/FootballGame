@@ -135,27 +135,6 @@ namespace FootballGame.Sim.Matches
             return aimX == 0 && aimZ == 0 ? AutoSpot(sx, sz, rx, rz, g.Vx, g.Vz, spd, true) : PlacedSpot(g, rx, rz, sx, sz, spd, type, aimX, aimZ);
         }
 
-        /// <summary>
-        /// How open that spot is: the yards the nearest defender would still be from it as the ball comes down, if he broke for it
-        /// now (below 0: he is there early). A defender on the ball's way counts too if it is thrown on a line. For the color of
-        /// the aiming ring only; the throw and the CPU don't use it.
-        /// </summary>
-        public double SpotRoom(PassSpot at, bool bullet)
-        {
-            const double turn = 0.3;   // he goes on the way he is moving for this long before he breaks
-            double wait = Windup(Passer), T = at.T + wait, room = 99, sx = Passer.B.X, sz = Passer.B.Z, lx = at.X - sx, lz = at.Z - sz, l2 = Math.Max(1, lx * lx + lz * lz);
-            foreach (var d in Def)
-            {
-                var b = d.B; if (b.Down || d.Eng != null) continue;
-                double x = b.X + b.Vx * turn, z = b.Z + b.Vz * turn, top = b.Caps.Top;
-                room = Math.Min(room, SimMath.Hypot(at.X - x, at.Z - z) - top * Math.Max(0, T - turn));
-                if (!bullet) continue;
-                double u = ((x - sx) * lx + (z - sz) * lz) / l2;
-                if (u > 0.2 && u < 1) room = Math.Min(room, SimMath.Hypot(sx + lx * u - x, sz + lz * u - z) - top * Math.Max(0, T * u - turn));
-            }
-            return room;
-        }
-
         static double Windup(Player qb) => qb.A.HasTrait(Traits.QuickRelease) ? 0.11 : 0.17;
 
         /// <summary>Dec 17 (Chris): tap = lofted pass (touch, a deep ball over the top past 18 yards; a very short one still
