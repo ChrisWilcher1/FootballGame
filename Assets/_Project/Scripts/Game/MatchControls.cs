@@ -657,7 +657,7 @@ namespace FootballGame.Game
         {
             r = default;
             if (_base == null || !_base.gameObject.activeInHierarchy) return false;
-            var c = new Vector3[4]; _base.GetWorldCorners(c);
+            var c = new Vector3[4]; _turboRing.GetWorldCorners(c);   // out to the turbo ring, so the tutorial's gold ring doesn't cover it
             r = Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y);
             return r.width > 1f;
         }

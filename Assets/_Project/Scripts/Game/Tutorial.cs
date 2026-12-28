@@ -62,7 +62,7 @@ namespace FootballGame.Game
                                Done = p => p.Mode == ControlMode.Quarterback && (p.Presses.Pass1 || p.Presses.Pass2 || p.Presses.Pass3) && !p.Presses.PassBullet },
                     new Step { Head = "MAKE THE CATCH", Text = "While the ball's in the air you're the receiver: tap HIGH POINT, SECURE or IN STRIDE to choose how to catch it.", Ring = new[] { "high", "secure", "stride" },
                                Done = p => p.Mode == ControlMode.Receiver && p.Presses.Catch > 0 },
-                    new Step { Head = "RUN AFTER THE CATCH", Text = "Steer with your left thumb. Push the stick past its ring to sprint (or hold TURBO with Classic controls).", Ring = new[] { "turbo", "stick" },
+                    new Step { Head = "RUN AFTER THE CATCH", Text = "Steer with your left thumb. Push the stick past the orange ring to sprint (or hold TURBO with Classic controls).", Ring = new[] { "turbo", "stick" },
                                HoldSecs = 0.5f, Hold = p => Carrying(p) && p.Turbo, Done = p => false },
                     new Step { Head = "THROW A BULLET", Text = "Touch and hold a numbered button, then let go: a hard, flat throw that gets there before the defender.", Ring = new[] { "t1", "t2", "t3" },
                                Done = p => p.Mode == ControlMode.Quarterback && p.Presses.PassBullet },
@@ -77,7 +77,7 @@ namespace FootballGame.Game
                 {
                     new Step { Head = "TAKE THE HANDOFF", Text = "Pick a run play and tap SNAP. The quarterback hands it to your back and you take over.", Ring = new[] { "snap" },
                                Done = Carrying },
-                    new Step { Head = "SPRINT", Text = "Push the stick past its ring to sprint (or hold TURBO with Classic controls). Sprinting tires him out, so pick your moment.", Ring = new[] { "turbo", "stick" },
+                    new Step { Head = "SPRINT", Text = "Push the stick past the orange ring to sprint (or hold TURBO with Classic controls). Sprinting tires him out, so pick your moment.", Ring = new[] { "turbo", "stick" },
                                HoldSecs = 0.5f, Hold = p => Carrying(p) && p.Turbo, Done = p => false },
                     new Step { Head = "JUKE", Text = "Tap JUKE, or swipe left or right on the right side, to cut past a tackler.", Ring = new[] { "juke" },
                                Done = p => Carrying(p) && p.Presses.Action },
