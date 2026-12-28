@@ -724,10 +724,10 @@ namespace FootballGame.Game
             _aimMark.gameObject.SetActive(false);
             // the tag, in the scorebug's dark blue with a hairline edge
             var round = UiKit.RoundRect(64, 24);
-            _aimTag = Rounded(_canvas.transform, "AimTag", round, new Color(1f, 1f, 1f, 0.28f));
-            _aimBody = Rounded(_aimTag, "Body", round, new Color(0.04f, 0.06f, 0.11f, 0.96f));
+            _aimTag = Rounded(_canvas.transform, "AimTag", round, new Color(0.34f, 0.39f, 0.47f));
+            _aimBody = Rounded(_aimTag, "Body", round, new Color(0.075f, 0.095f, 0.145f));
             _aimTagText = UiKit.Label(_aimTag, "LOB", 20, Color.white);
-            _aimTrack = Rounded(_aimTag, "Power", round, new Color(1f, 1f, 1f, 0.12f));
+            _aimTrack = Rounded(_aimTag, "Power", round, new Color(0.17f, 0.2f, 0.27f));
             _aimFill = Rounded(_aimTrack, "Fill", round, Color.white);
             _aimTag.gameObject.SetActive(false);
             // turbo meter: a ring around the stick that drains while sprinting, and a tag that lights up
@@ -837,8 +837,9 @@ namespace FootballGame.Game
         int _aimSide; Vector2 _aimOff;    // which side of the ring the tag is on, and how far it has slid there
 
         /// <summary>The pass being aimed: the ring itself lies on the grass (<see cref="AimRingView"/>), this is its tag, LOB or
-        /// BULLET with a bar for the power. screen: the middle of the ring; halfPx: half its width; avoid: the players on screen.</summary>
-        public void ShowAimAt(Vector3 screen, bool show, float halfPx = 0, List<Rect> avoid = null)
+        /// BULLET with a bar for the power. screen: the middle of the ring; halfPx: half its width; players and marks: the men and the receiver
+        /// markers on screen, which the tag keeps clear of.</summary>
+        public void ShowAimAt(Vector3 screen, bool show, float halfPx = 0, List<Rect> players = null, List<Rect> marks = null)
         {
             show &= !KickAiming && AimReceiver >= 0 && screen.z > 0;
             bool fresh = show && !_aimTag.gameObject.activeSelf;
@@ -851,7 +852,7 @@ namespace FootballGame.Game
             float best = float.MaxValue, now = float.MaxValue; int pick = 0;
             for (int i = 0; i < 4; i++)
             {
-                float cost = TagCost(new Rect(_aimAt + TagOffset(i, size) - size / 2f, size), avoid) + 0.05f * i * size.x * size.y;
+                float cost = TagCost(new Rect(_aimAt + TagOffset(i, size) - size / 2f, size), players, marks) + 0.05f * i * size.x * size.y;
                 if (cost < best) { best = cost; pick = i; }
                 if (i == _aimSide) now = cost;
             }
@@ -884,10 +885,13 @@ namespace FootballGame.Game
         }
 
         /// <summary>How much a tag there would hide, in square pixels: players, buttons and the scoreboard. Off the screen is worst.</summary>
-        float TagCost(Rect tag, List<Rect> avoid)
+        float TagCost(Rect tag, List<Rect> players, List<Rect> marks)
         {
             float cost = tag.xMin < _safe.xMin || tag.xMax > _safe.xMax || tag.yMin < _safe.yMin || tag.yMax > _safe.yMax ? 1e6f : 0f;
-            if (avoid != null) foreach (var r in avoid) cost += Shared(tag, r);
+            if (players != null) foreach (var r in players) cost += Shared(tag, r);
+            // a marker says who is open: hiding even a corner of one outweighs a player
+            float air = 4f * _pt;
+            if (marks != null) foreach (var r in marks) cost += 6f * Shared(tag, new Rect(r.x - air, r.y - air, r.width + 2f * air, r.height + 2f * air));
             foreach (var b in _btn.Values)
                 if (b.Visible) cost += 2f * Shared(tag, new Rect(b.Rt.anchoredPosition - b.Rt.sizeDelta / 2f, b.Rt.sizeDelta));
             return cost + 2f * Shared(tag, TurboTagAvoid);

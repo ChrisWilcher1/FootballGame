@@ -99,12 +99,24 @@ namespace FootballGame.Game
         {
             r = default;
             if (_bug == null || !_bug.gameObject.activeInHierarchy) return false;
-            _bug.GetWorldCorners(_corners);
+            r = ScreenRect(_bug);
+            return true;
+        }
+
+        /// <summary>The receiver markers now showing, in screen pixels; the pass tag must not cover them.</summary>
+        public void MarkerScreenRects(List<Rect> into)
+        {
+            into.Clear();
+            foreach (var m in _markers) if (m.gameObject.activeInHierarchy) into.Add(ScreenRect(m));
+        }
+
+        Rect ScreenRect(RectTransform rt)
+        {
+            rt.GetWorldCorners(_corners);
             // an overlay canvas has no camera and its corners are pixels already; the captures draw through a camera
             var cam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
             Vector2 lo = RectTransformUtility.WorldToScreenPoint(cam, _corners[0]), hi = RectTransformUtility.WorldToScreenPoint(cam, _corners[2]);
-            r = Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
-            return true;
+            return Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
         }
 
         void BuildScorebug()
