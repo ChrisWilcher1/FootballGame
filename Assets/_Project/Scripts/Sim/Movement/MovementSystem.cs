@@ -59,7 +59,7 @@ namespace FootballGame.Sim.Movement
             return 1 - FatigueMax * u * SimMath.Lerp(1.15, 0.7, sta);
         }
 
-        private double TurboTop(Body e) => e.TurboOn ? 1 + TurboMath.Boost(Attr.Eff(e.Athlete, Rating.SPD), Turbo) : 1;
+        internal double TurboTop(Body e) => e.TurboOn ? 1 + TurboMath.Boost(Attr.Eff(e.Athlete, Rating.SPD), Turbo) : 1;
         private double TurboAccel(Body e) => (e.TurboOn ? 1 + Turbo.Accel : 1) * (e.Breakaway ? BreakawayAccel : 1);
         /// <summary>Extra acceleration for a carrier in the open with everyone behind him (the reference engine's 1.3).</summary>
         public double BreakawayAccel = 1.3;

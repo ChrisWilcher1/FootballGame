@@ -19,8 +19,9 @@ namespace FootballGame.Sim.Matches
         /// 26: a badly timed press gains nothing from a lunge that straightens a bad line (Dec 27).
         /// 27: the CPU runs on 1st down and on schedule, not only in short yardage (Dec 27).
         /// 28: blockers follow the design of the play and read blitzes; trick plays (Dec 27).
+        /// 29: another branch. 30: a placed pass stays within the receiver's reach, and he runs to the ball himself (Dec 28).
         /// </summary>
-        public const int RulesVersion = 28;
+        public const int RulesVersion = 30;
 
         /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position and velocity,
