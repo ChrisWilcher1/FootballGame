@@ -621,7 +621,7 @@ namespace FootballGame.Game
         {
             var p = _m.Play != null && _m.Play.Type == PlayType.Pass && _m.Kick == KickKind.None ? _m.Passer : null;
             bool on = p != null && !_m.Handed && !_m.Scramble && !_m.Exchanging && !p.IsAct(Act.Fake)
-                && (_m.Phase == Phase.Live ? _m.Ball.Holder == p || _m.Thrown && p == _facing && (_m.Ball.Holder == null || p.B.Speed <= 1) : _m.Phase == Phase.Dead && p == _facing);
+                && (_m.Phase == Phase.Live ? _m.Ball.Holder == p || _m.Thrown && p == _facing && (_m.Ball.Holder == null || p.B.Speed <= 3) : _m.Phase == Phase.Dead && p == _facing);
             if (!on) { _facing = null; return; }
             if (p != _facing) { _facing = p; _drawnFace = p.B.Face; }
             if (_m.Phase == Phase.Dead || p.B.Down) return;   // sacked or done: he keeps the way he was turned
@@ -631,7 +631,9 @@ namespace FootballGame.Game
             else if (_m.Thrown && fl != null) want = System.Math.Atan2(fl.Ex - fl.Sx, fl.Ez - fl.Sz);
             else if (p.B.Speed > 1) want = System.Math.Atan2(p.B.Vx, System.Math.Max(p.B.Vz, 2));
             want = SimMath.Clamp(want, -PasserTurn, PasserTurn);
-            _drawnFace = snap ? want : SimMath.AngleLerp(_drawnFace, want, 10.0 / 60);
+            // no quicker than a man can turn on his feet (a receiver taking the ball on the run spun round in two frames)
+            double turn = SimMath.AngleLerp(_drawnFace, want, 10.0 / 60) - _drawnFace;
+            _drawnFace = snap ? want : _drawnFace + SimMath.Clamp(turn, -0.12, 0.12);
         }
 
         MatchPlayerView ModelFor(Player p)
