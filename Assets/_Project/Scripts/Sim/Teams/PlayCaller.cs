@@ -37,13 +37,25 @@ namespace FootballGame.Sim.Teams
             double w = 1;
             if (s.GoalLine) w = c == PlayCat.Quick ? 1.4 : c == PlayCat.Run ? 1.5 : c == PlayCat.Special ? 1.3 : c == PlayCat.Deep ? 0.15 : 0.8;
             else if (s.RedZone) w = c == PlayCat.Quick ? 1.4 : c == PlayCat.Short ? 1.2 : c == PlayCat.Run ? 1.1 : c == PlayCat.Deep ? 0.35 : 1.0;
-            else if (s.Long) w = c == PlayCat.Deep ? 1.5 : c == PlayCat.Short ? 1.4 : c == PlayCat.Run ? 0.35 : c == PlayCat.Quick ? 0.6 : 0.9;
+            else if (s.Long) w = c == PlayCat.Deep ? 1.5 : c == PlayCat.Short ? 1.4 : c == PlayCat.Run ? LongRunWeight(s) : c == PlayCat.Quick ? 0.6 : 0.9;
             else if (s.Short) w = c == PlayCat.Run ? 1.6 : c == PlayCat.Quick ? 1.5 : c == PlayCat.Deep ? 0.5 : 0.9;
             else if (s.Down == 1) w = c == PlayCat.Run ? 1.2 : c == PlayCat.Special ? 1.2 : 1.0;
             if (s.Late && s.Margin < 0) w *= c == PlayCat.Run ? 0.3 : c == PlayCat.Deep ? 1.4 : c == PlayCat.Short ? 1.2 : 1.0;
             if (s.Late && s.Margin > 0 && !s.Try) w *= c == PlayCat.Run ? 1.8 : 0.8;
             return w;
         }
+
+        /// <summary>
+        /// Dec 27 (Chris: "the cpu rarely runs the ball"): the first down line is midfield, then the goal, so nearly every
+        /// 1st down has 9 or more yards to go and used to be called as a passing down (10% runs). 1st down is a running
+        /// down at any distance, 2nd down while the offense is still on schedule; after that it is time to throw.
+        /// The passes keep their long-yardage weights, so the shots downfield stay.
+        /// </summary>
+        static double LongRunWeight(CallSituation s) =>
+            s.Down == 1 ? 2.0 : s.Down == 2 ? (s.ToGo <= OnSchedule ? 1.6 : 0.8) : 0.35;
+
+        /// <summary>Yards to go on 2nd down up to which a run still leaves a makeable 3rd and 4th.</summary>
+        public const double OnSchedule = 20;
 
         public static double SchemeWeight(PlayCat c, OffScheme k)
         {

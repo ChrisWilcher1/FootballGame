@@ -102,6 +102,24 @@ namespace FootballGame.Tests
             Assert.AreEqual(OffScheme.Ground, League.Teams[1].OffScheme);
         }
 
+        /// <summary>Dec 27: the line to gain is midfield or the goal, so a normal 1st down is 1st and 30. That isn't a passing down.</summary>
+        [Test]
+        public void TheCpuRunsOnFirstDownAndThrowsWhenBehind()
+        {
+            double Runs(int down, double toGo, bool late = false, int margin = 0)
+            {
+                var sit = new CallSituation { Down = down, Los = 50 - toGo, ToGo = toGo, Late = late, Margin = margin };
+                int n = 0; var r = new SimRandom(12);
+                for (int i = 0; i < 4000; i++) if (Playbook.ById(PlayCaller.CpuCall(sit, OffScheme.Balanced, r.Next())).Type == PlayType.Run) n++;
+                return n / 4000.0;
+            }
+            Assert.That(Runs(1, 30), Is.InRange(0.28, 0.45), "1st and 30");
+            Assert.That(Runs(2, 18), Is.InRange(0.22, 0.40), "2nd down, on schedule");
+            Assert.Less(Runs(2, 30), Runs(2, 18) - 0.05, "2nd down, nothing gained on 1st");
+            Assert.Less(Runs(3, 25), 0.15, "3rd and long");
+            Assert.Less(Runs(1, 30, late: true, margin: -7), 0.18, "behind in the last minute");
+        }
+
         [Test]
         public void NoHuddleShortensTheDeadBall()
         {

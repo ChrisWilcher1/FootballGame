@@ -17,8 +17,9 @@ namespace FootballGame.Sim.Matches
         /// 20: a lunge keeps its press when the human switches away (Dec 25). 21: that and Phase 2 together, balance (Dec 25).
         /// 22: Rookie and All-Pro opponents think slower and faster (Dec 26); Pro plays as in 21. 23, 24, 25: other branches.
         /// 26: a badly timed press gains nothing from a lunge that straightens a bad line (Dec 27).
+        /// 27: the CPU runs on 1st down and on schedule, not only in short yardage (Dec 27).
         /// </summary>
-        public const int RulesVersion = 26;
+        public const int RulesVersion = 27;
 
         /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position and velocity,
