@@ -307,6 +307,7 @@ namespace FootballGame.Game
             _ctl.PickAt = DefenderAt;
             _tackleRing = MakeTackleRing();
             _coverage = new CoverageView(transform, RingMaterial, (x, z, y) => World(x, z, y), Y);
+            _aimRing = new AimRingView(transform, RingMaterial, (x, z, y) => World(x, z, y), Y);
             _passTarget = new PassTargetView(transform, RingMaterial, (x, z, y) => World(x, z, y), Y);
             _turboMeter = new TurboMeterView(transform, RingMaterial);
             _hud = gameObject.AddComponent<MatchHud>();
@@ -510,6 +511,7 @@ namespace FootballGame.Game
         bool _coachCam;
         CoverageView _coverage;
         readonly List<Rect> _ltgBlockers = new List<Rect>();
+        AimRingView _aimRing;   // where a throw would land, while it is being aimed
         PassTargetView _passTarget;   // Dec 20: where a thrown ball will land
         TurboMeterView _turboMeter;   // Dec 21: turbo left, on the grass around your man
 
@@ -981,10 +983,12 @@ namespace FootballGame.Game
             {
                 var r = recv[ai];
                 var at = _m.PredictPass(r, _ctl.AimBullet, _ctl.AimYards.x, _ctl.AimYards.y, _ctl.AimPower / 100.0);
-                var spot = World(at.X, at.Z, 0.05);
-                _ctl.ShowAimAt(_camera.WorldToScreenPoint(spot), true, _m.SpotRoom(at, _ctl.AimBullet));
+                _aimRing.Show(ai, at.X, at.Z, _m.SpotRoom(at, _ctl.AimBullet), _camera, _ctl.PointPx);
+                // the tag goes beside the ring, away from the receiver and the marker over his head
+                var on = _camera.WorldToScreenPoint(_aimRing.Position);
+                _ctl.ShowAimAt(on, true, _aimRing.HalfWidthPx, _camera.WorldToScreenPoint(_views[_m.All.IndexOf(r)].transform.position).x > on.x);
             }
-            else _ctl.ShowAimAt(Vector3.zero, false);
+            else { _aimRing.Hide(); _ctl.ShowAimAt(Vector3.zero, false); }
             // kick preview while KICK is pulled back
             if (_ctl.KickAiming && _m.HumanKicks && _camera != null)
             {

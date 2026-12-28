@@ -107,7 +107,7 @@ namespace FootballGame.Game
         {
             public string Key; public Slot Slot; public float SizeMul = 1;
             public RectTransform Rt, Glow; public Image Img, GlowImg; public Text Label; public Color Color;
-            public bool Visible, Held; public float ShownAt;
+            public bool Visible, Held; public float ShownAt, Behind;
         }
 
         sealed class Finger
@@ -133,8 +133,8 @@ namespace FootballGame.Game
         Canvas _canvas;
         RectTransform _base, _knob, _rim, _aimMark, _turboRing;
         Image _turboRingImg; Text _turboTag;
-        RectTransform _aimFill, _zipMeter; Image _aimFillImg, _zipImg;   // the bullet's power, on the tag and around the button
-        RectTransform _aimTag; Text _aimTagText;   // LOB or BULLET, over the aiming ring
+        RectTransform _aimTag, _aimBody, _aimTrack, _aimFill; Text _aimTagText;   // LOB or BULLET beside the aiming ring, with a bar for the bullet's power
+        RectTransform _zipTrack, _zipGlow, _zipMeter, _zipHead, _zipTail; Image _zipImg, _zipGlowImg;   // the same power around the button
         /// <summary>The controlled player's turbo bar, 0..1, pushed in each frame by the match.</summary>
         public float TurboEnergy = 1f;
         /// <summary>Dec 21: what the sim did with the turbo ask this tick (on, or refused because the bar ran dry).
@@ -722,11 +722,13 @@ namespace FootballGame.Game
             _knob = UiKit.Img(_canvas.transform, "StickKnob", ControlArt.Circle, new Color(1, 1, 1, 0.5f)); _knobImg = _knob.GetComponent<Image>();
             _aimMark = UiKit.Img(_canvas.transform, "AimSpot", ControlArt.Ring, Color.white); _aimImg = _aimMark.GetComponent<Image>();
             _aimMark.gameObject.SetActive(false);
-            _aimTag = UiKit.Img(_canvas.transform, "AimTag", null, new Color(0.04f, 0.06f, 0.1f, 0.75f));
-            _aimTag.sizeDelta = new Vector2(96, 30);
-            _aimFill = UiKit.Img(_aimTag, "Fill", null, Color.white); _aimFillImg = _aimFill.GetComponent<Image>();   // fills with the bullet's power
-            _aimFill.anchorMin = Vector2.zero; _aimFill.anchorMax = Vector2.zero; _aimFill.offsetMin = _aimFill.offsetMax = Vector2.zero;
+            // the tag, in the scorebug's dark blue with a hairline edge
+            var round = UiKit.RoundRect(64, 24);
+            _aimTag = Rounded(_canvas.transform, "AimTag", round, new Color(1f, 1f, 1f, 0.28f));
+            _aimBody = Rounded(_aimTag, "Body", round, new Color(0.04f, 0.06f, 0.11f, 0.9f));
             _aimTagText = UiKit.Label(_aimTag, "LOB", 20, Color.white);
+            _aimTrack = Rounded(_aimTag, "Power", round, new Color(1f, 1f, 1f, 0.22f));
+            _aimFill = Rounded(_aimTrack, "Fill", round, Color.white);
             _aimTag.gameObject.SetActive(false);
             // turbo meter: a ring around the stick that drains while sprinting, and a tag that lights up
             _turboRing = UiKit.Img(_canvas.transform, "TurboRing", ControlArt.Ring, new Color(1f, 0.55f, 0.1f, 0.6f));
@@ -746,11 +748,14 @@ namespace FootballGame.Game
             _kickMeterImg.type = Image.Type.Filled; _kickMeterImg.fillMethod = Image.FillMethod.Radial360;
             _kickMeterImg.fillOrigin = (int)Image.Origin360.Bottom; _kickMeterImg.fillClockwise = true;
             _kickMeter.gameObject.SetActive(false);
-            _zipMeter = UiKit.Img(_canvas.transform, "ZipMeter", ControlArt.Ring, Color.white);
-            _zipImg = _zipMeter.GetComponent<Image>();
-            _zipImg.type = Image.Type.Filled; _zipImg.fillMethod = Image.FillMethod.Radial360;
-            _zipImg.fillOrigin = (int)Image.Origin360.Bottom; _zipImg.fillClockwise = true;
-            _zipMeter.gameObject.SetActive(false);
+            // the bullet's power: a fine white line that runs around the receiver's button on a dark track, with rounded ends.
+            // White, because the ring's green, yellow and red say how covered the spot is and orange is turbo.
+            _zipTrack = UiKit.Img(_canvas.transform, "ZipTrack", ControlArt.MeterTrack, new Color(0.03f, 0.05f, 0.09f, 0.6f));
+            _zipGlow = UiKit.Img(_zipTrack, "Glow", ControlArt.MeterGlow, Color.white); _zipGlowImg = Radial(_zipGlow);
+            _zipMeter = UiKit.Img(_zipTrack, "ZipMeter", ControlArt.MeterLine, Color.white); _zipImg = Radial(_zipMeter);
+            UiKit.Fill(_zipGlow); UiKit.Fill(_zipMeter);
+            _zipTail = UiKit.Img(_zipTrack, "Tail", ControlArt.Circle, Color.white); _zipHead = UiKit.Img(_zipTrack, "Head", ControlArt.Circle, Color.white);
+            _zipTrack.gameObject.SetActive(false);
             Add("t1", "1", TargetColors[0], Slot.A, ControlArt.Shape(0));
             Add("t2", "2", TargetColors[1], Slot.B, ControlArt.Shape(1));
             Add("t3", "RB", TargetColors[2], Slot.C, ControlArt.Shape(2));
@@ -775,13 +780,27 @@ namespace FootballGame.Game
             Add("high", "HIGH\nPOINT", new Color(0.25f, 0.75f, 1f), Slot.A, ControlArt.Circle);
             Add("secure", "SECURE", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
             Add("stride", "IN\nSTRIDE", new Color(1f, 0.6f, 0.2f), Slot.C, ControlArt.Circle);
-            _aimMark.SetAsLastSibling(); _aimTag.SetAsLastSibling();   // over the buttons: a ball slid down or across can land behind one
+            _aimMark.SetAsLastSibling(); _aimTag.SetAsLastSibling();   // over the buttons
             BuildKickHint();
             _tackleLabel = _btn["tackle"].Label;
             // the triangle reads smaller than a circle at the same box size
             _btn["t2"].SizeMul = 1.08f;
             _btn["t2"].Label.rectTransform.offsetMin = new Vector2(0, -6);
             SetMode(ControlMode.Hidden);
+        }
+
+        static RectTransform Rounded(Transform parent, string name, Sprite round, Color c)
+        {
+            var rt = UiKit.Img(parent, name, round, c);
+            rt.GetComponent<Image>().type = Image.Type.Sliced;
+            return rt;
+        }
+
+        static Image Radial(RectTransform rt)
+        {
+            var img = rt.GetComponent<Image>();
+            img.type = Image.Type.Filled; img.fillMethod = Image.FillMethod.Radial360; img.fillOrigin = (int)Image.Origin360.Top; img.fillClockwise = true;
+            return img;
         }
 
         void Add(string key, string label, Color c, Slot slot, Sprite shape)
@@ -801,8 +820,7 @@ namespace FootballGame.Game
         /// <summary>Kick preview: the spot the kick comes down (or crosses the posts). carries=false paints it red (short).</summary>
         public void ShowKickAt(Vector3 screen, bool show, bool carries)
         {
-            if (!KickAiming) return;   // ShowAimAt, called just before, owns the marker then: this used to hide the passing ring every frame
-            show &= screen.z > 0;
+            show &= KickAiming && screen.z > 0;
             if (_aimMark.gameObject.activeSelf != show) _aimMark.gameObject.SetActive(show);
             if (!show) return;
             _aimMark.anchoredPosition = (Vector2)screen;
@@ -813,40 +831,42 @@ namespace FootballGame.Game
         static Color KickColor(float pow, bool carries) =>
             !carries || pow > KickSweetMax ? new Color(1f, 0.3f, 0.25f, 0.95f) : pow >= KickSweetMin ? new Color(0.3f, 1f, 0.45f, 0.95f) : new Color(1, 1, 1, 0.9f);
 
-        // The aiming ring's color: how much room the spot has (Match.SpotRoom, in yards). Over 18,000 staged throws of every kind
-        // (pass probe), about a third each: green was caught 86% of the time with 1% intercepted, yellow 69% and 5%, red 62% and 7%.
-        const double OpenRoom = -1, CoveredRoom = -4, RoomSlack = 0.4;
-        static readonly Color[] CoverColors = { new Color(1f, 0.27f, 0.22f, 0.95f), new Color(1f, 0.85f, 0.2f, 0.95f), new Color(0.3f, 1f, 0.45f, 0.95f) };
-        int _cover = -1;   // 0 covered, 1 tight, 2 open; -1 while no ring is up
+        const float AimTagW = 76f, AimTagWLob = 48f, AimTagH = 26f;   // points
+        Vector2 _aimAt; float _aimHalf;   // where the aiming ring is on screen, and half its width (0: no ring)
+        float _aimSide;                   // -1..1, the side of the ring the tag is on
 
-        /// <summary>Marks where the pass comes down, colored by how open that spot is. It holds a color until the room is clearly
-        /// past the line, so the ring doesn't flicker.</summary>
-        public void ShowAimAt(Vector3 screen, bool show, double room = 0)
+        /// <summary>The pass being aimed: the ring itself lies on the grass (<see cref="AimRingView"/>), this is its tag, LOB or
+        /// BULLET with a bar for the power. screen: the middle of the ring; halfPx: half its width; tagLeft: which side.</summary>
+        public void ShowAimAt(Vector3 screen, bool show, float halfPx = 0, bool tagLeft = false)
         {
-            bool pass = show && !KickAiming && AimReceiver >= 0 && screen.z > 0;
-            if (_aimTag.gameObject.activeSelf != pass) _aimTag.gameObject.SetActive(pass);
-            if (KickAiming) return;   // the kick preview owns the marker
-            show = pass;
-            if (_aimMark.gameObject.activeSelf != show) _aimMark.gameObject.SetActive(show);
-            if (!show) { _cover = -1; return; }
-            _aimMark.anchoredPosition = (Vector2)screen;
-            float s = 46f * _pt * (1f + 0.08f * Mathf.Sin(Time.unscaledTime * 10f));
-            _aimMark.sizeDelta = Vector2.one * s;
-            double open = OpenRoom, covered = CoveredRoom;
-            if (_cover >= 0) { open += _cover == 2 ? -RoomSlack : RoomSlack; covered += _cover == 0 ? RoomSlack : -RoomSlack; }
-            _cover = room >= open ? 2 : room < covered ? 0 : 1;
-            _aimImg.color = CoverColors[_cover];
+            show &= !KickAiming && AimReceiver >= 0 && screen.z > 0;
+            bool fresh = show && !_aimTag.gameObject.activeSelf;
+            if (_aimTag.gameObject.activeSelf != show) _aimTag.gameObject.SetActive(show);
+            _aimHalf = show ? halfPx : 0f;
+            if (!show) return;
+            _aimAt = screen;
+            float w = (AimBullet ? AimTagW : AimTagWLob) * _pt, reach = halfPx + 7f * _pt + w / 2f;
+            // no room on that side: use the other
+            if (_aimAt.x - reach - w / 2f < _safe.xMin) tagLeft = false; else if (_aimAt.x + reach + w / 2f > _safe.xMax) tagLeft = true;
+            _aimSide = fresh ? (tagLeft ? -1f : 1f) : Mathf.MoveTowards(_aimSide, tagLeft ? -1f : 1f, Time.unscaledDeltaTime / 0.07f);
+            _aimTag.sizeDelta = new Vector2(w, AimTagH * _pt);
+            _aimTag.anchoredPosition = _aimAt + new Vector2(reach * _aimSide, 0f);
+            SetSlice(_aimTag, 7f); SetSlice(_aimBody, 6f);
+            UiKit.Fill(_aimBody, _pt, _pt, _pt, _pt);
             _aimTagText.text = AimBullet ? "BULLET" : "LOB";
-            // purple, because green, yellow and red say how covered the spot is
-            float zip = AimBullet ? AimPower / 100f : 0f;
-            _aimTagText.color = !AimBullet ? new Color(0.65f, 0.9f, 1f) : zip > 0.05f ? Color.white : new Color(0.82f, 0.72f, 1f);
-            _aimFill.anchorMax = new Vector2(zip, 1f);
-            _aimFillImg.color = ZipColor(zip) * new Color(0.75f, 0.75f, 0.75f, 0.9f);
-            _aimTag.localScale = Vector3.one * _pt * 0.8f;
-            _aimTag.anchoredPosition = (Vector2)screen + new Vector2(0, 38f * _pt);   // above it: the buttons and the thumb are below
+            _aimTagText.color = AimBullet ? Color.white : new Color(0.65f, 0.9f, 1f);   // ice blue: the landing ring's color
+            _aimTagText.fontSize = _aimTagText.resizeTextMaxSize = Mathf.RoundToInt(12.5f * _pt);
+            _aimTagText.rectTransform.offsetMin = new Vector2(0f, AimBullet ? 7f * _pt : 0f);
+            if (_aimTrack.gameObject.activeSelf != AimBullet) _aimTrack.gameObject.SetActive(AimBullet);
+            if (!AimBullet) return;
+            float bar = w - 16f * _pt, high = 3f * _pt;
+            UiKit.Place(_aimTrack, new Vector2(0.5f, 0f), new Vector2(0f, 5f * _pt), new Vector2(bar, high), new Vector2(0.5f, 0f));
+            UiKit.Place(_aimFill, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(AimPower > 0 ? Mathf.Max(high, bar * AimPower / 100f) : 0f, high), new Vector2(0f, 0.5f));
+            SetSlice(_aimTrack, 1.5f); SetSlice(_aimFill, 1.5f);
         }
 
-        static Color ZipColor(float p) => Color.Lerp(new Color(0.62f, 0.5f, 1f), new Color(0.72f, 0.2f, 1f), p);
+        /// <summary>Corner radius of a rounded box, in points (the sprite's corners are 24 pixels).</summary>
+        void SetSlice(RectTransform rt, float pt) { var img = rt.GetComponent<Image>(); img.pixelsPerUnitMultiplier = 24f / Mathf.Max(0.5f, pt * _pt); }
 
         void Draw(float radiusPx, bool stickOn)
         {
@@ -885,12 +905,18 @@ namespace FootballGame.Game
 
             // bullet meter: a ring around the receiver's button, wide enough to show past the thumb
             bool zip = AimReceiver >= 0 && AimBullet && Mode == ControlMode.Quarterback;
-            if (_zipMeter.gameObject.activeSelf != zip) _zipMeter.gameObject.SetActive(zip);
+            if (_zipTrack.gameObject.activeSelf != zip) _zipTrack.gameObject.SetActive(zip);
             if (zip)
             {
                 var tb = _btn[AimReceiver == 0 ? "t1" : AimReceiver == 1 ? "t2" : "t3"].Rt;
-                _zipMeter.anchoredPosition = tb.anchoredPosition; _zipMeter.sizeDelta = tb.sizeDelta * 1.5f;
-                _zipImg.fillAmount = AimPower / 100f; _zipImg.color = ZipColor(AimPower / 100f);
+                float size = tb.sizeDelta.x * 1.36f, p = AimPower / 100f;
+                _zipTrack.anchoredPosition = tb.anchoredPosition; _zipTrack.sizeDelta = Vector2.one * size;
+                _zipImg.fillAmount = _zipGlowImg.fillAmount = p;
+                // full: the glow breathes
+                _zipGlowImg.color = new Color(1f, 1f, 1f, AimPower >= 100 ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 12f) : 0.35f + 0.2f * p);
+                float r = size * 0.5f * ControlArt.MeterRadius, cap = size * 0.5f * ControlArt.MeterWidth;
+                bool caps = p > 0.005f && p < 0.995f;
+                ZipEnd(_zipTail, 0f, r, cap, caps); ZipEnd(_zipHead, p, r, cap, caps);
             }
 
             // kick meter
@@ -917,6 +943,8 @@ namespace FootballGame.Game
             {
                 if (!b.Visible) continue;
                 float seen = b.Held ? 1f : Mathf.Lerp(1f, WalkAlpha, _walkFade);
+                b.Behind = Mathf.MoveTowards(b.Behind, !b.Held && OverRing(b) ? 1f : 0f, Time.unscaledDeltaTime * 8f);
+                seen *= Mathf.Lerp(1f, 0.35f, b.Behind);
                 float appear = Mathf.Clamp01((now - b.ShownAt) / 0.08f);   // 80 ms pop-in so a swap never lands as a surprise under the thumb
                 var c = b.Color; c.a = (b.Held ? 1f : ControlSettings.Opacity) * appear * seen;
                 b.Img.color = c;
@@ -927,6 +955,22 @@ namespace FootballGame.Game
                 b.Label.color = new Color(1, 1, 1, appear * seen);
             }
         }
+
+        static void ZipEnd(RectTransform end, float at, float r, float cap, bool on)
+        {
+            if (end.gameObject.activeSelf != on) end.gameObject.SetActive(on);
+            float an = at * Mathf.PI * 2f;
+            UiKit.Place(end, new Vector2(0.5f, 0.5f), new Vector2(Mathf.Sin(an), Mathf.Cos(an)) * r, Vector2.one * cap);
+        }
+
+        /// <summary>A button the aiming ring is under goes faint, so a ball slid down or across can be seen behind it.</summary>
+        bool OverRing(Btn b)
+        {
+            if (_aimHalf <= 0f) return false;
+            Vector2 d = b.Rt.anchoredPosition - _aimAt; float half = b.Rt.sizeDelta.x / 2f;
+            return Mathf.Abs(d.x) < half + _aimHalf && Mathf.Abs(d.y) < half + _aimHalf * 0.5f;
+        }
+
         const float WalkAlpha = 0.22f;
         float _walkFade;
 
