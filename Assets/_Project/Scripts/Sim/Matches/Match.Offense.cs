@@ -353,7 +353,7 @@ namespace FootballGame.Sim.Matches
             if (r.Route.Count == 0 || r == Passer) return;
             double ax = _in.AimX, az = _in.AimZ;
             LimitAim(ref ax, ref az);
-            PThrow = new PendingThrow { To = r, Type = HumanThrowType(r, _in.PassBullet), Delay = Windup(Passer), HasAim = ax != 0 || az != 0, AimX = ax, AimZ = az, ByHand = true };
+            PThrow = new PendingThrow { To = r, Type = HumanThrowType(r, _in.PassBullet), Delay = Windup(Passer), HasAim = ax != 0 || az != 0, AimX = ax, AimZ = az, ByHand = true, Power = _in.PassBullet ? SimMath.Clamp(_in.BulletPower / 100.0, 0, 1) : -1 };
             Passer.SetAct(Act.Throw, 0.42);
         }
 

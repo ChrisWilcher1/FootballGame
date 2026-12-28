@@ -21,7 +21,7 @@ static class Probe
 
     sealed class Way
     {
-        public string Name; public bool Hold; public double Ax, Az;      // Az + = downfield
+        public string Name; public bool Hold; public int Power; public double Ax, Az;      // Az + = downfield
         public bool Away;          // placed Ax yards to the side away from the nearest defender
         public double Stick = 0;   // left thumb: 0 at rest, +1 pushed up the field from before the throw until the catch
         public double StickX = 0;
@@ -30,7 +30,7 @@ static class Probe
 
     sealed class Res
     {
-        public bool Thrown, Caught, Int, Pbu, Drop, InReach; public double Air, T, Off, OffZ, Sep, SepSpot, Gain, After, High, Top; public Lay Lay; public double From, Lane = 9, Room = 99; public double SpeedAtCatch;
+        public bool Thrown, Caught, Int, Pbu, Drop, InReach; public double Air, T, Off, OffZ, Sep, SepSpot, Gain, After, High, Top; public Lay Lay; public double From, Lane = 9, Room = 99, Near = 99; public double SpeedAtCatch;
     }
 
     static double Near(Match m, double x, double z, out Player who)
@@ -68,17 +68,17 @@ static class Probe
                 }
                 if (pick != null && (best > 1.8 || m.PlayT > 2.6))
                 {
-                    to = pick; r.From = SimMath.Hypot(to.B.X - m.Passer.B.X, to.B.Z - m.Passer.B.Z);
+                    to = pick; r.Near = best; r.From = SimMath.Hypot(to.B.X - m.Passer.B.X, to.B.Z - m.Passer.B.Z);
                     foreach (var d in m.Def)
                     {
                         double lx = to.B.X - m.Passer.B.X, lz = to.B.Z - m.Passer.B.Z, u = ((d.B.X - m.Passer.B.X) * lx + (d.B.Z - m.Passer.B.Z) * lz) / (lx * lx + lz * lz);
                         if (!d.B.Down && d.Eng == null && u > 0.2 && u < 0.85) r.Lane = Math.Min(r.Lane, SimMath.Hypot(m.Passer.B.X + lx * u - d.B.X, m.Passer.B.Z + lz * u - d.B.Z));
                     }
-                    inp.PassX = pi == 0; inp.PassZ = pi == 1; inp.PassRB = pi == 2; inp.PassBullet = w.Hold;
+                    inp.PassX = pi == 0; inp.PassZ = pi == 1; inp.PassRB = pi == 2; inp.PassBullet = w.Hold; inp.BulletPower = w.Power;
                     Near(m, to.B.X, to.B.Z, out var dn);
                     inp.AimX = w.Away && dn != null ? (dn.B.X > to.B.X ? -1 : 1) * w.Ax : w.Ax; inp.AimZ = w.Az;
                     if (dn != null) { double dz = dn.B.Z - to.B.Z; r.Lay = dz < -0.7 ? Lay.Trail : dz > 0.7 ? Lay.Top : Lay.Side; }
-                    if (RoomOf != null) r.Room = (double)RoomOf.Invoke(m, new[] { SpotOf.Invoke(m, new object[] { to, w.Hold, inp.AimX, inp.AimZ }), w.Hold });
+                    if (RoomOf != null) r.Room = (double)RoomOf.Invoke(m, new[] { SpotOf.Invoke(m, SpotOf.GetParameters().Length == 5 ? new object[] { to, w.Hold, inp.AimX, inp.AimZ, w.Power / 100.0 } : new object[] { to, w.Hold, inp.AimX, inp.AimZ }), w.Hold });
                     threw = true;
                 }
             }
@@ -127,7 +127,7 @@ static class Probe
     static void Games(int n)
     {
         Console.WriteLine($"{"",-34}{"points",7}{"allowed",8}{"wins",6}{"att",6}{"comp",7}{"int",6}{"yd/att",8}{"  the CPU's own"}");
-        foreach (var way in new[] { "cpu", "tap", "tap, thumb still pushing up", "hold", "right way", "always up" })
+        foreach (var way in new[] { "cpu", "tap", "tap, thumb still pushing up", "hold", "hold half", "hold full", "right way", "always up" })
         {
             var o = new double[n][];
             Parallel.For(0, n, g =>
@@ -151,7 +151,7 @@ static class Probe
                             double rush = m.Def.Where(d => !d.B.Down && d.Eng == null && d.Job.Type == JobType.Rush).Select(d => SimMath.Hypot(d.B.X - m.Passer.B.X, d.B.Z - m.Passer.B.Z)).DefaultIfEmpty(9).Min();
                             if (pick != null && m.PlayT > 1.2 && (best > 2.2 || m.PlayT > 2.6 || rush < 3.2))
                             {
-                                inp.PassX = pi == 0; inp.PassZ = pi == 1; inp.PassRB = pi == 2; inp.PassBullet = way == "hold";
+                                inp.PassX = pi == 0; inp.PassZ = pi == 1; inp.PassRB = pi == 2; inp.PassBullet = way.StartsWith("hold"); inp.BulletPower = way == "hold full" ? 100 : way == "hold half" ? 50 : 0;
                                 Near(m, pick.B.X, pick.B.Z, out var dn);
                                 if (way == "always up") inp.AimZ = 5;
                                 if (way == "right way" && dn != null)
@@ -181,12 +181,14 @@ static class Probe
     {
         foreach (var x in a.Where(x => x.Contains('='))) Set.Add((x.Split('=')[0], double.Parse(x.Split('=')[1])));
         a = a.Where(x => !x.Contains('=')).ToArray();
-        int n = a.Length > 0 ? int.Parse(a[0]) : 2000; bool lay = a.Contains("lay"), far = a.Contains("far"), room = a.Contains("room"); string only = a.Skip(1).FirstOrDefault(x => x != "lay" && x != "far" && x != "room");
+        int n = a.Length > 0 ? int.Parse(a[0]) : 2000; bool lay = a.Contains("lay"), far = a.Contains("far"), room = a.Contains("room"), near = a.Contains("near"); string only = a.Skip(1).FirstOrDefault(x => x != "lay" && x != "far" && x != "room" && x != "near");
         if (only == "games") { Games(n); return; }
         var ways = new List<Way>
         {
             new Way { Name = "tap" }, new Way { Name = "tap, stick up", Stick = 1 }, new Way { Name = "tap, stick up + turbo", Stick = 1, Turbo = true }, new Way { Name = "tap, stick right", StickX = 1 },
             new Way { Name = "hold", Hold = true }, new Way { Name = "hold, stick up", Hold = true, Stick = 1 },
+            new Way { Name = "hold half", Hold = true, Power = 50 }, new Way { Name = "hold full", Hold = true, Power = 100 },
+            new Way { Name = "full, swipe up 60 pt", Hold = true, Power = 100, Az = 5 }, new Way { Name = "full, swipe down 60 pt", Hold = true, Power = 100, Az = -5 },
             new Way { Name = "swipe up 30 pt", Hold = true, Az = 2.5 }, new Way { Name = "swipe up 60 pt", Hold = true, Az = 5 }, new Way { Name = "swipe up 60 pt, stick up", Hold = true, Az = 5, Stick = 1 },
             new Way { Name = "swipe down 30 pt", Hold = true, Az = -2.5 }, new Way { Name = "swipe down 60 pt", Hold = true, Az = -5 }, new Way { Name = "swipe down 60 pt, stick up", Hold = true, Az = -5, Stick = 1 },
             new Way { Name = "swipe away 30 pt", Hold = true, Ax = 2.5, Away = true }, new Way { Name = "swipe away 60 pt", Hold = true, Ax = 5, Away = true },
@@ -202,6 +204,7 @@ static class Probe
             if (far) foreach (var (lo, hi) in new[] { (0, 14), (14, 20), (20, 99) }) Row($"   receiver {lo}-{hi} yd away", t.Where(x => x.From >= lo && x.From < hi).ToList());
             if (far) { Row("   a defender in the lane", t.Where(x => x.Lane < 1.5).ToList()); Row("   clear lane", t.Where(x => x.Lane >= 1.5).ToList()); }
             if (room) foreach (var (lo, hi) in new[] { (-99, -12), (-12, -9), (-9, -7), (-7, -5), (-5, -3), (-3, -1), (-1, 1), (1, 99) }) Row($"   room {lo} to {hi} yd", t.Where(x => x.Room >= lo && x.Room < hi).ToList());
+            if (near) foreach (var (lo, hi) in new[] { (0.0, 2.0), (2.0, 3.0), (3.0, 4.5), (4.5, 9.0) }) Row($"   defender {lo}-{hi} yd from him", t.Where(x => x.Near >= lo && x.Near < hi).ToList());
             if (lay) foreach (Lay l in Enum.GetValues(typeof(Lay))) Row("   defender " + (l == Lay.Trail ? "trailing" : l == Lay.Top ? "over the top" : "level"), t.Where(x => x.Lay == l).ToList());
         }
     }

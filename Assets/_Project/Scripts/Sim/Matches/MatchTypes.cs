@@ -17,6 +17,7 @@ namespace FootballGame.Sim.Matches
         public bool Snap;                   // offense: snap the ball
         // touch controls v1 (all default to the old behavior when left unset)
         public bool PassBullet;              // the receiver button was held: a bullet (Dec 17; a tap is lofted)
+        public int BulletPower;              // how long it was held, 0..100: a firm bullet up to the hardest he can throw (Dec 28)
         public double AimX, AimZ;           // slide of the thumb on the receiver button, tapped or held: yards off the auto spot, same frame as Move (0,0 = auto spot)
         public bool ThrowAway;              // QB: throw it out of bounds
         public double JukeDir;              // -1 left, +1 right, 0 = take the side from MoveX

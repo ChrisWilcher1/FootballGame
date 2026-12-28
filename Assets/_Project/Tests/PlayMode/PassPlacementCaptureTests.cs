@@ -30,10 +30,11 @@ namespace FootballGame.Tests
         static T Get<T>(object o, string f) => (T)typeof(MatchRunner).GetField(f, NP).GetValue(o);
         static object Call(object o, string m, params object[] a) => typeof(MatchRunner).GetMethod(m, NP).Invoke(o, a);
 
-        static readonly (string Name, bool Bullet, Vector2 Aim)[] Ways =
+        static readonly (string Name, bool Bullet, Vector2 Aim, int Power)[] Ways =
         {
-            ("lob_up", false, new Vector2(0, 5)), ("bullet_down", true, new Vector2(0, -5)), ("bullet_side", true, new Vector2(4, 0)),
-            ("lob", false, Vector2.zero), ("bullet", true, Vector2.zero), ("bullet_up", true, new Vector2(0, 5)),
+            ("lob_up", false, new Vector2(0, 5), 0), ("bullet_down", true, new Vector2(0, -5), 50), ("bullet_side", true, new Vector2(4, 0), 50),
+            ("lob", false, Vector2.zero, 0), ("bullet", true, Vector2.zero, 0), ("bullet_up", true, new Vector2(0, 5), 50),
+            ("bullet_full", true, Vector2.zero, 100), ("covered", false, Vector2.zero, 0),   // covered: slid to wherever the defense is, for the red ring
         };
 
         [UnityTest, Timeout(900000)]
@@ -94,21 +95,22 @@ namespace FootballGame.Tests
                         case ControlMode.PreSnapOffense: if (m.PhaseT > 1.4) q.Snap = true; break;
                         case ControlMode.Quarterback:
                             if (let) break;
-                            if (liveT > 1.3f) { ctl.AimHold = 0; ctl.AimHoldYards = w.Aim; ctl.AimHoldBullet = w.Bullet; }
+                            if (w.Name == "covered") w.Aim = Worst(m);
+                            if (liveT > 1.3f) { ctl.AimHold = 0; ctl.AimHoldYards = w.Aim; ctl.AimHoldBullet = w.Bullet; ctl.AimHoldPower = w.Power; }
                             if (liveT > 1.75f && !aimed)
                             {
                                 aimed = true; aims++;
                                 var mark = ctl.transform.Find("MatchControlsCanvas/AimSpot");
                                 Vector2 p = mark != null && mark.gameObject.activeInHierarchy ? ((RectTransform)mark).anchoredPosition : new Vector2(-1, -1);
                                 if (p.x > 0 && p.y > 0 && p.x < Screen.width && p.y < Screen.height) onScreen++;
-                                _log.AppendLine($"{w.Name}: ring at {p.x:0},{p.y:0} of {Screen.width}x{Screen.height}, room {m.SpotRoom(m.PredictPass(m.Off[(int)OffRole.X], w.Bullet, w.Aim.x, w.Aim.y), w.Bullet):0.0} yd (green from -1, red below -4)");
+                                _log.AppendLine($"{w.Name}: ring at {p.x:0},{p.y:0} of {Screen.width}x{Screen.height}, room {m.SpotRoom(m.PredictPass(m.Off[(int)OffRole.X], w.Bullet, w.Aim.x, w.Aim.y, w.Power / 100.0), w.Bullet):0.0} yd (green from -1, red below -4)");
                                 Shot($"{way + 1}_{w.Name}_a_ring");
                             }
                             if (liveT > 1.9f)
                             {
                                 let = true; ctl.AimHold = -1;
-                                ring = m.PredictPass(m.Off[(int)OffRole.X], w.Bullet, w.Aim.x, w.Aim.y);
-                                q.Pass1 = true; q.PassBullet = w.Bullet; q.AimX = w.Aim.x; q.AimZ = w.Aim.y;
+                                ring = m.PredictPass(m.Off[(int)OffRole.X], w.Bullet, w.Aim.x, w.Aim.y, w.Power / 100.0);
+                                q.Pass1 = true; q.PassBullet = w.Bullet; q.BulletPower = w.Power; q.AimX = w.Aim.x; q.AimZ = w.Aim.y;
                                 ctl.StickHold = new Vector2(0, 1);
                             }
                             break;
@@ -147,6 +149,18 @@ namespace FootballGame.Tests
                 ResumeStore.Clear();
                 File.WriteAllText(Dir + "/report.txt", _log.ToString());
             }
+        }
+
+        /// <summary>The slide that puts a lob to the first receiver where the defense has it best covered.</summary>
+        static Vector2 Worst(Match m)
+        {
+            var r = m.Off[(int)OffRole.X]; var worst = Vector2.zero; double least = 99;
+            for (int i = 0; i < 8; i++)
+            {
+                var a = 5f * new Vector2(Mathf.Cos(i * Mathf.PI / 4), Mathf.Sin(i * Mathf.PI / 4)); double k = m.SpotRoom(m.PredictPass(r, false, a.x, a.y), false);
+                if (k < least) { least = k; worst = a; }
+            }
+            return worst;
         }
 
         static string PassPlay()

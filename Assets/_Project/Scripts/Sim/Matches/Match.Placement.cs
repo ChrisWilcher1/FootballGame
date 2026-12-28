@@ -129,12 +129,12 @@ namespace FootballGame.Sim.Matches
         /// Where a throw to this receiver would come down if the thumb let go now, for the ring on the grass. It is the same
         /// working-out the throw uses, without the passer's error.
         /// </summary>
-        public PassSpot PredictPass(Player r, bool bullet, double aimX, double aimZ)
+        public PassSpot PredictPass(Player r, bool bullet, double aimX, double aimZ, double power = 0)
         {
             var type = HumanThrowType(r, bullet);
             var g = Ahead(r, Windup(Passer));
             double wait = Windup(Passer), rx = g.X, rz = g.Z, sx = Passer.B.X + Passer.B.Vx * wait, sz = Passer.B.Z + Passer.B.Vz * wait;
-            double spd = Attr.ThrowVelocity(Passer.A, type, Ctx(Passer));
+            double spd = Attr.ThrowVelocity(Passer.A, type, Ctx(Passer)) * HandSpeed(bullet ? power : -1);
             LimitAim(ref aimX, ref aimZ);
             return aimX == 0 && aimZ == 0 ? AutoSpot(sx, sz, rx, rz, g.Vx, g.Vz, spd, true) : PlacedSpot(g, rx, rz, sx, sz, spd, type, aimX, aimZ);
         }
@@ -214,6 +214,21 @@ namespace FootballGame.Sim.Matches
         public double LobTouch = 0.75;
         /// <summary>Yards from which a bullet starts to sail, and how much more it misses for each yard past that.</summary>
         public double BulletFar = 24, BulletSail = 0.2;
+
+        // Dec 28 (Chris picked it): the longer he holds before letting go, the harder the bullet. Harder beats a defender to the
+        // spot; the receiver has less time to get his hands around it.
+        /// <summary>Speed of a person's bullet against the normal one: let go at once, and held all the way.</summary>
+        public double BulletFirm = 1, BulletHard = 1.25;
+        /// <summary>Catch chance an open man loses on the hardest bullet (sure hands lose less).</summary>
+        public double BulletHands = 0.1;
+
+        /// <summary>The share of a defender's chance to pick it that the hardest bullet takes away: it goes through his hands too.</summary>
+        public double BulletStings = 0.3;
+
+        /// <summary>power: 0..1 for a held throw, below 0 for a tapped one.</summary>
+        double HandSpeed(double power) => power < 0 ? 1 : SimMath.Lerp(BulletFirm, BulletHard, power);
+
+        double HardToHold(Player r, Flight f) => f.Power <= 0 ? 0 : f.Power * f.Power * BulletHands * SimMath.Lerp(1.3, 0.6, SimMath.Clamp((Eff(r, Rating.CTH) - 60) / 39, 0, 1));
 
         double HandError(AttributeModel.ThrowType type, double dist) =>
             type == AttributeModel.ThrowType.Bullet ? 1 + Math.Max(0, dist - BulletFar) * BulletSail : LobTouch;

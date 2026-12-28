@@ -23,7 +23,7 @@ namespace FootballGame.Tests
         struct Throw { public double Off, Sep, SpotX, SpotZ, RingX, RingZ, Room, AutoZ, AutoX, Speed; public Flight F; public bool Caught, Made; }
 
         /// <summary>One snap with a person at quarterback: he throws to the most open man, this way, and keeps pushing the stick (or not).</summary>
-        static Throw One(uint seed, bool bullet, double ax, double az, double stick = 0)
+        static Throw One(uint seed, bool bullet, double ax, double az, double stick = 0, int power = 0)
         {
             var m = new Match(League.Build((int)(seed % 10), seed), League.Build((int)((seed + 3) % 10), seed + 5), seed, new DrillMode { Kind = DrillKind.Pass, Reps = DrillMode.NoLimit }, human: 0);
             var r = new Throw(); Player to = null; Flight fl = null;
@@ -38,8 +38,8 @@ namespace FootballGame.Tests
                     {
                         to = open.OrderByDescending(e => Near(m, e)).First();
                         inp.PassX = to == open[0] && to == m.Off[(int)OffRole.X]; inp.PassZ = !inp.PassX;
-                        inp.PassBullet = bullet; inp.AimX = ax; inp.AimZ = az;
-                        var ring = m.PredictPass(to, bullet, ax, az); var auto = m.PredictPass(to, bullet, 0, 0);
+                        inp.PassBullet = bullet; inp.BulletPower = power; inp.AimX = ax; inp.AimZ = az;
+                        var ring = m.PredictPass(to, bullet, ax, az, power / 100.0); var auto = m.PredictPass(to, bullet, 0, 0);
                         r.Room = m.SpotRoom(ring, bullet); r.RingX = ring.X; r.RingZ = ring.Z; r.AutoX = auto.X; r.AutoZ = auto.Z;
                     }
                 }
@@ -57,8 +57,8 @@ namespace FootballGame.Tests
         }
 
         static double Near(Match m, Player e) => m.Def.Where(d => !d.B.Down).Select(d => SimMath.Hypot(d.B.X - e.B.X, d.B.Z - e.B.Z)).DefaultIfEmpty(9).Min();
-        static List<Throw> Many(bool bullet, double ax, double az, double stick = 0) =>
-            Enumerable.Range(0, 240).Select(i => One((uint)(300 + i * 7), bullet, ax, az, stick)).Where(t => t.Made).ToList();
+        static List<Throw> Many(bool bullet, double ax, double az, double stick = 0, int power = 0) =>
+            Enumerable.Range(0, 240).Select(i => One((uint)(300 + i * 7), bullet, ax, az, stick, power)).Where(t => t.Made).ToList();
         static double Share(List<Throw> t, Func<Throw, bool> f) => (double)t.Count(f) / t.Count;
 
         [Test]
@@ -135,6 +135,18 @@ namespace FootballGame.Tests
                 Assert.Greater(open.Count, 15); Assert.Greater(tight.Count, 15);
                 Assert.Greater(a, b + 0.08);
             }
+        }
+
+        [Test]
+        public void HoldingLongerThrowsItHarder()
+        {
+            var firm = Many(true, 0, 0); var hard = Many(true, 0, 0, 0, 100);
+            double a = firm.Average(t => t.F.T), b = hard.Average(t => t.F.T), sepA = firm.Average(t => t.Sep), sepB = hard.Average(t => t.Sep);
+            TestContext.WriteLine($"in the air {a:0.00} s let go at once, {b:0.00} s held; nearest defender at the catch {sepA:0.0} and {sepB:0.0} yd");
+            Assert.Less(b, a * 0.85, "it gets there sooner");
+            Assert.Greater(sepB, sepA, "so the defender is farther off");
+            Assert.Greater(Share(hard, q => SimMath.Hypot(q.RingX - q.SpotX, q.RingZ - q.SpotZ) < 1.5), 0.9, "and the ring still shows where");
+            Assert.AreEqual(0, Many(false, 0, 0, 0, 100).Max(t => t.F.Power), "a lob has no power to hold for");
         }
 
         [Test]

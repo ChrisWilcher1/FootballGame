@@ -12,6 +12,7 @@ away from the defender), with the left thumb at rest or still pushing. No Unity 
 Add `Name=value` for any public number of `Match`, such as `LeadTraffic=0.1`. To measure another version of the
 simulation, add `-p:Sim=/path/to/its/Assets/_Project/Scripts/Sim` to the build.
 
+- Add `near` to split a way by how far the nearest defender was from the receiver at the throw.
 - Add `room` to split a way by how open the spot was at the throw (`Match.SpotRoom`, which colors the aiming ring).
 - "reach": the ball comes down within the receiver's 1.75 yards. "long by": how far past him downfield (minus: short).
 - "sep" / "spot": yards from the receiver / from the ball to the nearest defender as it comes down.

@@ -472,7 +472,7 @@ namespace FootballGame.Game
             {
                 case ControlMode.PreSnapOffense:
                     if (_m.OffStartRole >= 0) Tips.Show(_hud, "snap_skill", "You play as yourself, not the quarterback. Tap SNAP and run your route.");
-                    else Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button for a lob, or hold it for a bullet. Slide your thumb before you let go to put the ball away from the defender.");
+                    else Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button for a lob, or hold it for a bullet (longer is harder). Slide your thumb before you let go to put the ball away from the defender.");
                     break;
                 case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense4", "Tap any defender to take him, and move him with the stick before the snap. Hold ZOOM OUT to see every defender's job. Let go of the stick and he plays his assignment."); break;
                 case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK the way the arrow points to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
@@ -587,7 +587,7 @@ namespace FootballGame.Game
                 MoveX = s.x, MoveZ = s.y, Turbo = _ctl.Turbo,
                 PassX = p.Pass1, PassZ = p.Pass2, PassRB = p.Pass3,
                 Action = p.Action, Spin = p.Spin, Switch = p.Switch,
-                PassBullet = p.PassBullet, AimX = p.AimX, AimZ = p.AimZ, ThrowAway = p.ThrowAway,
+                PassBullet = p.PassBullet, BulletPower = p.BulletPower, AimX = p.AimX, AimZ = p.AimZ, ThrowAway = p.ThrowAway,
                 JukeDir = p.JukeDir, StiffArm = p.StiffArm, HitStick = p.HitStick,
                 Catch = p.Catch, Pick = p.Pick || p.Strip, Select = p.Select, Slide = p.Slide, Dive = p.Dive,
                 KickGo = p.KickGo, KickPower = p.KickPower, KickAim = p.KickAim * KickAimSign(),
@@ -980,7 +980,7 @@ namespace FootballGame.Game
             if (ai >= 0 && qbMode && _camera != null)
             {
                 var r = recv[ai];
-                var at = _m.PredictPass(r, _ctl.AimBullet, _ctl.AimYards.x, _ctl.AimYards.y);
+                var at = _m.PredictPass(r, _ctl.AimBullet, _ctl.AimYards.x, _ctl.AimYards.y, _ctl.AimPower / 100.0);
                 var spot = World(at.X, at.Z, 0.05);
                 _ctl.ShowAimAt(_camera.WorldToScreenPoint(spot), true, _m.SpotRoom(at, _ctl.AimBullet));
             }
