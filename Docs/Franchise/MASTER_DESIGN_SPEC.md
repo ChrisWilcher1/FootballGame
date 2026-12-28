@@ -1,9 +1,9 @@
-<!-- Copy of https://claude.ai/artifact/Xg17hQekeeotbKN3KnWpMi (complete, waiting for approval). The living version wins. -->
+<!-- Copy of https://claude.ai/artifact/Xg17hQekeeotbKN3KnWpMi (design approved December 27; each building step needs its own approval). The living version wins. -->
 # Master design specification
 
 Dec 27, 2026
 
-My Team becomes a collection game built on real attributes: earn Coins by playing, raise the ratings you choose, collect 120 players, and turn copies into better ones. This follows the design brief of December 27 and the override and names that came after it. Nothing here is built until it is approved.
+My Team becomes a collection game built on real attributes: earn Coins by playing, raise the ratings you choose, collect 120 players, and turn copies into better ones. This follows the design brief of December 27 and the override and names that came after it. The design was approved on December 27 with every recommendation below. Each building step still needs its own approval.
 
 ## 1. Conflicts and decisions
 
@@ -22,11 +22,11 @@ With 30 upgrades each, all-round players won 69% and specialists won 92.5%, both
 
 | Subject | Earlier decision | New direction | How this specification handles it |
 | --- | --- | --- | --- |
-| Currencies | Coins, XP and Cash for cosmetics | Coins, Skill Points, Fragments, Gold, XP, if each is needed | Two balances to earn: Coins and Fragments. One paid currency, not both Gold and Cash. Skill Points and XP belong to a player and are not money. |
-| Premium currency | Cosmetics only | Gold must give no competitive advantage | Gold buys looks only. The economy section shows what paid speed-ups would do. |
+| Currencies | Coins, XP and Cash for cosmetics | Coins, Skill Points, Fragments, Gold, XP, if each is needed | Two balances to earn: Coins and Fragments. One paid currency, called Cash. Skill Points and XP belong to a player and are not money. |
+| Premium currency | Cosmetics only | Gold must give no competitive advantage | Cash buys looks only. The economy section shows what paid speed-ups would do. |
 | Upgrades | Pick one of two ratings at each level | Attribute-specific upgrades and specialization | Free choice of any rating below its ceiling |
 | Resets | None | Permanent for now | Permanent. No reset is designed in. |
-| Duplicates and packs | Not in the approved economy; no paid random items | Duplicate collection wanted, with clear odds | Packs are earned or bought with Coins, never with Gold. Odds are always shown. |
+| Duplicates and packs | Not in the approved economy; no paid random items | Duplicate collection wanted, with clear odds | Packs are earned or bought with Coins, never with Cash. Odds are always shown. |
 | Team strength | Team Power: starters’ overalls weighed by position | Team OVR: real attributes, position overall and lineup | Same formula and new name, once the new overall weights are in |
 | Ranked | Real teams, not equalized | The same | No conflict |
 | Online team | Nothing for it is earned offline (December 27) | Not mentioned | Still stands. Offline matches are playable but pay nothing. |
@@ -55,7 +55,7 @@ With 30 upgrades each, all-round players won 69% and specialists won 92.5%, both
 - Copies of a player always have a use and are never required.
 - The Night and steel look with poster energy, in landscape.
 
-### Needs approval
+### Approved on December 27, as recommended
 
 |  | Decision | Recommendation |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ With 30 upgrades each, all-round players won 69% and specialists won 92.5%, both
 | 2 | Free choice of attribute instead of two options | Yes, after the weights |
 | 3 | Packs, or only daily offers and Fragments | Keep packs. They make copies happen and are what the odds rules cover. One purchase a day, odds shown, never for paid currency. |
 | 4 | What the paid currency buys | Looks only |
-| 5 | What the paid currency is called | Cash. Gold is also a Ranked league and a mastery badge. The pictures already say Cash; this text says Gold until that is settled. |
+| 5 | What the paid currency is called | Cash. Gold stays the name of a Ranked league and a mastery badge. |
 | 6 | Unlock pace, with Ranked at about match 11 | Yes. By then a new owner has upgraded, recruited and seen a first copy. |
 | 7 | Reserves count for nothing in Team OVR and show as Depth | Yes |
 | 8 | Counters for blocks, pressures, moves and scrambles | Yes. They record play and never affect it. |
@@ -123,7 +123,7 @@ Position speed limits always apply. An Elite receiver or corner can reach 99, wh
 | Exchange | See below | Fragments |
 | Daily offer | A named player at a fixed price: Common 400, Uncommon 1,000, Rare 3,000. No Elites. | Coins; shares the one purchase a day with the Recruit Pack |
 
-- The odds sit on the pack before it is opened. Gold never buys a pack or a player.
+- The odds sit on the pack before it is opened. Cash never buys a pack or a player.
 - A new player joins two levels behind your best player, with his Skill Points waiting. A good recruit is usable at once and costs only Coins to raise.
 - What was spent on the player he replaces stays with that player. Nobody has to be thrown away.
 
@@ -256,11 +256,11 @@ Every player also gets 15 for finishing the match.
 | --- | --- | --- | --- | --- | --- |
 | Coins | Main currency | Wins, goals, cups, milestones | Upgrades, entry fees, Recruit Packs | Top bar | First upgrade in the tutorial |
 | Fragments | Collection currency | Copies, released players, weekly goals, mastery | Exchange, extra Skill Point | Collection and Exchange | First copy, about match 10 |
-| Gold | Premium currency | Bought | Uniforms, badges, stadium trim | Store only | When the store exists |
+| Cash | Premium currency | Bought | Uniforms, badges, stadium trim | Store only | When the store exists |
 | Skill Point | One upgrade for one player | His levels and mastery | +2 to a rating of his | On that player | Tutorial |
 | XP | Progress, never spent | Playing, win or lose | Player levels and Team Level | Bar on the card | First match |
 
-Dropping Fragments would leave copies worthless, or make them pay Coins and speed up inflation. Dropping Skill Points would let a rich owner buy a 95 team without playing. Cash and Gold would do the same job, so only one of them stays.
+Dropping Fragments would leave copies worthless, or make them pay Coins and speed up inflation. Dropping Skill Points would let a rich owner buy a 95 team without playing. Cash and Gold would do the same job, so only Cash stays.
 
 ### What transactions look like
 
@@ -320,7 +320,7 @@ The model’s owner always buys the most overall for each Coin. One who only buy
 
 ### Problems found
 
-- **Paid speed-ups would decide Ranked.** An owner who paid for double XP and Coins would stand at 84 after 100 matches instead of 77. Measured games put a gap that size above an 80% win rate. That is why Gold buys looks only.
+- **Paid speed-ups would decide Ranked.** An owner who paid for double XP and Coins would stand at 84 after 100 matches instead of 77. Measured games put a gap that size above an 80% win rate. That is why Cash buys looks only.
 - **Strong winners still pile up Coins.** Packs hold a regular owner’s balance near 15,000 after 1,000 matches, but someone who wins 60% has about 100,000. Looks bought with Coins and higher cup fees are the next things to try.
 - **Waiting Skill Points.** After 500 matches about 60 are unused, mostly on players at their ceiling. New recruits are the use for that stage.
 - **The collection runs dry.** A regular owner has about 110 of 120 players after 1,000 matches, so new players must be added over time.
