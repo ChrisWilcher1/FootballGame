@@ -944,7 +944,7 @@ namespace FootballGame.Game
                 var r = recv[ai];
                 var at = _m.PredictPass(r, _ctl.AimBullet, _ctl.AimYards.x, _ctl.AimYards.y);
                 var spot = World(at.X, at.Z, 0.05);
-                _ctl.ShowAimAt(_camera.WorldToScreenPoint(spot), true);
+                _ctl.ShowAimAt(_camera.WorldToScreenPoint(spot), true, _m.SpotRoom(at, _ctl.AimBullet));
             }
             else _ctl.ShowAimAt(Vector3.zero, false);
             // kick preview while KICK is pulled back
