@@ -793,20 +793,28 @@ namespace FootballGame.Game
             else _btn["kick"].Label.text = "KICK";
             DrawKickHint(meter);
 
+            // Dec 27: walking a defender before the snap, the buttons go faint so they don't hide him; they still work
+            bool walking = Mode == ControlMode.PreSnapDefense && Stick.magnitude > 0.15f;
+            _walkFade = Mathf.MoveTowards(_walkFade, walking ? 1f : 0f, Time.unscaledDeltaTime * (walking ? 8f : 2.5f));
+            if (Mode != ControlMode.PreSnapDefense) _walkFade = 0f;
+
             float now = Time.unscaledTime;
             foreach (var b in _btn.Values)
             {
                 if (!b.Visible) continue;
+                float seen = b.Held ? 1f : Mathf.Lerp(1f, WalkAlpha, _walkFade);
                 float appear = Mathf.Clamp01((now - b.ShownAt) / 0.08f);   // 80 ms pop-in so a swap never lands as a surprise under the thumb
-                var c = b.Color; c.a = (b.Held ? 1f : ControlSettings.Opacity) * appear;
+                var c = b.Color; c.a = (b.Held ? 1f : ControlSettings.Opacity) * appear * seen;
                 b.Img.color = c;
                 float sc = (b.Held ? 0.92f : 1f) * Mathf.Lerp(0.8f, 1f, appear);
                 b.Rt.localScale = Vector3.one * sc;
                 var g = b.Color; g.a = b.Held ? 0.85f : 0f;
                 b.GlowImg.color = g;
-                b.Label.color = new Color(1, 1, 1, appear);
+                b.Label.color = new Color(1, 1, 1, appear * seen);
             }
         }
+        const float WalkAlpha = 0.22f;
+        float _walkFade;
 
         // ---------------- kick hint (Chris, Dec 18): the KICK button shows a pull-back arrow instead of only the word, and if
         // nobody touches it for a moment a faint ghost thumb slides down from it along a dotted path, until a thumb lands on it
