@@ -82,7 +82,8 @@ namespace FootballGame.Tests
             float t0 = Time.realtimeSinceStartup;
             LoadingScreen.Load("Match");
             string tip = LoadingScreen.Tip;
-            Assert.IsFalse(string.IsNullOrEmpty(tip), dev + ": a tip on the loading screen");
+            if (drill < 0) Assert.IsFalse(string.IsNullOrEmpty(tip), dev + ": a tip on the loading screen");
+            else Assert.IsNull(tip, dev + ": a drill coaches on the field");
             Assert.IsTrue(LoadingScreen.Covering);
             MatchRunner runner = null;
             for (int i = 0; i < 60 && (runner == null || runner == before); i++) { yield return null; runner = Object.FindFirstObjectByType<MatchRunner>(); }
@@ -93,7 +94,7 @@ namespace FootballGame.Tests
             Assert.IsFalse(LoadingScreen.Covering, dev + ": the cover comes off by itself");
             _log.AppendLine($"{dev}: '{tip}' uncovered {Time.realtimeSinceStartup - t0:0.00}s after PLAY, {frames} frames after the match was built");
             yield return Wait(1.2f);
-            Assert.AreEqual(tip, LoadingScreen.Tip, dev + ": still readable over the flyover");
+            if (drill < 0) Assert.AreEqual(tip, LoadingScreen.Tip, dev + ": still readable over the flyover");
             Shot("2_flyover");
             float f0 = Time.realtimeSinceStartup;
             while (Get<float>(runner, "_flyT") > 0f && Time.realtimeSinceStartup - f0 < 20f) yield return Frame();

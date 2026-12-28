@@ -29,11 +29,11 @@ namespace FootballGame.Game
         /// <summary>The cover hides the whole screen.</summary>
         public static bool Covering => _live != null && _live._cover != null && _live._cover.alpha >= 1f;
 
-        /// <summary>Loads the game that <see cref="GameSetup"/> describes. Lessons have their own coach, so they get no tip.</summary>
+        /// <summary>Loads the game that <see cref="GameSetup"/> describes. Lessons and drills coach on the field, so they get no tip.</summary>
         public static void Load(string scene)
         {
             if (_live != null) Destroy(_live.gameObject);
-            Tip = GameSetup.Tutorial >= 0 ? null : Tips.NextForLoading(Playing());
+            Tip = GameSetup.Tutorial >= 0 || GameSetup.Practice >= 0 || GameSetup.Drill ? null : Tips.NextForLoading(Playing());
             var go = new GameObject("LoadingScreen");
             DontDestroyOnLoad(go);
             _live = go.AddComponent<LoadingScreen>();
@@ -74,7 +74,7 @@ namespace FootballGame.Game
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 200;   // over every other screen
-            var safe = UiKit.SetupCanvas(go);
+            UiKit.SetupCanvas(go);
 
             var cover = UiKit.Bleed(UiKit.Img(go.transform, "Cover", null, Ink));
             cover.SetAsFirstSibling();
@@ -86,9 +86,9 @@ namespace FootballGame.Game
             UiKit.Place(UiKit.Img(cover, "Rule", null, Gold), new Vector2(0.5f, 0.55f), new Vector2(0, -74), new Vector2(220, 6));
 
             if (tip == null) return;
-            var card = UiKit.Img(safe, "TipCard", UiKit.RoundRect(64, 14), new Color(0.05f, 0.07f, 0.12f, 0.93f));
+            var card = UiKit.Img(go.transform, "TipCard", UiKit.RoundRect(64, 14), new Color(0.05f, 0.07f, 0.12f, 0.93f));
             card.GetComponent<Image>().type = Image.Type.Sliced;
-            UiKit.Place(card, new Vector2(0.5f, 0f), new Vector2(0, 50), new Vector2(1080, 160), new Vector2(0.5f, 0f));
+            UiKit.Place(card, new Vector2(0.5f, 0f), new Vector2(0, 140), new Vector2(1080, 160), new Vector2(0.5f, 0f));   // between the scorebug and the matchup card
             _card = card.gameObject.AddComponent<CanvasGroup>();
             _card.blocksRaycasts = false;
             UiKit.Place(UiKit.Img(card, "Edge", null, Gold), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(8, 132), new Vector2(0f, 0.5f));
