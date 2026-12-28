@@ -236,7 +236,7 @@ namespace FootballGame.Sim.Matches
             // Only where a human is in the tackle (his tackler or his carrier): CPU-vs-CPU it made the best roster win
             // 81% of a round robin (the BTK ceiling below already carries ratings there)
             if (hum || IsHuman(car)) p += RatingSwing * (tak - btk + 4);
-            if (car == QB && !Scramble && !Handed && !Thrown) p += 0.08;
+            if (car == Passer && !Scramble && !Handed && !Thrown) p += 0.08;
             // Dec 18: a man who has run a carrier down from behind gets a hand on him more often (an ankle or a jersey);
             // chasing from behind was where tackling felt hardest
             if (!hs) p += BehindAssist * rear;
@@ -272,7 +272,7 @@ namespace FootballGame.Sim.Matches
             {
                 // a diving tackler takes him down and ends up on the ground with him
                 if (diving) { db.Down = true; d.Stun = 1.0; }
-                bool sack = car == QB && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los;
+                bool sack = car == Passer && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los;
                 double ff = ContactMath.FallForward(car.A.Weight, cb.Speed / ArcadeRules.SpeedScale, d.A.Weight, db.Speed / ArcadeRules.SpeedScale, Math.Cos(rel));
                 // a wrap at speed against a man still driving his legs: he carries the tackler a beat before he goes down
                 // a defender who flies in square at speed is a big hit: that stops him on the spot (no drive)
@@ -348,7 +348,7 @@ namespace FootballGame.Sim.Matches
             var cb = car.B;
             cb.Down = true;
             Emit(EvKind.Hit, big ? "BIG HIT!" : "", cb.X, cb.Z, big ? 1 : 0.45);
-            bool sack = car == QB && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los;
+            bool sack = car == Passer && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los;
             double fum = FumbleOdds(car, helpers, mv, behind, big, hs, hitPow, strip, sack);
             double tz = cb.Z + (car.Offense ? fall : -fall);
             StatTackle(d, car, sack);
@@ -364,7 +364,7 @@ namespace FootballGame.Sim.Matches
             if (fumbled)
             {
                 StatFumble(car, d);
-                StartFumble(car, PThrow != null && car == QB ? "STRIP SACK!" : strip ? "STRIPPED!" : "FUMBLE!");
+                StartFumble(car, PThrow != null && car == Passer ? "STRIP SACK!" : strip ? "STRIPPED!" : "FUMBLE!");
                 PThrow = null;
                 cb.Down = true; car.Stun = 1.0;
                 return;

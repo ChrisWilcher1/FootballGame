@@ -23,7 +23,7 @@ namespace FootballGame.Sim.Matches
             double k = Math.Min(1, dt / Math.Max(0.05, react));
             d.SeenVx += (w.B.Vx - d.SeenVx) * k; d.SeenVz += (w.B.Vz - d.SeenVz) * k;
             x = w.B.X + d.SeenVx * 0.2; z = w.B.Z + d.SeenVz * 0.2;
-            double qx = QB.B.X - x, qz = QB.B.Z - z, m = Math.Max(0.1, SimMath.Hypot(qx, qz)), u = Math.Min(Undercut, m * 0.3);
+            double qx = Passer.B.X - x, qz = Passer.B.Z - z, m = Math.Max(0.1, SimMath.Hypot(qx, qz)), u = Math.Min(Undercut, m * 0.3);
             x += qx / m * u; z += qz / m * u;
         }
 

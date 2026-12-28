@@ -145,6 +145,9 @@ namespace FootballGame.Sim.Matches
         public Player O(OffRole r) => Off[(int)r];
         public Player D(DefRole r) => Def[(int)r];
         public Player QB => Off[(int)OffRole.QB];
+        Player _passer;
+        /// <summary>The man who throws on this play: the quarterback, or on a trick pass whoever has been given the ball to throw it.</summary>
+        public Player Passer => _passer ?? QB;
         public bool IsHuman(Player p) => p != null && Human >= 0 && _ctrl[p.TeamIdx & 1] == p && SideHuman(p.TeamIdx) && !_inp[p.TeamIdx & 1].Auto;
         AttrContext Ctx(Player p) => new AttrContext { Cpu = Human >= 0 && p.TeamIdx != Human && !Versus };
         double Eff(Player p, Rating r) => Attr.Eff(p.A, r, Ctx(p));

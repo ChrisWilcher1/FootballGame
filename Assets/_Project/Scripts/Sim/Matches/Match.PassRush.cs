@@ -21,7 +21,7 @@ namespace FootballGame.Sim.Matches
         public double ContainWide = 1.2, SplitWide = 1.3;
         public bool RushMoves = true;
 
-        bool PassRushing(Player d) => !d.Offense && d.Job.Type == JobType.Rush && Kick == KickKind.None && Play.Fake == FakeKind.None && Play.Type == PlayType.Pass && !Thrown && Ball.Holder == QB && !Scramble;
+        bool PassRushing(Player d) => !d.Offense && d.Job.Type == JobType.Rush && Kick == KickKind.None && Play.Fake == FakeKind.None && Play.Type == PlayType.Pass && !Thrown && Ball.Holder == Passer && !Scramble;
 
         /// <summary>He makes up his mind as the block starts: strength and weight for power, otherwise around the side that
         /// is open. A contain man never goes inside. His own dice, so nothing else in the match changes.</summary>
@@ -29,7 +29,7 @@ namespace FootballGame.Sim.Matches
         {
             d.Move = RushMove.None; d.MoveSide = 0;
             if (!RushMoves || !PassRushing(d) || IsHuman(d)) return;
-            double off = d.B.X - bl.B.X, outside = Math.Abs(d.B.X - QB.B.X) < 0.4 ? (off < 0 ? -1 : 1) : Math.Sign(d.B.X - QB.B.X);
+            double off = d.B.X - bl.B.X, outside = Math.Abs(d.B.X - Passer.B.X) < 0.4 ? (off < 0 ? -1 : 1) : Math.Sign(d.B.X - Passer.B.X);
             double power = (Eff(d, Rating.STR) - Eff(bl, Rating.STR)) + (d.A.Weight - bl.A.Weight) * 40, quick = Eff(d, Rating.AGI) - Eff(bl, Rating.AGI) + 4;
             if (_blockRng.Next() < SimMath.Clamp(0.3 + (power - quick) / 60, 0.08, 0.7)) { d.Move = RushMove.Power; return; }
             // the shoulder he is already on is the short way; from square he mostly goes outside

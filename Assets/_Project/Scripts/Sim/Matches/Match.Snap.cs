@@ -47,6 +47,7 @@ namespace FootballGame.Sim.Matches
             _blockRng = new SimRandom(Rng.State ^ 0x9E3779B9u);
             _tipRng = new SimRandom(Rng.State ^ 0x5BD1E995u);
             ResetMisjudge();
+            ResetExchange();
             PlayT = 0; _planT = 0; _qbRunT = 0; _paFaked = false; _pitchDur = 0; Thrown = false; Handed = false; Scramble = false; PThrow = null; Target = null;
             Flip = Rng.Next() < 0.5 ? -1 : 1;
             if (_humanFlip != 0) Flip = _humanFlip;   // a human's call lines up the way its card is drawn (FLIP mirrors it)
@@ -90,7 +91,8 @@ namespace FootballGame.Sim.Matches
             {
                 SetRoute(O(OffRole.X), pl.X, pXx, pXz, bx, s, false); O(OffRole.X).End = pl.EndX;
                 SetRoute(O(OffRole.Z), pl.Z, pZx, pZz, bx, s, false); O(OffRole.Z).End = pl.EndZ;
-                SetRoute(O(OffRole.RB), pl.RB, pRx, pRz, bx, s, !fm.RbWide); O(OffRole.RB).End = pl.EndRB;
+                if (pl.RB != null) SetRoute(O(OffRole.RB), pl.RB, pRx, pRz, bx, s, !fm.RbWide);
+                O(OffRole.RB).End = pl.EndRB;
                 if (pl.PlayAction) { O(OffRole.RB).Route.Insert(0, (bx + 0.3, L - 3.2)); O(OffRole.RB).Route.Insert(1, (bx + 0.6, L - 0.6)); }   // through the mesh and into the line, selling the run
             }
             else
@@ -100,6 +102,7 @@ namespace FootballGame.Sim.Matches
                 foreach (var leg in pl.RunPath) O(OffRole.RB).Route.Add((bx + sd * leg.In, L + leg.Fwd));
             }
 
+            SetFront(); ReadBlitz();
             PlanBlocks();   // who has whom, from the play, its direction and the front
 
             // wobble and release per receiver
@@ -201,6 +204,7 @@ namespace FootballGame.Sim.Matches
             foreach (var r in Roles.Eligible) { recX[(int)r] = O(r).B.X; recZ[(int)r] = O(r).B.Z; }
             var ctx = new AlignCtx { Bx = Bx, L = Los, S = Flip, Xx = O(OffRole.X).B.X, Zx = O(OffRole.Z).B.X };
             AlignDefense(call, ctx, recX, recZ);
+            ReadBlitz();
             PlanBlocks();
             if (Play.Type == PlayType.Pass)
                 for (int i = 0; i < Roles.Count; i++)

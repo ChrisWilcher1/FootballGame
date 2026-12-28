@@ -95,7 +95,7 @@ namespace FootballGame.Sim.Matches
         }
 
         /// <summary>A throw this much better than his usual minimum keeps him from running (out of the pocket he is already moving).</summary>
-        double RunOver(double pres) => Math.Max(_pocket == PocketMove.Escape ? EscapeRun : pres * 0.5, RunUrge * Legs(QB));
+        double RunOver(double pres) => Math.Max(_pocket == PocketMove.Escape ? EscapeRun : pres * 0.5, RunUrge * Legs(Passer));
         public double EscapeRun = 2;
         /// <summary>The same for a passer with the best legs who isn't under pressure.</summary>
         public double RunUrge = 9;
@@ -106,6 +106,7 @@ namespace FootballGame.Sim.Matches
         /// </summary>
         bool WantsToRun(Player qb, double t)
         {
+            if (_passT0 >= 0 && t < _passT0 + 1.3) return false;   // a trick pass: he looks for the throw first
             if (PlayT - _tuckAsk < 0.4) return false;
             double k = Legs(qb);
             // under pressure right away; otherwise once he has been through his reads, sooner if he trusts his legs

@@ -36,21 +36,21 @@ namespace FootballGame.Sim.Matches
             var pt = PThrow; PThrow = null;
             var r = pt.To;
             Thrown = true;
-            QB.B.Carrying = false;
+            Passer.B.Carrying = false;
             if (r == null)
             {
-                double side = QB.B.X >= 0 ? 1 : -1;
-                double ex = side * (Field.HalfWidth + 4), ez = Math.Max(Los + 2, QB.B.Z + 6);
-                double dd = SimMath.Hypot(ex - QB.B.X, ez - QB.B.Z), T0 = dd / Attr.ThrowVelocity(QB.A, AttributeModel.ThrowType.Lob, Ctx(QB)) + 0.1;
+                double side = Passer.B.X >= 0 ? 1 : -1;
+                double ex = side * (Field.HalfWidth + 4), ez = Math.Max(Los + 2, Passer.B.Z + 6);
+                double dd = SimMath.Hypot(ex - Passer.B.X, ez - Passer.B.Z), T0 = dd / Attr.ThrowVelocity(Passer.A, AttributeModel.ThrowType.Lob, Ctx(Passer)) + 0.1;
                 Ball.Holder = null;
-                Ball.Fl = new Flight { Sx = QB.B.X, Sz = QB.B.Z, Sy = 2.1, Ex = ex, Ez = ez, Ix = ex, Iz = ez, T = T0, H = ContactMath.ArcHeight(T0), T0 = PlayT, Type = AttributeModel.ThrowType.Lob, Away = true };
+                Ball.Fl = new Flight { Sx = Passer.B.X, Sz = Passer.B.Z, Sy = 2.1, Ex = ex, Ez = ez, Ix = ex, Iz = ez, T = T0, H = ContactMath.ArcHeight(T0), T0 = PlayT, Type = AttributeModel.ThrowType.Lob, Away = true };
                 Emit(EvKind.Toast, "THROWN AWAY");
                 return;
             }
-            double sx = QB.B.X, sz = QB.B.Z;
+            double sx = Passer.B.X, sz = Passer.B.Z;
             double s0 = NearestDefender(r.B.X, r.B.Z);
             Sep.Throws++; Sep.SumThrow += Math.Min(s0, 10); if (s0 >= 2) Sep.OpenAtThrow++;
-            double spd = Attr.ThrowVelocity(QB.A, pt.Type, Ctx(QB));
+            double spd = Attr.ThrowVelocity(Passer.A, pt.Type, Ctx(Passer));
             double px = r.B.X, pz = r.B.Z, TT = 0.5;
             for (int k = 0; k < 4; k++) { double d0 = SimMath.Hypot(px - sx, pz - sz); TT = d0 / spd + 0.1; px = r.B.X + r.B.Vx * TT; pz = r.B.Z + r.B.Vz * TT; }
             // Dec 17: near the goal line the lead ran him on through the back of the end zone and the ball sailed into
@@ -59,10 +59,10 @@ namespace FootballGame.Sim.Matches
             if (pz > back - 1.5) { pz = back - 1.5; TT = SimMath.Hypot(px - sx, pz - sz) / spd + 0.1; }
             double d = SimMath.Hypot(px - sx, pz - sz);
             double pres = 0;
-            foreach (var q in Def) if (q.Job.Type == JobType.Rush && q.Eng == null && !q.B.Down && Dist(q, QB) < 2.3) { pres = 1; break; }
-            double run = QB.B.Speed / ArcadeRules.SpeedScale / 6;
+            foreach (var q in Def) if (q.Job.Type == JobType.Rush && q.Eng == null && !q.B.Down && Dist(q, Passer) < 2.3) { pres = 1; break; }
+            double run = Passer.B.Speed / ArcadeRules.SpeedScale / 6;
             double px0 = px, pz0 = pz;
-            double err = Attr.ThrowError(QB.A, d, pt.Type, pres, run * 6, Ctx(QB));
+            double err = Attr.ThrowError(Passer.A, d, pt.Type, pres, run * 6, Ctx(Passer));
             px += Rng.Range(-1, 1) * err * 0.7;
             pz += Rng.Range(-1, 1) * err * 0.7;
             double lx = 0, lz = 0;
@@ -79,7 +79,7 @@ namespace FootballGame.Sim.Matches
             Target = r;
             if (OffHuman) _ctrl[Poss] = r;
             if (AutoSwitchOnThrow) AutoSwitchToSpot(px, pz);
-            StatThrow(QB, r);
+            StatThrow(Passer, r);
             Emit(EvKind.Throw, d > 20 ? "DEEP SHOT" : "", sx, sz);
         }
 

@@ -34,7 +34,7 @@ namespace FootballGame.Sim.Matches
         public double DeepCushion = 7, DeepSpeed = 0.7;
 
         /// <summary>He has seen that it's a run (Awareness, and a little luck). The ball hasn't been handed over yet.</summary>
-        bool KeysRun(Player d) => Kick == KickKind.None && Play.Type == PlayType.Run && Play.Fake == FakeKind.None && !Handed && Ball.Holder == QB
+        bool KeysRun(Player d) => Kick == KickKind.None && Play.Type == PlayType.Run && Play.Fake == FakeKind.None && !Handed && Ball.Holder == Passer
             && d.Job.Type != JobType.Rush && PlayT > Attr.Recognize(d.A, Ctx(d)) * RunKeyK + d.NoiseX * 0.06;
 
         /// <summary>Steps to his fit: the backers to where the back is heading right now (so a counter fools them), a corner
@@ -60,7 +60,7 @@ namespace FootballGame.Sim.Matches
         {
             foreach (var d in Def) d.Role = RunRole.Chase;
             var car = Ball.Holder;
-            if (Kick != KickKind.None || Play.Fake != FakeKind.None || Returning || car == null || !car.Offense || (car == QB && !Scramble)) return;
+            if (Kick != KickKind.None || Play.Fake != FakeKind.None || Returning || car == null || !car.Offense || (car == Passer && !Scramble)) return;
             double s = FlowSide(car);
             Player force = null, cut = null, deep = null; double fk = 16, ck = 12, dk = DeepCushion - 1;
             foreach (var d in Def)

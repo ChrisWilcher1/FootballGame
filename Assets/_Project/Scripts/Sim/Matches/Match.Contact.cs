@@ -190,7 +190,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>Any ball carrier on his feet may dive: not the QB still in the pocket (or before a handoff).</summary>
         bool CanDive(Player c) =>
             Ball.Holder == c && !c.B.Down && c.DiveT < 0 && c.SlideT < 0 && c.WrapBy == null && !c.IsAct(Act.Catch)
-            && !(c == QB && !Scramble && !Thrown && (Play == null || Play.Type == PlayType.Pass || !Handed) && Kick == KickKind.None);
+            && !(c == Passer && !Scramble && !Thrown && (Play == null || Play.Type == PlayType.Pass || !Handed) && Kick == KickKind.None);
 
         /// <summary>He launches the way he is running (upfield if he's standing): a burst, then he skids down.</summary>
         void StartDive(Player c)

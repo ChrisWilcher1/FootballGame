@@ -79,7 +79,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>The back was bumped off his path and is already running away from the passer: the ball goes now, not when he is four yards gone.</summary>
         bool GoingBy(Player rb)
         {
-            double dx = rb.B.X - QB.B.X, dz = rb.B.Z - QB.B.Z;
+            double dx = rb.B.X - Passer.B.X, dz = rb.B.Z - Passer.B.Z;
             return PlayT > 0.3 && dx * dx + dz * dz < 2.2 * 2.2 && dx * rb.B.Vx + dz * rb.B.Vz > 1;
         }
 
@@ -105,12 +105,13 @@ namespace FootballGame.Sim.Matches
             for (int s = 0; s < 2 && Phase == Phase.Live; s++) if (SideHuman(s) && !_inp[s].Auto) InSide(s, HumanButtons);
             if (Phase != Phase.Live) return;
 
-            if (PThrow != null && Ball.Holder == QB)
+            if (PThrow != null && Ball.Holder == Passer)
             {
                 PThrow.Delay -= dt; PThrow.Wound += dt;
                 if (PThrow.Delay <= 0) ReleasePass();
             }
-            if (Play.Type == PlayType.Run && !Handed && Ball.Holder == QB)
+            ExchangeTick();
+            if (Play.Type == PlayType.Run && Play.Chain == null && !Handed && Ball.Holder == Passer)
             {
                 var rb = O(OffRole.RB);
                 if (Play.Id == "toss" || Play.Pitch)
@@ -118,30 +119,31 @@ namespace FootballGame.Sim.Matches
                     // a real pitch: the QB tosses it underhand and the ball is in the air until the back catches it
                     if (_pitchDur <= 0 && PlayT >= 0.28)
                     {
-                        _pitchT0 = PlayT; _pitchDur = SimMath.Clamp(Dist(rb, QB) / 11.0, 0.25, 0.5);
-                        QB.SetAct(Act.Pitch, 0.4, rb.B.X > QB.B.X ? 1 : -1);
+                        _pitchT0 = PlayT; _pitchDur = SimMath.Clamp(Dist(rb, Passer) / 11.0, 0.25, 0.5);
+                        Passer.SetAct(Act.Pitch, 0.4, rb.B.X > Passer.B.X ? 1 : -1);
                         rb.SetAct(Act.Catch, _pitchDur + 0.12);
                     }
                     else if (_pitchDur > 0 && PlayT >= _pitchT0 + _pitchDur) Handoff(rb);
                 }
-                else if (Play.Id == "draw" ? PlayT > 0.75 : Dist(rb, QB) < 1.4 || GoingBy(rb) || PlayT > (Play.Form == "tight" ? 0.85 : 1.3)) Handoff(rb);
+                else if (Play.Id == "draw" ? PlayT > 0.75 : Dist(rb, Passer) < 1.4 || GoingBy(rb) || PlayT > (Play.Form == "tight" ? 0.85 : 1.3)) Handoff(rb);
             }
-            if (Ball.Holder == QB && Play.Type == PlayType.Pass && !Scramble && !Thrown && QB.B.Z > Los + 0.3)
+            if (Ball.Holder == Passer && Play.Type == PlayType.Pass && !Scramble && !Thrown && !Exchanging && Passer.B.Z > Los + 0.3)
             {
                 Scramble = true;
-                StatRush(QB);
-                Emit(EvKind.Toast, "SCRAMBLE!");
+                StatRush(Passer);
+                Emit(EvKind.Toast, Passer == QB ? "SCRAMBLE!" : "KEEPS IT!");
             }
 
             // how long the passer has been running with it (out of the pocket, moving), for defenders' pass-to-run read
-            if (Ball.Holder == QB && !Thrown && !Handed && !Scramble && PlayT > 1.0)
+            if (Ball.Holder == Passer && !Thrown && !Handed && !Scramble && PlayT > 1.0)
             {
-                double qs = SimMath.Hypot(QB.B.Vx, QB.B.Vz);
-                bool running = qs > 3.2 && (QB.B.Vz > 1.2 || Math.Abs(QB.B.X - Bx) > 4.5);
+                double qs = SimMath.Hypot(Passer.B.Vx, Passer.B.Vz);
+                bool running = qs > 3.2 && (Passer.B.Vz > 1.2 || Math.Abs(Passer.B.X - Bx) > 4.5);
                 _qbRunT = running ? _qbRunT + dt : Math.Max(0, _qbRunT - dt * 2);
             }
-            else if (Ball.Holder != QB) _qbRunT = 0;
+            else if (Ball.Holder != Passer) _qbRunT = 0;
 
+            LeaveBlocks();
             if (PlayT >= _planT) { PlanBlocks(); PlanPursuit(); _planT = PlayT + PlanEvery; }
             var car = Ball.Holder;
             foreach (var p in Off) { if (IsHuman(p)) InSide(p.TeamIdx, () => HumanMove(p, dt)); else OffenseAI(p, dt); }
@@ -176,7 +178,7 @@ namespace FootballGame.Sim.Matches
         {
             if (Ctrl == null) return;
             bool offenseSide = Ctrl.Offense;
-            if (offenseSide && Ball.Holder == QB && Ctrl == QB)
+            if (offenseSide && Ball.Holder == Passer && Ctrl == Passer && !Exchanging)
             {
                 if (_in.PassX) ThrowTo(O(OffRole.X));
                 else if (_in.PassZ) ThrowTo(O(OffRole.Z));
@@ -203,7 +205,7 @@ namespace FootballGame.Sim.Matches
             }
             _bufMove = 0;
             // a human receiver before the throw (career, skill positions): the action button calls for the ball
-            if (offenseSide && Ctrl != QB && _in.Action && Ball.Holder == QB && Play.Type == PlayType.Pass && !Thrown && PThrow == null && !Scramble
+            if (offenseSide && Ctrl != Passer && _in.Action && Ball.Holder == Passer && Play.Type == PlayType.Pass && !Thrown && PThrow == null && !Scramble
                 && Kick == KickKind.None && Ctrl.Route.Count > 0 && _callFor == null)
             {
                 _callFor = Ctrl;
@@ -273,22 +275,24 @@ namespace FootballGame.Sim.Matches
                 }
                 return;
             }
+            if (e.Offense && ExchangeAI(e, dt)) return;
             double ix = _in.MoveX, iz = _in.MoveZ, m = SimMath.Hypot(ix, iz);
             bool holding = Ball.Holder == e;
             bool latched = !holding && !e.Offense && StickLatched(ix, iz, m);
             // let go of the stick on defense and he plays his assignment like the CPU would (he never tackles on his own)
             if ((m < 0.15 || latched) && !e.Offense && !holding && Kick == KickKind.None && e.Eng == null && !e.IsAct(Act.Stumble)) { DefenseAI(e, dt); return; }
             // a human receiver before the throw (career, skill positions): with the stick at rest his route runs itself
-            if (m < 0.15 && e.Offense && !holding && e != QB && Kick == KickKind.None && Ball.Holder == QB && !Thrown && !Handed && PThrow == null) { OffenseAI(e, dt); return; }
-            bool inPocket = e == QB && holding && !Scramble && Play.Type == PlayType.Pass && !Thrown;
+            if (m < 0.15 && e.Offense && !holding && e != Passer && Kick == KickKind.None && Ball.Holder == Passer && !Thrown && !Handed && PThrow == null) { OffenseAI(e, dt); return; }
+            if (e == Passer && holding && m < 0.15 && _passT0 >= 0 && !Scramble && !Thrown && Play.Type == PlayType.Pass) { TrickDrop(e, dt); return; }
+            bool inPocket = e == Passer && holding && !Scramble && Play.Type == PlayType.Pass && !Thrown;
             double top = b.Caps.Top;
             if (e.IsAct(Act.Spin)) top *= 0.82;
             if (e.IsAct(Act.StiffArm)) top *= 0.93;
             if (e.IsAct(Act.Stumble)) top *= e.Offense ? 0.8 : 0.5;
             // a passer running with it (dropback, before he throws) carries it like a quarterback, not a back
-            if (holding && e == QB && !Thrown && !Handed && Kick == KickKind.None && Play != null && Play.Type == PlayType.Pass) top *= QbRunScale;
+            if (holding && e == Passer && !Thrown && !Handed && Kick == KickKind.None && Play != null && Play.Type == PlayType.Pass) top *= QbRunScale;
             if (e.Eng != null) top *= 0.3;
-            if (e == QB && holding && Play.Type == PlayType.Run && !Handed) { MeshStep(e, dt); return; }   // the thumb is already pushing for the back: it must not walk the passer off with the ball
+            if (e == Passer && holding && Play.Type == PlayType.Run && !Handed) { MeshStep(e, dt); return; }   // the thumb is already pushing for the back: it must not walk the passer off with the ball
             if (m < 0.15)
             {
                 if (inPocket)
@@ -342,7 +346,7 @@ namespace FootballGame.Sim.Matches
         /// </summary>
         bool DoStiffArm(Player c)
         {
-            if (c.MoveCd > 0 || c.B.Down || c.WrapBy != null || c.SlideT >= 0 || (c == QB && !Scramble && !Handed && Play.Type == PlayType.Pass && !Thrown)) return false;
+            if (c.MoveCd > 0 || c.B.Down || c.WrapBy != null || c.SlideT >= 0 || (c == Passer && !Scramble && !Handed && Play.Type == PlayType.Pass && !Thrown)) return false;
             Player near = null; double nd = 1e9;
             foreach (var d in c.Offense ? Def : Off)
             {
@@ -365,7 +369,7 @@ namespace FootballGame.Sim.Matches
         /// <summary>Juke (or spin) for a ball carrier. dirHint: stick x (or swipe side), picks the juke side. False when not allowed yet.</summary>
         bool DoCarrierMove(Player c, bool juke, double dirHint)
         {
-            if (c.MoveCd > 0 || c.B.Down || c.WrapBy != null || c.SlideT >= 0 || (c == QB && !Scramble && !Handed && Play.Type == PlayType.Pass && !Thrown)) return false;
+            if (c.MoveCd > 0 || c.B.Down || c.WrapBy != null || c.SlideT >= 0 || (c == Passer && !Scramble && !Handed && Play.Type == PlayType.Pass && !Thrown)) return false;
             if (juke)
             {
                 int dir = dirHint > 0.2 ? 1 : dirHint < -0.2 ? -1 : (Rng.Next() < 0.5 ? -1 : 1);
@@ -471,11 +475,11 @@ namespace FootballGame.Sim.Matches
         bool CpuTurbo(Player p)
         {
             var car = Ball.Holder;
-            if (car == QB && !p.Offense && RunsWithHisMan(p)) return true;
+            if (car == Passer && !p.Offense && RunsWithHisMan(p)) return true;
             if (car == null) return Ball.Fl != null && (p == Target || (!p.Offense && (Dist(p, Ball.Fl.Ex, Ball.Fl.Ez) < 10 || RunsWithDeepBall(p))));
-            if (p == car) return !(p == QB && !Scramble && !Handed);
+            if (p == car) return !(p == Passer && !Scramble && !Handed);
             // chasing a runner: always sprint once he's past the line (a 14-yard cutoff let breakaways go untouched)
-            if (car.Offense != p.Offense) return Kick != KickKind.None || (car != QB || Scramble || Handed) && (Dist(p, car) < 14 || (car.Offense ? car.B.Z > Los : car.B.Z < Los));
+            if (car.Offense != p.Offense) return Kick != KickKind.None || (car != Passer || Scramble || Handed) && (Dist(p, car) < 14 || (car.Offense ? car.B.Z > Los : car.B.Z < Los));
             return false;
         }
 

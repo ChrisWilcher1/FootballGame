@@ -31,6 +31,9 @@ namespace FootballGame.Sim.Matches
 
         // blocking (offense) / engagement (defense)
         public Player BlockOn;              // offense: assigned man; defense: null
+        public FrontJob Front;              // offense: what the called play asks of him before (or instead of) the nearest threat
+        public bool Left, JobDone, Ran;     // offense: left his first block for his job / is where the job is / has had his turn with the ball
+        public bool BlitzRead, TrickRolled, TrickBit;              // defense: the line has read before the snap that he is coming
         public Player Eng;                  // the man he is locked up with
         public double Shed;                 // just off a block: nobody can block him for this long
         public RushMove Move; public double MoveSide;   // a rusher on a block: how he means to beat it, and toward which side (+1 = larger x)
