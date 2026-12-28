@@ -1,5 +1,6 @@
 using System;
 using FootballGame.Sim.Core;
+using FootballGame.Sim.Movement;
 using FootballGame.Sim.Rules;
 using FootballGame.Sim.Teams;
 
@@ -22,7 +23,7 @@ namespace FootballGame.Sim.Matches
             p.WrapBy = null; p.Wrapping = null; p.WrapT = 0; p.WrapDur = 0; p.WrapBreaks = false; p.WrapBehind = false; p.WrapMashed = false; p.WrapStrip = false;
             p.SlideT = -1; p.SlideLate = false; p.DiveT = -1; p.JamBy = null; p.JamKind = 0; p.JamSide = 0; p.JamDur = 0;
             p.SeenVx = 0; p.SeenVz = 0; p.FlightId = -1;
-            p.BreakN = 0; p.BreakDa = 0; p.SeenBreakN = 0; p.BeatT = 0; p.BeatAntT = 0; p.BeatVx = 0; p.BeatVz = 0; p.ZoneTgt = null; p.ZoneSwT = -99; p.BiteRolled = false; p.TipT0 = -1; p.SawT0 = -1; p.BiteT = -1; p.LaneDone = false; p.LaneX = 0; p.Role = RunRole.Chase;
+            p.BreakN = 0; p.BreakDa = 0; p.SeenBreakN = 0; p.BeatT = 0; p.BeatAntT = 0; p.BeatVx = 0; p.BeatVz = 0; p.ZoneTgt = null; p.ZoneSwT = -99; p.BiteRolled = false; p.TipT0 = -1; p.SawT0 = -1; p.BiteT = -1; p.LaneDone = false; p.LaneX = 0; p.Walked = false; p.Role = RunRole.Chase;
             p.Act = Act.None; p.ActT = 0;
         }
 
@@ -266,6 +267,7 @@ namespace FootballGame.Sim.Matches
             }
             if (DefHuman && _inp[ks].Switch) InSide(ks, () => SwitchDefender(true));
             if (DefHuman && _inp[ks].Select > 0) InSide(ks, () => SelectDefender(_inp[ks].Select - 1));
+            WalkDefenders(ks, dt);
             if (OffHuman)
             {
                 if (Kick != KickKind.None && _inp[os].KickGo) { InSide(os, TakeHumanKick); Snap(); }
@@ -275,8 +277,73 @@ namespace FootballGame.Sim.Matches
             else if (PhaseT > _aiSnapT) Snap();
         }
 
+        /// <summary>Dec 27: how fast a defender walks before the snap (yards a second: a jog), how close to the line of
+        /// scrimmage he may stand (where the down linemen line up), and how close to a teammate.</summary>
+        public const double WalkSpeed = 4.5, WalkLine = 1.0, WalkGap = 0.95;
+        readonly System.Collections.Generic.List<Body> _walk = new System.Collections.Generic.List<Body>(1);
+
+        /// <summary>A defender may be walked before the snap: a normal play, not a kick or a fake (which must look the same).</summary>
+        public bool CanWalk => Phase == Phase.PreSnap && DefHuman && LooksLike == KickKind.None && Play != null;
+
+        /// <summary>
+        /// Dec 27 (Chris: "should you be able to move the players before the snap of defense? Just not past the yard
+        /// line"): the stick walks the controlled defender anywhere on his side of the ball. He keeps his job in the call
+        /// and plays it from where he is left. An audible lines everybody up again.
+        /// </summary>
+        void WalkDefenders(int side, double dt)
+        {
+            if (!CanWalk) return;
+            var me = _ctrl[side];
+            double ix = _inp[side].MoveX, iz = _inp[side].MoveZ, m = SimMath.Hypot(ix, iz);
+            bool push = me != null && !me.Offense && IsHuman(me) && m >= 0.15;
+            // the push that walked the last man doesn't walk the one just taken
+            int prev = _cx; _cx = side;
+            if (StickLatched(ix, iz, m)) push = false;
+            _cx = prev;
+            for (int i = 0; i < Def.Length; i++)
+            {
+                var d = Def[i]; var b = d.B;
+                bool go = push && d == me;
+                if (!go && (!d.Walked || b.Speed < 0.01)) continue;
+                if (go && !d.Walked) { d.Walked = true; if (d.Act == Act.Stance) d.SetAct(Act.None, 0); }
+                double s = go ? WalkSpeed * Math.Min(1, m) / m : 0;
+                double x0 = b.X;
+                Move.Drive(b, ix * s, iz * s, dt, 9);
+                b.FaceAt = Math.PI;   // eyes on the offense
+                _walk.Clear(); _walk.Add(b); Move.Integrate(_walk, dt);
+                foreach (var o in Def)
+                {
+                    if (o == d) continue;
+                    double dx = b.X - o.B.X, dz = b.Z - o.B.Z, r = SimMath.Hypot(dx, dz);
+                    if (r >= WalkGap) continue;
+                    if (r < 0.01) { dx = 1; dz = 0; r = 1; }
+                    b.X = o.B.X + dx / r * WalkGap; b.Z = o.B.Z + dz / r * WalkGap;
+                }
+                b.X = SimMath.Clamp(b.X, -Field.HalfWidth + 0.5, Field.HalfWidth - 0.5);
+                if (b.Z < Los + WalkLine) { b.Z = Los + WalkLine; if (b.Vz < 0) b.Vz = 0; }
+                if (b.Z > 109) { b.Z = 109; if (b.Vz > 0) b.Vz = 0; }
+                if (d.Job.Blitz) d.LaneX += b.X - x0;   // he comes from where he was put
+            }
+        }
+
+        /// <summary>At the snap: the blockers read the front as it stands, and a corner who left his receiver can't jam him.</summary>
+        void SettleWalk()
+        {
+            _latchOn[0] = _latchOn[1] = false;
+            bool any = false;
+            foreach (var d in Def) if (d.Walked) { any = true; d.B.FaceAt = null; }
+            if (!any) return;
+            foreach (var w in Off)
+                if (w.JamBy != null && w.JamBy.Walked && Dist(w, w.JamBy) > JamReach) { w.JamBy = null; w.JamKind = 0; w.JamT = 0; w.JamDur = 0; }
+            PlanBlocks();
+        }
+
+        /// <summary>A walked press corner further than this from his receiver at the snap has no hands on him (yards).</summary>
+        public const double JamReach = 1.6;
+
         void Snap()
         {
+            SettleWalk();
             SetPhase(Phase.Live);
             _snapEarly = false;
             PlayT = 0;

@@ -49,6 +49,7 @@ namespace FootballGame.Sim.Matches
         public int SeenBreakN;              // the last break of his man he has reacted to
         public double BeatT, BeatAntT;      // lost a step: still running the old way / not yet anticipating again
         public double BeatVx, BeatVz;       // the way he was running when the receiver broke
+        public bool Walked;   // Dec 27: a person moved this defender before the snap
         public bool LaneDone; public double LaneX;   // Dec 18: a blitzer's lane (x at the snap) and whether he has turned to the passer
         public RunRole Role;                // Phase 2: his part in stopping a runner (PlanPursuit)
         public double TipT0 = -1;   // the throw he already had his try at in the lane

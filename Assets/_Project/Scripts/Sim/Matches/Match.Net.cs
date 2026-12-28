@@ -16,8 +16,9 @@ namespace FootballGame.Sim.Matches
         /// 9: pursuit, pass rush, scrambles. 10: coverage and passes (Phase 2, Dec 25). 11, 12: other branches.
         /// 20: a lunge keeps its press when the human switches away (Dec 25). 21: that and Phase 2 together, balance (Dec 25).
         /// 22: Rookie and All-Pro opponents think slower and faster (Dec 26); Pro plays as in 21. 23, 24, 25: other branches.
-        /// 26: a badly timed press gains nothing from a lunge that straightens a bad line (Dec 27). 27: another branch.
-        /// 28: blockers follow the design of the play, read blitzes; trick plays (Dec 27).
+        /// 26: a badly timed press gains nothing from a lunge that straightens a bad line (Dec 27).
+        /// 27: the CPU runs on 1st down and on schedule, not only in short yardage (Dec 27).
+        /// 28: blockers follow the design of the play and read blitzes; trick plays (Dec 27).
         /// </summary>
         public const int RulesVersion = 28;
 
