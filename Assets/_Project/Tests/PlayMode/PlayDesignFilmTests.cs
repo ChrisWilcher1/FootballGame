@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using FootballGame.Game;
+using FootballGame.Presentation.Players;
 using FootballGame.Sim.Matches;
 using NUnit.Framework;
 using UnityEngine;
@@ -41,7 +42,8 @@ namespace FootballGame.Tests
             Directory.CreateDirectory(Dir);
             float volume = AudioListener.volume, wall = Time.realtimeSinceStartup;
             int capture = Time.captureFramerate, done = 0;
-            AudioListener.volume = 0f; Time.captureFramerate = 60;
+            AudioListener.volume = 0f; Time.captureFramerate = 60; _log.Clear();
+            int throws = 0, backward = 0; bool threw = false;
             try
             {
                 MatchRunner.Autoplay = true; MatchRunner.SeedOverride = 4242;
@@ -74,6 +76,15 @@ namespace FootballGame.Tests
                     }
                     if (clip < 0 || ended) continue;
                     bool roll = m.Phase == Phase.PreSnap ? m.PhaseT > 0.7 : m.Phase == Phase.Live ? m.PlayT < 8 : m.PhaseT < 0.8;
+                    if (m.Phase != Phase.Live) threw = false;
+                    else if (m.Thrown && !threw)
+                    {
+                        threw = true; throws++;
+                        var passer = Get<MatchPlayerView[]>(runner, "_views")[m.All.IndexOf(m.Passer)];
+                        float upfield = passer.transform.forward.z * (m.Poss == 1 ? -1f : 1f);   // team 1 is drawn going the other way
+                        if (upfield < 0.2f) backward++;
+                        _log.AppendLine($"  {m.Passer.Label} lets go at {m.PlayT:0.00} s, turned {upfield:0.00} upfield (1 = straight, -1 = his back to it)");
+                    }
                     if (roll && frame++ % 2 == 0) Shot($"{dir}/{shot++:0000}.jpg");
                     if (m.Phase == Phase.Dead && m.PhaseT >= 0.8)
                     {
@@ -90,6 +101,8 @@ namespace FootballGame.Tests
                 File.WriteAllText(Dir + "/report.txt", $"rules {Match.RulesVersion}\n{_log}");
             }
             Assert.AreEqual(Clips.Length, done, "every snap was filmed");
+            Assert.Greater(throws, 2, "some passes were thrown");
+            Assert.AreEqual(0, backward, "nobody throws with his back to his receivers");
         }
 
         [UnityTest, Timeout(1800000)]
@@ -99,6 +112,7 @@ namespace FootballGame.Tests
             foreach (var f in Directory.GetFiles(Dir + "/yours")) File.Delete(f);
             string[] plays = { "dblreverse", "hbpass", "wrpass" };
             float volume = AudioListener.volume, wall = Time.realtimeSinceStartup;
+            _log.Clear();
             bool replays = MatchRunner.ReplaysOn; int capture = Time.captureFramerate;
             AudioListener.volume = 0f; MatchRunner.ReplaysOn = false; Time.captureFramerate = 60;
             int next = 0, passers = 0, carriers = 0;
