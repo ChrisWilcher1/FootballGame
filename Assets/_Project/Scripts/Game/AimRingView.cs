@@ -14,7 +14,7 @@ namespace FootballGame.Game
         /// <summary>Radius of the drawn ring in yards, about as far as a receiver can reach for the ball.</summary>
         public const float RadiusYds = 1.5f;
         /// <summary>Far down the field it is drawn bigger than life, so it is never narrower than this on screen (points).</summary>
-        const float MinWidthPt = 42f;
+        const float MinWidthPt = 48f;
         const float RingAt = 0.76f;   // where the ring sits on the texture; the rest is its glow
 
         // How much room the spot has (Match.SpotRoom, in yards). Over 18,000 staged throws of every kind (pass probe), about a
@@ -114,11 +114,13 @@ namespace FootballGame.Game
                 {
                     float x = (i + 0.5f) / n * 2f - 1f, y = (j + 0.5f) / n * 2f - 1f, r = Mathf.Sqrt(x * x + y * y);
                     float off = Mathf.Abs(Mathf.Repeat(Mathf.Atan2(y, x) * Mathf.Rad2Deg, 90f) - 45f);   // degrees from the nearest break
-                    float Band(float half) => Mathf.Clamp01((half - Mathf.Abs(r - RingAt)) / edge + 0.5f);
+                    // seen from the match camera the near and far arcs are squashed to about half, so they are painted heavier
+                    float far = r > 1e-4f ? y * y / (r * r) : 0f, heavy = 1f + 0.9f * far;
+                    float Band(float half) => Mathf.Clamp01((half * heavy - Mathf.Abs(r - RingAt)) / edge + 0.5f);
                     float Dot(float rad) => Mathf.Clamp01((rad - r) / edge + 0.5f);
-                    float lit = Mathf.Max(Band(0.04f) * Smooth(5f, 7f, off), Dot(0.055f));
-                    float dark = 0.5f * Mathf.Max(Band(0.068f) * Smooth(3f, 5f, off), Dot(0.085f));
-                    float glow = r > RingAt ? 0.3f * (1f - Smooth(RingAt, 1f, r)) : 0.26f * Smooth(0.25f, RingAt, r);
+                    float lit = Mathf.Max(Band(0.045f) * Smooth(5f, 7f, off), Dot(0.07f));
+                    float dark = 0.6f * Mathf.Max(Band(0.08f) * Smooth(3f, 5f, off), Dot(0.105f));
+                    float glow = r > RingAt ? 0.13f * (1f - Smooth(RingAt, 1f, r)) : 0.12f * Smooth(0.25f, RingAt, r);
                     float under = dark + (1f - dark) * glow, alpha = lit + (1f - lit) * under;
                     float white = alpha > 1e-4f ? (lit + (1f - lit) * (1f - dark) * glow) / alpha : 1f;
                     byte w = (byte)(Mathf.Clamp01(white) * 255f);

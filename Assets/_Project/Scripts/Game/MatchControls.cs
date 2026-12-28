@@ -725,9 +725,9 @@ namespace FootballGame.Game
             // the tag, in the scorebug's dark blue with a hairline edge
             var round = UiKit.RoundRect(64, 24);
             _aimTag = Rounded(_canvas.transform, "AimTag", round, new Color(1f, 1f, 1f, 0.28f));
-            _aimBody = Rounded(_aimTag, "Body", round, new Color(0.04f, 0.06f, 0.11f, 0.9f));
+            _aimBody = Rounded(_aimTag, "Body", round, new Color(0.04f, 0.06f, 0.11f, 0.96f));
             _aimTagText = UiKit.Label(_aimTag, "LOB", 20, Color.white);
-            _aimTrack = Rounded(_aimTag, "Power", round, new Color(1f, 1f, 1f, 0.22f));
+            _aimTrack = Rounded(_aimTag, "Power", round, new Color(1f, 1f, 1f, 0.12f));
             _aimFill = Rounded(_aimTrack, "Fill", round, Color.white);
             _aimTag.gameObject.SetActive(false);
             // turbo meter: a ring around the stick that drains while sprinting, and a tag that lights up
@@ -751,10 +751,11 @@ namespace FootballGame.Game
             // the bullet's power: a fine white line that runs around the receiver's button on a dark track, with rounded ends.
             // White, because the ring's green, yellow and red say how covered the spot is and orange is turbo.
             _zipTrack = UiKit.Img(_canvas.transform, "ZipTrack", ControlArt.MeterTrack, new Color(0.03f, 0.05f, 0.09f, 0.6f));
-            _zipGlow = UiKit.Img(_zipTrack, "Glow", ControlArt.MeterGlow, Color.white); _zipGlowImg = Radial(_zipGlow);
+            _zipGlow = UiKit.Img(_zipTrack, "Glow", ControlArt.MeterGlow, Color.clear); _zipGlowImg = _zipGlow.GetComponent<Image>();
             _zipMeter = UiKit.Img(_zipTrack, "ZipMeter", ControlArt.MeterLine, Color.white); _zipImg = Radial(_zipMeter);
             UiKit.Fill(_zipGlow); UiKit.Fill(_zipMeter);
-            _zipTail = UiKit.Img(_zipTrack, "Tail", ControlArt.Circle, Color.white); _zipHead = UiKit.Img(_zipTrack, "Head", ControlArt.Circle, Color.white);
+            var cap = UiKit.Circle(16);   // drawn about this size, so its edge stays smooth
+            _zipTail = UiKit.Img(_zipTrack, "Tail", cap, Color.white); _zipHead = UiKit.Img(_zipTrack, "Head", cap, Color.white);
             _zipTrack.gameObject.SetActive(false);
             Add("t1", "1", TargetColors[0], Slot.A, ControlArt.Shape(0));
             Add("t2", "2", TargetColors[1], Slot.B, ControlArt.Shape(1));
@@ -833,11 +834,11 @@ namespace FootballGame.Game
 
         const float AimTagW = 76f, AimTagWLob = 48f, AimTagH = 26f;   // points
         Vector2 _aimAt; float _aimHalf;   // where the aiming ring is on screen, and half its width (0: no ring)
-        float _aimSide;                   // -1..1, the side of the ring the tag is on
+        int _aimSide; Vector2 _aimOff;    // which side of the ring the tag is on, and how far it has slid there
 
         /// <summary>The pass being aimed: the ring itself lies on the grass (<see cref="AimRingView"/>), this is its tag, LOB or
-        /// BULLET with a bar for the power. screen: the middle of the ring; halfPx: half its width; tagLeft: which side.</summary>
-        public void ShowAimAt(Vector3 screen, bool show, float halfPx = 0, bool tagLeft = false)
+        /// BULLET with a bar for the power. screen: the middle of the ring; halfPx: half its width; avoid: the players on screen.</summary>
+        public void ShowAimAt(Vector3 screen, bool show, float halfPx = 0, List<Rect> avoid = null)
         {
             show &= !KickAiming && AimReceiver >= 0 && screen.z > 0;
             bool fresh = show && !_aimTag.gameObject.activeSelf;
@@ -845,12 +846,21 @@ namespace FootballGame.Game
             _aimHalf = show ? halfPx : 0f;
             if (!show) return;
             _aimAt = screen;
-            float w = (AimBullet ? AimTagW : AimTagWLob) * _pt, reach = halfPx + 7f * _pt + w / 2f;
-            // no room on that side: use the other
-            if (_aimAt.x - reach - w / 2f < _safe.xMin) tagLeft = false; else if (_aimAt.x + reach + w / 2f > _safe.xMax) tagLeft = true;
-            _aimSide = fresh ? (tagLeft ? -1f : 1f) : Mathf.MoveTowards(_aimSide, tagLeft ? -1f : 1f, Time.unscaledDeltaTime / 0.07f);
-            _aimTag.sizeDelta = new Vector2(w, AimTagH * _pt);
-            _aimTag.anchoredPosition = _aimAt + new Vector2(reach * _aimSide, 0f);
+            var size = new Vector2((AimBullet ? AimTagW : AimTagWLob) * _pt, AimTagH * _pt);
+            // right, left, over or under the ring: wherever it hides the least. It stays put unless another side is clearly better.
+            float best = float.MaxValue, now = float.MaxValue; int pick = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                float cost = TagCost(new Rect(_aimAt + TagOffset(i, size) - size / 2f, size), avoid) + 0.05f * i * size.x * size.y;
+                if (cost < best) { best = cost; pick = i; }
+                if (i == _aimSide) now = cost;
+            }
+            if (fresh || best < now - 0.25f * size.x * size.y) _aimSide = pick;
+            var to = TagOffset(_aimSide, size);
+            _aimOff = fresh ? to : Vector2.Lerp(_aimOff, to, 1f - Mathf.Exp(-22f * Time.unscaledDeltaTime));
+            float w = size.x;
+            _aimTag.sizeDelta = size;
+            _aimTag.anchoredPosition = _aimAt + _aimOff;
             SetSlice(_aimTag, 7f); SetSlice(_aimBody, 6f);
             UiKit.Fill(_aimBody, _pt, _pt, _pt, _pt);
             _aimTagText.text = AimBullet ? "BULLET" : "LOB";
@@ -864,6 +874,27 @@ namespace FootballGame.Game
             UiKit.Place(_aimFill, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(AimPower > 0 ? Mathf.Max(high, bar * AimPower / 100f) : 0f, high), new Vector2(0f, 0.5f));
             SetSlice(_aimTrack, 1.5f); SetSlice(_aimFill, 1.5f);
         }
+
+        /// <summary>From the middle of the ring to the middle of the tag: 0 right, 1 left, 2 over, 3 under.</summary>
+        Vector2 TagOffset(int side, Vector2 size)
+        {
+            float gap = 11f * _pt;
+            return side < 2 ? new Vector2((_aimHalf + gap + size.x / 2f) * (side == 0 ? 1f : -1f), 0f)
+                : new Vector2(0f, (_aimHalf * 0.45f + gap + size.y / 2f) * (side == 2 ? 1f : -1f));
+        }
+
+        /// <summary>How much a tag there would hide, in square pixels: players, buttons and the scoreboard. Off the screen is worst.</summary>
+        float TagCost(Rect tag, List<Rect> avoid)
+        {
+            float cost = tag.xMin < _safe.xMin || tag.xMax > _safe.xMax || tag.yMin < _safe.yMin || tag.yMax > _safe.yMax ? 1e6f : 0f;
+            if (avoid != null) foreach (var r in avoid) cost += Shared(tag, r);
+            foreach (var b in _btn.Values)
+                if (b.Visible) cost += 2f * Shared(tag, new Rect(b.Rt.anchoredPosition - b.Rt.sizeDelta / 2f, b.Rt.sizeDelta));
+            return cost + 2f * Shared(tag, TurboTagAvoid);
+        }
+
+        static float Shared(Rect a, Rect b) =>
+            Mathf.Max(0f, Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin)) * Mathf.Max(0f, Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin));
 
         /// <summary>Corner radius of a rounded box, in points (the sprite's corners are 24 pixels).</summary>
         void SetSlice(RectTransform rt, float pt) { var img = rt.GetComponent<Image>(); img.pixelsPerUnitMultiplier = 24f / Mathf.Max(0.5f, pt * _pt); }
@@ -911,9 +942,9 @@ namespace FootballGame.Game
                 var tb = _btn[AimReceiver == 0 ? "t1" : AimReceiver == 1 ? "t2" : "t3"].Rt;
                 float size = tb.sizeDelta.x * 1.36f, p = AimPower / 100f;
                 _zipTrack.anchoredPosition = tb.anchoredPosition; _zipTrack.sizeDelta = Vector2.one * size;
-                _zipImg.fillAmount = _zipGlowImg.fillAmount = p;
-                // full: the glow breathes
-                _zipGlowImg.color = new Color(1f, 1f, 1f, AimPower >= 100 ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 12f) : 0.35f + 0.2f * p);
+                _zipImg.fillAmount = p;
+                // it lights up when it is full, and breathes
+                _zipGlowImg.color = new Color(1f, 1f, 1f, AimPower >= 100 ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 12f) : 0f);
                 float r = size * 0.5f * ControlArt.MeterRadius, cap = size * 0.5f * ControlArt.MeterWidth;
                 bool caps = p > 0.005f && p < 0.995f;
                 ZipEnd(_zipTail, 0f, r, cap, caps); ZipEnd(_zipHead, p, r, cap, caps);
