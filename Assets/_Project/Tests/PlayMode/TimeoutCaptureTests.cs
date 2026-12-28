@@ -79,6 +79,7 @@ namespace FootballGame.Tests
             var hud = Get<MatchHud>(runner, "_hud");
             var ctl = Get<MatchControls>(runner, "_ctl");
             var pressIn = dev == "iphone" ? Phase.PlayCall : Phase.PreSnap;
+            float pressedAt = 0f;
             bool dead = false, book = false, line = false, pressed = false, snapped = false, paused = false, lineOut = false; double clock = 0;
             float t0 = Time.realtimeSinceStartup, liveT = 0f, wait = 0f;
             Phase last = Phase.Final;
@@ -89,7 +90,7 @@ namespace FootballGame.Tests
                 if (pressed && !snapped)
                 {
                     Assert.AreEqual(clock, m.Clock, 1e-9, $"{dev}: the clock stands still in {m.Phase}");
-                    if (m.Phase == Phase.PreSnap && m.PhaseT > 0.8 && !lineOut)
+                    if (m.Phase == Phase.PreSnap && Time.unscaledTime > pressedAt + 1.7f && !lineOut)   // CLOCK STOPPED (1.4 s) has gone
                     {
                         lineOut = true; Shot("5_line_light_out");
                         Assert.IsFalse(hud.TimeoutButtonShowing, "used: no button");
@@ -111,8 +112,9 @@ namespace FootballGame.Tests
                         if (!book) { book = true; Clear(hud, ctl); Shot("2_playbook"); }
                         if (!pressed && pressIn == Phase.PlayCall && line && paused)   // after the shots that need it unused
                         {
-                            clock = m.Clock; pressed = Press(hud);
+                            clock = m.Clock; pressed = Press(hud); pressedAt = Time.unscaledTime;
                             yield return Wait(0.3f);
+                            Assert.IsFalse(Btn(hud).GetComponent<Button>().interactable, "says CLOCK STOPPED, can't be pressed again");
                             Shot("3_playbook_pressed");
                             Assert.AreEqual(0, m.TimeoutsLeft(m.Human), "spent"); Assert.AreEqual(1, m.TimeoutsLeft(1 - m.Human), "only his");
                         }
@@ -135,7 +137,7 @@ namespace FootballGame.Tests
                     if (!pressed && pressIn == Phase.PreSnap && m.HumanOnDefense && hud.TimeoutButtonShowing)
                     {
                         Assert.AreEqual(-1, (int)Call(runner, "DefenderAt", ScreenRect(hud).center, 4000f), "a tap on it takes no defender");
-                        clock = m.Clock; pressed = Press(hud);
+                        clock = m.Clock; pressed = Press(hud); pressedAt = Time.unscaledTime;
                         yield return Wait(0.3f);
                         Shot("3_line_pressed");
                         Assert.AreEqual(0, m.TimeoutsLeft(m.Human), "spent");
@@ -147,7 +149,7 @@ namespace FootballGame.Tests
                 switch (ctl.Mode)
                 {
                     case ControlMode.Kick: q.KickGo = true; q.KickPower = 0.85f; q.KickAim = 0; break;
-                    case ControlMode.PreSnapOffense: if (m.PhaseT > 1.4) q.Snap = true; break;
+                    case ControlMode.PreSnapOffense: if (m.PhaseT > 1.4 && (!pressed || lineOut)) q.Snap = true; break;
                     case ControlMode.Quarterback: if (liveT > 1.9f) q.Pass1 = true; break;
                     case ControlMode.Receiver: q.Catch = 1; break;
                 }

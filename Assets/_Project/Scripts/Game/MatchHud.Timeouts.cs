@@ -26,7 +26,7 @@ namespace FootballGame.Game
 
         /// <summary>
         /// Shows the button when the player can stop the clock. <paramref name="called"/>: he just did, and it says so for a
-        /// moment (the toast sits under the playbook's cards).
+        /// moment (instead of a toast, which would cover the name tags at the line).
         /// </summary>
         public void TimeoutButton(bool can, bool called)
         {
@@ -43,7 +43,9 @@ namespace FootballGame.Game
                 var edge = Img(_timeoutBtn, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(8, 92), new Vector2(0f, 0.5f));
                 _timeoutEdge = edge.GetComponent<Image>();
                 _timeoutText = TextAt(_timeoutBtn, new Vector2(0.5f, 0.5f), new Vector2(4, 0), new Vector2(212, 76), 34, TextAnchor.MiddleCenter, null, FontStyle.BoldAndItalic);
-                _timeoutBtn.gameObject.AddComponent<Button>().onClick.AddListener(() => OnTimeout?.Invoke());
+                var btn = _timeoutBtn.gameObject.AddComponent<Button>();
+                btn.transition = Selectable.Transition.None;   // the default fades a disabled button's plate: CLOCK STOPPED was unreadable on the crowd
+                btn.onClick.AddListener(() => OnTimeout?.Invoke());
             }
             if (_timeoutRoot.gameObject.activeSelf != show) _timeoutRoot.gameObject.SetActive(show);
             if (!show) return;

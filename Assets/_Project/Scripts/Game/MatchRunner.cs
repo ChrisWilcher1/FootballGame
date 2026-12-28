@@ -881,11 +881,12 @@ namespace FootballGame.Game
                     case EvKind.FirstDown: _hud.Banner(e.Text, 1.2f); _audio.Roar(0.35f); break;
                     case EvKind.Toast:
                         bool timeout = e.Text.StartsWith(Match.TimeoutText);
-                        _hud.Toast(e.Text, timeout ? 1.8f : 1f);
+                        bool mine = timeout && _m.Human >= 0 && !Replaying && e.Text == Match.TimeoutText + _m.Teams[_m.Human].Abbr && TimeoutScreen;
+                        if (!mine) _hud.Toast(e.Text, timeout ? 1.8f : 1f);   // his own: the button says CLOCK STOPPED
                         if (timeout)
                         {
                             _audio.PlayWhistle();
-                            if (_m.Human >= 0 && e.Text == Match.TimeoutText + _m.Teams[_m.Human].Abbr) _timeoutSaid = Time.unscaledTime + 1.4f;
+                            if (mine) _timeoutSaid = Time.unscaledTime + 1.4f;
                         }
                         if (e.Text == "FUMBLE... HE FELL ON IT") GameplayLog.Note("fumble_fell_on", Vector3.zero);
                         if (e.Text == "JUKED!" || e.Text == "SPUN AWAY!" || e.Text == "STIFF ARM!" || e.Text == "TRUCKED!" || Match.IsBrokenTackle(e.Text)) { _audio.Roar(0.45f); Haptics.Light(); }
