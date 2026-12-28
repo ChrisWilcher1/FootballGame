@@ -750,10 +750,9 @@ namespace FootballGame.Game
         static Color KickColor(float pow, bool carries) =>
             !carries || pow > KickSweetMax ? new Color(1f, 0.3f, 0.25f, 0.95f) : pow >= KickSweetMin ? new Color(0.3f, 1f, 0.45f, 0.95f) : new Color(1, 1, 1, 0.9f);
 
-        // The aiming ring's color: how much room the spot has (Match.SpotRoom, in yards). Thrown 1,393 times
-        // each way in the pass probe, green was caught about 85-90% of
-        // the time (a lob slid all the way up: 71%), yellow 55-75%, red 45-70% with the most interceptions.
-        const double OpenRoom = -1, CoveredRoom = -5, RoomSlack = 0.4;
+        // The aiming ring's color: how much room the spot has (Match.SpotRoom, in yards). Over 18,000 staged throws of every kind
+        // (pass probe), about a third each: green was caught 86% of the time with 1% intercepted, yellow 69% and 5%, red 62% and 7%.
+        const double OpenRoom = -1, CoveredRoom = -4, RoomSlack = 0.4;
         static readonly Color[] CoverColors = { new Color(1f, 0.27f, 0.22f, 0.95f), new Color(1f, 0.85f, 0.2f, 0.95f), new Color(0.3f, 1f, 0.45f, 0.95f) };
         int _cover = -1;   // 0 covered, 1 tight, 2 open; -1 while no ring is up
 
