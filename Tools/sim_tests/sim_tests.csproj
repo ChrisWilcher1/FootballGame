@@ -21,6 +21,7 @@
     <Compile Remove="$(EditMode)/CareerSaveTests.cs" />
     <Compile Remove="$(EditMode)/ControlsTests.cs" />
     <Compile Remove="$(EditMode)/LeagueTests.cs" />
+    <Compile Remove="$(EditMode)/LoadingTipTests.cs" />
     <Compile Remove="$(EditMode)/RivalsTests.cs" />
     <Compile Remove="$(EditMode)/SaveVersionTests.cs" />
   </ItemGroup>
