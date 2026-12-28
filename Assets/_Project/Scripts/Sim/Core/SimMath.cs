@@ -26,7 +26,7 @@ namespace FootballGame.Sim.Core
         }
 
         /// <summary>Heading of a velocity, measured from +z toward +x (same convention as the reference engine).</summary>
-        public static double Heading(double x, double z) => Math.Atan2(x, z);
+        public static double Heading(double x, double z) => DetMath.Atan2(x, z);
 
         /// <summary>Turns angle a toward b by a blend factor, taking the short way around.</summary>
         public static double AngleLerp(double a, double b, double t)

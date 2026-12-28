@@ -270,7 +270,7 @@ namespace FootballGame.Sim.Matches
                     {
                         double k = Math.Min(1, dt * (e.LayOut ? 3.5 : 9));   // a layout is committed: it bends only a little
                         b.Vx += (hx / hm * sp - b.Vx) * k; b.Vz += (hz / hm * sp - b.Vz) * k;
-                        b.Face = Math.Atan2(b.Vx, b.Vz);
+                        b.Face = DetMath.Atan2(b.Vx, b.Vz);
                     }
                 }
                 return;
@@ -333,8 +333,8 @@ namespace FootballGame.Sim.Matches
             }
             if (e.IsAct(Act.Juke))
             {
-                double u = 1 - e.ActT / e.ActDur, f = Math.Sin(Math.PI * u) * 4.6 * Rules.ArcadeRules.SpeedScale * e.ActDir;
-                vx += Math.Cos(b.Face) * f; vz -= Math.Sin(b.Face) * f;
+                double u = 1 - e.ActT / e.ActDur, f = DetMath.Sin(Math.PI * u) * 4.6 * Rules.ArcadeRules.SpeedScale * e.ActDir;
+                vx += DetMath.Cos(b.Face) * f; vz -= DetMath.Sin(b.Face) * f;
             }
             Move.Drive(b, vx, vz, dt, 9);
         }
@@ -359,7 +359,7 @@ namespace FootballGame.Sim.Matches
             {
                 double rx = near.B.X - c.B.X, rz = near.B.Z - c.B.Z;
                 // his right in field terms: (cos face, -sin face), the same frame the juke uses
-                dir = rx * Math.Cos(c.B.Face) - rz * Math.Sin(c.B.Face) >= 0 ? 1 : -1;
+                dir = rx * DetMath.Cos(c.B.Face) - rz * DetMath.Sin(c.B.Face) >= 0 ? 1 : -1;
             }
             c.SetAct(Act.StiffArm, 0.55, dir);
             c.MoveCd = 0.9;

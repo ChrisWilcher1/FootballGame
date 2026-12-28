@@ -12,9 +12,9 @@ static class Cross {
     if (!off && m.NeedDefenseCall) s.Apply(new NetCommand{Side=(byte)side,Kind=CmdKind.Defense,Id=DefenseCalls.Calls[(int)(r.Next()*DefenseCalls.Calls.Length)].Id});
     if (m.TickNo%20==0) { stick.MoveX=r.Range(-1,1); stick.MoveZ=r.Range(-0.3,1); stick.Turbo=r.Next()<0.4; }
     var inp=stick; bool kicker = m.Kick==KickKind.Kickoff?!off:off;
-    if (m.Phase==Phase.PreSnap&&kicker&&m.PhaseT>1.0&&r.Next()<0.04) inp.Snap=true;
-    if (m.Phase==Phase.Live&&off) { double x=r.Next(); if(x<0.012)inp.PassX=true; else if(x<0.02)inp.PassZ=true; else if(x<0.025)inp.Action=true; else if(x<0.03)inp.Spin=true; else if(x<0.035)inp.StiffArm=true; }
-    if (m.Phase==Phase.Live&&!off) { double x=r.Next(); if(x<0.03)inp.Action=true; else if(x<0.035)inp.Dive=true; else if(x<0.045)inp.Switch=true; }
+    if (m.Phase==Phase.PreSnap&&kicker&&m.PhaseT>1.0&&r.Next()<0.04) { if(m.Kick!=KickKind.None&&r.Next()<0.6){inp.KickGo=true;inp.KickPower=r.Next();inp.KickAim=r.Range(-12,12);} else inp.Snap=true; }
+    if (m.Phase==Phase.Live&&off) { double x=r.Next(); if(x<0.02){ if(x<0.012)inp.PassX=true; else inp.PassZ=true; if(r.Next()<0.5){inp.PassBullet=true;inp.BulletPower=(int)(r.Next()*101);} if(r.Next()<0.5){inp.AimX=r.Range(-4,4);inp.AimZ=r.Range(-4,4);} } else if(x<0.025)inp.Action=true; else if(x<0.03)inp.Spin=true; else if(x<0.035)inp.StiffArm=true; }
+    if (m.Phase==Phase.Live&&!off) { double x=r.Next(); if(x<0.03)inp.Action=true; else if(x<0.035)inp.Dive=true; else if(x<0.045)inp.Switch=true; else if(x<0.055)inp.Pick=true; }
     s.Apply(new NetCommand{Kind=CmdKind.Input,Side=(byte)side,Input=inp});
   }
   static MatchLog Play(uint seed, List<ulong> ticks) {

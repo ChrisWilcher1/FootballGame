@@ -47,7 +47,7 @@ namespace FootballGame.Sim.Matches
             switch (e.JamKind)
             {
                 case 1:   // jab step to the release side and gone: the punch lands on air
-                    vx = sd * 4.2 * Math.Sin(Math.PI * u); vz = 2.0 + 4.5 * u; break;
+                    vx = sd * 4.2 * DetMath.Sin(Math.PI * u); vz = 2.0 + 4.5 * u; break;
                 case 2:   // hand fight at the line: chopping feet, working the corner's hands off, then through
                     vx = sd * 1.7; vz = 0.6 + 3.0 * u * u; break;
                 default:  // jammed: the punch knocks him back a step, then he has to go around (rerouted off his stem)
@@ -86,7 +86,7 @@ namespace FootballGame.Sim.Matches
                 double give = w.JamKind == 2 ? 0.9 : 0.82;   // hands on: an arm's length, right in his face
                 Move.MoveToward(b, w.B.X + w.JamSide * 0.12, w.B.Z + give, b.Caps.Top, dt, 16);
             }
-            b.Face = Math.Atan2(w.B.X - b.X, w.B.Z - b.Z);
+            b.Face = DetMath.Atan2(w.B.X - b.X, w.B.Z - b.Z);
             return true;
         }
 
@@ -144,7 +144,7 @@ namespace FootballGame.Sim.Matches
             var b = d.B;
             double dx = b.X - car.B.X, dz = b.Z - car.B.Z, k = SimMath.Hypot(dx, dz);
             if (k < 0.05) { dx = 0; dz = d.Offense ? -1 : 1; k = 1; }
-            b.FaceAt = Math.Atan2(-dx, -dz);
+            b.FaceAt = DetMath.Atan2(-dx, -dz);
             Move.MoveToward(b, b.X + dx / k * 2, b.Z + dz / k * 2, 2.6, dt, 14);
         }
 
@@ -154,7 +154,7 @@ namespace FootballGame.Sim.Matches
             var c = Ball.Holder;
             if (c == null || c.SlideT < 0 || c.B.Down) return;
             c.SlideT += dt;
-            double k = Math.Exp(-dt * 3.2);
+            double k = DetMath.Exp(-dt * 3.2);
             c.B.Vx *= k; c.B.Vz *= k;
             if (c.SlideT >= SlideTime)
             {
@@ -201,7 +201,7 @@ namespace FootballGame.Sim.Matches
             else { dx = 0; dz = c.Offense ? 1 : -1; }
             double v = SimMath.Clamp(sp * 1.05, DiveLaunchMin * Rules.ArcadeRules.SpeedScale, DiveLaunchMax * Rules.ArcadeRules.SpeedScale);
             c.DiveT = 0; c.DiveVx = dx; c.DiveVz = dz;
-            b.Vx = dx * v; b.Vz = dz * v; b.Face = Math.Atan2(dx, dz);
+            b.Vx = dx * v; b.Vz = dz * v; b.Face = DetMath.Atan2(dx, dz);
             c.SetAct(Act.CarrierDive, DiveTime + 0.9);
             c.MoveCd = 9;
             Emit(EvKind.Toast, "DIVES!", b.X, b.Z);
@@ -214,7 +214,7 @@ namespace FootballGame.Sim.Matches
             if (c == null || c.DiveT < 0 || c.B.Down) return;
             var b = c.B;
             c.DiveT += dt;
-            double k = Math.Exp(-dt * DiveDrag);
+            double k = DetMath.Exp(-dt * DiveDrag);
             b.Vx *= k; b.Vz *= k;
             double reach = DiveReach * SimMath.Clamp(c.DiveT / DiveTime, 0, 1);
             // a defender standing in his path meets him in the air: the dive stops there, short of the plane
@@ -302,7 +302,7 @@ namespace FootballGame.Sim.Matches
             car.WrapBehind = behind; car.WrapStrip = strip; car.WrapMashed = false;
             car.WrapMove = (int)mv;
             double ox = d.B.X - cb.X, oz = d.B.Z - cb.Z, om = SimMath.Hypot(ox, oz);
-            if (om < 1e-6) { ox = -Math.Sin(cb.Face); oz = -Math.Cos(cb.Face); }
+            if (om < 1e-6) { ox = -DetMath.Sin(cb.Face); oz = -DetMath.Cos(cb.Face); }
             car.WrapOx = ox; car.WrapOz = oz;   // where he is; WrapTick closes him up to WrapGap
             d.Lunge = false; d.Diving = false;
             d.SetAct(Act.Wrap, car.WrapDur + 0.3);
@@ -343,7 +343,7 @@ namespace FootballGame.Sim.Matches
             car.WrapOx *= to / gap; car.WrapOz *= to / gap;
             d.B.X = car.B.X + car.WrapOx; d.B.Z = car.B.Z + car.WrapOz;
             d.B.Vx = car.B.Vx; d.B.Vz = car.B.Vz;
-            d.B.Face = Math.Atan2(-car.WrapOx, -car.WrapOz);
+            d.B.Face = DetMath.Atan2(-car.WrapOx, -car.WrapOz);
             if (car.WrapT < car.WrapDur) return;
             if (car.WrapBreaks)
             {

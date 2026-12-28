@@ -58,13 +58,13 @@ namespace FootballGame.Sim.Movement
                 double ns0 = Math.Max(0, s - cap.Decel * dt);
                 return s > 0 ? new SteerResult { Vx = vx * ns0 / s, Vz = vz * ns0 / s } : new SteerResult();
             }
-            double wh = Math.Atan2(wx, wz);
+            double wh = DetMath.Atan2(wx, wz);
             if (s < 0.9)
             {
                 double ns1 = Math.Min(ws, s + cap.Accel * dt);
-                return new SteerResult { Vx = Math.Sin(wh) * ns1, Vz = Math.Cos(wh) * ns1 };
+                return new SteerResult { Vx = DetMath.Sin(wh) * ns1, Vz = DetMath.Cos(wh) * ns1 };
             }
-            double h = Math.Atan2(vx, vz), d = SimMath.WrapAngle(wh - h), maxT = cap.Turn * dt;
+            double h = DetMath.Atan2(vx, vz), d = SimMath.WrapAngle(wh - h), maxT = cap.Turn * dt;
             double target = ws, cut = 0;
             if (Math.Abs(d) > maxT && Math.Abs(d) > Plant)
             {
@@ -73,7 +73,7 @@ namespace FootballGame.Sim.Movement
             }
             double nh = h + SimMath.Clamp(d, -maxT, maxT);
             double ns = target > s ? Math.Min(target, s + cap.Accel * dt * (1 - 0.35 * s / cap.Top)) : Math.Max(target, s - cap.Decel * dt);
-            return new SteerResult { Vx = Math.Sin(nh) * ns, Vz = Math.Cos(nh) * ns, Cut = cut };
+            return new SteerResult { Vx = DetMath.Sin(nh) * ns, Vz = DetMath.Cos(nh) * ns, Cut = cut };
         }
 
         /// <summary>How sharply a body in contact can change direction this step (0-1 blend). Agile players plant faster.</summary>
@@ -112,7 +112,7 @@ namespace FootballGame.Sim.Movement
 
         private static double Mass(in CollisionBody p, double sx, double sz)
         {
-            double f = p.Face.HasValue ? Math.Cos(SimMath.WrapAngle(Math.Atan2(sx, sz) - p.Face.Value)) : 0;
+            double f = p.Face.HasValue ? DetMath.Cos(SimMath.WrapAngle(DetMath.Atan2(sx, sz) - p.Face.Value)) : 0;
             double brace = f > 0.5 ? 1.2 : f < -0.3 ? 0.75 : 0.9;
             double wt = p.Weight != 0 ? p.Weight : 1, str = p.Strength != 0 ? p.Strength : 70;
             return wt * brace * (0.85 + str / 466);

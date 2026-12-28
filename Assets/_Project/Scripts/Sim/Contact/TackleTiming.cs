@@ -106,7 +106,7 @@ namespace FootballGame.Sim.Contact
         {
             double k = ceiling - SoftRange;
             if (p <= k) return SimMath.Clamp(p, MinOdds, WrapCap);
-            return SimMath.Clamp(k + SoftRange * (1.0 - Math.Exp(-(p - k) / SoftRange)), MinOdds, ceiling);
+            return SimMath.Clamp(k + SoftRange * (1.0 - DetMath.Exp(-(p - k) / SoftRange)), MinOdds, ceiling);
         }
 
         /// <summary>At the absolute maximum, for all it matters (within a twentieth of a point).</summary>

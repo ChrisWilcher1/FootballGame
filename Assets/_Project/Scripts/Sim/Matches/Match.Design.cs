@@ -211,11 +211,11 @@ namespace FootballGame.Sim.Matches
                 {
                     // he opens up and meets the first man at the spot; a toss he throws from where he stands
                     if (Play.Chain[_link].Toss || Dist(e, at.X, at.Z) < 0.8) Move.MoveToward(b, b.X, b.Z, 0, dt); else Move.MoveToward(b, at.X, at.Z, top * 0.6, dt, 9);
-                    b.Face = SimMath.AngleLerp(b.Face, Math.Atan2(to.B.X - b.X, to.B.Z - b.Z), Math.Min(1, dt * 10)); return true;
+                    b.Face = SimMath.AngleLerp(b.Face, DetMath.Atan2(to.B.X - b.X, to.B.Z - b.Z), Math.Min(1, dt * 10)); return true;
                 }
                 bool there = Dist(e, at.X, at.Z) < 0.7;
                 Move.MoveToward(b, at.X, at.Z, there ? 0 : top * 0.85, dt, 9);
-                if (there && Play.Chain[_link].Toss) b.Face = SimMath.AngleLerp(b.Face, Math.Atan2(to.B.X - b.X, to.B.Z - b.Z), Math.Min(1, dt * 12));
+                if (there && Play.Chain[_link].Toss) b.Face = SimMath.AngleLerp(b.Face, DetMath.Atan2(to.B.X - b.X, to.B.Z - b.Z), Math.Min(1, dt * 12));
                 return true;
             }
             // when does the ball get to him?

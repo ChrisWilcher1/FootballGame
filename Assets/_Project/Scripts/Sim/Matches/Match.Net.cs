@@ -24,12 +24,13 @@ namespace FootballGame.Sim.Matches
         /// 31: holding a bullet longer throws it harder (Dec 28).
         /// 32: quarterback and line ratings count: throw pressure, poor balls, scrambles, quicker throws to an open man (approved Dec 28).
         /// 34 (33 is the timeouts): every player has a Stamina rating, and turbo lasts as long as it says (Dec 28).
+        /// 35: the simulation's own sine, exponential and the like (DetMath), the same on every device (Dec 28).
         /// </summary>
-        public const int RulesVersion = 34;
+        public const int RulesVersion = 35;
 
         /// <summary>
-        /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position and velocity,
-        /// the ball, the random stream). Two machines running the same seed and the same inputs must give the same
+        /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position, velocity, turbo, block,
+        /// tackle and timers, the ball, the random stream). Two machines running the same seed and the same inputs must give the same
         /// value every tick; online play compares it to catch a desync, and replays check it to prove a result.
         /// </summary>
         public ulong StateHash()
@@ -39,7 +40,13 @@ namespace FootballGame.Sim.Matches
             void D(double v) => Mix(BitConverter.DoubleToInt64Bits(v));
             Mix(TickNo); Mix((int)Phase); D(PhaseT); Mix(Poss); D(Los); D(FirstDown); Mix(Down);
             Mix(Score.H); Mix(Score.A); D(Clock); Mix(Half); Mix((int)Kick); Mix((int)Conv);
-            foreach (var p in All) { D(p.B.X); D(p.B.Z); D(p.B.Vx); D(p.B.Vz); D(p.B.Face); }
+            void P(Player p) => Mix(p != null ? p.B.Id : -1);
+            foreach (var p in All)
+            {
+                D(p.B.X); D(p.B.Z); D(p.B.Vx); D(p.B.Vz); D(p.B.Face); D(p.B.TurboEnergy); Mix((p.B.Down ? 1 : 0) | (p.B.TurboGassed ? 2 : 0) | (p.Lunge ? 4 : 0) | (p.Diving ? 8 : 0));
+                P(p.Eng); D(p.BlkWin); D(p.Shed); P(p.WrapBy); D(p.WrapT); Mix(p.Ri); D(p.SeenVx); D(p.SeenVz);
+                Mix((int)p.Act); D(p.ActT); D(p.Stun); D(p.TackleCd); D(p.Imm); D(p.MoveCd);
+            }
             D(Ball.X); D(Ball.Y); D(Ball.Z); D(Ball.Vx); D(Ball.Vy); D(Ball.Vz);
             Mix(Ball.Holder != null ? Ball.Holder.B.Id : -1);
             Mix(_ctrl[0] != null ? _ctrl[0].B.Id : -1); Mix(_ctrl[1] != null ? _ctrl[1].B.Id : -1);

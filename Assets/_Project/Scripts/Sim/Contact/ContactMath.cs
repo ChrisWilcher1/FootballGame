@@ -88,7 +88,7 @@ namespace FootballGame.Sim.Contact
             double p = -0.05 + 1.0 * S;
             p += (o.Tak - o.Btk + 4) / 180;
             double mt = o.TWt * Math.Max(0.5, o.TSpd), mc = o.CWt * Math.Max(0.5, o.CSpd);
-            p += 0.08 * SimMath.Clamp(Math.Log(mt / mc, 2), -0.5, 1);
+            p += 0.08 * SimMath.Clamp(DetMath.Log2(mt / mc), -0.5, 1);
             var kind = behind ? TackleKind.Arm : TackleKind.Wrap;
             if (o.Type == TackleType.Dive) { p += SimMath.Lerp(-0.08, 0.04, rear); kind = behind ? TackleKind.Ankle : TackleKind.Dive; }
             if (o.Type == TackleType.Hit) { p -= 0.1; kind = TackleKind.Hit; }

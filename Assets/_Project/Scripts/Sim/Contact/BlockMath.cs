@@ -28,7 +28,7 @@ namespace FootballGame.Sim.Contact
 
         /// <summary>Seconds he is held with the blocker well placed. roll 0..1 is the luck of this one block.</summary>
         public static double Hold(double edge, bool run, double roll) =>
-            SimMath.Clamp((run ? RunHold : PassHold) * Math.Pow(2, -edge / (run ? RunHalf : PassHalf)) * SimMath.Lerp(run ? 0.6 : QuickWin, 1.45, SimMath.Clamp(roll, 0, 1)), MinHold, MaxHold);
+            SimMath.Clamp((run ? RunHold : PassHold) * DetMath.Exp2(-edge / (run ? RunHalf : PassHalf)) * SimMath.Lerp(run ? 0.6 : QuickWin, 1.45, SimMath.Clamp(roll, 0, 1)), MinHold, MaxHold);
 
         /// <summary>
         /// How much of the block is lost at contact. inside: cosine between the ball and the blocker as the man sees them

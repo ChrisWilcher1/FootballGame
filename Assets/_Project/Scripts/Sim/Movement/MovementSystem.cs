@@ -95,8 +95,8 @@ namespace FootballGame.Sim.Movement
             // backpedal / shuffle: a coverage defender facing the QB is slower moving backward or sideways until he opens his hips
             if (e.Pedal && !e.HipsOpen && ws > 0.3)
             {
-                double fa = Math.Atan2(faceX - e.X, faceZ - e.Z);
-                double cs = Math.Cos(SimMath.WrapAngle(Math.Atan2(vx, vz) - fa));
+                double fa = DetMath.Atan2(faceX - e.X, faceZ - e.Z);
+                double cs = DetMath.Cos(SimMath.WrapAngle(DetMath.Atan2(vx, vz) - fa));
                 e.FaceAt = fa;
                 double lim = cs < -0.34 ? c.Pedal : cs < 0.34 ? c.Lateral : 1;
                 if (lim < 1 && ws > c.Top * lim * 1.04)
@@ -225,7 +225,7 @@ namespace FootballGame.Sim.Movement
                 e.Gait += (Math.Min(1, sp / 4.2) - e.Gait) * Math.Min(1, dt * 8);
                 if (e.Down) e.Gait = 0;
                 if (e.FaceAt.HasValue && !e.Down) e.Face = SimMath.AngleLerp(e.Face, e.FaceAt.Value, dt * 9);
-                else if (sp > 0.45 && !e.Down) e.Face = SimMath.AngleLerp(e.Face, Math.Atan2(e.Vx, e.Vz), dt * 9);
+                else if (sp > 0.45 && !e.Down) e.Face = SimMath.AngleLerp(e.Face, DetMath.Atan2(e.Vx, e.Vz), dt * 9);
             }
         }
     }

@@ -43,7 +43,7 @@ namespace FootballGame.Sim.Matches
             lu = Math.Max(lu, b.Speed + (layOut ? DiveBurst : IsHuman(d) ? LungeBurst : 0));
             d.RunSpeed = b.Speed; d.RunVx = b.Vx; d.RunVz = b.Vz; d.LungeAt = PlayT; d.Press.Clear();
             b.Vx = dx / m * lu; b.Vz = dz / m * lu;
-            b.Face = Math.Atan2(dx, dz);
+            b.Face = DetMath.Atan2(dx, dz);
             d.Lunge = true; d.Diving = dive; d.LayOut = layOut;
             d.SetAct(dive ? Act.Dive : Act.Tackle, layOut ? LayOutTime : dive ? 0.5 : 0.42);
             if (layOut) d.TackleCd = 0;
@@ -120,7 +120,7 @@ namespace FootballGame.Sim.Matches
         }
 
         /// <summary>Yards from the runner, less up to a quarter yard for being in front of him (lower is better).</summary>
-        static double Placement(Player d, Player car) => Dist(d, car) - 0.25 * Math.Cos(Math.Atan2(d.B.X - car.B.X, d.B.Z - car.B.Z) - car.B.Face);
+        static double Placement(Player d, Player car) => Dist(d, car) - 0.25 * DetMath.Cos(DetMath.Atan2(d.B.X - car.B.X, d.B.Z - car.B.Z) - car.B.Face);
 
         /// <summary>Share of a carrier move's effect a quarterback gets (pocket passer / mobile QB); none after he's beaten a man with one.</summary>
         public double QbMoveShare = 0.4, QbMobileMoveShare = 0.65;
@@ -142,8 +142,8 @@ namespace FootballGame.Sim.Matches
         bool AttemptTackle(Player d, Player car, bool diving)
         {
             var cb = car.B; var db = d.B;
-            double rel = Math.Atan2(db.X - cb.X, db.Z - cb.Z) - cb.Face;
-            bool front = Math.Cos(rel) > 0.25, behind = Math.Cos(rel) < -0.3;
+            double rel = DetMath.Atan2(db.X - cb.X, db.Z - cb.Z) - cb.Face;
+            bool front = DetMath.Cos(rel) > 0.25, behind = DetMath.Cos(rel) < -0.3;
             double tak = Eff(d, Rating.TAK), btk = Eff(car, Rating.BTK);
             var mv = car.IsAct(Act.Juke) ? CarrierMove.Juke : car.IsAct(Act.Spin) ? CarrierMove.Spin : car.IsAct(Act.StiffArm) ? CarrierMove.Stiff : CarrierMove.None;
             int helpers = 0; double help = 0;
@@ -156,7 +156,7 @@ namespace FootballGame.Sim.Matches
                 if (k < 1.7) helpers++;
                 help += ContactGeometry.Help(k, ((o.B.X - cb.X) * mx + (o.B.Z - cb.Z) * mz) / (mm * Math.Max(1e-6, k)));
             }
-            double rear = ContactGeometry.Rear(Math.Cos(rel)), glance = Glance(d, car, db.Vx, db.Vz);
+            double rear = ContactGeometry.Rear(DetMath.Cos(rel)), glance = Glance(d, car, db.Vx, db.Vz);
             // a lunge goes at the man: leading him a little doesn't make a good line worse
             double ranGlance = d.Lunge ? Glance(d, car, d.RunVx, d.RunVz) : glance;
             if (d.Lunge) glance = Math.Min(glance, ranGlance);
@@ -189,7 +189,7 @@ namespace FootballGame.Sim.Matches
 
             var tin = new TackleInput
             {
-                Qt = qt, Passive = passive, Approach = Math.Cos(rel), Squared = front && db.Speed < 2.5 * ArcadeRules.SpeedScale && !diving,
+                Qt = qt, Passive = passive, Approach = DetMath.Cos(rel), Squared = front && db.Speed < 2.5 * ArcadeRules.SpeedScale && !diving,
                 Type = diving ? TackleType.Dive : TackleType.Wrap, Tak = tak, Btk = btk,
                 TWt = d.A.Weight, CWt = car.A.Weight, TSpd = db.Speed / ArcadeRules.SpeedScale, CSpd = cb.Speed / ArcadeRules.SpeedScale, Helpers = helpers, Move = mv,
                 MoveTired = false, CAgi = Eff(car, Rating.AGI), CStr = Eff(car, Rating.STR), TStr = Eff(d, Rating.STR),
@@ -233,7 +233,7 @@ namespace FootballGame.Sim.Matches
             double p;
             if (hs)
             {
-                var bh = ContactMath.BigHitOdds(new BigHitInput { TSpd = db.Speed / ArcadeRules.SpeedScale, TWt = d.A.Weight, Approach = Math.Cos(rel), Tak = tak, Btk = btk, Helpers = helpers, Move = mv, Smooth = true, Glance = glance, Help = help });
+                var bh = ContactMath.BigHitOdds(new BigHitInput { TSpd = db.Speed / ArcadeRules.SpeedScale, TWt = d.A.Weight, Approach = DetMath.Cos(rel), Tak = tak, Btk = btk, Helpers = helpers, Move = mv, Smooth = true, Glance = glance, Help = help });
                 hitPow = bh.Power;
                 p = (bh.P + 0.08) * ArcadeRules.TackleMult - TackleTiming.HitStickLoss * (1 - qt) / (1 - TackleTiming.EarlyFloor);
             }
@@ -268,7 +268,7 @@ namespace FootballGame.Sim.Matches
             if (hum) { HumanTackles++; if (ok) HumanTacklesMade++; } else { CpuTackles++; if (ok) CpuTacklesMade++; }
             if (!arm) OnTackleTry?.Invoke(new TackleTry
             {
-                Human = hum, Diving = diving, Made = ok, Tak = tak, Btk = btk, P = p, Cap = cap, Final = final, Soft = soft, OverCap = p > cap, AtMax = TackleTiming.AtMaximum(final), Quality = qt, Approach = Math.Cos(rel),
+                Human = hum, Diving = diving, Made = ok, Tak = tak, Btk = btk, P = p, Cap = cap, Final = final, Soft = soft, OverCap = p > cap, AtMax = TackleTiming.AtMaximum(final), Quality = qt, Approach = DetMath.Cos(rel),
                 Timing = timing, HitStick = hs, LayOut = d.LayOut, Strip = strip, Move = mv, Glance = glance, Help = help,
             });
             double ux = cb.X - db.X, uz = cb.Z - db.Z, um = SimMath.Hypot(ux, uz);
@@ -280,14 +280,14 @@ namespace FootballGame.Sim.Matches
                 // a diving tackler takes him down and ends up on the ground with him
                 if (diving) { db.Down = true; d.Stun = 1.0; }
                 bool sack = car == Passer && !Thrown && !Handed && !Scramble && car.Offense && cb.Z < Los;
-                double ff = ContactMath.FallForward(car.A.Weight, cb.Speed / ArcadeRules.SpeedScale, d.A.Weight, db.Speed / ArcadeRules.SpeedScale, Math.Cos(rel));
+                double ff = ContactMath.FallForward(car.A.Weight, cb.Speed / ArcadeRules.SpeedScale, d.A.Weight, db.Speed / ArcadeRules.SpeedScale, DetMath.Cos(rel));
                 // a wrap at speed against a man still driving his legs: he carries the tackler a beat before he goes down
                 // a defender who flies in square at speed is a big hit: that stops him on the spot (no drive)
                 bool big = front && (hs ? hitPow > 0.5 : db.Speed > 5.6 * ArcadeRules.SpeedScale && d.A.Weight >= 1);
                 bool instant = big || hs || diving || sack || helpers >= 2 || car.SlideT >= 0 || car.DiveT >= 0 || cb.Speed < 1.6 * ArcadeRules.SpeedScale || ff < -0.25 || !WrapAndDrive;
                 if (!instant)
                 {
-                    StartWrap(d, car, ff, behind, 1 - ContactGeometry.Front(Math.Cos(rel)), mv, strip, timed && qt >= TackleTiming.WellTimed);
+                    StartWrap(d, car, ff, behind, 1 - ContactGeometry.Front(DetMath.Cos(rel)), mv, strip, timed && qt >= TackleTiming.WellTimed);
                     return true;
                 }
                 d.SetAct(Act.Tackle, 0.5);
@@ -315,7 +315,7 @@ namespace FootballGame.Sim.Matches
             {
                 txt = hum && hs ? "WHIFFED!" : timed && qt < TackleTiming.WellTimed ? MissText(timing) : hum && odds.Why == TackleWhy.Angle ? "BAD ANGLE" : "BROKEN TACKLE";
                 db.Vx *= MissKeep; db.Vz *= MissKeep;
-                double lat = Math.Cos(db.Face) * ux - Math.Sin(db.Face) * uz;
+                double lat = DetMath.Cos(db.Face) * ux - DetMath.Sin(db.Face) * uz;
                 car.SetAct(Act.Stumble, ContactMath.StumbleTime(Eff(car, Rating.AGI), Eff(car, Rating.STR)), lat > 0 ? 1 : -1);
                 double keep = ContactMath.BreakKeep(btk);
                 cb.Vx *= keep; cb.Vz *= keep;

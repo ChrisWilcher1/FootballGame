@@ -104,7 +104,7 @@ namespace FootballGame.Sim.Matches
                     if (e.Ri < e.Route.Count)
                     {
                         var q = e.Route[e.Ri];
-                        double a1 = Math.Atan2(b.Vx, b.Vz), a2 = Math.Atan2(q.X - p.X, q.Z - p.Z);
+                        double a1 = DetMath.Atan2(b.Vx, b.Vz), a2 = DetMath.Atan2(q.X - p.X, q.Z - p.Z);
                         double da = Math.Abs(a2 - a1);
                         if (da > Math.PI) da = 2 * Math.PI - da;
                         if (da > 0.6)
@@ -150,12 +150,12 @@ namespace FootballGame.Sim.Matches
                         double aw = SimMath.Clamp((Eff(e, Rating.AWR) - 50) / 49, 0, 1);
                         double hx = b.X + Math.Sign(b.X - nd.B.X) * SimMath.Lerp(0.6, 2.2, aw);
                         Move.MoveToward(b, SimMath.Clamp(hx, -Field.HalfWidth + 1, Field.HalfWidth - 1), b.Z, sp * 0.3, dt, 6);
-                        b.Face = SimMath.AngleLerp(b.Face, Math.Atan2(Passer.B.X - b.X, Passer.B.Z - b.Z), dt * 6);
+                        b.Face = SimMath.AngleLerp(b.Face, DetMath.Atan2(Passer.B.X - b.X, Passer.B.Z - b.Z), dt * 6);
                         return;
                     }
                 }
                 Move.MoveToward(b, b.X, b.Z, 0, dt, 6);
-                b.Face = SimMath.AngleLerp(b.Face, Math.Atan2(Passer.B.X - b.X, Passer.B.Z - b.Z), dt * 6);
+                b.Face = SimMath.AngleLerp(b.Face, DetMath.Atan2(Passer.B.X - b.X, Passer.B.Z - b.Z), dt * 6);
                 return;
             }
             int n = e.Route.Count;
@@ -322,7 +322,7 @@ namespace FootballGame.Sim.Matches
             // meet the back on his left side of the mesh point
             double mx = Bx - 0.55, mz = Los - 3.4;
             Move.MoveToward(b, mx, mz, 4.2, dt);
-            b.Face = Math.Atan2(rb.B.X - b.X, rb.B.Z - b.Z);
+            b.Face = DetMath.Atan2(rb.B.X - b.X, rb.B.Z - b.Z);
             if (PlayT >= PaMeshStart && !qb.IsAct(Act.Fake) && !_paFaked)
             {
                 _paFaked = true;
@@ -401,7 +401,7 @@ namespace FootballGame.Sim.Matches
                 if (m > MeshReach) { tx = px + dx / m * MeshReach; tz = Math.Min(pz + dz / m * MeshReach, Los - 1.5); }
             }
             Move.MoveToward(b, tx, tz, 3.0 * Rules.ArcadeRules.SpeedScale, dt, 9);
-            b.Face = SimMath.AngleLerp(b.Face, Math.Atan2(rb.X - b.X, rb.Z - b.Z), Math.Min(1, dt * 10));
+            b.Face = SimMath.AngleLerp(b.Face, DetMath.Atan2(rb.X - b.X, rb.Z - b.Z), Math.Min(1, dt * 10));
         }
 
         void Handoff(Player rb)
@@ -466,12 +466,12 @@ namespace FootballGame.Sim.Matches
             double vis = Attr.ScanWeight(e.A, Ctx(e));
             // behind the line on a called run he presses the hole it is blocked for, unless it is shut
             bool press = Play != null && Play.Type == PlayType.Run && Handed && e == Runner && Kick == KickKind.None && b.Z < Los;
-            double hole = press ? Math.Atan2(RunHole().X - b.X, Los + 1.5 - b.Z) : 0;
+            double hole = press ? DetMath.Atan2(RunHole().X - b.X, Los + 1.5 - b.Z) : 0;
             foreach (double h in Headings)
             {
-                double hx = Math.Sin(h), hz = Math.Cos(h) * dir;
-                double sc = Math.Cos(h) * 1.0;
-                if (press) sc += HolePull * Math.Cos(h - hole);
+                double hx = DetMath.Sin(h), hz = DetMath.Cos(h) * dir;
+                double sc = DetMath.Cos(h) * 1.0;
+                if (press) sc += HolePull * DetMath.Cos(h - hole);
                 foreach (var o in opp)
                 {
                     if (o.B.Down) continue;
@@ -480,18 +480,18 @@ namespace FootballGame.Sim.Matches
                     double along = (rx * hx + rz * hz);
                     if (along < -1) continue;
                     double side = Math.Abs(rx * hz - rz * hx);
-                    sc -= Math.Exp(-side / 1.6) * (6 / (d + 1.5)) * SimMath.Lerp(0.7, 1.15, SimMath.Clamp(vis, 0, 1)) * (o.Eng != null ? BlockedManWeight : 1);
+                    sc -= DetMath.Exp(-side / 1.6) * (6 / (d + 1.5)) * SimMath.Lerp(0.7, 1.15, SimMath.Clamp(vis, 0, 1)) * (o.Eng != null ? BlockedManWeight : 1);
                 }
                 double nx = b.X + hx * 4;
                 if (Math.Abs(nx) > Field.HalfWidth - 1) sc -= 2.5 * (Math.Abs(nx) - Field.HalfWidth + 1);
                 if (sc > bestSc) { bestSc = sc; bh = h; }
             }
             double top = b.Caps.Top * (e.IsAct(Act.Spin) ? 0.82 : 1) * (e.IsAct(Act.Stumble) ? 0.8 : 1);
-            double vx = Math.Sin(bh) * top, vz = Math.Cos(bh) * top * dir;
+            double vx = DetMath.Sin(bh) * top, vz = DetMath.Cos(bh) * top * dir;
             if (e.IsAct(Act.Juke))
             {
-                double u = 1 - e.ActT / e.ActDur, f = Math.Sin(Math.PI * u) * 4.6 * ArcadeRules.SpeedScale * e.ActDir;
-                vx += Math.Cos(b.Face) * f; vz -= Math.Sin(b.Face) * f;
+                double u = 1 - e.ActT / e.ActDur, f = DetMath.Sin(Math.PI * u) * 4.6 * ArcadeRules.SpeedScale * e.ActDir;
+                vx += DetMath.Cos(b.Face) * f; vz -= DetMath.Sin(b.Face) * f;
             }
             Move.Drive(b, vx, vz, dt, 9);
             // a defender squared up in front: juke or spin, more often for an agile back

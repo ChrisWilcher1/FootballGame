@@ -153,10 +153,10 @@ namespace FootballGame.Sim.Matches
         {
             if (d.B.Down || d.Eng != null || d.Shed > 0 || d.Wrapping != null) return 0;
             double k = Dist(d, gx, gz);
-            if (!run) return RushSeen(d) ? 10 + 12 * Math.Exp(-k / 5) - (d.B.Z > Los + 1.8 && !d.Job.Delay ? OffTheLine : 0) : 0;
+            if (!run) return RushSeen(d) ? 10 + 12 * DetMath.Exp(-k / 5) - (d.B.Z > Los + 1.8 && !d.Job.Delay ? OffTheLine : 0) : 0;
             var h = BlockHolder;
             if (h != null && h != Passer && h.Offense && !Exchanging && d.B.Z < h.B.Z - 1) return 0;   // the runner is already by him
-            double danger = 12 * Math.Exp(-k / 7);
+            double danger = 12 * DetMath.Exp(-k / 7);
             // before the handoff a man already coming is in the backfield long before a linebacker reads the run
             if (Play.Type != PlayType.Run || Handed && !Exchanging || !RushSeen(d)) return danger;
             // with more men coming than blockers, the one left alone is on the back side, where the run is going away from him
@@ -285,7 +285,7 @@ namespace FootballGame.Sim.Matches
             if (e.BeatenBy != null && PlayT - e.BeatenAt < BeatenLag)
             {
                 Move.MoveToward(b, b.X, b.Z, 0, dt);
-                b.FaceAt = Math.Atan2(e.BeatenBy.B.X - b.X, e.BeatenBy.B.Z - b.Z);   // he looks at the man who threw him, not where he was thrown
+                b.FaceAt = DetMath.Atan2(e.BeatenBy.B.X - b.X, e.BeatenBy.B.Z - b.Z);   // he looks at the man who threw him, not where he was thrown
                 return;
             }
             if (car != null && car != e && car.Offense == e.Offense && (Kick != KickKind.None || RunBlocking) && (car != Passer || Scramble)) { Escort(e, car, dt); return; }
@@ -407,7 +407,7 @@ namespace FootballGame.Sim.Matches
                     if (p.Move == RushMove.Power) { vx -= dx * PowerDrive; vz -= dz * PowerDrive; }
                 }
                 Move.Drive(p.B, vx, vz, dt, 6);
-                p.B.Face = Math.Atan2(-dx, -dz);
+                p.B.Face = DetMath.Atan2(-dx, -dz);
                 if (!IsHuman(bl))
                 {
                     // the blocker keeps contact and slides back to the ball's side of him, as fast as his feet allow
@@ -416,7 +416,7 @@ namespace FootballGame.Sim.Matches
                     if (em < 1e-6) em = 1;
                     Move.Drive(bl.B, p.B.Vx + ex / em * sp, p.B.Vz + ez / em * sp, dt, 9);
                 }
-                bl.B.Face = Math.Atan2(dx, dz);
+                bl.B.Face = DetMath.Atan2(dx, dz);
             }
         }
     }
