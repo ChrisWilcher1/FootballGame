@@ -692,21 +692,34 @@ namespace FootballGame.Tests
             return t;
         }
 
-        // 4,000 tackles a case: with 300 there are about 25 fumbles, and the ratio misses its range by luck
+        // Dec 28 (Chris): STRIP is "definitely a gamble where you'll most likely miss the tackle, but you have a chance to strip the
+        // ball". Before, it was a tackle at 85% of its odds with three times the fumbles, and this test held it to that
         [TestCase(1u)]
         [TestCase(100001u)]
-        [TestCase(200001u)]
-        public void StripTimingMovesTheTackleNotTheFumble(uint first)
+        public void StripIsAGamble(uint first)
         {
-            // more fumbles than in the game, to measure them on few tackles
-            Action<Match> loose = m => { m.FumbleBase = 0.05; m.FumbleFallOn = 0; };
-            double Rate(Lab x) => x.Fumbles / (x.Made * x.N);
-            const int n = 4000;
-            Lab wrap = Many(Press.Timed, n: n, setup: loose, first: first), good = Many(Press.Timed, button: Strip, n: n, setup: loose, first: first), early = Many(Press.Early, button: Strip, n: n, setup: loose, first: first);
-            TestContext.WriteLine($"fumbles per tackle made: wrap {Rate(wrap):0.000}, strip timed {Rate(good):0.000}, strip early {Rate(early):0.000}; odds {wrap.Odds:0.000} {good.Odds:0.000} {early.Odds:0.000}");
-            Assert.That(Rate(good) / Rate(wrap), Is.InRange(1.8, 4.5), "STRIP makes about three times the fumbles");
-            Assert.AreEqual(Rate(good), Rate(early), 0.06, "however it was timed");
-            Assert.Greater(good.Odds, early.Odds + 0.05, "timing decides whether the tackle holds");
+            const int n = 2000;
+            (double Out, double Made, double Miss) Rate(Press p, Angle a)
+            {
+                int rip = 0, made = 0;
+                for (uint s = first; s < first + n; s++)
+                {
+                    Assert.IsTrue(Run(s, a, 80, 80, null, 0, Tackle, out _, out int contact, out _));
+                    Assert.IsTrue(Run(s, a, 80, 80, Plan(p), contact, Strip, out var t, out _, out bool fum));
+                    Assert.IsTrue(t.Strip); Assert.IsFalse(t.Stripped && t.Made, "one or the other");
+                    if (t.Stripped) { rip++; Assert.IsTrue(fum, "the ball is on the ground"); }
+                    if (t.Made) made++;
+                }
+                return (rip / (double)n, made / (double)n, 1 - (rip + made) / (double)n);
+            }
+            foreach (var a in new[] { Angle.Front, Angle.Rear })
+            {
+                var good = Rate(Press.Timed, a); var early = Rate(Press.Early, a);
+                TestContext.WriteLine($"{a}: timed {good}, early {early}");
+                Assert.Greater(good.Miss, 0.5, "even timed right he most likely misses");
+                Assert.That(good.Out, Is.InRange(0.10, 0.26), "but the ball can come out");
+                Assert.Less(early.Out, good.Out, "timing helps the hands"); Assert.Greater(early.Miss, good.Miss, "and the tackle");
+            }
         }
 
         // ---------------------------------------------------------------- determinism and versions

@@ -40,6 +40,9 @@ namespace FootballGame.Game
         public bool Strip;
         /// <summary>Any ball carrier: dive forward (for the goal line or the marker).</summary>
         public bool Dive;
+        /// <summary>Defense: Strip or Dive came from a flick off TACKLE. FlickDir: which way a sideways one went, -1 / +1 on the screen.</summary>
+        public bool Flick;
+        public float FlickDir;
         /// <summary>Defense before the snap: open the audible cards.</summary>
         public bool Audible;
         /// <summary>Dec 18: defense before the snap: ZOOM OUT / ZOOM IN (the coach cam). Presentation only, never sent to the sim.</summary>
@@ -55,9 +58,11 @@ namespace FootballGame.Game
     /// Receiver buttons: tap = lofted pass (fires on lift; very short ones still go on a line), hold 0.18 s = bullet (harder the longer it's held still; drag to place it), release to throw,
     /// drag back onto the button to cancel. Other buttons fire on touch-down. Swipes on the right half: left/right = juke
     /// that way, up = stiff arm (carrier) or hit stick (defense, also a flick up off TACKLE), down = throw it away (QB).
+    /// With Settings > Defense flicks, TACKLE also takes a flick down (dive) and sideways (STRIP, or SHED while blocked), and
+    /// the STRIP and DIVE buttons are gone. The touch itself always tackles, so a plain tap is never late.
     /// Sizes are in points from the safe-area corners so they stay thumb-sized on every iPhone and iPad.
     /// Editor keys: WASD/arrows move, Shift turbo, 1/2/3 throw (hold Alt for a bullet), Space action, E spin,
-    /// F stiff arm, R hit stick, X throw away, Q switch, Enter snap (auto kick on a kick), K kick at 85% straight.
+    /// F stiff arm, R hit stick, comma / period flick left / right on defense, X throw away, Q switch, Enter snap (auto kick on a kick), K kick at 85% straight.
     /// </summary>
     [DefaultExecutionOrder(-100)]
     public sealed class MatchControls : MonoBehaviour
@@ -207,7 +212,7 @@ namespace FootballGame.Game
                 case ControlMode.PreSnapDefense: show.Add("switch"); show.Add("view"); if (AudibleOn) show.Add("audible"); break;
                 case ControlMode.Quarterback: show.Add("t1"); show.Add("t2"); show.Add("t3"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Carrier: show.Add("juke"); show.Add("spin"); show.Add("stiff"); show.Add("dive"); if (classic) show.Add("turbo"); break;
-                case ControlMode.Defense: show.Add("tackle"); show.Add("switch"); show.Add("strip"); show.Add("dive"); if (classic) show.Add("turbo"); break;   // Dec 18: DIVE lays out at the carrier
+                case ControlMode.Defense: show.Add("tackle"); show.Add("switch"); if (!ControlSettings.DefenseFlicks) { show.Add("strip"); show.Add("dive"); } if (classic) show.Add("turbo"); break;   // Dec 18: DIVE lays out at the carrier
                 case ControlMode.QbRunner: show.Add("juke"); show.Add("slide"); show.Add("stiff"); show.Add("dive"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Returner: show.Add("fair"); if (classic) show.Add("turbo"); break;
                 case ControlMode.Coverage: show.Add("switch"); if (classic) show.Add("turbo"); break;
@@ -352,15 +357,12 @@ namespace FootballGame.Game
         void TrackButton(Finger f, Vector2 p, TouchPhase ph)
         {
             if (f.Btn == null) return;
-            // a flick up off TACKLE re-presses it as a hit stick
-            if (f.Btn.Key == "tackle" && ControlSettings.Gestures && !f.Aiming)
+            // a flick up off TACKLE re-presses it as a hit stick; the other ways turn the press into something else
+            if (f.Btn.Key == "tackle" && (ControlSettings.Gestures || ControlSettings.DefenseFlicks) && !f.Aiming)
             {
-                Vector2 d = (p - f.Start) / _pt;
-                if (d.y > SwipeMinPt && d.y > Mathf.Abs(d.x) && Time.unscaledTime - f.T0 < SwipeMaxTime)
-                {
-                    f.Aiming = true;   // reuse the flag: only once per touch
-                    _p.Action = true; _p.HitStick = true; Haptics.Medium();
-                }
+                if (Time.unscaledTime - f.T0 >= SwipeMaxTime) return;
+                var way = FlickOf((p - f.Start) / _pt, SwipeMinPt, FlickMinPt, ControlSettings.DefenseFlicks && Mode == ControlMode.Defense);
+                if (way != FlickWay.None) { f.Aiming = true; DoFlick(way); }   // reuse the flag: only once per touch
                 return;
             }
             if (f.Btn.Key == "kick") { TrackKick(f, p); return; }
@@ -391,6 +393,40 @@ namespace FootballGame.Game
                 AimYards = aim;
             }
         }
+
+        public enum FlickWay { None, Up, Down, Left, Right }
+
+        /// <summary>
+        /// Which way a thumb that has moved this far (points) flicked. Up is as it always was. The other ways have to go farther
+        /// and be clearly that way: a rushed tap rolls or slips up to about 20 points, and must stay a tackle.
+        /// </summary>
+        public static FlickWay FlickOf(Vector2 d, float upMin, float otherMin, bool all)
+        {
+            float x = Mathf.Abs(d.x), y = Mathf.Abs(d.y);
+            if (d.y > upMin && d.y > x) return FlickWay.Up;
+            if (!all) return FlickWay.None;
+            if (d.y < -otherMin && y > x * FlickClear) return FlickWay.Down;
+            if (x > otherMin && x > y * FlickClear) return d.x < 0 ? FlickWay.Left : FlickWay.Right;
+            return FlickWay.None;
+        }
+        const float FlickClear = 1.4f;
+        /// <summary>How far a flick down or sideways has to go (points).</summary>
+        public float FlickMinPt = 34f;
+
+        void DoFlick(FlickWay way)
+        {
+            switch (way)
+            {
+                case FlickWay.Up: _p.Action = true; _p.HitStick = true; break;
+                case FlickWay.Down: _p.Dive = true; _p.Flick = true; break;
+                case FlickWay.Left: case FlickWay.Right: _p.Strip = true; _p.Flick = true; _p.FlickDir = way == FlickWay.Left ? -1f : 1f; break;
+                default: return;
+            }
+            Haptics.Medium();
+        }
+
+        /// <summary>The man you play is being blocked: a sideways flick is a SHED, not a STRIP. Set by the runner.</summary>
+        public bool Blocked { get; set; }
 
         // ---------------- kicking: pull back on KICK for power, slide left/right to aim, let go to kick; a plain tap kicks automatically
 
@@ -474,7 +510,8 @@ namespace FootballGame.Game
                     if (!horiz && d.y < 0) { _p.ThrowAway = true; Haptics.Selection(); }
                     break;
                 case ControlMode.Defense:
-                    if (!horiz && d.y > 0) { _p.Action = true; _p.HitStick = true; Haptics.Medium(); }
+                    if (ControlSettings.DefenseFlicks) DoFlick(horiz ? d.x < 0 ? FlickWay.Left : FlickWay.Right : d.y > 0 ? FlickWay.Up : FlickWay.Down);   // the same four beside the button
+                    else if (!horiz && d.y > 0) { _p.Action = true; _p.HitStick = true; Haptics.Medium(); }
                     break;
             }
         }
@@ -588,6 +625,8 @@ namespace FootballGame.Game
             if (kb.enterKey.wasPressedThisFrame) _p.Snap = true;
             _keyView = kb.oKey.isPressed;   // cOach cam, held
             if (kb.zKey.wasPressedThisFrame) _p.Dive = true;
+            if (Mode == ControlMode.Defense && kb.commaKey.wasPressedThisFrame) DoFlick(FlickWay.Left);
+            if (Mode == ControlMode.Defense && kb.periodKey.wasPressedThisFrame) DoFlick(FlickWay.Right);
             if (kb.tKey.wasPressedThisFrame) _p.Audible = true;
             if (kb.kKey.wasPressedThisFrame && Mode == ControlMode.Kick) { _p.KickGo = true; _p.KickPower = 0.85f; _p.KickAim = 0; }
         }
@@ -772,6 +811,13 @@ namespace FootballGame.Game
             Add("high", "HIGH\nPOINT", new Color(0.25f, 0.75f, 1f), Slot.A, ControlArt.Circle);
             Add("secure", "SECURE", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
             Add("stride", "IN\nSTRIDE", new Color(1f, 0.6f, 0.2f), Slot.C, ControlArt.Circle);
+            for (int i = 0; i < _flickWord.Length; i++)
+            {
+                _flickWord[i] = UiKit.Img(_canvas.transform, "FlickWord" + i, null, new Color(0, 0, 0, 0));
+                _flickWord[i].sizeDelta = new Vector2(120, 30);
+                _flickText[i] = UiKit.Label(_flickWord[i], "", 26, Color.white);
+                _flickWord[i].gameObject.SetActive(false);
+            }
             _aimMark.SetAsLastSibling();   // over the buttons
             BuildKickHint();
             _tackleLabel = _btn["tackle"].Label;
@@ -892,6 +938,7 @@ namespace FootballGame.Game
             }
             else _btn["kick"].Label.text = "KICK";
             DrawKickHint(meter);
+            DrawFlickWords();
 
             // Dec 27: walking a defender before the snap, the buttons go faint so they don't hide him; they still work
             bool walking = Mode == ControlMode.PreSnapDefense && Stick.magnitude > 0.15f;
@@ -913,6 +960,28 @@ namespace FootballGame.Game
                 var g = b.Color; g.a = b.Held ? 0.85f : 0f;
                 b.GlowImg.color = g;
                 b.Label.color = new Color(1, 1, 1, appear * seen);
+            }
+        }
+
+        // Dec 28: with the flicks on, what each way does is written around TACKLE: HIT over it, DIVE under it, STRIP (SHED while
+        // blocked) at both sides, a little high so the near one clears SWITCH
+        readonly RectTransform[] _flickWord = new RectTransform[4]; readonly Text[] _flickText = new Text[4];
+        static readonly Vector2[] FlickAt = { new Vector2(0, 1.26f), new Vector2(0, -1.26f), new Vector2(-1.42f, 0.5f), new Vector2(1.42f, 0.5f) };   // in button radii
+
+        void DrawFlickWords()
+        {
+            var b = _btn["tackle"];
+            bool on = ControlSettings.DefenseFlicks && Mode == ControlMode.Defense && b.Visible;
+            float r = b.Rt.sizeDelta.x * 0.5f, k = r * 2f / SlotSizePt(Slot.A);   // pixels per point at this button size
+            for (int i = 0; i < 4; i++)
+            {
+                if (_flickWord[i].gameObject.activeSelf != on) _flickWord[i].gameObject.SetActive(on);
+                if (!on) continue;
+                bool shed = Blocked && i > 1;
+                _flickText[i].text = i == 0 ? "HIT" : i == 1 ? "DIVE" : shed ? "SHED" : "STRIP";
+                _flickText[i].color = shed ? new Color(1f, 0.8f, 0.18f, 1f) : new Color(1f, 1f, 1f, 0.8f);
+                _flickWord[i].anchoredPosition = b.Rt.anchoredPosition + FlickAt[i] * r;
+                _flickWord[i].localScale = Vector3.one * (k * 12f / 26f);   // 12 pt
             }
         }
 

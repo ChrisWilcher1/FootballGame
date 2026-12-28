@@ -12,7 +12,8 @@ To measure another version of the simulation with the same bots, add `-p:Sim=/pa
 
 - Buttons: `none`, `timed` (one press about 0.22 s before contact), `human` (the same with a 0.10 s standard deviation of error),
   `early`, `late`, `mash5` and `mash8` (5 and about 8.5 presses a second), `hold` (pressed every tick), `dive`.
-  `hit-` in front makes them hit sticks, `strip-` makes them STRIP.
+  `hit-` in front makes them hit sticks, `strip-` makes them STRIP. `flickstrip-` and `flickdive-` press TACKLE
+  and turn it into a STRIP or a dive 5 ticks later, as a thumb flicking off the button does.
 - `level`: the assist setting's numbers (Rookie, Pro, AllPro), copied from `ControlSettings.ApplyTo`.
 - `delay`, `jitter`: milliseconds between the bot deciding and the simulation getting the input; jitter is plus or minus, redrawn at each press.
 - `details`: for each kind of tackle and timing, how often the odds were over the cap, decided by it (within a

@@ -36,6 +36,9 @@ namespace FootballGame.Sim.Matches
         public bool Slide;                  // QB carrier: slide feet first and give himself up
         // Dec 17
         public bool Dive;                   // any carrier: dive forward for the extra yard (or the goal line)
+        // Dec 28: flicks off TACKLE. The thumb's touch has already pressed Action, and this says what it turned into:
+        // with Pick and JukeDir, SHED toward that side while blocked and STRIP otherwise; with Dive, a layout in place of the wrap
+        public bool Flick;
     }
 
     public enum EvKind { Toast, Big, Whistle, Score, Turnover, FirstDown, Hit, Catch, Throw, Snap, Info, Kick }

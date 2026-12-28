@@ -269,8 +269,51 @@ namespace FootballGame.Sim.Matches
         /// <summary>When each side last pressed STRIP (the PICK button with the ball carried), and how long it stays live.</summary>
         readonly double[] _stripTs = { -99, -99 };
         public const double StripWindow = 0.8;
-        /// <summary>Strip attempt: fumble odds times this; it loosens the wrap (tackle odds times StripTackleK, breaks twice as often).</summary>
-        public const double StripFumbleK = 3.0, StripTackleK = 0.85;
+        /// <summary>
+        /// Dec 28 (Chris): STRIP is "definitely a gamble where you'll most likely miss the tackle, but you have a chance to strip
+        /// the ball". It used to be a tackle at 85% of its odds that made three times the fumbles, which was still under 1 in 25.
+        /// Now he goes for the ball first (StripOdds) and, if he misses it, has StripTackleK of his tackle odds left.
+        /// StripFumbleK: a second man ripping at a runner who is already held.
+        /// </summary>
+        public const double StripFumbleK = 3.0, StripTackleK = 0.33;
+        /// <summary>Odds the ball comes out at an even matchup, timed right.</summary>
+        public double StripBase = 0.22;
+        /// <summary>Share of the runner's speed the loose ball loses when it is ripped out (a fumble in a tackle starts with half of it).</summary>
+        public double StripBack = 0.45;
+        /// <summary>How long a stripped runner stumbles on, slowing down, before he goes after the ball (seconds).</summary>
+        public double StripReel = 0.55;
+
+        /// <summary>Just stripped: nobody steers him yet, he staggers on the way he was going.</summary>
+        bool Reeling(Player p, double dt)
+        {
+            if (p.StripT <= 0) return false;
+            p.StripT -= dt;
+            if (p.B.Down || Ball.Holder == p) { p.StripT = 0; return false; }
+            double k = Math.Exp(-dt * 2.5);
+            p.B.Vx *= k; p.B.Vz *= k;
+            return true;
+        }
+
+        /// <summary>The hands on the ball: timing, his Tackling against the runner's Carrying and Strength; easier from behind, where the runner doesn't see it.</summary>
+        double StripOdds(Player d, Player car, double quality, double rear) =>
+            SimMath.Clamp(StripBase * quality * (1 + 0.3 * rear) * (1 + (Eff(d, Rating.TAK) - 75) / 80) * (1 - (Eff(car, Rating.STR) - 60) / 200) * Attr.FumbleMult(car.A, Ctx(car)), 0.02, 0.35);
+
+        /// <summary>He got the ball out and the runner is still on his feet.</summary>
+        void StripOut(Player d, Player car, bool diving)
+        {
+            bool sack = PThrow != null && car == Passer;
+            Emit(EvKind.Hit, "", car.B.X, car.B.Z, 0.45);
+            StatFumble(car, d);
+            StartFumble(car, sack ? "STRIP SACK!" : "STRIPPED!");
+            PThrow = null;
+            // it comes out behind him: his legs carry him on past it before he can stop and turn around
+            car.StripT = StripReel;
+            Ball.Vx -= car.B.Vx * StripBack; Ball.Vz -= car.B.Vz * StripBack;
+            car.SetAct(Act.Stumble, 0.6, Rng.Next() < 0.5 ? -1 : 1);
+            d.SetAct(Act.Tackle, 0.35); d.TackleCd = 0.5;
+            if (diving) { d.B.Down = true; d.Stun = 1.0; }
+        }
+
         /// <summary>How often a CPU second man rips at the ball as he arrives on a wrapped-up carrier.</summary>
         public double CpuGangStrip = 0.25;
 

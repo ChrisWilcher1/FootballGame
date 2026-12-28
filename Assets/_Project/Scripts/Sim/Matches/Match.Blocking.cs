@@ -307,6 +307,7 @@ namespace FootballGame.Sim.Matches
             e.Eng = t; t.Eng = e; e.BlockOn = t; t.BlockOn = null;
             t.BlkHold = BlockMath.Hold(BlockEdge(e, t), BlockIsRun || OnWall(e), _blockRng.Next()) * (Kick == KickKind.None && t.B.Z > Los + 3 ? OpenFieldHold : 1);
             t.BlkWin = BlockMath.StartWin(inside, man - blk);
+            t.BlkAt = PlayT; t.ShedNext = 0; t.ShedTries = 0;
             PickMove(t, e);
             e.B.InContact = true; t.B.InContact = true; e.B.FaceAt = null;
             e.SetAct(Act.Block, 99);
@@ -331,6 +332,42 @@ namespace FootballGame.Sim.Matches
             bl.BeatenBy = man; bl.BeatenAt = PlayT; man.Beat = bl; man.BeatAt = PlayT;
             bl.Eng = null; bl.BlockOn = null; bl.B.InContact = false;
             if (bl.Act == Act.Block) bl.SetAct(Act.None, 0);
+        }
+
+        /// <summary>Throws a beaten blocker out of the way. (ux, uz): the way the man is going; side: which side of that line the blocker leaves him, +1 or -1.</summary>
+        void ThrowAside(Player bl, double ux, double uz, double side) { bl.B.Vx = -uz * side * ShedShove; bl.B.Vz = ux * side * ShedShove; }
+
+        // ================================================================ SHED (Dec 28)
+
+        /// <summary>
+        /// A blocked human's flick to one side: he tries to throw the blocker off and go by him on that side. Better than
+        /// waiting the block out only now and then, so it has a price: a try that fails gives back some of what he had won,
+        /// and he can't try again at once, nor as well.
+        /// </summary>
+        public double ShedAgain = 0.7, ShedLost = 0.3, ShedLeave = 4;
+
+        /// <summary>He is locked up with a man who is blocking him (not blocking somebody himself).</summary>
+        public static bool IsBlocked(Player p) => p != null && p.Eng != null && p.Eng.BlockOn == p;
+
+        void TryShed(Player p, double dir)
+        {
+            if (PlayT < p.ShedNext) return;
+            var bl = p.Eng; var g = BlockFrom(p, BlockFor());
+            double tx = g.X - p.B.X, tz = g.Z - p.B.Z, tm = Math.Max(1e-6, SimMath.Hypot(tx, tz)); tx /= tm; tz /= tm;
+            double odds = BlockMath.ShedOdds(BlockEdge(bl, p), PlayT - p.BlkAt, dir * (g.X - p.B.X), p.ShedTries);
+            p.ShedTries++; p.ShedNext = PlayT + ShedAgain;
+            if (_blockRng.Next() >= odds)
+            {
+                p.BlkWin = Math.Max(0, p.BlkWin - ShedLost);
+                Emit(EvKind.Toast, "HE HELD ON", p.B.X, p.B.Z);
+                return;
+            }
+            Release(p);
+            // off the block toward the ball, around the side he picked; the blocker goes the other way
+            double vx = dir * Math.Max(0.5, dir * tx + 0.8), vz = tz, vm = Math.Max(1e-6, SimMath.Hypot(vx, vz));
+            p.B.Vx = vx / vm * ShedLeave; p.B.Vz = vz / vm * ShedLeave;
+            if (!IsHuman(bl)) { bl.B.Vx = -dir * ShedShove; bl.B.Vz = 0; }
+            Emit(EvKind.Toast, "SHED!", p.B.X, p.B.Z);
         }
 
         /// <summary>
@@ -381,12 +418,8 @@ namespace FootballGame.Sim.Matches
                         double gain = ShedBurst - (p.B.Vx * tx + p.B.Vz * tz) / tm;
                         if (gain > 0) { p.B.Vx += tx / tm * gain; p.B.Vz += tz / tm * gain; }
                     }
-                    if (!IsHuman(bl))
-                    {
-                        // thrown off to the side the man isn't going
-                        double side = (p.B.X - bl.B.X) * tz - (p.B.Z - bl.B.Z) * tx >= 0 ? 1 : -1;
-                        bl.B.Vx = -tz / tm * side * ShedShove; bl.B.Vz = tx / tm * side * ShedShove;
-                    }
+                    // thrown off to the side the man isn't going
+                    if (!IsHuman(bl)) ThrowAside(bl, tx / tm, tz / tm, (p.B.X - bl.B.X) * tz - (p.B.Z - bl.B.Z) * tx >= 0 ? 1 : -1);
                     if (rush && OffHuman) Emit(EvKind.Toast, "BEAT HIS MAN");
                     continue;
                 }

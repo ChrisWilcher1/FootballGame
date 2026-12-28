@@ -52,6 +52,22 @@ namespace FootballGame.Sim.Contact
         public static double Work(double agi, double edge) => SimMath.Clamp(1.1 + (agi - 70) / 60 + edge / 60, 0.5, 2.2);
         public static double Mirror(double agi, double edge) => SimMath.Clamp(1.75 + (agi - 60) / 70 - edge / 60, 0.8, 2.8);
 
+        /// <summary>Odds of a shed at an even matchup, timed right and toward the ball.</summary>
+        public static double ShedBase = 0.38;
+        /// <summary>The best moment to shed: from when the hands are on him until the blocker has settled (seconds into the block).</summary>
+        public const double ShedFrom = 0.12, ShedUntil = 0.6;
+
+        /// <summary>
+        /// Odds that a flick gets a human off his block. age: seconds since the block began. toward: yards the ball is to the
+        /// side he flicked (minus = the other side). tries: how many he has already had on this block.
+        /// </summary>
+        public static double ShedOdds(double edge, double age, double toward, int tries)
+        {
+            double time = age < ShedFrom ? 0.3 : age <= ShedUntil ? 1 : SimMath.Lerp(1, 0.5, Math.Min(1, (age - ShedUntil) / 0.6));
+            double side = toward > -0.5 ? 1 : 0.6;
+            return SimMath.Clamp((ShedBase + edge / 80) * time * side * (tries > 0 ? 0.35 : 1), 0.04, 0.7);
+        }
+
         /// <summary>Share of his normal tackle odds a man still on a block has when the runner goes right by him.</summary>
         public static double ArmShare(double win) => SimMath.Lerp(0.12, 0.45, SimMath.Clamp(win, 0, 1));
     }

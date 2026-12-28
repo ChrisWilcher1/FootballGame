@@ -24,9 +24,10 @@ namespace FootballGame.Sim.Matches
         /// 31: holding a bullet longer throws it harder (Dec 28).
         /// 32: quarterback and line ratings count: throw pressure, poor balls, scrambles, quicker throws to an open man (approved Dec 28).
         /// 33: one timeout per half for each team (Dec 28).
-        /// 34: every player has a Stamina rating, and turbo lasts as long as it says (Dec 28).
+        /// 34: every player has a Stamina rating, and turbo lasts as long as it says (Dec 28). 35: another branch.
+        /// 36: flicks on defense: SHED, and STRIP is a gamble (Dec 28).
         /// </summary>
-        public const int RulesVersion = 34;
+        public const int RulesVersion = 36;
 
         /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position and velocity,
