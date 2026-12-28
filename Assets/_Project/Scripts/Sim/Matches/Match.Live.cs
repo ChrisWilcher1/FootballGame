@@ -433,7 +433,7 @@ namespace FootballGame.Sim.Matches
         {
             double ix = _in.MoveX, iz = _in.MoveZ, m = SimMath.Hypot(ix, iz);
             int s = CxSide;
-            _latchOn[s] = Phase == Phase.Live && m >= 0.15;
+            _latchOn[s] = (Phase == Phase.Live || CanWalk) && m >= 0.15;   // Dec 27: before the snap too, now that the stick walks him
             if (_latchOn[s]) { _latchX[s] = ix / m; _latchZ[s] = iz / m; }
         }
 
@@ -466,6 +466,7 @@ namespace FootballGame.Sim.Matches
             l.Sort((a, b) => a.B.X.CompareTo(b.B.X));
             int i = l.IndexOf(Ctrl);
             Ctrl = l[(i + 1) % l.Count];
+            LatchStick();
         }
 
         bool CpuTurbo(Player p)

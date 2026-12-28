@@ -94,7 +94,7 @@ namespace FootballGame.Game
                 Name = "DEFENSE", Blurb = "PICK YOUR MAN,\nREAD IT, BRING HIM DOWN", Kind = DrillKind.Tackle, Los = 35,
                 Steps = new[]
                 {
-                    new Step { Head = "PICK YOUR MAN", Text = "Pick any defense, then tap any defender on the field to play him (SWITCH works too). The ring shows who you are.", Ring = new[] { "switch" },
+                    new Step { Head = "PICK YOUR MAN", Text = "Pick any defense, then tap any defender on the field to play him (SWITCH works too). The stick moves him before the snap. The ring shows who you are.", Ring = new[] { "switch" },
                                Done = p => p.M.Phase == Phase.PreSnap && (p.Presses.Select > 0 || p.Presses.Switch) },
                     new Step { Head = "READ THE OFFENSE", Text = "Hold ZOOM OUT to see the whole field and every defender's job. The game waits. Let go to get back to the play.", Ring = new[] { "view" },
                                Done = p => p.ViewHeld },

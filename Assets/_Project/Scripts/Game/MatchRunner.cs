@@ -474,7 +474,7 @@ namespace FootballGame.Game
                     if (_m.OffStartRole >= 0) Tips.Show(_hud, "snap_skill", "You play as yourself, not the quarterback. Tap SNAP and run your route.");
                     else Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button for a lofted pass. Hold it for a bullet (drag while holding to place it).");
                     break;
-                case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense3", "Tap any defender to take him. Hold ZOOM OUT to see every defender's job. Let go of the stick and he plays his assignment."); break;
+                case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense4", "Tap any defender to take him, and move him with the stick before the snap. Hold ZOOM OUT to see every defender's job. Let go of the stick and he plays his assignment."); break;
                 case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK the way the arrow points to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
                 case ControlMode.Defense:
                     if (!Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit. STRIP rips at the ball, but he breaks more tackles."))
@@ -969,7 +969,7 @@ namespace FootballGame.Game
                 else if (_drill != null && _tutorial == null) hint = _drill.Goal.ToUpperInvariant() + (_m.HumanOnOffense ? " · TAP SNAP" : "");
                 else if (_m.Human < 0) hint = "";
                 else if (_coachCam) hint = _m.Call.Name + (_peer == null ? " · GAME WAITS" : "") + " · LET GO TO PLAY";
-                else hint = !_m.HumanOnOffense ? "TAP A DEFENDER TO PLAY HIM · HOLD ZOOM OUT TO SEE EVERY JOB" : _m.OffStartRole >= 0 ? "TAP SNAP · RUN YOUR ROUTE · TAP BALL! WHEN OPEN" : _m.Play != null && _m.Play.Type == PlayType.Run ? "TAP SNAP · TAKE THE HANDOFF AND HIT THE HOLE" : "TAP SNAP · THEN TAP A RECEIVER TO THROW";
+                else hint = !_m.HumanOnOffense ? "TAP A DEFENDER · STICK MOVES HIM · HOLD ZOOM OUT TO SEE EVERY JOB" : _m.OffStartRole >= 0 ? "TAP SNAP · RUN YOUR ROUTE · TAP BALL! WHEN OPEN" : _m.Play != null && _m.Play.Type == PlayType.Run ? "TAP SNAP · TAKE THE HANDOFF AND HIT THE HOLE" : "TAP SNAP · THEN TAP A RECEIVER TO THROW";
             }
             else if (_m.Phase == Phase.Live && _m.HumanOnDefense && _m.Ball.Holder != null && _m.Ball.Holder.Offense) hint = "GET CLOSE · TAP TACKLE";
             // a kick fielded in your end zone: run it out, or stand still and take a knee
@@ -1843,6 +1843,7 @@ namespace FootballGame.Game
             }
             // the bodies were cleared away (a replay ran): between plays nobody is still lying there
             if (p.B.Down) return _contacts.Cleared && _m.Phase != Phase.Live && _m.Phase != Phase.Dead ? Pose.Normal : Pose.Down;
+            if (_m.Phase == Phase.PreSnap && p.Walked && p.B.Speed > 0.4) return Pose.Normal;   // Dec 27: a defender being walked before the snap uses his legs
             if (_m.Phase == Phase.PreSnap) return p.Act == Act.Hold ? Pose.Hold : Pose.Stance;
             bool on = p.ActT > 0;
             switch (p.Act)
