@@ -240,7 +240,8 @@ namespace FootballGame.Tests
             var a = (Angle)from;
             // (Phase 2, milestone 2: the contact geometry under the timing changed, and with it 70 v 90 from the side, 0.841
             // before, and from behind, 0.822, and 80 v 80 from behind, 0.911)
-            var was = new[] { new[] { 0.855, 0.908, 0.960 }, new[] { 0.848, 0.908, 0.960 }, new[] { 0.832, 0.913, 0.965 } }[(int)a];
+            // (Dec 28: a well timed press earns TackleLift too; up to 0.009 more)
+            var was = new[] { new[] { 0.861, 0.913, 0.964 }, new[] { 0.857, 0.913, 0.964 }, new[] { 0.841, 0.914, 0.966 } }[(int)a];
             for (int i = 0; i < Matchups.Length; i++)
             {
                 var (tak, btk) = Matchups[i];
@@ -377,6 +378,41 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void ASternChaseGetsALongerWindow()
+        {
+            // Dec 28: closing slowly from behind, the lunge takes longer to land, so the press is given longer
+            Assert.AreEqual(TackleTiming.ChaseSlack, TackleTiming.Chase(1, 0.5), 1e-12); Assert.AreEqual(TackleTiming.ChaseSlack, TackleTiming.Chase(1, -2), 1e-12, "not gaining at all");
+            Assert.AreEqual(0, TackleTiming.Chase(1, 3), "closing like anyone else"); Assert.AreEqual(0, TackleTiming.Chase(0, 0.5), "from the front");
+            for (double c = -1; c < 5; c += 0.1) Assert.LessOrEqual(TackleTiming.Chase(1, c + 0.1), TackleTiming.Chase(1, c) + 1e-12);
+        }
+
+        [Test]
+        public void AWellTimedTackleHolds([Values] AngleOf from)
+        {
+            // Dec 28: a tackle that lands can still be torn out of. That second roll knew nothing of the press, and one in six
+            // got away from behind
+            int[] slips = new int[2], held = new int[2];
+            for (int k = 0; k < 2; k++)
+                for (uint s = 1; s <= 400; s++)
+                {
+                    var m = Stage(s, (Angle)from, 80, 80, out var car, out var me);
+                    typeof(Match).GetMethod("StartWrap", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                        .Invoke(m, new object[] { me, car, 0.0, from == AngleOf.Rear, from == AngleOf.Front ? 0.0 : 1.0, CarrierMove.None, false, k == 1 });
+                    if (car.WrapBreaks) slips[k]++; else held[k]++;
+                }
+            Assert.Less(slips[0], 400 * 0.13, "under one in eight"); Assert.Greater(slips[0], 0, "never certain");
+            Assert.Less(slips[1], slips[0] * 0.7, "and a good press holds him better");
+        }
+
+        [Test]
+        public void BreakingATackleCostsTheRunnerHisSpeed()
+        {
+            Assert.Less(ContactMath.BreakKeep(60), 0.5); Assert.AreEqual(0.7, ContactMath.BreakKeep(90), 1e-9);
+            for (double b = 40; b < 99; b++) Assert.LessOrEqual(ContactMath.BreakKeep(b), ContactMath.BreakKeep(b + 1));
+            Assert.Less(ContactMath.BreakKeep(99), 0.8, "less than anyone kept before Dec 28");
+        }
+
+        [Test]
         public void TheLungeIsCreditedFromNoPressUp()
         {
             Assert.AreEqual(0, TackleTiming.LungeCredit(0.5)); Assert.AreEqual(0, TackleTiming.LungeCredit(TackleTiming.NoPress));
@@ -499,10 +535,12 @@ namespace FootballGame.Tests
         // Phase 2, milestone 2: the angle is a curve now, so the odds before the ceiling moved, but not the tackles made
         // (before: 0.9945806, 1.0491000, 0.9847806, 1.1191000, 0.9847806, 1.1191000)
         // Dec 25: a dive no longer loses speed at a full run, so from the side he arrives faster (before: 0.9278920, 1.0741920)
+        // Dec 28: TackleLift, and a dive that flies farther (before: 1.0188606, 1.0491000, 0.9398440, 1.0749710, 1.0091200,
+        // 1.1191000); the ceiling still decides, so the tackles made are the same
         static readonly (Angle, bool, double, int)[] DiveBefore = 
         {
-            (Angle.Front, false, 1.0188606, 30), (Angle.Front, true, 1.0491000, 30), (Angle.Side, false, 0.9398440, 30),
-            (Angle.Side, true, 1.0749710, 30), (Angle.Rear, false, 1.0091200, 30), (Angle.Rear, true, 1.1191000, 30),
+            (Angle.Front, false, 1.068889, 30), (Angle.Front, true, 1.099100, 30), (Angle.Side, false, 0.976373, 30),
+            (Angle.Side, true, 1.113115, 30), (Angle.Rear, false, 1.034120, 30), (Angle.Rear, true, 1.144100, 30),
         };
 
         static bool RunDive(uint seed, Angle a, bool tackleFirst, out Match.TackleTry got)

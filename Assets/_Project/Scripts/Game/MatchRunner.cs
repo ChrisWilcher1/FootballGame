@@ -1718,7 +1718,7 @@ namespace FootballGame.Game
                     {
                         _turboHinted = true; PlayerPrefs.SetInt("hint.turbo", seen + 1);
                         _hud.Toast(Controls.ControlSettings.Scheme == Controls.ControlScheme.Arcade
-                            ? "TURBO: PUSH THE STICK ALL THE WAY OUT" : "TURBO: HOLD THE TURBO BUTTON", 2.4f);
+                            ? "TURBO: PUSH THE STICK PAST THE RING" : "TURBO: HOLD THE TURBO BUTTON", 2.4f);
                     }
                 }
             }

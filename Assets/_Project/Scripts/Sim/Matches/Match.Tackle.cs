@@ -29,7 +29,7 @@ namespace FootballGame.Sim.Matches
         public double LayOutTime = 0.55, DiveMissStun = 1.4;
 
         /// <summary>Yards a second a lunge adds to a man already at a full run: with the DIVE button, and with TACKLE (a computer tackler only keeps his speed).</summary>
-        public double DiveBurst = 3.5, LungeBurst = 1.5;
+        public double DiveBurst = 4.5, LungeBurst = 1.5;
 
         void StartLunge(Player d, Player car, bool dive, bool layOut = false)
         {
@@ -65,6 +65,12 @@ namespace FootballGame.Sim.Matches
         public int ArmTackles;
         /// <summary>Added to a tackle from behind (Dec 18).</summary>
         public double BehindAssist = 0.07;
+        /// <summary>
+        /// Dec 28 (Chris: "players break tackles way too easily, like they break out in the open so well"): a tackle is a
+        /// little surer (a human's as far as he timed it, less from behind, never a hit stick), and breaking one costs the runner his speed (ContactMath.BreakKeep; he kept 80%)
+        /// while a tackler who stays on his feet keeps more of his and can try again sooner.
+        /// </summary>
+        public double TackleLift = 0.05, MissKeep = 0.7, MissCooldown = 0.55;
 
         /// <summary>Share of the reference big-hit fumble odds the arcade game uses (its 20-50% is too swingy over a short game).</summary>
         public const double BigHitFumbleShare = 0.35;
@@ -164,17 +170,18 @@ namespace FootballGame.Sim.Matches
             var timing = TackleTimingKind.None;
             // hit stick (more below): keeps its own timing and odds
             bool hs = timed && !diving && at.Live(PlayT) && (left ? d.PressHit : _hitSticks[d.TeamIdx & 1]) && PlayT - (left ? d.PressT : _pressTs[d.TeamIdx & 1]) < TackleTiming.PressLife;
-            double headStart = 0;
+            double headStart = 0, chase = 0;
             if (timed && d.Lunge && !hs)
             {
                 // how fast he'd be closing had he kept running
                 double gx = cb.X - db.X, gz = cb.Z - db.Z, g = Math.Max(1e-6, SimMath.Hypot(gx, gz)), sp = Math.Max(1e-6, db.Speed);
                 double closing = (gx * (db.Vx * d.RunSpeed / sp - cb.Vx) + gz * (db.Vz * d.RunSpeed / sp - cb.Vz)) / g;
                 headStart = TackleTiming.HeadStart(PlayT - d.LungeAt, db.Speed, d.RunSpeed, LungeReach - RunReach, closing);
+                chase = TackleTiming.Chase(rear, closing);
             }
             if (timed)
             {
-                if (at.Live(PlayT)) qt = TackleTiming.Quality(at.Age(PlayT), headStart, at.Repeats, ContactMath.TackleWindow(tak, btk) + TackleTiming.WindowSlack, out timing);
+                if (at.Live(PlayT)) qt = TackleTiming.Quality(at.Age(PlayT), headStart, at.Repeats, ContactMath.TackleWindow(tak, btk) + TackleTiming.WindowSlack + chase, out timing);
                 else { qt = TackleTiming.NoPress; passive = true; }   // running into him still wraps more often than not (arcade assist)
             }
             else if (hum) qt = LayOutQuality(d.TeamIdx & 1, tak, btk);
@@ -239,7 +246,7 @@ namespace FootballGame.Sim.Matches
             if (car == Passer && !Scramble && !Handed && !Thrown) p += 0.08;
             // Dec 18: a man who has run a carrier down from behind gets a hand on him more often (an ankle or a jersey);
             // chasing from behind was where tackling felt hardest
-            if (!hs) p += BehindAssist * rear;
+            if (!hs) p += BehindAssist * rear + TackleLift * (1 - rear / 2) * (timed ? earned : 1);
             if (car.SlideT >= 0) p += 0.15;   // a late slide: he's already going down
             if (timed && !hs && !diving && mv == CarrierMove.None) p = TackleTiming.Soften(p);
             if (strip) p *= StripTackleK;
@@ -280,7 +287,7 @@ namespace FootballGame.Sim.Matches
                 bool instant = big || hs || diving || sack || helpers >= 2 || car.SlideT >= 0 || car.DiveT >= 0 || cb.Speed < 1.6 * ArcadeRules.SpeedScale || ff < -0.25 || !WrapAndDrive;
                 if (!instant)
                 {
-                    StartWrap(d, car, ff, behind, 1 - ContactGeometry.Front(Math.Cos(rel)), mv, strip);
+                    StartWrap(d, car, ff, behind, 1 - ContactGeometry.Front(Math.Cos(rel)), mv, strip, timed && qt >= TackleTiming.WellTimed);
                     return true;
                 }
                 d.SetAct(Act.Tackle, 0.5);
@@ -297,7 +304,7 @@ namespace FootballGame.Sim.Matches
             if (stays)
             {
                 d.SetAct(Act.Stumble, SimMath.Clamp(0.7 - (Eff(d, Rating.AGI) - 60) / 200, 0.4, 0.75));
-                d.TackleCd = 0.7;
+                d.TackleCd = MissCooldown;
             }
             else { db.Down = true; d.Stun = diving ? DiveMissStun : mv == CarrierMove.None ? 0.8 : 1.2; }
             string txt;
@@ -306,11 +313,12 @@ namespace FootballGame.Sim.Matches
             else if (mv != CarrierMove.None) { txt = mv == CarrierMove.Juke ? "JUKED!" : mv == CarrierMove.Stiff ? "STIFF ARM!" : mv == CarrierMove.Truck ? "TRUCKED!" : "SPUN AWAY!"; db.Vx *= 0.5; db.Vz *= 0.5; }
             else
             {
-                txt = hum && hs ? "WHIFFED!" : timed && qt < 0.9 ? MissText(timing) : hum && odds.Why == TackleWhy.Angle ? "BAD ANGLE" : "BROKEN TACKLE";
-                db.Vx *= 0.5; db.Vz *= 0.5;
+                txt = hum && hs ? "WHIFFED!" : timed && qt < TackleTiming.WellTimed ? MissText(timing) : hum && odds.Why == TackleWhy.Angle ? "BAD ANGLE" : "BROKEN TACKLE";
+                db.Vx *= MissKeep; db.Vz *= MissKeep;
                 double lat = Math.Cos(db.Face) * ux - Math.Sin(db.Face) * uz;
                 car.SetAct(Act.Stumble, ContactMath.StumbleTime(Eff(car, Rating.AGI), Eff(car, Rating.STR)), lat > 0 ? 1 : -1);
-                cb.Vx *= 0.8; cb.Vz *= 0.8;
+                double keep = ContactMath.BreakKeep(btk);
+                cb.Vx *= keep; cb.Vz *= keep;
             }
             if (mv != CarrierMove.None) car.MovesWon++;
             StatMissedTackle(d);

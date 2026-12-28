@@ -136,10 +136,12 @@ namespace FootballGame.Tests
         public void ClockStandsStillOnConversions()
         {
             // Dec 19 (Chris): no game clock on a try
-            var m = new Match(League.Build(1, 77), League.Build(6, 82), 77, human: -1);
-            int tries = 0;
-            for (int i = 0; i < 60 * 60 * 30 && m.Phase != Phase.Final && tries < 4; i++)
+            // (Dec 28: over several games, because a single one can end without a try)
+            int tries = 0; uint seed = 77;
+            var m = new Match(League.Build(1, 77), League.Build(6, 82), seed, human: -1);
+            for (int i = 0; i < 60 * 60 * 90 && tries < 4; i++)
             {
+                if (m.Phase == Phase.Final) m = new Match(League.Build(1, 77), League.Build(6, 82), ++seed, human: -1);
                 if (m.NeedConvChoice) m.ChooseConversion(false);
                 bool conv = m.Conv != FootballGame.Sim.Rules.ConvType.None || m.ConvPending;
                 double c0 = m.Clock;

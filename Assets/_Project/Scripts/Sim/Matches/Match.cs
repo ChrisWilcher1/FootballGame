@@ -126,6 +126,7 @@ namespace FootballGame.Sim.Matches
             Attr.Config.ThrowVelocity = new LinRange(Attr.Config.ThrowVelocity.R0, Attr.Config.ThrowVelocity.V0 * ArcadeRules.ThrowScale, Attr.Config.ThrowVelocity.R1, Attr.Config.ThrowVelocity.V1 * ArcadeRules.ThrowScale);
             Move = new MovementSystem(Attr);
             Move.FatigueOn = true;   // Dec 18: legs tire on a long run
+            Move.FatigueStart = 15;  // Dec 28 (Chris: "trying to catch them, it's tough"): sooner, from 25
             // Dec 18 (Chris: "on breakaways the receiver is way faster than the entire defense"): no extra burst for a
             // man in the open (it pulled him away from pursuers of the same speed), and turbo widens a speed gap less
             Move.BreakawayAccel = 1.0;

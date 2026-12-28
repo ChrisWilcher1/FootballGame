@@ -46,7 +46,7 @@ namespace FootballGame.Game
 
     /// <summary>
     /// Touch controls v1 (spec: project files footballgame/controls/controls-spec.md).
-    /// Left thumb: floating stick (push to the edge to sprint in the Arcade scheme). Right thumb: never more than
+    /// Left thumb: floating stick (push past the ring to sprint in the Arcade scheme). Right thumb: never more than
     /// three context buttons, always in the same three slots, so muscle memory carries from offense to defense:
     ///   slot A (big): SNAP · receiver 1 · JUKE · TACKLE/SWAT · HIGH POINT;  slot B: receiver 2 · SPIN · SWITCH · SECURE;
     ///   slot C: RB · STIFF ARM · PICK · IN STRIDE. On defense a quick tap on a defender takes control of him.
@@ -66,8 +66,15 @@ namespace FootballGame.Game
         [Tooltip("Stick deflection (share of radius) that already gives full speed.")]
         [Range(0.5f, 1f)] public float Saturation = 0.75f;
         [Range(1f, 2f)] public float ResponseCurve = 1.0f;
-        [Tooltip("Arcade scheme: deflection that counts as pushed to the edge, and how long it must be held to sprint.")]
-        public float SprintDeflection = 0.95f, SprintDelay = 0.10f;
+        // Dec 28 (Chris: "I feel like I'm always using turbo on the joystick"): the stick ran at full speed from 0.75 and
+        // sprinted from 0.95, and its base followed the thumb, so any full push stayed at the edge and never let go. Full
+        // speed is now the whole ring, and turbo is a second push past it: out to SprintOn, until he eases back inside SprintOff.
+        [Tooltip("Arcade scheme: how far past the ring (share of radius) the thumb goes for turbo, where it stops, and where the base starts to follow.")]
+        public float SprintOn = 1.25f, SprintOff = 1.08f, StickReach = 1.45f;
+        [Tooltip("How long it must be held out there to sprint.")]
+        public float SprintDelay = 0.08f;
+        [Tooltip("Closer than this to the edge of the screen the thumb has no room left: the ring's edge counts as past it (points).")]
+        public float EdgeRoomPt = 14f;
         public float HoldToAim = 0.18f;
         public float AimYardsPerPt = 5f / 60f;
         public float SwipeMinPt = 28f, SwipeMaxTime = 0.30f;
@@ -108,6 +115,7 @@ namespace FootballGame.Game
         int _stickFinger = -1;
         Vector2 _stickOrigin;
         float _edgeT = -1;
+        bool _edgeSprint;
         Vector2 _raw;           // unshaped stick, for drawing the knob under the thumb
         bool _ballInAir;
         float _pt = 1;          // pixels per point
@@ -226,7 +234,7 @@ namespace FootballGame.Game
             bool stickOn = StickShown;
             float radiusPx = StickRadiusPt * _pt * (IsTablet ? 60f / 52f : 1f);
             Vector2 raw = Vector2.zero;
-            bool stickSeen = false, turboHeld = false;
+            bool stickSeen = false, turboHeld = false, noRoom = false;
             foreach (var b in _btn.Values) b.Held = false;
 
             foreach (var t in Touch.activeTouches)
@@ -247,8 +255,10 @@ namespace FootballGame.Game
                 {
                     stickSeen = true;
                     Vector2 d = p - _stickOrigin;
-                    if (d.magnitude > radiusPx) { _stickOrigin = p - d.normalized * radiusPx; d = p - _stickOrigin; }   // the base follows the thumb
+                    float reach = radiusPx * (ControlSettings.Scheme == ControlScheme.Arcade ? StickReach : 1f);
+                    if (d.magnitude > reach) { _stickOrigin = p - d.normalized * reach; d = p - _stickOrigin; }   // the base follows the thumb
                     raw = d / radiusPx;
+                    noRoom = NoRoom(p, d, EdgeRoomPt * _pt, Screen.width, Screen.height);
                 }
                 else if (f.Kind == FingerKind.Button) TrackButton(f, p, ph);
                 else TrackGesture(f, p);
@@ -273,12 +283,14 @@ namespace FootballGame.Game
             Keys(ref raw, ref turboHeld);
 
             bool hidden = Mode == ControlMode.Hidden;
-            _raw = Vector2.ClampMagnitude(raw, 1f);
+            _raw = Vector2.ClampMagnitude(raw, StickReach);
             Stick = hidden || !stickOn ? Vector2.zero : Shape(raw);
-            // Arcade: holding the stick at the edge sprints. Classic: the TURBO button (or Shift).
-            bool edge = raw.magnitude >= SprintDeflection;
+            // Arcade: pushing past the ring sprints. Classic: the TURBO button (or Shift).
+            bool edge = PastRing(raw.magnitude, _edgeT >= 0, noRoom, SprintOn, SprintOff);
             if (edge) { if (_edgeT < 0) _edgeT = Time.unscaledTime; } else _edgeT = -1;
             bool edgeSprint = ControlSettings.Scheme == ControlScheme.Arcade && _edgeT >= 0 && Time.unscaledTime - _edgeT >= SprintDelay;
+            if (edgeSprint && !_edgeSprint && !hidden && stickOn && TurboEnergy > 0.02f && !TurboGassed) Haptics.Light();   // he feels it click in
+            _edgeSprint = edgeSprint;
             Turbo = !hidden && (turboHeld || edgeSprint);
             // tests: a thumb held on the stick / at its edge, or pulling back on KICK (the tutorial's capture test)
             if (StickHold.HasValue && !hidden && stickOn) { Stick = StickHold.Value; Turbo = TurboHold; }
@@ -516,6 +528,15 @@ namespace FootballGame.Game
             }
             return dir * mag;
         }
+
+        /// <summary>Is the thumb out past the ring for turbo? It takes a clear push to start and easing back inside to stop.</summary>
+        public static bool PastRing(float deflection, bool was, bool noRoom, float on, float off) =>
+            deflection >= (noRoom ? 0.95f : was ? off : on);
+
+        /// <summary>Pushing toward the edge of the screen with nowhere left to go.</summary>
+        public static bool NoRoom(Vector2 p, Vector2 push, float room, float width, float height) =>
+            push.x < 0 && p.x < room && -push.x > Mathf.Abs(push.y) || push.x > 0 && p.x > width - room && push.x > Mathf.Abs(push.y) ||
+            push.y < 0 && p.y < room && -push.y > Mathf.Abs(push.x) || push.y > 0 && p.y > height - room && push.y > Mathf.Abs(push.x);
 
         void Keys(ref Vector2 raw, ref bool turbo)
         {
@@ -765,13 +786,13 @@ namespace FootballGame.Game
             bool burning = Turbo && TurboActive, dry = Turbo && !TurboActive && (TurboGassed || TurboEnergy < 0.05f);
             _rimImg.color = burning ? new Color(1f, 0.55f, 0.1f, 0.95f) : dry ? new Color(1f, 0.25f, 0.2f, 0.7f * a) : new Color(1, 1, 1, 0.3f * a);
             _turboRing.gameObject.SetActive(stickOn); _turboTag.transform.parent.gameObject.SetActive(stickOn);
-            _turboRing.sizeDelta = _base.sizeDelta * 1.16f; _turboRing.anchoredPosition = origin;
+            _turboRing.sizeDelta = _base.sizeDelta * (ControlSettings.Scheme == ControlScheme.Arcade ? SprintOn : 1.16f);   // out where turbo starts _turboRing.anchoredPosition = origin;
             _turboRingImg.fillAmount = Mathf.Clamp01(TurboEnergy);
             bool low = TurboEnergy < 0.2f || TurboGassed;
             float pulse = burning ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 18f) : 1f;
             _turboRingImg.color = low ? new Color(1f, 0.25f, 0.2f, 0.8f * a) : new Color(1f, 0.55f, 0.1f, (burning ? 1f : 0.55f) * a * pulse);
             var tag = (RectTransform)_turboTag.transform.parent;
-            tag.anchoredPosition = origin + new Vector2(0, -radiusPx * 1.16f - 16 * _pt);
+            tag.anchoredPosition = origin + new Vector2(0, -_turboRing.sizeDelta.y * 0.5f - 16 * _pt);
             tag.localScale = Vector3.one * (_pt * (burning || dry ? 1.15f : 1f));
             bool arcade = ControlSettings.Scheme == ControlScheme.Arcade;
             // the long "push to edge" line ran into the scoreboard; the coach tip teaches it

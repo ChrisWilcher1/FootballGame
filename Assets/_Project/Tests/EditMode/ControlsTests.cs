@@ -20,6 +20,28 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void Stick_TurboIsASecondPushPastTheRing()
+        {
+            // Dec 28 (Chris: "I feel like I'm always using turbo on the joystick")
+            const float On = 1.25f, Off = 1.08f;
+            Assert.IsFalse(MatchControls.PastRing(1f, false, false, On, Off), "the whole ring runs at full speed without turbo");
+            Assert.IsFalse(MatchControls.PastRing(1.2f, false, false, On, Off));
+            Assert.IsTrue(MatchControls.PastRing(1.3f, false, false, On, Off));
+            Assert.IsTrue(MatchControls.PastRing(1.15f, true, false, On, Off), "a thumb that wavers keeps it");
+            Assert.IsFalse(MatchControls.PastRing(1f, true, false, On, Off), "easing back to the ring lets go");
+            Assert.IsTrue(MatchControls.PastRing(1f, false, true, On, Off), "against the edge of the screen the ring is as far as he can push");
+        }
+
+        [Test]
+        public void Stick_NoRoomOnlyTowardTheEdge()
+        {
+            Assert.IsTrue(MatchControls.NoRoom(new Vector2(5, 200), new Vector2(-50, 10), 14, 800, 400));
+            Assert.IsFalse(MatchControls.NoRoom(new Vector2(5, 200), new Vector2(50, 10), 14, 800, 400), "pushing away from it");
+            Assert.IsFalse(MatchControls.NoRoom(new Vector2(100, 200), new Vector2(-50, 10), 14, 800, 400), "room left");
+            Assert.IsTrue(MatchControls.NoRoom(new Vector2(100, 5), new Vector2(3, -50), 14, 800, 400));
+        }
+
+        [Test]
         public void Stick_FullSpeedBeforeTheEdge()
         {
             Assert.AreEqual(1f, S(new Vector2(0, 0.75f)).magnitude, 1e-4f);

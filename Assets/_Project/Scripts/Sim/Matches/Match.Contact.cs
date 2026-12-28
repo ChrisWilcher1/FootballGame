@@ -278,9 +278,17 @@ namespace FootballGame.Sim.Matches
 
         // ================================================================ wrap and drive
 
+        /// <summary>
+        /// How often an even runner tears out of a tackle that already held: hit square, and grabbed by an arm. It is a second
+        /// roll after the tackle's own, and until Dec 28 it was 0.17 by an arm, however good the press had been: one tackle in
+        /// six from behind or the side got away after it was made. WellTimedSlip: what a well timed press leaves of it.
+        /// </summary>
+        public double WrapSlip = 0.06, WrapSlipLoose = 0.08, WellTimedSlip = 0.3;
+
         /// <summary>Contact lands but the runner still has his legs: he drags the tackler (or is driven back) for a beat.
-        /// loose: how little of him the tackler has, 0 square in front to 1 an arm from the side or behind.</summary>
-        void StartWrap(Player d, Player car, double ff, bool behind, double loose, CarrierMove mv, bool strip)
+        /// loose: how little of him the tackler has, 0 square in front to 1 an arm from the side or behind. wellTimed: the
+        /// human pressed at the right moment, so he has hold of him.</summary>
+        void StartWrap(Player d, Player car, double ff, bool behind, double loose, CarrierMove mv, bool strip, bool wellTimed)
         {
             var cb = car.B;
             double tak = Eff(d, Rating.TAK), btk = Eff(car, Rating.BTK), str = Eff(car, Rating.STR);
@@ -289,7 +297,7 @@ namespace FootballGame.Sim.Matches
             car.WrapDur = SimMath.Clamp(0.36 + 0.16 * ff + (str - tak) / 250, 0.3, 0.8) * (car == QB ? 0.75 : 1);
             double drive = SimMath.Clamp(WrapDrive + 0.1 * ff, 0.12, 0.5);
             car.WrapVx = cb.Vx * drive; car.WrapVz = cb.Vz * drive;
-            double brk = SimMath.Lerp(0.06, 0.17, loose) * SimMath.Clamp(1 + (btk - tak) / 40, 0.4, 2) * (car == QB ? 0.4 : 1) * (strip ? 2 : 1);
+            double brk = (wellTimed ? WellTimedSlip : 1) * SimMath.Lerp(WrapSlip, WrapSlipLoose, loose) * SimMath.Clamp(1 + (btk - tak) / 40, 0.4, 2) * (car == QB ? 0.4 : 1) * (strip ? 2 : 1);
             car.WrapBreaks = Rng.Next() < brk;
             car.WrapBehind = behind; car.WrapStrip = strip; car.WrapMashed = false;
             car.WrapMove = (int)mv;
