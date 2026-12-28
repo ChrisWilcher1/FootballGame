@@ -88,7 +88,7 @@ namespace FootballGame.Sim.Matches
         string DrillCpuCall()
         {
             var want = Drill.Kind == DrillKind.Pass ? PlayType.Pass : PlayType.Run;
-            var opts = Playbook.Plays;
+            var opts = Array.FindAll(Playbook.Plays, p => p.Cat != PlayCat.Trick);   // practice is for the plays you see every drive
             for (int tries = 0; tries < 40; tries++)
             {
                 var p = opts[(int)(Rng.Next() * opts.Length)];

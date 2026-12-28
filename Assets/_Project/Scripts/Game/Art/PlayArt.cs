@@ -115,7 +115,34 @@ namespace FootballGame.Game.Art
                 return pts;
             }
 
-            if (pl.Type == PlayType.Pass)
+            if (pl.Chain != null)
+            {
+                // a trick play: the ball's whole way in the run's ink, hand to hand; the fakes after a hand-off stay faint
+                double sd = s * pl.Side; var hand = new Color(1, 1, 1, 0.5f);
+                Vector2 At(double lat, double depth) => Canvas.P(bx + sd * lat, L + depth);
+                Leg[] After(OffRole r) => r == OffRole.X ? pl.XPath : r == OffRole.Z ? pl.ZPath : r == OffRole.RB ? pl.RunPath : null;
+                Vector2 Start(OffRole r) => r == OffRole.X ? Canvas.P(pXx, pXz) : r == OffRole.Z ? Canvas.P(pZx, pZz) : r == OffRole.RB ? Canvas.P(pRx, pRz) : Canvas.P(bx, L + fm.QB);
+                var from = Canvas.P(bx, L + fm.QB);
+                for (int k = 0; k < pl.Chain.Length; k++)
+                {
+                    var ex = pl.Chain[k]; var spot = At(ex.Lat, ex.Depth); bool last = k == pl.Chain.Length - 1;
+                    var run = new List<Vector2> { Start(ex.To), spot };
+                    if (ex.To == OffRole.QB) run = new List<Vector2> { spot, from };   // the toss back
+                    else if (last) foreach (var l in After(ex.To)) run.Add(At(l.In, l.Fwd));
+                    cv.Path(run, last ? 3.2f : 2f, last ? RunInk : hand, last, false);
+                    cv.Disc(spot, 4f, RunInk);
+                }
+                if (pl.X != null) cv.Path(Route(pl.X, pXx, pXz, false), 2.6f, Route1, true, pl.EndX == RouteEnd.Sit);
+                else if (pl.XPath == null) cv.Path(new List<Vector2> { Canvas.P(pXx, pXz), Canvas.P(pXx - s * 1.5, pXz + 3.5) }, 2.2f, Route1, false, true);
+                if (pl.Z != null) cv.Path(Route(pl.Z, pZx, pZz, false), 2.6f, Route2, true, pl.EndZ == RouteEnd.Sit);
+                if (pl.TrickPass && pl.Last == OffRole.Z)
+                {
+                    // the back slips out after his hand-off: he is a receiver too
+                    var slip = new List<Vector2> { At(pl.Chain[1].Lat, pl.Chain[1].Depth) }; foreach (var l in pl.RunPath) slip.Add(At(l.In, l.Fwd));
+                    cv.Path(slip, 2.6f, Route3, true, false);
+                }
+            }
+            else if (pl.Type == PlayType.Pass)
             {
                 if (pl.PlayAction)
                 {
@@ -146,7 +173,7 @@ namespace FootballGame.Game.Art
             cv.Disc(Canvas.P(bx, L + fm.QB), dot, Ink);
             cv.Disc(Canvas.P(pXx, pXz), dot, Route1);
             cv.Disc(Canvas.P(pZx, pZz), dot, Route2);
-            cv.Disc(Canvas.P(pRx, pRz), dot, pl.Type == PlayType.Run ? RunInk : Route3);
+            cv.Disc(Canvas.P(pRx, pRz), dot, pl.Last == OffRole.RB ? RunInk : Route3);
             var tex = cv.Bake("Play_" + pl.Id + (flip ? "_flip" : ""));
             Cache[key] = tex;
             return tex;

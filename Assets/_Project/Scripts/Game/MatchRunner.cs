@@ -652,7 +652,7 @@ namespace FootballGame.Game
             {
                 var p = _m.All[i];
                 bool holder = ballNow.Holder == p;
-                bool passer = holder && p == _m.QB && (live || _m.Phase == Phase.PreSnap) && !_m.Thrown && !_m.Handed && !_m.Scramble && _m.Play != null && _m.Play.Type == PlayType.Pass;
+                bool passer = holder && (_m.CanThrow || p == _m.QB && (live || _m.Phase == Phase.PreSnap) && !_m.Thrown && !_m.Handed && !_m.Scramble && _m.Play != null && _m.Play.Type == PlayType.Pass);
                 bool lookAtBall = !holder && (live || _m.Phase == Phase.PreSnap || _m.Phase == Phase.Dead && _m.PhaseT < 1.6 && _celeT <= 0) && !(p.Offense && _m.Phase == Phase.PreSnap);
                 _views[i].SetContext(holder, passer, lookAtBall ? lookPt : (Vector3?)null);
                 var b = p.B;
@@ -703,11 +703,11 @@ namespace FootballGame.Game
                 bp = World(_dieAt.x, _dieAt.z, _dieAt.y); rot = rot * Quaternion.Euler(_dieTurn, 0f, 0f);
             }
             else _dying = false;
-            // a pitch in the air: arc from the QB's hands to the back's
+            // a pitch in the air: arc from one man's hands to the next one's
             double pu = _m.PitchU;
             if (pu >= 0)
             {
-                var rbp = _m.O(OffRole.RB).B;
+                var rbp = _m.PitchTo.B;
                 Vector3 to = World(rbp.X + System.Math.Sin(rbp.Face) * 0.4, rbp.Z + System.Math.Cos(rbp.Face) * 0.4, 1.2);
                 float u = (float)pu;
                 bp = Vector3.Lerp(bp, to, u) + Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.45f;
@@ -743,13 +743,13 @@ namespace FootballGame.Game
                 else if (_m.Phase == Phase.PlayCall || _m.Phase == Phase.PreSnap) { f = World(_m.Bx, _m.Los - 3); zoom = 0.82f; }
                 else if (_m.PitchU >= 0)
                 {
-                    var qb = _m.QB.B; var rbb = _m.O(OffRole.RB).B; float u = (float)_m.PitchU;
+                    var qb = (bs.Holder ?? _m.QB).B; var rbb = _m.PitchTo.B; float u = (float)_m.PitchU;
                     f = Vector3.Lerp(World(qb.X, qb.Z), World(rbb.X, rbb.Z), u);   // follow the pitch
                 }
                 else if (bs.Holder != null)
                 {
                     f = World(bs.Holder.B.X, bs.Holder.B.Z);
-                    zoom = bs.Holder.B.Breakaway ? 1.12f : bs.Holder == _m.QB && !_m.Thrown && !_m.Handed ? 0.95f : 1.02f;
+                    zoom = bs.Holder.B.Breakaway ? 1.12f : bs.Holder == _m.Passer && !_m.Thrown && !_m.Handed ? 0.95f : 1.02f;
                 }
                 else if (bs.Fl != null)
                 {
@@ -915,14 +915,14 @@ namespace FootballGame.Game
             _hud.Result(showResult ? _m.ResultText : "");
 
             // receiver markers while the human QB can throw
-            bool qbMode = _m.HumanOnOffense && _m.OffStartRole < 0 && (_m.Phase == Phase.PreSnap || (_m.Phase == Phase.Live && _m.Ball.Holder == _m.QB && !_m.Thrown && !_m.Scramble)) && _m.Play != null && _m.Play.Type == PlayType.Pass;
+            bool qbMode = _m.HumanOnOffense && _m.OffStartRole < 0 && (_m.Phase == Phase.PreSnap || _m.CanThrow) && _m.Play != null && _m.Play.Type == PlayType.Pass;
             var recv = new[] { _m.O(OffRole.X), _m.O(OffRole.Z), _m.O(OffRole.RB) };
             for (int i = 0; i < 3; i++)
             {
                 int vi = _m.All.IndexOf(recv[i]);
                 // career (C7): your player's button wears a gold ring, so the coach's "look for him" is right there
                 bool you = _career != null && _mySpot != null && recv[i].Spot == _mySpot;
-                _hud.Marker(i, _camera, _views[vi].transform.position + Vector3.up * 2.4f, qbMode || _coachCam, you);   // coach cam: who WR 1 / WR 2 / RB are
+                _hud.Marker(i, _camera, _views[vi].transform.position + Vector3.up * 2.4f, qbMode && recv[i].Route.Count > 0 && recv[i] != _m.Passer || _coachCam, you);   // coach cam: who WR 1 / WR 2 / RB are
             }
             // rating tags under every player before the snap; they step aside from each other and from the buttons (pause menu > RATINGS turns them off)
             bool tags = RatingTagsOn && !_attract && !_fastForward && _m.Phase == Phase.PreSnap && _m.LooksLike == KickKind.None && !_hud.MenuOpen && !_coachCam;   // the coach cam has its own tags; no tags on a fake, as on the real kick (they gave it away)
@@ -941,7 +941,7 @@ namespace FootballGame.Game
             if (ai >= 0 && qbMode && _camera != null)
             {
                 var r = recv[ai];
-                double lead = SimMath.Hypot(r.B.X - _m.QB.B.X, r.B.Z - _m.QB.B.Z) / 17.0 + 0.1;   // rough flight time
+                double lead = SimMath.Hypot(r.B.X - _m.Passer.B.X, r.B.Z - _m.Passer.B.Z) / 17.0 + 0.1;   // rough flight time
                 var spot = World(r.B.X + r.B.Vx * lead + _ctl.AimYards.x, r.B.Z + r.B.Vz * lead + _ctl.AimYards.y, 0.05);
                 _ctl.ShowAimAt(_camera.WorldToScreenPoint(spot), true);
             }
@@ -1634,7 +1634,7 @@ namespace FootballGame.Game
             if (r.ForearmR == null || r.ForearmL == null) return;
             Vector3 handR = r.ForearmR.position + r.ForearmR.rotation * new Vector3(0f, -0.27f, 0f);
             Vector3 handL = r.ForearmL.position + r.ForearmL.rotation * new Vector3(0f, -0.27f, 0f);
-            bool passer = (h == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble) || h.IsAct(Act.Catch)   // a fresh catch: still in both hands
+            bool passer = _m.CanThrow || (h == _m.QB && !_m.Thrown && !_m.Handed && !_m.Scramble) || h.IsAct(Act.Catch)   // a fresh catch: still in both hands
                           || (_m.Kick == KickKind.Punt && h == _m.Kicker && !_m.Kicked);                      // the punter holds it out in front
             // hit with the ball in both hands, he pulls it in under his right arm: held between the hands it would hang in the air as they fly apart
             if (passer && (h.B.Down || h.WrapBy != null || _m.Phase != Phase.Live && _m.Phase != Phase.PreSnap || _contacts.OnTurf(i))) passer = false;
@@ -1690,7 +1690,8 @@ namespace FootballGame.Game
                     var fl = _m.Ball.Fl;
                     bool pass = fl != null && !fl.Kick && !fl.Snap && !fl.Away;
                     if (c == car)
-                        mode = c == _m.QB && !_m.Thrown && !_m.Scramble && _m.Play.Type == PlayType.Pass ? ControlMode.Quarterback
+                        mode = _m.Exchanging ? ControlMode.OffenseNoBall   // a trick play: the hand-offs run themselves
+                             : c == _m.Passer && !_m.Thrown && !_m.Scramble && _m.Play.Type == PlayType.Pass ? ControlMode.Quarterback
                              : c == _m.QB ? ControlMode.QbRunner : ControlMode.Carrier;   // a QB on the move: SLIDE instead of SPIN
                     else if (_m.Kick == KickKind.Punt && c == _m.Returner && !c.Offense && fl != null && fl.Kick && !_m.FairCatchCalled) mode = ControlMode.Returner;   // FAIR CATCH is yours to call
                     else if (pass && c.Offense && c == fl.Tgt) mode = ControlMode.Receiver;            // pick how to catch it
@@ -1698,7 +1699,7 @@ namespace FootballGame.Game
                     else if (car != null && car.Offense != c.Offense) mode = ControlMode.Defense;   // tackle the man with the ball
                     else if (car != null && car != c && !car.B.Down && (!c.Offense || _m.Kick == KickKind.Kickoff)) mode = ControlMode.Blocker;   // a pick or a return: block, or TAKE BALL
                     else if (car == null && _m.Kicked && (_m.Kick == KickKind.Kickoff ? !c.Offense : _m.Kick == KickKind.Punt && c.Offense)) mode = ControlMode.Coverage;   // covering the kick: SWITCH
-                    else if (c.Offense && c != _m.QB && car == _m.QB && !_m.Thrown && _m.Play.Type == PlayType.Pass && _m.Kick == KickKind.None) mode = ControlMode.Route;   // call for the ball
+                    else if (c.Offense && c != _m.Passer && car == _m.Passer && !_m.Exchanging && !_m.Thrown && _m.Play.Type == PlayType.Pass && _m.Kick == KickKind.None) mode = ControlMode.Route;   // call for the ball
                     else mode = c.Offense ? ControlMode.OffenseNoBall : ControlMode.Defense;
                 }
             }

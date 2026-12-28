@@ -70,10 +70,17 @@ namespace FootballGame.Sim.Matches
 
         int Rushers() { int n = 0; foreach (var d in Def) if (d.Job.Type == JobType.Rush) n++; return n; }
 
+        /// <summary>How much of what the back would have missed he sees when the line has read the blitz.</summary>
+        public double ToldRb = 0.6;
+
         bool RbStays(Player rb)
         {
             if (_rbRead == 0)
-                _rbRead = Rushers() >= 4 && Rng.Next() < SimMath.Lerp(0.4, 0.9, SimMath.Clamp((Eff(rb, Rating.AWR) - 50) / 49, 0, 1)) ? 1 : 2;
+            {
+                double see = SimMath.Lerp(0.4, 0.9, SimMath.Clamp((Eff(rb, Rating.AWR) - 50) / 49, 0, 1));
+                foreach (var d in Def) if (d.BlitzRead && d.Job.Blitz) { see = SimMath.Lerp(see, 1, ToldRb); break; }   // the center pointed him out before the snap
+                _rbRead = Rushers() >= 4 && Rng.Next() < see ? 1 : 2;
+            }
             return _rbRead == 1;
         }
 

@@ -702,7 +702,8 @@ namespace FootballGame.Tests
         public void TheSameInputsAreTheSameGame()
         {
             _softTries = 0;
-            for (uint s = 1; s <= 4; s++)
+            // four games with tackles by the player in them: about one in 24 has none (rules 28: seed 3; rules 27: seed 19)
+            foreach (uint s in new uint[] { 1, 2, 4, 5 })
             {
                 var tape = PlayTape(s, 60 * 60 * 12, out ulong h);
                 PlayTape(s, 60 * 60 * 12, out ulong again);

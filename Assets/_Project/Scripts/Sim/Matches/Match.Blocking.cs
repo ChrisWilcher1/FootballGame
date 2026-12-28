@@ -54,6 +54,10 @@ namespace FootballGame.Sim.Matches
             return (px, Los);
         }
 
+        /// <summary>A blitzer read before the snap counts this much less while he is still off the line: the men on it get there first,
+        /// and with one too many coming the back has the time to take the deep one.</summary>
+        public double OffTheLine = 3;
+
         /// <summary>Who the blocks are for. At the lineup the ball is still where the last play left it, so it's the passer until the snap.</summary>
         Player BlockHolder => Phase == Phase.Live ? Ball.Holder : Passer;
 
@@ -139,7 +143,7 @@ namespace FootballGame.Sim.Matches
         bool RushSeen(Player d)
         {
             if (d.Job.Type != JobType.Rush) return false;
-            if (d.BlitzRead || (!d.Job.Delay && d.B.Z < Los + 1.8)) return true;
+            if (d.BlitzRead && !(d.Job.Delay && Play.Type == PlayType.Run) || (!d.Job.Delay && d.B.Z < Los + 1.8)) return true;
             var c = O(OffRole.C);
             return Phase == Phase.Live && PlayT > (d.Job.Delay ? BlitzDelay : 0) + 0.6 * Attr.Recognize(c.A, Ctx(c));
         }
@@ -149,7 +153,7 @@ namespace FootballGame.Sim.Matches
         {
             if (d.B.Down || d.Eng != null || d.Shed > 0 || d.Wrapping != null) return 0;
             double k = Dist(d, gx, gz);
-            if (!run) return RushSeen(d) ? 10 + 12 * Math.Exp(-k / 5) : 0;
+            if (!run) return RushSeen(d) ? 10 + 12 * Math.Exp(-k / 5) - (d.B.Z > Los + 1.8 && !d.Job.Delay ? OffTheLine : 0) : 0;
             var h = BlockHolder;
             if (h != null && h != Passer && h.Offense && !Exchanging && d.B.Z < h.B.Z - 1) return 0;   // the runner is already by him
             double danger = 12 * Math.Exp(-k / 7);
@@ -194,12 +198,15 @@ namespace FootballGame.Sim.Matches
             }
             if (n == 0) return;
             var all = BlockFor();
+            bool boot = Play.PlayAction && !run && PlayT < 1.45;
             CheckPull();
             int nd = Def.Length;
             for (int j = 0; j < nd; j++)
             {
                 var d = Def[j]; var g = BlockFrom(d, all);
                 double threat = Threat(d, run, g.X, g.Z), wallThreat = 0;
+                // with one too many coming on a bootleg, the man on the side he rolls to can't be the one left alone
+                if (boot && threat > 0) threat += 4 * SimMath.Clamp((d.B.X - Bx) * -Flip / 3, -1, 1);
                 var back = O(OffRole.RB).B;
                 if (wall && !run) wallThreat = Threat(d, true, back.X, back.Z);
                 for (int i = 0; i < n; i++)

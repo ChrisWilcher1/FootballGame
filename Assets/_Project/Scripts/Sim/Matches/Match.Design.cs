@@ -44,7 +44,8 @@ namespace FootballGame.Sim.Matches
         void ReadBlitz()
         {
             var c = O(OffRole.C); double aw = SimMath.Clamp((Eff(c, Rating.AWR) - 50) / 49, 0, 1);
-            foreach (var d in Def) d.BlitzRead = _blockRng.Next() < SimMath.Lerp(BlitzReadMin, BlitzReadMax, aw) * (d.Job.Delay ? 0.4 : 1) && d.Job.Type == JobType.Rush;
+            var dice = new SimRandom(Rng.State ^ 0x6C8E9CF5u);   // its own, so reading a blitz changes nothing else on the play
+            foreach (var d in Def) d.BlitzRead = dice.Next() < SimMath.Lerp(BlitzReadMin, BlitzReadMax, aw) * (d.Job.Delay ? 0.4 : 1) && d.Job.Type == JobType.Rush;
         }
         /// <summary>How often a blitz from depth is read before the snap: Awareness 50 and 99.</summary>
         public double BlitzReadMin = 0.35, BlitzReadMax = 0.95;
@@ -71,8 +72,9 @@ namespace FootballGame.Sim.Matches
             if (Play.Front != FrontBlock.Pull && Play.Front != FrontBlock.Kick && Play.Front != FrontBlock.Crack || Handed || PlayT > 0.7) return;
             int inside = 0; double hole = Lat(RunHole().X);
             foreach (var d in Def) if (RushSeen(d) && !(Play.Front == FrontBlock.Kick && Lat(d.B.X) > hole - 0.5)) inside++;
-            // a man coming around the side he pulls from would run the play down from behind
-            foreach (var d in Def) if (RushSeen(d) && Play.Front != FrontBlock.Crack && Lat(d.B.X) < Lat(O(FarGuard).B.X) - 0.9) inside = 9;
+            // a man coming around the side he pulls from would run the play down from behind, and one blitzing off the other
+            // edge is in the backfield before he gets there: the guard on that side takes him
+            foreach (var d in Def) if (RushSeen(d) && Play.Front != FrontBlock.Crack && (Lat(d.B.X) < -2 || d.Job.Blitz && Lat(d.B.X) > 2)) inside = 9;
             if (inside <= 2) return;
             foreach (var e in Off) if ((e.Front == FrontJob.Lead || e.Front == FrontJob.KickOut) && IsLineman(e)) e.Front = FrontJob.None;
         }
@@ -118,10 +120,10 @@ namespace FootballGame.Sim.Matches
             switch (e.Front)
             {
                 case FrontJob.Lead:
-                    if (lat < Lat(JobSpot(e).X) - 2.2) return no;
+                    if (lat < Lat(JobSpot(e).X) - 3.2 && !(RushSeen(d) && lat > Lat(e.B.X) + 0.5)) return no;   // he doesn't run past a man coming at the play
                     return depth > 1.8 || d.Job.Type != JobType.Rush ? 4 : 1;     // up on a linebacker or a corner first
                 case FrontJob.KickOut:
-                    if (lat < Lat(RunHole().X) - 0.8 || depth > 6) return no;
+                    if (lat < Lat(RunHole().X) - 3.2 || depth > 7 || d.DRole <= DefRole.DT2 && !d.Job.Blitz) return no;
                     return 5 - Math.Abs(depth - 1) * 0.6;                        // the last man on the line
                 case FrontJob.Crack:
                     double from = Lat(e.B.X);
@@ -181,6 +183,8 @@ namespace FootballGame.Sim.Matches
         public bool Exchanging => Play != null && Play.Chain != null && _link < Play.Chain.Length && Kick == KickKind.None;
         /// <summary>Who the ball goes to next on a trick play (null when it is where it ends up).</summary>
         public Player NextHands => Exchanging ? O(Play.Chain[_link].To) : null;
+        /// <summary>The man with the ball is a passer who can throw it now (on a trick pass: once it has reached him).</summary>
+        public bool CanThrow => Phase == Phase.Live && Play != null && Play.Type == PlayType.Pass && Ball.Holder == Passer && !Thrown && !Handed && !Scramble && !Exchanging;
         /// <summary>The man a pitch or a toss back is going to.</summary>
         public Player PitchTo => NextHands ?? O(OffRole.RB);
         /// <summary>The man the run is for: the back, or whoever ends up with the ball.</summary>

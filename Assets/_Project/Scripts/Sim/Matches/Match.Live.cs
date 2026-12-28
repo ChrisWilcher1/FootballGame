@@ -13,8 +13,8 @@ namespace FootballGame.Sim.Matches
         public double AssistStrength = 0.4;
         /// <summary>Wrap-up reach for the human's pressed TACKLE (control help High 2.9, Medium 2.6, Low 2.0).</summary>
         double _pitchT0, _pitchDur;
-        /// <summary>A pitch is in the air (from the QB to the back): 0..1 progress, or -1.</summary>
-        public double PitchU => _pitchDur > 0 && !Handed ? SimMath.Clamp((PlayT - _pitchT0) / _pitchDur, 0, 1) : -1;
+        /// <summary>A pitch is in the air (from the man with the ball to PitchTo): 0..1 progress, or -1.</summary>
+        public double PitchU => _pitchDur > 0 && (!Handed || Exchanging) ? SimMath.Clamp((PlayT - _pitchT0) / _pitchDur, 0, 1) : -1;
         public double HumanWrapReach = 2.6;   // the player's wrap-up range (the lunge homes in from here)
         /// <summary>How long an early juke/spin/stiff-arm press waits to fire once it becomes legal (seconds).</summary>
         public double InputBuffer = 0.15;

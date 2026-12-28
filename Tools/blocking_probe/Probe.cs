@@ -108,11 +108,42 @@ static class Probe
         return $"{{\"play\":\"{m.Play.Name}\",\"call\":\"{m.Call.Name}\",\"result\":\"{m.ResultText}\",\"events\":[{string.Join(",", ev.Select(e => "\"" + e.Replace("\"", "") + "\""))}],\"frames\":[{sb}]}}";
     }
 
+    /// <summary>Whole games between computer teams: the score, the calls, and what each play gained when the computer chose it.</summary>
+    static void Games(int games)
+    {
+        var pts = new int[games]; double[] att = new double[games], comp = new double[games], ints = new double[games], sacks = new double[games], car = new double[games], yds = new double[games];
+        var calls = new Dictionary<string, (int N, double Yds, int First)>[games];
+        Parallel.For(0, games, i =>
+        {
+            uint sd = (uint)(1000 + i * 37); var m = new Match(League.Build((int)(sd % 10), sd), League.Build((int)((sd + 3) % 10), sd + 5), sd, human: -1);
+            var by = calls[i] = new Dictionary<string, (int, double, int)>(); double los = 0; int down = 0; Phase was = m.Phase;
+            for (int k = 0; k < 60 * 60 * 40 && m.Phase != Phase.Final; k++)
+            {
+                m.Tick(default, Dt); m.Events.Clear();
+                if (m.Phase == Phase.Live && was != Phase.Live) { los = m.Los; down = m.Down; }
+                if (m.Phase != Phase.Live && was == Phase.Live && m.Kick == KickKind.None && m.Play != null)
+                {
+                    by.TryGetValue(m.Play.Id, out var c); bool inc = m.LastEnd == End.Incomplete || m.Ball.Holder != null && !m.Ball.Holder.Offense;
+                    double g = inc || m.Ball.Holder == null ? 0 : Math.Min(m.Ball.Holder.B.Z, 100) - los; by[m.Play.Id] = (c.N + 1, c.Yds + g, c.First + (down == 1 ? 1 : 0));
+                }
+                was = m.Phase;
+            }
+            pts[i] = m.Score.H + m.Score.A;
+            foreach (var kv in m.Stats.All) { var l = kv.Value; sacks[i] += l.Sacked; att[i] += l.Att; comp[i] += l.Comp; ints[i] += l.Int; car[i] += l.Car; yds[i] += l.RushYd; }
+        });
+        var all = calls.SelectMany(c => c).GroupBy(c => c.Key).Where(g => Playbook.Has(g.Key)).ToDictionary(g => g.Key, g => (N: g.Sum(x => x.Value.N), Yds: g.Sum(x => x.Value.Yds), First: g.Sum(x => x.Value.First)));
+        double n = all.Sum(x => x.Value.N), first = all.Sum(x => x.Value.First); var runs = all.Where(x => Playbook.ById(x.Key).Type == PlayType.Run).ToList(); double s = Math.Sqrt(games);
+        double Err(double[] v) { double a = v.Average(); return Math.Sqrt(v.Average(x => (x - a) * (x - a))) / s; }
+        Console.WriteLine($"{games} games | points {pts.Average():0.0} (+/-{Err(pts.Select(x => (double)x).ToArray()):0.0}) | attempts {att.Average():0.0} comp {100 * comp.Sum() / att.Sum():0.0}% int {ints.Average():0.00} sacks {sacks.Average():0.00} (+/-{Err(sacks):0.00}) | carries {car.Average():0.0} at {yds.Sum() / car.Sum():0.00} | called runs {100 * runs.Sum(x => x.Value.N) / n:0.0}%, on 1st down {100 * runs.Sum(x => x.Value.First) / first:0.0}%");
+        Console.WriteLine(string.Join("  ", all.OrderByDescending(x => x.Value.N).Select(x => $"{x.Key} {(double)x.Value.N / games:0.00}/g {x.Value.Yds / x.Value.N:0.0}yd")));
+    }
+
     static void Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         string what = a.Length > 0 ? a[0] : "plays";
         if (what == "film") { Console.WriteLine(Film(a[1], a[2], uint.Parse(a[3]))); return; }
+        if (what == "games") { Games(a.Length > 1 ? int.Parse(a[1]) : 200); return; }
         int n = a.Length > 1 ? int.Parse(a[1]) : 1500; var only = a.Length > 2 ? a[2].Split(',') : null;
         foreach (var p in Playbook.Plays.OrderBy(p => p.Type == PlayType.Pass))
         {
