@@ -98,10 +98,12 @@ namespace FootballGame.Game
         public bool ScorebugScreenRect(out Rect r)
         {
             r = default;
-            var t = _canvas != null ? _canvas.transform.Find("Scorebug") as RectTransform : null;
-            if (t == null || !t.gameObject.activeInHierarchy) return false;
-            var c = new Vector3[4]; t.GetWorldCorners(c);   // overlay canvas: world corners are screen pixels
-            r = Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y);
+            if (_bug == null || !_bug.gameObject.activeInHierarchy) return false;
+            _bug.GetWorldCorners(_corners);
+            // an overlay canvas has no camera and its corners are pixels already; the captures draw through a camera
+            var cam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
+            Vector2 lo = RectTransformUtility.WorldToScreenPoint(cam, _corners[0]), hi = RectTransformUtility.WorldToScreenPoint(cam, _corners[2]);
+            r = Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
             return true;
         }
 
@@ -575,6 +577,7 @@ namespace FootballGame.Game
         }
 
         RectTransform _bug;
+        readonly Vector3[] _corners = new Vector3[4];
 
         void Update()
         {

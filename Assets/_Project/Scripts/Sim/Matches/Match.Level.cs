@@ -30,7 +30,7 @@ namespace FootballGame.Sim.Matches
 
         // ---- the play caller's memory: what the person has called this game
 
-        readonly int[] _ranCat = new int[5];
+        readonly int[] _ranCat = new int[Enum.GetValues(typeof(PlayCat)).Length];
         int _ran, _blitzed, _manned, _zoned;
 
         /// <summary>Remembers the person's call once the teams line up, for the calls after it.</summary>
@@ -57,7 +57,7 @@ namespace FootballGame.Sim.Matches
             double w = c.Cat == "BLITZ" ? lv.Blitz : 1;
             if (lv.Adapt <= 0) return w;
             if (c.Cat == "BLITZ") return w * Lean(_ranCat[(int)PlayCat.Run], _ran, lv.Adapt);
-            if (c.Cat == "MAN") return w * Lean(_ranCat[(int)PlayCat.Deep] + _ranCat[(int)PlayCat.Special], _ran, lv.Adapt);
+            if (c.Cat == "MAN") return w * Lean(_ranCat[(int)PlayCat.Deep] + _ranCat[(int)PlayCat.Special] + _ranCat[(int)PlayCat.Trick], _ran, lv.Adapt);
             if (c.Cat == "ZONE") return w * Lean(_ranCat[(int)PlayCat.Quick] + _ranCat[(int)PlayCat.Short], _ran, lv.Adapt);
             return w;
         }

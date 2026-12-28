@@ -31,6 +31,9 @@ namespace FootballGame.Sim.Matches
 
         // blocking (offense) / engagement (defense)
         public Player BlockOn;              // offense: assigned man; defense: null
+        public FrontJob Front;              // offense: what the called play asks of him before (or instead of) the nearest threat
+        public bool Left, JobDone, Ran;     // offense: left his first block for his job / is where the job is / has had his turn with the ball
+        public bool BlitzRead, TrickRolled, TrickBit;              // defense: the line has read before the snap that he is coming
         public Player Eng;                  // the man he is locked up with
         public double Shed;                 // just off a block: nobody can block him for this long
         public RushMove Move; public double MoveSide;   // a rusher on a block: how he means to beat it, and toward which side (+1 = larger x)
@@ -46,6 +49,7 @@ namespace FootballGame.Sim.Matches
         public int SeenBreakN;              // the last break of his man he has reacted to
         public double BeatT, BeatAntT;      // lost a step: still running the old way / not yet anticipating again
         public double BeatVx, BeatVz;       // the way he was running when the receiver broke
+        public bool Walked;   // Dec 27: a person moved this defender before the snap
         public bool LaneDone; public double LaneX;   // Dec 18: a blitzer's lane (x at the snap) and whether he has turned to the passer
         public RunRole Role;                // Phase 2: his part in stopping a runner (PlanPursuit)
         public double TipT0 = -1;   // the throw he already had his try at in the lane

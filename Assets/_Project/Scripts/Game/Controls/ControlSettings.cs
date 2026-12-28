@@ -9,7 +9,7 @@ namespace FootballGame.Game.Controls
 
     /// <summary>
     /// Player control preferences (pause > Controls), kept in PlayerPrefs and applied live.
-    /// Arcade: push the stick to the edge to sprint, swipes on. Classic: a held TURBO button, Blitz style.
+    /// Arcade: push the stick past its ring to sprint, swipes on. Classic: a held TURBO button, Blitz style.
     /// </summary>
     public static class ControlSettings
     {

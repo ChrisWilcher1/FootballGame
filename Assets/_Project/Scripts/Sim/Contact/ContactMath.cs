@@ -149,6 +149,9 @@ namespace FootballGame.Sim.Contact
         /// <summary>Seconds a carrier stumbles after breaking a tackle; better balance recovers faster.</summary>
         public static double StumbleTime(double agi, double str) => SimMath.Clamp(0.55 - (agi - 60) / 250 - (str - 60) / 400, 0.2, 0.7);
 
+        /// <summary>Share of his speed a runner keeps as he breaks a tackle: 0.45 for a man who rarely breaks one, 0.7 at BTK 90.</summary>
+        public static double BreakKeep(double btk) => SimMath.Clamp(0.55 + (btk - 75) / 100, 0.45, 0.85);
+
         /// <summary>Extra yards the pile moves after contact. Positive = the carrier falls forward.</summary>
         public static double FallForward(double cWt, double cSpd, double tWt, double tSpd, double approach) =>
             SimMath.Clamp((cWt * cSpd - tWt * tSpd * Math.Max(0, approach)) / 12, -1.5, 2);

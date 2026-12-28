@@ -214,14 +214,13 @@ namespace FootballGame.Tests
             Assert.Less(ran, n * 0.15);
         }
 
-        [Test]
-        public void APasserUnderPressureMovesAndNotAtOnce()
+        /// <summary>Yards a passer of this speed has moved a tenth of a second after a free rusher gets close, and four tenths after.</summary>
+        static (double Soon, double Later) MovesUnderPressure(double spd)
         {
-            // yards he has moved a tenth of a second after a free rusher gets close, and four tenths after
             var soon = new List<double>(); var later = new List<double>();
             for (uint s = 1; s <= 40; s++)
             {
-                var m = Drill(s, false, (h, a) => { for (int i = 0; i < 3; i++) h.Offense[i].Athlete.Ratings.Set(Rating.PBK, 45); });
+                var m = Drill(s, false, (h, a) => { for (int i = 0; i < 3; i++) h.Offense[i].Athlete.Ratings.Set(Rating.PBK, 45); h.Offense[(int)OffRole.QB].Athlete.Ratings.Set(Rating.SPD, spd); });
                 foreach (var call in new[] { "cover1", "lbblitz", "sfire" })
                 {
                     int k = 0; double x = 0, z = 0;
@@ -234,8 +233,18 @@ namespace FootballGame.Tests
                     });
                 }
             }
-            TestContext.WriteLine($"moved {soon.Average():0.00} yd after 0.1 s ({soon.Count}), {later.Average():0.00} yd after 0.4 s ({later.Count})");
-            Assert.Greater(later.Count, 10); Assert.Less(soon.Average(), 0.08, "he has to feel it first"); Assert.Greater(later.Average(), 0.35);
+            TestContext.WriteLine($"speed {spd}: moved {soon.Average():0.00} yd after 0.1 s ({soon.Count}), {later.Average():0.00} yd after 0.4 s ({later.Count})");
+            Assert.Greater(later.Count, 10);
+            return (soon.Average(), later.Average());
+        }
+
+        [Test]
+        public void APasserUnderPressureMovesAndNotAtOnce()
+        {
+            // a passer without legs, because a fast one starts away while the man is still farther off (Match.Early)
+            var slow = MovesUnderPressure(58); var fast = MovesUnderPressure(90);
+            Assert.Less(slow.Soon, 0.08, "he has to feel it first"); Assert.Greater(slow.Later, 0.35);
+            Assert.Greater(fast.Later, slow.Later * 1.2, "legs get him farther from the man");
         }
 
         [Test]

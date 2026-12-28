@@ -46,6 +46,8 @@ namespace FootballGame.Sim.Matches
                 if (PlayT - fl.T0 > see || d.SawT0 == fl.T0)
                 {
                     var g = DefenseCalls.FlightGuess(fl.Ex, fl.Ez, fl.t, fl.T, Eff(d, Rating.AWR), d.NoiseX, d.NoiseZ);
+                    double miss = Unread(d, fl);
+                    if (miss > 0) { g.X -= fl.OffX * miss; g.Z -= fl.OffZ * miss; }
                     double range = job.Type == JobType.Man ? (fl.Tgt != null && job.On == fl.Tgt.ORole ? 9 : 5) : Attr.ZoneRange(d.A, Ctx(d)) + 1;
                     // Dec 17 (Chris: "where are the safeties?"): a deep defender goes for any ball he can still get to
                     // (most of the way there by the time it comes down). Before, the middle safety only broke on balls
@@ -61,28 +63,30 @@ namespace FootballGame.Sim.Matches
 
             // QB on the run behind the line: underneath zone defenders read pass-to-run and come up;
             // man defenders stay on their man and deep zones stay deep until he crosses the line
-            bool readRun = car == QB && !Scramble && !Thrown && !Handed && job.Type == JobType.Zone && !job.Deep
+            bool readRun = car == Passer && !Scramble && !Thrown && !Handed && job.Type == JobType.Zone && !job.Deep
                            && _qbRunT > react * 0.8 + SimMath.Lerp(0.55, 0.15, SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1))
                            && Dist(d, car) < 16 && (!RollFix || !DeepThreat(d));
             // Dec 17, QB scrambles: the linebacker who isn't rushing becomes the spy once the passer takes off (mirrors
             // him 4-5 yards off the line, then fills when he crosses it), and a man defender whose man stayed short
             // (inside 5 yards of the line) comes off him to the passer. A dropback QB used to run free for 7 a carry.
-            if (car == QB && !Scramble && !Thrown && !Handed && !rushing && Play.Type == PlayType.Pass && _qbRunT > SpyRead(d))
+            if (car == Passer && !Scramble && !Thrown && !Handed && !rushing && Play.Type == PlayType.Pass && _qbRunT > SpyRead(d))
             {
-                if (d.DRole == DefRole.LB && job.Type != JobType.Rush) { Move.MoveToward(b, QB.B.X, Math.Max(Los + 3.5, QB.B.Z + 4), top * 0.95, dt); return; }
+                if (d.DRole == DefRole.LB && job.Type != JobType.Rush) { Move.MoveToward(b, Passer.B.X, Math.Max(Los + 3.5, Passer.B.Z + 4), top * 0.95, dt); return; }
                 if (job.Type == JobType.Man && (RollFix ? ShortMan(Off[(int)job.On]) : Off[(int)job.On].B.Z < Los + 5) && Dist(d, car) < 12) { PursueCarrier(d, car, dt, false); return; }
                 if (RollFix && Bite(d, car, dt)) return;
             }
             // Dec 20: a fake run out of a punt or field goal: the rush keeps coming at the punter / holder for a beat
             // before it finds the ball (better readers sooner; a safe unit is looking for it)
-            if (Fooled(d) && car != null && car != QB) { Move.MoveToward(b, QB.B.X, QB.B.Z, top, dt); return; }
+            if (Fooled(d) && car != null && car != Passer) { Move.MoveToward(b, Passer.B.X, Passer.B.Z, top, dt); return; }
             // a ball carrier other than the passer in the pocket: pursue, once he has read it
-            if (car != null && car.Offense && (car != QB || Scramble || rushing || job.Type == JobType.Spy || readRun))
+            if (car != null && car.Offense && ChasesTheFake(d, react, dt)) return;
+            bool smells = car != null && car != QB && Exchanging && SmellsIt(d);
+            if (car != null && !smells && car.Offense && (car != Passer || Scramble || rushing || job.Type == JobType.Spy || readRun))
             {
                 double since = Handed || Thrown ? PlayT - _possT : 0;
-                if (car == QB || since > react)
+                if (car == Passer || since > react)
                 {
-                    PursueCarrier(d, car, dt, rushing && car == QB && !Scramble);
+                    PursueCarrier(d, car, dt, rushing && car == Passer && !Scramble);
                     return;
                 }
             }
@@ -91,7 +95,7 @@ namespace FootballGame.Sim.Matches
 
             // play action: underneath defenders step up to the run fake, deep ones freeze a beat; better
             // readers (Awareness) recover sooner
-            if (Play.PlayAction && car == QB && !Thrown && !rushing)
+            if (Play.PlayAction && car == Passer && !Thrown && !rushing)
             {
                 double aw = SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1);
                 double bite = Match.PaMeshStart + SimMath.Lerp(0.75, 0.3, aw);
@@ -107,8 +111,8 @@ namespace FootballGame.Sim.Matches
             {
                 case JobType.Man: CoverMan(d, dt); break;
                 case JobType.Zone: CoverZone(d, job, dt); break;
-                case JobType.Spy: Move.MoveToward(b, QB.B.X, Math.Max(Los + 4.5, QB.B.Z + 5), top * 0.9, dt); break;
-                default: if (!LaneStep(d, QB, dt)) Move.MoveToward(b, QB.B.X, QB.B.Z, top, dt); break;
+                case JobType.Spy: Move.MoveToward(b, Passer.B.X, Math.Max(Los + 4.5, Passer.B.Z + 5), top * 0.9, dt); break;
+                default: if (!LaneStep(d, Passer, dt)) Move.MoveToward(b, Passer.B.X, Passer.B.Z, top, dt); break;
             }
         }
 
@@ -293,7 +297,7 @@ namespace FootballGame.Sim.Matches
         double FindBallDelay(Player d)
         {
             var b = d.B;
-            double qx = QB.B.X - b.X, qz = QB.B.Z - b.Z, qm = SimMath.Hypot(qx, qz);
+            double qx = Passer.B.X - b.X, qz = Passer.B.Z - b.Z, qm = SimMath.Hypot(qx, qz);
             if (qm < 0.1) return 0;
             double facing = (Math.Sin(b.Face) * qx + Math.Cos(b.Face) * qz) / qm;   // 1 = looking right at the passer
             if (facing > 0.2) return 0;
@@ -400,8 +404,8 @@ namespace FootballGame.Sim.Matches
             var ctx = new AlignCtx { Bx = Bx, L = Los, S = Flip, Xx = O(OffRole.X).B.X, Zx = O(OffRole.Z).B.X };
             var lm = DefenseCalls.Landmark(job, ctx, Call);
             // Dec 17 IQ pass: the middle safety rotates toward a passer who rolls out (that's where the ball goes)
-            if (IqPass && job.Zone == ZoneSpot.DeepM && Ball.Holder == QB && !Thrown && Math.Abs(QB.B.X - Bx) > 4)
-                lm = (SimMath.Clamp(SimMath.Lerp(lm.X, QB.B.X, 0.35), -Field.HalfWidth + 3, Field.HalfWidth - 3), lm.Z);
+            if (IqPass && job.Zone == ZoneSpot.DeepM && Ball.Holder == Passer && !Thrown && Math.Abs(Passer.B.X - Bx) > 4)
+                lm = (SimMath.Clamp(SimMath.Lerp(lm.X, Passer.B.X, 0.35), -Field.HalfWidth + 3, Field.HalfWidth - 3), lm.Z);
             double zr = Attr.ZoneRange(d.A, Ctx(d));                     // 8 (poor) .. 16 (elite) yards
             // Dec 17: the middle safety reads both sides (a vertical on either hash or the numbers), not just what's
             // in front of him; before, with the outside receivers out of his 12 yards he picked the back and came down
@@ -459,8 +463,8 @@ namespace FootballGame.Sim.Matches
             double dx = tx - b.X, dz = tz - b.Z, m = SimMath.Hypot(dx, dz);
             double vx = 0, vz = 0;
             if (m > 0.05) { double s = Math.Min(sp, m * 4); vx = dx / m * s; vz = dz / m * s; }
-            b.Pedal = Ball.Fl == null && Ball.Holder == QB;
-            Move.Drive(b, vx, vz, dt, 7, QB.B.X, QB.B.Z);
+            b.Pedal = Ball.Fl == null && Ball.Holder == Passer;
+            Move.Drive(b, vx, vz, dt, 7, Passer.B.X, Passer.B.Z);
         }
     }
 }

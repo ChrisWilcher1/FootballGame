@@ -57,8 +57,9 @@ namespace FootballGame.Tests
         [Test]
         public void WrapsDragAFewYardsAndSomeBreakFree()
         {
+            // Dec 28: half as many tear loose from an arm tackle, so twice the games
             int wraps = 0, broke = 0, gang = 0; double drag = 0;
-            for (uint g = 0; g < 6; g++)
+            for (uint g = 0; g < 12; g++)
             {
                 var m = Cpu(70 + g);
                 Player wrapped = null; double z0 = 0;

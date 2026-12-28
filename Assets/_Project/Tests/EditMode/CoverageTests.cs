@@ -145,7 +145,7 @@ namespace FootballGame.Tests
             (double Comp, double Int) Run(double rating)
             {
                 int thrown = 0, caught = 0, picked = 0;
-                for (uint s = 1; s <= 24; s++)
+                for (uint s = 1; s <= 120; s++)   // Dec 28: 24 games put the gap between weak and strong anywhere from 5 to 13 points by luck
                 {
                     var m = Drill(s, (h, a) => { if (rating > 0) foreach (var p in a.Defense) foreach (var r in new[] { Rating.MCV, Rating.ZCV, Rating.RCT, Rating.AWR }) p.Athlete.Ratings.Set(r, rating); });
                     for (int k = 0; k < 24; k++)

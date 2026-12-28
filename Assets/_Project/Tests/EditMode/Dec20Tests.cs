@@ -70,6 +70,7 @@ namespace FootballGame.Tests
                 m.Tick(inp, Dt);
                 var after = m.CtrlOf(0);
                 if (after == before) { m.Events.Clear(); continue; }
+                if (after.Job.Type == JobType.Rush) { m.Events.Clear(); continue; }   // a rusher is on his way to the passer anyway: this is about a man in coverage
                 double landX = m.Ball.Fl?.Ex ?? after.B.X, landZ = m.Ball.Fl?.Ez ?? after.B.Z, was = SimMath.Hypot(after.B.X - landX, after.B.Z - landZ);
                 Assert.IsTrue(m.StickLatchedFor(0), "the stick that chased the QB is latched for the new man");
                 // the new man plays the ball, not the old stick: he doesn't run back toward the line of scrimmage

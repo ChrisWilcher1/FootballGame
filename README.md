@@ -19,6 +19,9 @@ reference: its formulas are ported here and checked against it with golden tests
 
 ## Run the tests
 
+Without Unity (.NET 8): `Tools/sim_tests/run.sh` runs the football engine tests, and `python3 Tools/project_check/check.py`
+checks that no project file is missing. GitHub runs both on every push.
+
 In Unity: Window > General > Test Runner > EditMode > Run All.
 
 Command line (macOS):
@@ -28,6 +31,8 @@ Command line (macOS):
   -runTests -testPlatform EditMode -testResults Logs/editmode-results.xml -logFile Logs/tests.log
 ```
 
+`-testPlatform PlayMode` runs the PlayMode tests.
+
 ## Movement Lab
 
 `Assets/_Project/Scenes/Labs/MovementLab.unity`. Left thumb: floating stick. Right thumb: hold for turbo.
@@ -35,6 +40,8 @@ Editor: WASD or arrows, Shift for turbo. Three CPU defenders take pursuit angles
 speed and turbo.
 
 ## Rules for this repo
+
+`CLAUDE.md` has the full working rules.
 
 - Gameplay decisions live in `Sim` only, and every random number comes from `SimRandom`.
 - No allocations per tick in `Sim` hot paths.

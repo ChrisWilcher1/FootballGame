@@ -351,6 +351,7 @@ namespace FootballGame.Tests
             _auto = true;
             try
             {
+                int points = 0;
                 foreach (var (lat, delay) in new[] { (2, 3), (7, 3), (9, 3) }) // 9 ticks = 150 ms each way: the plan's Phase 6 gate
                 {
                     var (a, b, _) = Play(31, 31, lat, delay, 60 * 60 * 20);
@@ -360,7 +361,9 @@ namespace FootballGame.Tests
                     Assert.AreEqual(Phase.Final, m.Phase, "the game ends"); Assert.AreEqual(Phase.Final, n.Phase, "on both phones");
                     Assert.AreEqual(m.Score.H, n.Score.H); Assert.AreEqual(m.Score.A, n.Score.A);
                     Assert.IsTrue(m.Score.H != m.Score.A || m.Ot.Period > Match.OnlineOvertimes, "someone wins, or it is level after the last overtime");
-                    Assert.Greater(m.Score.H + m.Score.A, 0, "points were scored");
+                    // one game in fifty ends 0-0 (Dec 28: 4 of 160, 2 of 160 before), so the points are counted over all three
+                    points += m.Score.H + m.Score.A;
+                    Assert.Greater(_snaps[0], 20, "it was really played"); Assert.Greater(_snaps[1], 20);
                     Assert.AreEqual(-1, MatchSession.Replay(MatchLog.FromBytes(a.Session.Log.ToBytes())).firstBadTick, "the game replays from its log");
                     Assert.AreEqual(-1, MatchSession.Replay(MatchLog.FromBytes(b.Session.Log.ToBytes())).firstBadTick, "and from the other phone's log");
 
@@ -388,6 +391,7 @@ namespace FootballGame.Tests
                     Assert.Greater(a2.Match.TickNo, 60 * 60 * 2, "the rematch runs");
                     Assert.Greater(a2.Checked, 60);
                 }
+                Assert.Greater(points, 0, "points were scored");
             }
             finally { _auto = false; }
         }

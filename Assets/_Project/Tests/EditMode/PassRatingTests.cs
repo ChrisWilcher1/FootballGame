@@ -58,7 +58,7 @@ namespace FootballGame.Tests
 
         sealed class Result
         {
-            public int Plays, Thrown, Caught, Sacks, Scrambles, Tries; public double Cost, Pressure;
+            public int Plays, Thrown, Caught, Sacks, Scrambles, GoodRuns, Tries; public double Cost, Pressure;
             public double Comp => 100.0 * Caught / Thrown; public double SackPct => 100.0 * Sacks / Plays; public double ScramblePct => 100.0 * Scrambles / Plays;
             public override string ToString() => $"{Plays} plays: completions {Comp:0.0}%, sacks {SackPct:0.0}%, scrambles {ScramblePct:0.0}%, catch chance lost {100 * Cost / Tries:0.0}, pressure {Pressure / Tries:0.00}";
         }
@@ -86,7 +86,7 @@ namespace FootballGame.Tests
             {
                 uint seed = (uint)(4000 + g * 37); var h = Even(seed); var a = Even(seed + 5); rate(h, a);
                 var m = new Match(h, a, seed, new DrillMode { Kind = DrillKind.Pass, Reps = DrillMode.NoLimit }, human: 0);
-                var r = parts[g] = new Result(); var pick = new SimRandom(seed); bool on = false;
+                var r = parts[g] = new Result(); var pick = new SimRandom(seed); bool on = false, ran = false;
                 m.OnCatchTry = c => { r.Tries++; r.Cost += c.Cost; r.Pressure += c.Pressure; };
                 for (int i = 0; i < 60 * 60 * 60 && r.Plays < each; i++)
                 {
@@ -98,21 +98,22 @@ namespace FootballGame.Tests
                         if (e.Kind == EvKind.Throw) r.Thrown++;
                         if (e.Kind == EvKind.Catch) r.Caught++;
                         if (e.Text == "SACKED!" || e.Text == "STRIP SACK!") r.Sacks++;
-                        if (e.Text == "SCRAMBLE!") r.Scrambles++;
+                        if (e.Text == "SCRAMBLE!") { r.Scrambles++; ran = true; }
                     }
                     m.Events.Clear();
-                    if (on && m.Phase != Phase.Live) { on = false; r.Plays++; }
+                    if (on && m.Phase != Phase.Live) { on = false; r.Plays++; if (ran && (m.LastEnd == End.Touchdown || m.Drill.LastGain >= 4)) r.GoodRuns++; ran = false; }
                 }
             });
             var t = new Result();
-            foreach (var p in parts) { t.Plays += p.Plays; t.Thrown += p.Thrown; t.Caught += p.Caught; t.Sacks += p.Sacks; t.Scrambles += p.Scrambles; t.Tries += p.Tries; t.Cost += p.Cost; t.Pressure += p.Pressure; }
+            foreach (var p in parts) { t.Plays += p.Plays; t.Thrown += p.Thrown; t.Caught += p.Caught; t.Sacks += p.Sacks; t.Scrambles += p.Scrambles; t.GoodRuns += p.GoodRuns; t.Tries += p.Tries; t.Cost += p.Cost; t.Pressure += p.Pressure; }
             return t;
         }
 
         [Test]
         public void AnAccuratePasserCompletesMore()
         {
-            var low = Play((o, d) => Rate(o, "QB", 60, Rating.ACC)); var mid = Play((o, d) => Rate(o, "QB", 80, Rating.ACC)); var high = Play((o, d) => Rate(o, "QB", 95, Rating.ACC));
+            // 40 games: over 120 the gap from 60 to 95 is 6 points, but in 8 it came out anywhere (Dec 28)
+            var low = Play((o, d) => Rate(o, "QB", 60, Rating.ACC), 40); var mid = Play((o, d) => Rate(o, "QB", 80, Rating.ACC), 40); var high = Play((o, d) => Rate(o, "QB", 95, Rating.ACC), 40);
             TestContext.WriteLine($"accuracy 60: {low}\n         80: {mid}\n         95: {high}");
             Assert.Greater(high.Comp, low.Comp + 4);
             Assert.Greater(low.Cost / low.Tries, mid.Cost / mid.Tries); Assert.Greater(mid.Cost / mid.Tries, high.Cost / high.Tries);
@@ -122,9 +123,10 @@ namespace FootballGame.Tests
         public void AFastPasserStillThrows()
         {
             var slow = Play((o, d) => Rate(o, "QB", 60, Rating.SPD), 12, 150); var fast = Play((o, d) => Rate(o, "QB", 95, Rating.SPD), 12, 150);
-            TestContext.WriteLine($"speed 60: {slow}\n      95: {fast}");
+            TestContext.WriteLine($"speed 60: {slow}\n      95: {fast}, {fast.GoodRuns} of {fast.Scrambles} runs gained 4 yards");
+            Assert.Greater(fast.GoodRuns, fast.Scrambles * 0.6, "he runs when it is worth it (it was under half)");
             Assert.Greater(fast.Scrambles, slow.Scrambles, "his legs get him away more often");
-            Assert.Less(fast.ScramblePct, 5, "but only when it is the better play");
+            Assert.Less(fast.ScramblePct, 6, "but only when it is the better play (Phase 2 aimed for 3 to 6%)");
             Assert.Less(fast.SackPct, slow.SackPct + 2.5, "and he isn't caught running for nothing (it was 3% against 9%)");
         }
 

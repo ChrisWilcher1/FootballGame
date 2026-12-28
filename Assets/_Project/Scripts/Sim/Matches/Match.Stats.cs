@@ -56,6 +56,8 @@ namespace FootballGame.Sim.Matches
         void StatRush(Player carrier)
         {
             if (!StatsOn || carrier == null) return;
+            // a reverse is one carry, and it belongs to the last man
+            if (_stRusher != null && _stRusher != carrier && Play != null && Play.Chain != null) S(_stRusher).Car--;
             _stRusher = carrier; S(carrier).Car++;
         }
 
