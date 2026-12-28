@@ -150,15 +150,15 @@ namespace FootballGame.Tests
                     var q = (ControlPresses)pField.GetValue(ctl);
                     if (mine && m.Phase == Phase.Live)
                     {
-                        string now = $"{ctl.Mode} you {m.CtrlOf(m.Human)?.Label} ball {m.Carrier?.Label ?? (m.Exchanging ? "tossed" : "in the air")}";
+                        string now = $"{ctl.Mode} you {m.CtrlOf(m.Human)?.Label} ball {m.Ball.Holder?.Label ?? (m.Exchanging ? "tossed" : "in the air")}";
                         if (now != was)
                         {
                             _log.AppendLine($"  {m.PlayT:0.00} {now}"); was = now; hadIt = m.PlayT;
-                            if (ctl.Mode == ControlMode.Quarterback && m.Carrier != null && m.Carrier != m.QB) passers++;
-                            if (ctl.Mode == ControlMode.Carrier && m.Carrier != null && m.Carrier == m.CtrlOf(m.Human)) carriers++;
+                            if (ctl.Mode == ControlMode.Quarterback && m.Ball.Holder != null && m.Ball.Holder != m.QB) passers++;
+                            if (ctl.Mode == ControlMode.Carrier && m.Ball.Holder != null && m.Ball.Holder == m.CtrlOf(m.Human)) carriers++;
                         }
                         if (shots < 9 && m.PlayT > shots * 0.4) ScreenShot($"{next + 1}_{plays[next]}_{shots++}");
-                        if (ctl.Mode == ControlMode.Quarterback && m.Carrier != m.QB && m.PlayT - hadIt > 0.7) q.Pass1 = true;
+                        if (ctl.Mode == ControlMode.Quarterback && m.Ball.Holder != m.QB && m.PlayT - hadIt > 0.7) q.Pass1 = true;
                     }
                     else if (m.Phase == Phase.Live && ctl.Mode == ControlMode.Quarterback && m.PlayT > 1.9) q.Pass1 = true;
                     switch (ctl.Mode)
