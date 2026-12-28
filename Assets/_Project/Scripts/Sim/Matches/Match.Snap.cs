@@ -308,7 +308,9 @@ namespace FootballGame.Sim.Matches
                 if (go && !d.Walked) { d.Walked = true; if (d.Act == Act.Stance) d.SetAct(Act.None, 0); }
                 double s = go ? WalkSpeed * Math.Min(1, m) / m : 0;
                 double x0 = b.X;
-                Move.Drive(b, ix * s, iz * s, dt, 9);
+                // straight to the push: at a jog he shuffles, he doesn't swing around a turn the way a runner does
+                double k = Math.Min(1, dt * 9);
+                b.Vx += (ix * s - b.Vx) * k; b.Vz += (iz * s - b.Vz) * k;
                 b.FaceAt = Math.PI;   // eyes on the offense
                 _walk.Clear(); _walk.Add(b); Move.Integrate(_walk, dt);
                 foreach (var o in Def)

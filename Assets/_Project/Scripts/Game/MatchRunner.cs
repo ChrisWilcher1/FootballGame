@@ -522,6 +522,9 @@ namespace FootballGame.Game
                 && vi >= 0 && _views[vi] != null && IsRinged(c);
             _turboMeter.Tick(show, show ? _views[vi].transform.position : Vector3.zero, c?.B, _camera, Time.deltaTime);
         }
+        /// <summary>Yards either side of the middle, per unit of screen shape (width / height), a defender can stand in the
+        /// pre-snap view before the frame follows him: about 80% of the way to the edge.</summary>
+        const float WalkRoom = 9.5f;
         bool CoachCamAllowed => !_attract && DefenseView && _m.Phase == Phase.PreSnap && !Replaying && !_cutting;
 
         void SetCoachCam(bool on)
@@ -607,6 +610,32 @@ namespace FootballGame.Game
 
         float Yaw(double face) => (float)(face * Mathf.Rad2Deg) + (DrawnSide == 1 ? 180f : 0f);
 
+        /// <summary>The passer's eyes stay downfield: the match turns every man to where he runs, so a quarterback dropping back
+        /// was drawn with his back to his receivers, and threw that way. This is only how he is drawn; the match keeps its own heading.</summary>
+        const double PasserTurn = 1.1;   // radians either side of upfield: rolling out he looks that way without turning his back
+        Player _facing; double _drawnFace;
+
+        double DrawnFace(Player p) => p == _facing ? _drawnFace : p.B.Face;
+
+        void FacePasser(bool snap)
+        {
+            var p = _m.Play != null && _m.Play.Type == PlayType.Pass && _m.Kick == KickKind.None ? _m.Passer : null;
+            bool on = p != null && !_m.Handed && !_m.Scramble && !_m.Exchanging && !p.IsAct(Act.Fake)
+                && (_m.Phase == Phase.Live ? _m.Ball.Holder == p || _m.Thrown && p == _facing && (_m.Ball.Holder == null || p.B.Speed <= 3) : _m.Phase == Phase.Dead && p == _facing);
+            if (!on) { _facing = null; return; }
+            if (p != _facing) { _facing = p; _drawnFace = p.B.Face; }
+            if (_m.Phase == Phase.Dead || p.B.Down) return;   // sacked or done: he keeps the way he was turned
+            double want = 0;
+            var fl = _m.Ball.Fl; var to = _m.PThrow?.To;
+            if (to != null) want = System.Math.Atan2(to.B.X - p.B.X, to.B.Z - p.B.Z);
+            else if (_m.Thrown && fl != null) want = System.Math.Atan2(fl.Ex - fl.Sx, fl.Ez - fl.Sz);
+            else if (p.B.Speed > 1) want = System.Math.Atan2(p.B.Vx, System.Math.Max(p.B.Vz, 2));
+            want = SimMath.Clamp(want, -PasserTurn, PasserTurn);
+            // no quicker than a man can turn on his feet (a receiver taking the ball on the run spun round in two frames)
+            double turn = SimMath.AngleLerp(_drawnFace, want, 10.0 / 60) - _drawnFace;
+            _drawnFace = snap ? want : _drawnFace + SimMath.Clamp(turn, -0.12, 0.12);
+        }
+
         MatchPlayerView ModelFor(Player p)
         {
             int unit = p.Offense ? 0 : 1, slot = p.Slot;
@@ -648,6 +677,7 @@ namespace FootballGame.Game
             var ballNow = _m.Ball;
             Vector3 lookPt = ballNow.Holder != null ? World(ballNow.Holder.B.X, ballNow.Holder.B.Z, 1.2) : World(ballNow.X, ballNow.Z, ballNow.Y);
             bool live = _m.Phase == Phase.Live;
+            FacePasser(snap);
             for (int i = 0; i < _m.All.Count; i++)
             {
                 var p = _m.All[i];
@@ -660,7 +690,7 @@ namespace FootballGame.Game
                 Pose pose = PoseOf(p, out float poseT, out int dir);
                 // a man on the turf doesn't swivel: keep the heading he went down with (after the whistle the sim turns
                 // everyone toward the ball, which spun a dived carrier lying flat into a man seen end-on, like standing)
-                float yaw = Yaw(b.Face);
+                float yaw = Yaw(DrawnFace(p));
                 if (b.Down) { if (!_lying[i]) { _lying[i] = true; _lieYaw[i] = yaw; } else yaw = _lieYaw[i]; }
                 else _lying[i] = false;
                 _views[i].Push(World(b.X, b.Z), yaw, vel, pose, poseT, dir);
@@ -672,12 +702,12 @@ namespace FootballGame.Game
             Vector3 bp;
             if (bs.Holder != null)
             {
-                var h = bs.Holder.B;
+                var h = bs.Holder.B; double face = DrawnFace(bs.Holder);
                 // play-action: the ball rides out to the back's belly and comes back
                 double ride = bs.Holder.IsAct(Act.Fake) ? System.Math.Sin(System.Math.PI * (1 - bs.Holder.ActT / System.Math.Max(0.01, bs.Holder.ActDur))) : 0;
                 double fwdO = 0.35 + ride * 0.25, sideO = 0.25 + ride * 0.3;
-                bp = World(h.X + System.Math.Sin(h.Face) * fwdO + System.Math.Cos(h.Face) * sideO, h.Z + System.Math.Cos(h.Face) * fwdO - System.Math.Sin(h.Face) * sideO, 1.15 - ride * 0.1);
-                rot = Quaternion.Euler(-20f, Yaw(h.Face), 0f);
+                bp = World(h.X + System.Math.Sin(face) * fwdO + System.Math.Cos(face) * sideO, h.Z + System.Math.Cos(face) * fwdO - System.Math.Sin(face) * sideO, 1.15 - ride * 0.1);
+                rot = Quaternion.Euler(-20f, Yaw(face), 0f);
             }
             else bp = World(bs.X, bs.Z, bs.Y);
             // the whistle freezes the match's ball where it was, often in mid-air (an incompletion): here it finishes its bounce and dies
@@ -768,6 +798,14 @@ namespace FootballGame.Game
                     var cb = _m.Ctrl.B;
                     f = Vector3.Lerp(f, World(cb.X, cb.Z), 0.3f);
                     zoom = Mathf.Max(zoom * 1.15f, DefenseZoom * 0.94f);
+                }
+                // Dec 27: your defender before the snap stays in the picture. The frame only moves once he nears the edge of
+                // what the screen's shape shows, so a short walk reads as him moving, not the field.
+                if (DefenseView && !_coachCam && _m.CanWalk && _m.Ctrl != null)
+                {
+                    float dx = World(_m.Ctrl.B.X, 0).x - f.x, room = WalkRoom * Y * (_camera != null ? _camera.aspect : 1.6f);
+                    f.x += dx - Mathf.Clamp(dx, -room, room);
+                    if (_m.Ctrl.Walked && _m.Ctrl.B.Speed > 1) _hud.HideTip();   // he found the stick; the tip box sat over the line
                 }
                 // a career RB/WR/TE on offense: lean the frame toward your man (before the snap and while the QB holds it)
                 // so he stays well inside the picture; the camera's own smoothing damps the move. The QB camera is unchanged.
