@@ -666,6 +666,23 @@ namespace FootballGame.Game
             return true;
         }
 
+        /// <summary>The scorebug in screen pixels, kept clear of by the TURBO tag (zero when it is hidden).</summary>
+        public Rect TurboTagAvoid;
+
+        /// <summary>
+        /// Where the TURBO tag goes and how much it shrinks (x center, scale). On a small 16:9 phone the scorebug starts
+        /// under the stick, so the tag slides out from it, toward the edge of the screen.
+        /// </summary>
+        public static (float X, float Shrink) TagPlace(float x, float width, float y, float height, Rect avoid, Rect safe, float gap)
+        {
+            if (avoid.width <= 0 || y - height / 2 > avoid.yMax || y + height / 2 < avoid.yMin) return (x, 1f);
+            float lo = safe.xMin, hi = safe.xMax;
+            if (x < avoid.xMin) hi = avoid.xMin - gap; else if (x > avoid.xMax) lo = avoid.xMax + gap; else return (x, 1f);
+            if (x - width / 2 >= lo && x + width / 2 <= hi) return (x, 1f);
+            float k = Mathf.Clamp((hi - lo) / Mathf.Max(1f, width), 0.5f, 1f), half = width * k / 2;
+            return (x < avoid.xMin ? Mathf.Min(x, hi - half) : Mathf.Max(x, lo + half), k);
+        }
+
         /// <summary>Set each frame by the tutorial's sprint steps: the turbo ring flashes, full strength, until the next draw.</summary>
         public bool TeachTurbo;
 
@@ -862,6 +879,9 @@ namespace FootballGame.Game
             _turboTag.text = burning ? "TURBO!" : dry ? "GASSED" : TurboGassed ? "RECOVERING" : low ? "TURBO LOW" : "TURBO";
             _turboTag.color = burning ? new Color(1f, 0.7f, 0.2f, 1f) : dry ? new Color(1f, 0.35f, 0.3f, 1f)
                 : new Color(1, 1, 1, (arcade && !active ? 0.6f : 0.4f) * a);
+            float tagK = tag.localScale.x;
+            var (tagX, shrink) = TagPlace(tag.anchoredPosition.x, _turboTag.preferredWidth * tagK, tag.anchoredPosition.y, 24 * tagK, TurboTagAvoid, _safe, 4 * _pt);
+            tag.anchoredPosition = new Vector2(tagX, tag.anchoredPosition.y); tag.localScale = Vector3.one * (tagK * shrink);
 
             // bullet meter: a ring around the receiver's button, wide enough to show past the thumb
             bool zip = AimReceiver >= 0 && AimBullet && Mode == ControlMode.Quarterback;

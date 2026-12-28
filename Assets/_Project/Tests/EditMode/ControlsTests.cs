@@ -33,6 +33,22 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void TurboTag_KeepsClearOfTheScorebug()
+        {
+            // iPhone SE: 1334 x 750 px, 2 px a point; the scorebug starts at 253 px
+            var safe = new Rect(0, 0, 1334, 750); var bug = new Rect(253, 11, 828, 60);
+            foreach (float w in new[] { 140f, 180f, 290f })
+            {
+                var (x, k) = MatchControls.TagPlace(220, w, 38, 48, bug, safe, 8);
+                Assert.LessOrEqual(x + w * k / 2, 245.01f, "clear of the scorebug"); Assert.GreaterOrEqual(x - w * k / 2, -0.01f, "and on the screen");
+                var (mx, mk) = MatchControls.TagPlace(1114, w, 38, 48, bug, safe, 8);
+                Assert.AreEqual(1334 - x, mx, 0.01f, "the same left-handed"); Assert.AreEqual(k, mk, 0.001f);
+            }
+            Assert.AreEqual((220f, 1f), MatchControls.TagPlace(220, 140, 200, 48, bug, safe, 8), "above it: left alone");
+            Assert.AreEqual((220f, 1f), MatchControls.TagPlace(220, 140, 38, 48, Rect.zero, safe, 8), "no scorebug: left alone");
+        }
+
+        [Test]
         public void Stick_NoRoomOnlyTowardTheEdge()
         {
             Assert.IsTrue(MatchControls.NoRoom(new Vector2(5, 200), new Vector2(-50, 10), 14, 800, 400));
