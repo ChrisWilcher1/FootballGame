@@ -26,7 +26,7 @@ namespace FootballGame.Sim.Players
         BSH, // Block Shedding
         KPW, // Kick Power
         KAC, // Kick Accuracy
-        STA, // Stamina (stand-in only today)
+        STA, // Stamina: how long his turbo lasts, and how little a long run tires him
         RCT, // Reaction (derived stand-in)
         CMP  // Composure (derived stand-in)
     }

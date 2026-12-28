@@ -127,6 +127,23 @@ namespace FootballGame.Sim.Teams
             }
         }
 
+        /// <summary>
+        /// Stamina (Dec 28). It gets its own dice, made from who he is, so every player keeps the name and the ratings he had.
+        /// It strays far (12 points each way) because it should tell two backs apart: one for the long run, one for the short one.
+        /// </summary>
+        static double StaminaOf(PlayerRatings r, PositionGroup g, string name, int num, double team, double star, bool runningQb, double noise)
+        {
+            double b = g switch
+            {
+                PositionGroup.QB => runningQb ? 80 : 70, PositionGroup.RB => 80, PositionGroup.WR => 81, PositionGroup.TE => 74,
+                PositionGroup.OL => 66, PositionGroup.DL => 68, PositionGroup.LB => 77, PositionGroup.CB => 82, PositionGroup.S => 80, _ => 66
+            };
+            uint h = 2166136261;
+            unchecked { foreach (char c in name) h = (h ^ c) * 16777619; h = (h ^ (uint)num) * 16777619; h = (h ^ (uint)(r.Get(Rating.AWR) ?? 0)) * 16777619; h = (h ^ (uint)(r.Get(Rating.STR) ?? 0)) * 16777619; }
+            double roll = new SimRandom(h).Next() * 2 - 1;
+            return SimMath.Clamp(Math.Round(b + (team - Center) * BodyShare + star * BodyStarShare + roll * noise * 2.4), 45, 99);
+        }
+
         static double WeightOf(PositionGroup g) => g switch
         {
             PositionGroup.OL => 1.45, PositionGroup.DL => 1.4, PositionGroup.LB => 1.15, PositionGroup.RB => 1.0,
@@ -162,6 +179,7 @@ namespace FootballGame.Sim.Teams
             var a = new Athlete { Weight = WeightOf(g) };
             Template(a.Ratings, g, team, star, spdExtra, runningQb && g == PositionGroup.QB, rng, noise);
             string nm = First[(int)(rng.Next() * First.Length)] + " " + Last[(int)(rng.Next() * Last.Length)];
+            a.Ratings.Set(Rating.STA, StaminaOf(a.Ratings, g, nm, num, team, star, runningQb && g == PositionGroup.QB, noise));
             return new RosterSpot { Name = nm, Number = num, Group = g, Athlete = a, Overall = PositionOverall(a.Ratings, g) };
         }
 

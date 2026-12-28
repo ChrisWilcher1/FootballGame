@@ -31,8 +31,8 @@ namespace FootballGame.Game
         public Func<RosterSpot, bool> Highlight;
         public Action OnClose;
 
-        static readonly Rating[] OffCols = { Rating.SPD, Rating.ACL, Rating.AGI, Rating.STR, Rating.AWR, Rating.ACC, Rating.PWR, Rating.CTH, Rating.RTE, Rating.CAR, Rating.BTK, Rating.PBK, Rating.RBK };
-        static readonly Rating[] DefCols = { Rating.SPD, Rating.ACL, Rating.AGI, Rating.STR, Rating.AWR, Rating.TAK, Rating.PRS, Rating.BSH, Rating.MCV, Rating.ZCV, Rating.CTH, Rating.JMP };
+        static readonly Rating[] OffCols = { Rating.SPD, Rating.ACL, Rating.AGI, Rating.STA, Rating.STR, Rating.AWR, Rating.ACC, Rating.PWR, Rating.CTH, Rating.RTE, Rating.CAR, Rating.BTK, Rating.PBK, Rating.RBK };
+        static readonly Rating[] DefCols = { Rating.SPD, Rating.ACL, Rating.AGI, Rating.STA, Rating.STR, Rating.AWR, Rating.TAK, Rating.PRS, Rating.BSH, Rating.MCV, Rating.ZCV, Rating.CTH, Rating.JMP };
 
         Canvas _canvas;
         RectTransform _root, _page;
@@ -106,7 +106,7 @@ namespace FootballGame.Game
             const float rowH = 72, top = -48;
             // columns: POS, #, NAME, OVR, SPD, 40 YD, then the rest; centered in the panel
             float[] fixedW = { 90, 80, 330, 96 };
-            float colW = Defense ? 88 : 82;
+            float colW = Defense ? 82 : 76;   // Dec 28: a column narrower each, to fit Stamina
             float x0 = -(fixedW[0] + fixedW[1] + fixedW[2] + fixedW[3] + colW * (cols.Length + 1)) / 2;
             void Head(float x, float w, string s) => Label(box, new Vector2(0.5f, 1f), new Vector2(x + w / 2, top), new Vector2(w, 40), 22, s, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             float hx = x0;

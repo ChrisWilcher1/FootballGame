@@ -23,8 +23,9 @@ namespace FootballGame.Sim.Matches
         /// 30: a placed pass stays within the receiver's reach, and he runs to the ball himself (Dec 28).
         /// 31: holding a bullet longer throws it harder (Dec 28).
         /// 32: quarterback and line ratings count: throw pressure, poor balls, scrambles, quicker throws to an open man (approved Dec 28).
+        /// 34 (33 is the timeouts): every player has a Stamina rating, and turbo lasts as long as it says (Dec 28).
         /// </summary>
-        public const int RulesVersion = 32;
+        public const int RulesVersion = 34;
 
         /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position and velocity,
