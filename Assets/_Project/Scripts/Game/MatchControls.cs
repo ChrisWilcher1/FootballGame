@@ -17,7 +17,7 @@ namespace FootballGame.Game
     public struct ControlPresses
     {
         public bool Pass1, Pass2, Pass3, Action, Spin, Switch, Snap;
-        /// <summary>Receiver button was held and released: a bullet, placed by AimX/AimZ (yards) if he dragged.</summary>
+        /// <summary>Receiver button was held, then released: a bullet. AimX/AimZ (yards) place it, or a lob, if the thumb slid.</summary>
         public bool PassBullet;
         public float AimX, AimZ;
         public bool ThrowAway, StiffArm, HitStick;
@@ -86,6 +86,8 @@ namespace FootballGame.Game
         public int AimReceiver { get; private set; } = -1;
         /// <summary>Aim offset in yards, same frame as the stick (x right, y downfield).</summary>
         public Vector2 AimYards { get; private set; }
+        /// <summary>The throw being aimed is a bullet (he held the button before he slid), not a lob.</summary>
+        public bool AimBullet { get; private set; }
 
         /// <summary>Receiver colors, matched by the receiver markers on the field (pair with <see cref="TargetShape"/>).</summary>
         public static readonly Color[] TargetColors = { new Color(0.2f, 0.62f, 1f), new Color(1f, 0.78f, 0.15f), new Color(0.3f, 0.85f, 0.4f) };
@@ -106,7 +108,7 @@ namespace FootballGame.Game
         {
             public FingerKind Kind; public Btn Btn;
             public Vector2 Start; public float T0;
-            public bool Aiming, Cancel, Fired, Dragged;
+            public bool Aiming, Cancel, Fired, Dragged, Bullet;
         }
 
         ControlPresses _p;
@@ -125,6 +127,7 @@ namespace FootballGame.Game
         Canvas _canvas;
         RectTransform _base, _knob, _rim, _aimMark, _turboRing;
         Image _turboRingImg; Text _turboTag;
+        RectTransform _aimTag; Text _aimTagText;   // LOB or BULLET, under the aiming ring
         /// <summary>The controlled player's turbo bar, 0..1, pushed in each frame by the match.</summary>
         public float TurboEnergy = 1f;
         /// <summary>Dec 21: what the sim did with the turbo ask this tick (on, or refused because the bar ran dry).
@@ -149,6 +152,8 @@ namespace FootballGame.Game
         /// <summary>Tests: the stick held at this value (with <see cref="TurboHold"/> for a sprint), and KICK held pulled back.</summary>
         public Vector2? StickHold;
         public bool TurboHold, KickAimHold;
+        /// <summary>Tests: a thumb on this receiver button (0-2), slid by AimHoldYards; a lob unless AimHoldBullet.</summary>
+        public int AimHold = -1; public Vector2 AimHoldYards; public bool AimHoldBullet;
         bool _keyView;
 
         void OnEnable() { EnhancedTouchSupport.Enable(); }
@@ -295,6 +300,7 @@ namespace FootballGame.Game
             // tests: a thumb held on the stick / at its edge, or pulling back on KICK (the tutorial's capture test)
             if (StickHold.HasValue && !hidden && stickOn) { Stick = StickHold.Value; Turbo = TurboHold; }
             if (KickAimHold && Mode == ControlMode.Kick) KickAiming = true;
+            if (AimHold >= 0 && Mode == ControlMode.Quarterback) { AimReceiver = AimHold; AimYards = AimHoldYards; AimBullet = AimHoldBullet; }
             Draw(radiusPx, stickOn);
         }
 
@@ -354,14 +360,16 @@ namespace FootballGame.Game
             if (f.Btn.Key == "kick") { TrackKick(f, p); return; }
             if (!IsReceiver(f.Btn) || f.Fired || Mode != ControlMode.Quarterback) return;
             Vector2 dp = (p - f.Start) / _pt;
+            // hold still first = a bullet, slide right away = a lob; either way the slide places it (Dec 28: any slide used
+            // to be a bullet, so a lob could not be placed)
             if (!f.Aiming && (Time.unscaledTime - f.T0 >= HoldToAim || dp.magnitude > 14f))
             {
-                f.Aiming = true;
-                Haptics.Selection();
+                f.Aiming = true; f.Bullet = Time.unscaledTime - f.T0 >= HoldToAim;
+                if (f.Bullet) Haptics.Medium(); else Haptics.Selection();
             }
             if (f.Aiming)
             {
-                AimReceiver = ReceiverIndex(f.Btn);
+                AimReceiver = ReceiverIndex(f.Btn); AimBullet = f.Bullet;
                 if (dp.magnitude > 24f) f.Dragged = true;
                 // dragged out and brought back onto the button = cancel the throw
                 f.Cancel = f.Dragged && dp.magnitude < 12f;
@@ -421,7 +429,7 @@ namespace FootballGame.Game
             int i = ReceiverIndex(f.Btn);
             if (f.Aiming && f.Cancel) { AimReceiver = -1; AimYards = Vector2.zero; return; }
             if (i == 0) _p.Pass1 = true; else if (i == 1) _p.Pass2 = true; else _p.Pass3 = true;
-            if (f.Aiming) { _p.PassBullet = true; _p.AimX = AimYards.x; _p.AimZ = AimYards.y; }
+            if (f.Aiming) { _p.PassBullet = f.Bullet; _p.AimX = AimYards.x; _p.AimZ = AimYards.y; }
             f.Fired = true;
             AimReceiver = -1; AimYards = Vector2.zero;
             Haptics.Light();
@@ -680,6 +688,10 @@ namespace FootballGame.Game
             _knob = UiKit.Img(_canvas.transform, "StickKnob", ControlArt.Circle, new Color(1, 1, 1, 0.5f)); _knobImg = _knob.GetComponent<Image>();
             _aimMark = UiKit.Img(_canvas.transform, "AimSpot", ControlArt.Ring, Color.white); _aimImg = _aimMark.GetComponent<Image>();
             _aimMark.gameObject.SetActive(false);
+            _aimTag = UiKit.Img(_canvas.transform, "AimTag", null, new Color(0.04f, 0.06f, 0.1f, 0.75f));
+            _aimTag.sizeDelta = new Vector2(96, 30);
+            _aimTagText = UiKit.Label(_aimTag, "LOB", 20, Color.white);
+            _aimTag.gameObject.SetActive(false);
             // turbo meter: a ring around the stick that drains while sprinting, and a tag that lights up
             _turboRing = UiKit.Img(_canvas.transform, "TurboRing", ControlArt.Ring, new Color(1f, 0.55f, 0.1f, 0.6f));
             _turboRingImg = _turboRing.GetComponent<Image>();
@@ -760,8 +772,10 @@ namespace FootballGame.Game
 
         public void ShowAimAt(Vector3 screen, bool show)
         {
+            bool pass = show && !KickAiming && AimReceiver >= 0 && screen.z > 0;
+            if (_aimTag.gameObject.activeSelf != pass) _aimTag.gameObject.SetActive(pass);
             if (KickAiming) return;   // the kick preview owns the marker
-            show &= AimReceiver >= 0 && screen.z > 0;
+            show = pass;
             if (_aimMark.gameObject.activeSelf != show) _aimMark.gameObject.SetActive(show);
             if (!show) return;
             _aimMark.anchoredPosition = (Vector2)screen;
@@ -769,6 +783,10 @@ namespace FootballGame.Game
             _aimMark.sizeDelta = Vector2.one * s;
             var c = TargetColors[Mathf.Clamp(AimReceiver, 0, 2)]; c.a = 0.95f;
             _aimImg.color = c;
+            _aimTagText.text = AimBullet ? "BULLET" : "LOB";
+            _aimTagText.color = AimBullet ? new Color(1f, 0.75f, 0.3f) : new Color(0.65f, 0.9f, 1f);
+            _aimTag.localScale = Vector3.one * _pt * 0.8f;
+            _aimTag.anchoredPosition = (Vector2)screen - new Vector2(0, 38f * _pt);
         }
 
         void Draw(float radiusPx, bool stickOn)

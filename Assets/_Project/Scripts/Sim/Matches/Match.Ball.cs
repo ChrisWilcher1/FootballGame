@@ -51,31 +51,23 @@ namespace FootballGame.Sim.Matches
             double s0 = NearestDefender(r.B.X, r.B.Z);
             Sep.Throws++; Sep.SumThrow += Math.Min(s0, 10); if (s0 >= 2) Sep.OpenAtThrow++;
             double spd = Attr.ThrowVelocity(Passer.A, pt.Type, Ctx(Passer));
-            double px = r.B.X, pz = r.B.Z, TT = 0.5;
-            for (int k = 0; k < 4; k++) { double d0 = SimMath.Hypot(px - sx, pz - sz); TT = d0 / spd + 0.1; px = r.B.X + r.B.Vx * TT; pz = r.B.Z + r.B.Vz * TT; }
-            // Dec 17: near the goal line the lead ran him on through the back of the end zone and the ball sailed into
-            // the stands. His route stops at the back line, so the lead does too.
-            double back = 100 + Field.EndZoneDepth;
-            if (pz > back - 1.5) { pz = back - 1.5; TT = SimMath.Hypot(px - sx, pz - sz) / spd + 0.1; }
+            var spot = pt.HasAim ? PlacedSpot(r.B, r.B.X, r.B.Z, sx, sz, spd, pt.Type, pt.AimX, pt.AimZ) : AutoSpot(sx, sz, r.B.X, r.B.Z, r.B.Vx, r.B.Vz, spd, pt.ByHand);
+            double px = spot.X, pz = spot.Z, TT = spot.T, back = 100 + Field.EndZoneDepth;
             double d = SimMath.Hypot(px - sx, pz - sz);
             double pres = 0;
             foreach (var q in Def) if (q.Job.Type == JobType.Rush && q.Eng == null && !q.B.Down && Dist(q, Passer) < 2.3) { pres = 1; break; }
             double run = Passer.B.Speed / ArcadeRules.SpeedScale / 6;
             double px0 = px, pz0 = pz;
             double err = Attr.ThrowError(Passer.A, d, pt.Type, pres, run * 6, Ctx(Passer));
+            if (pt.ByHand) err *= HandError(pt.Type, d);
             px += Rng.Range(-1, 1) * err * 0.7;
             pz += Rng.Range(-1, 1) * err * 0.7;
-            double lx = 0, lz = 0;
-            if (pt.HasAim) { lx = pt.AimX; lz = pt.AimZ; px += lx; pz += lz; }
-            else if (pt.HasLead)
-            {
-                double lm = SimMath.Hypot(pt.LeadX, pt.LeadZ); if (lm < 1e-6) lm = 1;
-                lx = pt.LeadX / lm * 2.2; lz = pt.LeadZ / lm * 2.2; px += lx; pz += lz;
-            }
             px = SimMath.Clamp(px, -Field.HalfWidth - 2, Field.HalfWidth + 2);
             pz = Math.Min(pz, back + 1.5);   // a miss can land just past the end line, not in the seats
             Ball.Holder = null;
-            Ball.Fl = new Flight { Sx = sx, Sz = sz, Sy = 2.1, Ex = px, Ez = pz, Ix = px0 + lx, Iz = pz0 + lz, T = TT, t = 0, H = ContactMath.ArcHeight(TT), Tgt = r, T0 = PlayT, Type = pt.Type, Wind = pt.Wound };
+            Ball.Fl = new Flight { Sx = sx, Sz = sz, Sy = 2.1, Ex = px, Ez = pz, Ix = px0, Iz = pz0, T = TT, t = 0, H = ContactMath.ArcHeight(TT), Tgt = r, T0 = PlayT, Type = pt.Type, Wind = pt.Wound,
+                ByHand = pt.ByHand, Placed = pt.HasAim, OffX = spot.OffX, OffZ = spot.OffZ, 
+                InStride = pt.HasAim ? spot.OffX * r.B.Vx + spot.OffZ * r.B.Vz > 0 : pt.ByHand && pt.Type != AttributeModel.ThrowType.Bullet };
             Target = r;
             if (OffHuman) _ctrl[Poss] = r;
             if (AutoSwitchOnThrow) AutoSwitchToSpot(px, pz);
@@ -226,6 +218,8 @@ namespace FootballGame.Sim.Matches
                 double pc = Attr.CatchChance(rec.A, mode, bulletClose, contested ? dfd.A : null, Ctx(rec));
                 // catching in stride: a little riskier, a lot riskier with a defender on him
                 double racPen = human && cm == 3 ? 0.04 + (contested ? 0.08 : 0) : 0;
+                bool led = f.InStride && rec == tgt;
+                if (led) racPen = Math.Max(racPen, f.Placed ? LeadCatch + (contested ? LeadTraffic : 0) : RunCatch + (contested ? RunTraffic : 0));
                 pc -= racPen;
                 if (contested)
                 {
@@ -243,7 +237,7 @@ namespace FootballGame.Sim.Matches
                 if (AutoSwitchOnThrow) AutoSwitch(rec);   // Dec 20: off by default, he keeps his man through the catch
                 if (human && cm == 2) { rec.SetAct(Act.Catch, 0.45); rec.B.Vx *= 0.35; rec.B.Vz *= 0.35; }      // tucks it away, gives up the momentum
                 else if (human && cm == 3) { rec.SetAct(Act.Catch, 0.1); rec.Imm = Math.Max(rec.Imm, 0.2); }   // never breaks stride
-                else rec.SetAct(Act.Catch, 0.25);
+                else { rec.SetAct(Act.Catch, 0.25); if (led) { rec.B.Vx *= LeadGather; rec.B.Vz *= LeadGather; } }
                 if (OffHuman) _ctrl[Poss] = rec;
                 StatCatch(rec, dfd ?? NearestTo(Def, rec));
                 string how = human && cm == 1 && contested ? "HIGH-POINTED!" : contested ? "CONTESTED CATCH!" : human && cm == 3 ? "IN STRIDE!" : "CAUGHT";

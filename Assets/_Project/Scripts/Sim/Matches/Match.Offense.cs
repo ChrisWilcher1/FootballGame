@@ -345,28 +345,15 @@ namespace FootballGame.Sim.Matches
             Passer.SetAct(Act.Throw, 0.42);
         }
 
-        /// <summary>Human throw. Tap = lofted (by distance), hold = bullet; the stick leads the receiver.</summary>
+        /// <summary>Human throw. Tap = lofted (by distance), hold = bullet; a slide of the thumb on the button places either one.
+        /// (The left stick, which moves the passer, used to push a tapped pass 2.2 yards its way.)</summary>
         void ThrowTo(Player r)
         {
             if (!(Ball.Holder == Passer && !Scramble && !Thrown && PThrow == null && Play.Type == PlayType.Pass && Passer.B.Z <= Los + 0.3)) return;
             if (r.Route.Count == 0 || r == Passer) return;
-            // Dec 17 (Chris): tap = lofted pass (touch, a deep ball over the top past 18 yards; a very short one still
-            // goes on a line), hold = bullet. Before, a tap was a bullet short and a touch pass long, a hold a lob.
-            double rd = Dist(r, Passer);
-            var type = _in.PassBullet || rd < 8 ? AttributeModel.ThrowType.Bullet : rd < 18 ? AttributeModel.ThrowType.Touch : AttributeModel.ThrowType.Lob;
-            var pt = new PendingThrow { To = r, Type = type, Delay = Passer.A.HasTrait(Traits.QuickRelease) ? 0.11 : 0.17 };
-            double am = SimMath.Hypot(_in.AimX, _in.AimZ);
-            if (am > 0.25)
-            {
-                double k = Math.Min(1, MaxAim / am);
-                pt.HasAim = true; pt.AimX = _in.AimX * k; pt.AimZ = _in.AimZ * k;
-            }
-            else
-            {
-                double m = SimMath.Hypot(_in.MoveX, _in.MoveZ);
-                if (m > 0.3) { pt.HasLead = true; pt.LeadX = _in.MoveX; pt.LeadZ = _in.MoveZ; }
-            }
-            PThrow = pt;
+            double ax = _in.AimX, az = _in.AimZ;
+            LimitAim(ref ax, ref az);
+            PThrow = new PendingThrow { To = r, Type = HumanThrowType(r, _in.PassBullet), Delay = Windup(Passer), HasAim = ax != 0 || az != 0, AimX = ax, AimZ = az, ByHand = true };
             Passer.SetAct(Act.Throw, 0.42);
         }
 

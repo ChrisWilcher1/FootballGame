@@ -26,7 +26,7 @@ namespace FootballGame.Sim.Matches
         public bool AutoSwitchOnThrow = false;
         /// <summary>Dec 17: top speed of a passer who runs with it (scrambles), as a share of his own top speed.</summary>
         public double QbRunScale = 0.9;
-        /// <summary>Farthest a placed touch pass can be moved off the auto spot (yards).</summary>
+        /// <summary>Farthest a pass can be moved off the auto spot (yards).</summary>
         public const double MaxAim = 5.0;
 
         // per side (see InSide): buffered carrier move (1 juke, 2 spin, 3 stiff arm), hit stick, when TACKLE / swat
@@ -156,7 +156,7 @@ namespace FootballGame.Sim.Matches
             if (Kick != KickKind.None) { EndZoneKneelTick(dt); if (Phase != Phase.Live) return; }
             WrapTick(dt);
             if (Phase != Phase.Live) return;
-            foreach (var p in All) Move.UpdateTurbo(p.B, IsHuman(p) ? _inp[p.TeamIdx & 1].Turbo : CpuTurbo(p), IsHuman(p), dt);
+            foreach (var p in All) Move.UpdateTurbo(p.B, IsHuman(p) ? (Ball.Fl != null && p == Target ? SprintsToBall(p) : _inp[p.TeamIdx & 1].Turbo) : CpuTurbo(p), IsHuman(p), dt);
             if (car != null) car.B.Breakaway = IsBreakaway(car);
 
             Move.Separate(_bodies);
@@ -293,6 +293,7 @@ namespace FootballGame.Sim.Matches
             if (holding && e == Passer && !Thrown && !Handed && Kick == KickKind.None && Play != null && Play.Type == PlayType.Pass) top *= QbRunScale;
             if (e.Eng != null) top *= 0.3;
             if (e == Passer && holding && Play.Type == PlayType.Run && !Handed) { MeshStep(e, dt); return; }   // the thumb is already pushing for the back: it must not walk the passer off with the ball
+            if (Ball.Fl != null && Target == e && e.Offense) { RunToBall(e, top, dt); return; }
             if (m < 0.15)
             {
                 if (inPocket)
@@ -307,7 +308,6 @@ namespace FootballGame.Sim.Matches
                 // a returner in his own end zone stays put with the stick let go (standing there, he takes a knee)
                 if (holding && ReturnerInEndZone) { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
                 if (holding) { ix = 0; iz = e.Offense ? 1 : -1; m = 1; }
-                else if (Ball.Fl != null && Target == e) { Move.MoveToward(b, SimMath.Clamp(Ball.Fl.Ex, -Field.HalfWidth + 0.35, Field.HalfWidth - 0.35), Ball.Fl.Ez, top, dt, 10); return; }
                 else if (Ball.Loose && !_looseIsPass) { Move.MoveToward(b, Ball.X, Ball.Z, top, dt, 10); return; }
                 else { Move.MoveToward(b, b.X, b.Z, 0, dt); return; }
             }

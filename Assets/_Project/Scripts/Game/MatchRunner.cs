@@ -472,7 +472,7 @@ namespace FootballGame.Game
             {
                 case ControlMode.PreSnapOffense:
                     if (_m.OffStartRole >= 0) Tips.Show(_hud, "snap_skill", "You play as yourself, not the quarterback. Tap SNAP and run your route.");
-                    else Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button for a lofted pass. Hold it for a bullet (drag while holding to place it).");
+                    else Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button for a lob, or hold it for a bullet. Slide your thumb before you let go to put the ball away from the defender.");
                     break;
                 case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense4", "Tap any defender to take him, and move him with the stick before the snap. Hold ZOOM OUT to see every defender's job. Let go of the stick and he plays his assignment."); break;
                 case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK the way the arrow points to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
@@ -936,13 +936,14 @@ namespace FootballGame.Game
                 Color edge = mine ? new Color(1f, 0.8f, 0.18f) : st != null ? Art.LogoPainter.Contrast(Art.LogoPainter.C(st.Primary), Art.LogoPainter.C(st.Secondary), Art.LogoPainter.C(st.Accent)) : Color.white;
                 _hud.RatingTag(i, _camera, _views[i].transform.position, PosLabel(p) + " " + p.Spot.Overall, KeyLine(p.Spot, 2), edge, true);
             }
-            // touch-pass landing spot while a receiver button is held and dragged
+            // where the pass comes down while a receiver button is held or slid off: worked out by the match itself, so the
+            // ring stops where the receiver can no longer get to it
             int ai = _ctl.AimReceiver;
             if (ai >= 0 && qbMode && _camera != null)
             {
                 var r = recv[ai];
-                double lead = SimMath.Hypot(r.B.X - _m.Passer.B.X, r.B.Z - _m.Passer.B.Z) / 17.0 + 0.1;   // rough flight time
-                var spot = World(r.B.X + r.B.Vx * lead + _ctl.AimYards.x, r.B.Z + r.B.Vz * lead + _ctl.AimYards.y, 0.05);
+                var at = _m.PredictPass(r, _ctl.AimBullet, _ctl.AimYards.x, _ctl.AimYards.y);
+                var spot = World(at.X, at.Z, 0.05);
                 _ctl.ShowAimAt(_camera.WorldToScreenPoint(spot), true);
             }
             else _ctl.ShowAimAt(Vector3.zero, false);

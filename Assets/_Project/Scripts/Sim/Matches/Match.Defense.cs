@@ -46,6 +46,8 @@ namespace FootballGame.Sim.Matches
                 if (PlayT - fl.T0 > see || d.SawT0 == fl.T0)
                 {
                     var g = DefenseCalls.FlightGuess(fl.Ex, fl.Ez, fl.t, fl.T, Eff(d, Rating.AWR), d.NoiseX, d.NoiseZ);
+                    double miss = Unread(d, fl);
+                    if (miss > 0) { g.X -= fl.OffX * miss; g.Z -= fl.OffZ * miss; }
                     double range = job.Type == JobType.Man ? (fl.Tgt != null && job.On == fl.Tgt.ORole ? 9 : 5) : Attr.ZoneRange(d.A, Ctx(d)) + 1;
                     // Dec 17 (Chris: "where are the safeties?"): a deep defender goes for any ball he can still get to
                     // (most of the way there by the time it comes down). Before, the middle safety only broke on balls
