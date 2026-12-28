@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using FootballGame.Game;
+using FootballGame.Presentation.Players;
 using FootballGame.Sim.Matches;
 using NUnit.Framework;
 using UnityEngine;
