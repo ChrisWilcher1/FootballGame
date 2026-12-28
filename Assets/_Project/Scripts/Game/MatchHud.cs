@@ -99,8 +99,11 @@ namespace FootballGame.Game
         {
             r = default;
             if (_bug == null || !_bug.gameObject.activeInHierarchy) return false;
-            var c = _corners; _bug.GetWorldCorners(c);   // overlay canvas: world corners are screen pixels
-            r = Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y);
+            _bug.GetWorldCorners(_corners);
+            // an overlay canvas has no camera and its corners are pixels already; the captures draw through a camera
+            var cam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
+            Vector2 lo = RectTransformUtility.WorldToScreenPoint(cam, _corners[0]), hi = RectTransformUtility.WorldToScreenPoint(cam, _corners[2]);
+            r = Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
             return true;
         }
 
