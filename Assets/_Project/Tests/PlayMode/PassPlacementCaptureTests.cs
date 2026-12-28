@@ -46,7 +46,7 @@ namespace FootballGame.Tests
             AudioListener.volume = 0f;
             bool oldReplays = MatchRunner.ReplaysOn;
             MatchRunner.ReplaysOn = false;
-            int way = 0, onScreen = 0, near = 0, thrown = 0;
+            int way = 0, aims = 0, onScreen = 0, near = 0, thrown = 0;   // a play can end before the throw (a sack), and then that way is aimed again
             try
             {
                 MatchRunner.Autoplay = false;
@@ -97,7 +97,7 @@ namespace FootballGame.Tests
                             if (liveT > 1.3f) { ctl.AimHold = 0; ctl.AimHoldYards = w.Aim; ctl.AimHoldBullet = w.Bullet; }
                             if (liveT > 1.75f && !aimed)
                             {
-                                aimed = true;
+                                aimed = true; aims++;
                                 var mark = ctl.transform.Find("MatchControlsCanvas/AimSpot");
                                 Vector2 p = mark != null && mark.gameObject.activeInHierarchy ? ((RectTransform)mark).anchoredPosition : new Vector2(-1, -1);
                                 if (p.x > 0 && p.y > 0 && p.x < Screen.width && p.y < Screen.height) onScreen++;
@@ -132,9 +132,9 @@ namespace FootballGame.Tests
                         Shot($"{way + 1}_{w.Name}_c_catch");
                     }
                 }
-                _log.AppendLine($"thrown {thrown} of {Ways.Length}; ring on screen {onScreen}; ball within 1.5 yd of the ring {near}");
+                _log.AppendLine($"thrown {thrown} of {Ways.Length}; ring on screen {onScreen} of {aims}; ball within 1.5 yd of the ring {near}");
                 Assert.AreEqual(Ways.Length, thrown, "every way was thrown");
-                Assert.AreEqual(thrown, onScreen, "the ring is on screen while he aims");
+                Assert.AreEqual(aims, onScreen, "the ring is on screen every time he aims");
                 Assert.GreaterOrEqual(near, thrown - 1, "the ball goes where the ring was");
             }
             finally
