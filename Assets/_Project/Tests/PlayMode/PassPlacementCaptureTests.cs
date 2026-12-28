@@ -100,8 +100,8 @@ namespace FootballGame.Tests
                             if (liveT > 1.75f && !aimed)
                             {
                                 aimed = true; aims++;
-                                var mark = ctl.transform.Find("MatchControlsCanvas/AimSpot");
-                                Vector2 p = mark != null && mark.gameObject.activeInHierarchy ? ((RectTransform)mark).anchoredPosition : new Vector2(-1, -1);
+                                var mark = GameObject.Find("AimRing");   // lies on the grass; only found while it is showing
+                                Vector2 p = mark != null ? (Vector2)Camera.main.WorldToScreenPoint(mark.transform.position) : new Vector2(-1, -1);
                                 if (p.x > 0 && p.y > 0 && p.x < Screen.width && p.y < Screen.height) onScreen++;
                                 _log.AppendLine($"{w.Name}: ring at {p.x:0},{p.y:0} of {Screen.width}x{Screen.height}, room {m.SpotRoom(m.PredictPass(m.Off[(int)OffRole.X], w.Bullet, w.Aim.x, w.Aim.y, w.Power / 100.0), w.Bullet):0.0} yd (green from -1, red below -4)");
                                 Shot($"{way + 1}_{w.Name}_a_ring");
