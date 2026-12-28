@@ -141,6 +141,12 @@ namespace FootballGame.Franchise
 
         public double Power => PowerOf(_state);
 
+        /// <summary>The Team OVR of any legal team, by the same rules as this one's.</summary>
+        public double OvrOf(FranchiseState s) => PowerOf(s);
+
+        /// <summary>A copy of the team as it is saved.</summary>
+        public FranchiseState Saved() => _state.Copy();
+
         PlayerInfo Info(FranchiseState s, string ownedId)
         {
             var o = Array.Find(s.Players, x => x.OwnedId == ownedId);
@@ -182,6 +188,16 @@ namespace FootballGame.Franchise
             catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { return "The change could not be saved. Free some space and try again."; }
             _state = after;
             return null;
+        }
+
+        /// <summary>The team the server has becomes the team here. Null when that is done and saved; otherwise why not.</summary>
+        public string Take(FranchiseState theirs)
+        {
+            string wrong = Check(theirs);
+            if (wrong != null) return wrong;
+            var s = theirs.Copy();
+            s.Version = FranchiseState.CurrentVersion; s.Revision = _state.Revision;
+            return Keep(s);
         }
 
         FranchiseState Swapped(string a, string b, out string problem)

@@ -40,6 +40,7 @@ namespace FootballGame.FranchiseUI
             _pages = MenuPages.Open(transform, "MyTeamCanvas", 110);
             Team = TeamSession.Open();
             if (!Team.HasTeam) { _pages.Put(new NewerSavePage(this)); return; }
+            GoOnline();
             var result = TeamGames.TakeResult();   // how the game just played ended
             if (result != null) { Note = result.Text; NoteTone = result.Won ? MenuTone.Good : MenuTone.Plain; }
             if (Team.Setup != SetupStep.Done) { ShowStep(Team.Setup, 1); return; }
@@ -130,6 +131,8 @@ namespace FootballGame.FranchiseUI
             Destroy(_pages.gameObject);
             Destroy(this);
         }
+
+        void OnDestroy() => LeaveOnline();
 
         // ------------------------------------------------------------------ who is where
 

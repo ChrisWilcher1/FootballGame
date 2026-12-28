@@ -70,6 +70,7 @@ namespace FootballGame.FranchiseUI
     {
         public override string Name => "Team";
         public RectTransform ChosenCard { get; private set; }
+        Text _online;
         public CardsPage(MyTeamScreen screen) : base(screen) { }
 
         protected override void Build()
@@ -113,8 +114,13 @@ namespace FootballGame.FranchiseUI
             Style.Button(strip, 774, 20, 190, 84, "DETAILS", MenuTone.Plain, Screen.ShowDetails);
             CompareButton(strip, me, 976, 20, 330, 84, MenuTone.Plain);
             if (Screen.Note != null) Style.Words(strip, 836, 120, 470, 44, Screen.Note, 28, Screen.NoteTone, TextAnchor.MiddleRight, true);
-            else Style.Words(strip, 836, 126, 470, 36, setup ? "These are your players. You can change who starts any time." : "Upgrades come later", 24, setup ? MenuTone.Soft : MenuTone.Dim, TextAnchor.MiddleRight);
+            else if (setup) Style.Words(strip, 836, 126, 470, 36, "These are your players. You can change who starts any time.", 24, MenuTone.Soft, TextAnchor.MiddleRight);
+            else _online = Style.Words(strip, 836, 126, 470, 36, OnlineLine, 24, MenuTone.Soft, TextAnchor.MiddleRight);
         }
+
+        string OnlineLine => Screen.OnlineLine ?? "Upgrades come later";
+        /// <summary>Whether the team is saved online changes while the page is showing.</summary>
+        public void ShowOnlineLine() { if (_online != null && _online.text != OnlineLine) _online.text = OnlineLine; }
 
         void Tab(int i, string label, bool on, bool defense, bool bench) =>
             Piece(Style.Button(Stage, 446 + i * 162, 24, 154, 84, label, on ? MenuTone.Chosen : MenuTone.Plain, () => Screen.ShowCards(defense, bench), 32));

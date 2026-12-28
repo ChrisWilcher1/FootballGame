@@ -46,5 +46,43 @@ namespace FootballGame.FranchiseUI
             service.Open();
             return service;
         }
+
+        // ------------------------------------------------------------------ the team online
+
+        /// <summary>The way to the server. The online code puts it here (this assembly can't see that one); without it the team stays on this phone.</summary>
+        public static ITeamServer OnlineServer;
+        /// <summary>Tests put a pretend server here. A test's team never goes to the real one.</summary>
+        public static ITeamServer ServerOverride;
+        static ITeamServer Server => ServerOverride ?? (PathOverride == null ? OnlineServer : null);
+        static TeamSync _sync; static string _syncPath; static ITeamServer _syncServer;
+
+        /// <summary>Keeps this phone's team and the server's the same; null when there is no server.</summary>
+        public static TeamSync Sync
+        {
+            get
+            {
+                if (Server == null) return null;
+                if (_sync == null || _syncPath != FilePath || _syncServer != Server)
+                {
+                    _syncPath = FilePath; _syncServer = Server;
+                    _sync = new TeamSync(Open, new SyncNotesFile(FilePath + ".online"), Server);
+                }
+                return _sync;
+            }
+        }
+
+        /// <summary>Starts bringing both sides together; the screen hears how it went from <see cref="Sync"/>.</summary>
+        public static async void SaveOnline()
+        {
+            try { if (Sync != null) await Sync.Run(); }
+            catch (Exception e) { Debug.LogWarning("Team online: " + e); }
+        }
+
+        /// <summary>The owner picked one of two teams.</summary>
+        public static async void KeepTeam(bool mine)
+        {
+            try { if (Sync != null) await Sync.Keep(mine); }
+            catch (Exception e) { Debug.LogWarning("Team online: " + e); }
+        }
     }
 }

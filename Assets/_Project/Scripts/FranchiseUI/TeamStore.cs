@@ -57,4 +57,20 @@ namespace FootballGame.FranchiseUI
             }
         }
     }
+
+    /// <summary>What this phone knows about the team online, in a small file beside the team. Losing it only means asking the server again.</summary>
+    public sealed class SyncNotesFile : ISyncNotesStore
+    {
+        readonly string _path;
+        public SyncNotesFile(string path) { _path = path; }
+
+        public SyncNotes Load()
+        {
+            try { if (File.Exists(_path)) return JsonUtility.FromJson<SyncNotes>(File.ReadAllText(_path)) ?? new SyncNotes(); }
+            catch (Exception e) when (e is ArgumentException || e is IOException) { Debug.LogWarning("Team online notes could not be read: " + e.Message); }
+            return new SyncNotes();
+        }
+
+        public void Save(SyncNotes notes) => File.WriteAllText(_path, JsonUtility.ToJson(notes));
+    }
 }
