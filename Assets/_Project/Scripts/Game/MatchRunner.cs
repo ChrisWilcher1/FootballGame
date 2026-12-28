@@ -769,6 +769,9 @@ namespace FootballGame.Game
                     f = Vector3.Lerp(f, World(cb.X, cb.Z), 0.3f);
                     zoom = Mathf.Max(zoom * 1.15f, DefenseZoom * 0.94f);
                 }
+                // Dec 27: walking a defender before the snap: lean the frame sideways with him, so a wide corner stays in the picture
+                if (DefenseView && !_coachCam && _m.CanWalk && _m.Ctrl != null && _m.Ctrl.Walked)
+                    f.x += Mathf.Clamp((World(_m.Ctrl.B.X, 0).x - f.x) * 0.45f, -9f, 9f);
                 // a career RB/WR/TE on offense: lean the frame toward your man (before the snap and while the QB holds it)
                 // so he stays well inside the picture; the camera's own smoothing damps the move. The QB camera is unchanged.
                 if (_m.HumanOnOffense && _m.OffStartRole >= 0 && _m.Kick == KickKind.None && _m.Ctrl != null && _m.Ctrl != _m.QB
