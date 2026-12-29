@@ -2,7 +2,6 @@
   <!-- Unity Cloud Code module. It compiles the game's own rules, so the server and the phone can't disagree. See README.md. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
-    <PublishReadyToRun>true</PublishReadyToRun>  <!-- compiled ahead, so the first call after a quiet spell is quicker -->
     <LangVersion>9</LangVersion>
     <AssemblyName>TeamAccount</AssemblyName>
     <RootNamespace>FootballGame.Server</RootNamespace>
