@@ -819,7 +819,7 @@ namespace FootballGame.Game
             var flickBack = UiKit.RoundRect(32, 10);
             for (int i = 0; i < _flickWord.Length; i++)
             {
-                _flickWord[i] = UiKit.Img(_canvas.transform, "FlickWord" + i, flickBack, new Color(0.03f, 0.04f, 0.07f, 0.55f));   // a dark plate: the field's white paint runs under it
+                _flickWord[i] = UiKit.Img(_canvas.transform, "FlickWord" + i, flickBack, new Color(0.03f, 0.04f, 0.07f, 0.82f));   // a dark plate: the field's white paint runs under it
                 _flickWord[i].GetComponent<Image>().type = Image.Type.Sliced;
                 _flickWord[i].sizeDelta = new Vector2(120, 30);
                 _flickText[i] = UiKit.Label(_flickWord[i], "", 26, Color.white);
