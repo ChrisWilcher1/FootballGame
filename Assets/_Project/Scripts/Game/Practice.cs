@@ -29,7 +29,7 @@ namespace FootballGame.Game
             GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Online = false;
             GameSetup.Tutorial = -1; GameSetup.Resume = false;
             GameSetup.Practice = (int)kind;
-            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+            LoadingScreen.Load(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
         }
     }
 }

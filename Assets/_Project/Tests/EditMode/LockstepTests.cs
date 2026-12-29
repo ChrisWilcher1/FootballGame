@@ -71,6 +71,29 @@ namespace FootballGame.Tests
             p.Local(new MatchInput { Auto = true, Snap = m.Phase == Phase.PreSnap && kicker && m.PhaseT > 1.2 });
         }
 
+        /// <summary>Dec 28 (Chris: the other player must not see the throw coming): the screen shows the aiming ring, its color, the
+        /// power meter and the receiver markers only where HumanOnOffense holds, and that is one phone at a time.</summary>
+        [Test]
+        public void OnlyTheOffensesPhoneShowsTheAiming()
+        {
+            var (la, lb) = LoopbackLink.Pair(2);
+            var a = new LockstepPeer(Setup(11), 0, la, 3); var b = new LockstepPeer(Setup(11), 1, lb, 3);
+            var r = new[] { new SimRandom(3), new SimRandom(4) };
+            int[] checkedFor = new int[2];
+            for (int i = 0; i < 60 * 60 * 20 && (checkedFor[0] < 300 || checkedFor[1] < 300); i++)
+            {
+                AutoBot(a, r[0]); AutoBot(b, r[1]); a.Pump(1); b.Pump(1); la.Advance();
+                foreach (var p in new[] { a, b })
+                {
+                    var m = p.Match; m.Events.Clear();
+                    if (m.Phase != Phase.Live || !m.CanThrow) continue;
+                    Assert.AreEqual(p.Side == m.Poss, m.HumanOnOffense, "phone " + p.Side + " with side " + m.Poss + " on offense");
+                    checkedFor[p.Side]++;
+                }
+            }
+            Assert.That(checkedFor[0], Is.GreaterThanOrEqualTo(300)); Assert.That(checkedFor[1], Is.GreaterThanOrEqualTo(300));
+        }
+
         [Test]
         public void ATapWaitsWhileTheOtherPhoneIsLateAndCountsOnce()
         {

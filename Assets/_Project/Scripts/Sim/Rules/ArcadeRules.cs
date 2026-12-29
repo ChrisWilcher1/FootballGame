@@ -60,7 +60,7 @@ namespace FootballGame.Sim.Rules
         public const double DriveStart = 20, ConvOne = 97, ConvTwo = 90, OtStart = 50;
         /// <summary>How far past his body a carrier going forward can stretch the ball at the goal line (yards).</summary>
         public const double GoalReach = 0.7;
-        public const int Mercy = 28, Periods = 2;
+        public const int Mercy = 28, Periods = 2, TimeoutsPerHalf = 1;
         public const double PeriodSec = 120, OobStopLast = 30;
         // Dec 18 (Chris: "too many tackles are broken"): 0.87 -> 0.95. At 0.87 a 39-snap game had 11 missed tackles
         // (about 3x the pro rate per play) and runs averaged 7.1 yards.

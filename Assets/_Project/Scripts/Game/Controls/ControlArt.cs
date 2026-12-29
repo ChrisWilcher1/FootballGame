@@ -8,7 +8,7 @@ namespace FootballGame.Game.Controls
     /// </summary>
     public static class ControlArt
     {
-        static Sprite _circle, _tri, _square, _glow, _ring, _arrow, _thumb;
+        static Sprite _circle, _tri, _square, _glow, _ring, _arrow, _thumb, _mTrack, _mLine, _mGlow;
 
         public static Sprite Circle => _circle != null ? _circle : (_circle = Make(128, (x, y) => Disc(x, y, 0.5f)));
         public static Sprite Triangle => _tri != null ? _tri : (_tri = Make(128, Tri));
@@ -25,6 +25,21 @@ namespace FootballGame.Game.Controls
             float d = Vector2.Distance(new Vector2(x, y), new Vector2(0.5f, 0.5f));
             return Mathf.Clamp01((0.5f - d) * 128) * Mathf.Clamp01((d - 0.44f) * 128);
         }));
+
+        /// <summary>Middle and width of the power meter's line, as shares of the sprite's half size (its glow needs the rest).</summary>
+        public const float MeterRadius = 0.9f, MeterWidth = 0.055f;
+        public static Sprite MeterTrack => _mTrack != null ? _mTrack : (_mTrack = Make(384, (x, y) => Hoop(x, y, MeterWidth * 0.5f + 0.012f, 384)));
+        public static Sprite MeterLine => _mLine != null ? _mLine : (_mLine = Make(384, (x, y) => Hoop(x, y, MeterWidth * 0.5f, 384)));
+        public static Sprite MeterGlow => _mGlow != null ? _mGlow : (_mGlow = Make(192, (x, y) =>
+        {
+            float d = Vector2.Distance(new Vector2(x, y), new Vector2(0.5f, 0.5f)) * 2f;
+            return 0.7f * Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(d - MeterRadius) / 0.1f), 1.8f);
+        }));
+        static float Hoop(float x, float y, float half, int size)
+        {
+            float d = Vector2.Distance(new Vector2(x, y), new Vector2(0.5f, 0.5f)) * 2f;
+            return Mathf.Clamp01((half - Mathf.Abs(d - MeterRadius)) * size * 0.5f + 0.5f);
+        }
 
         /// <summary>Down arrow (shaft + head) for the KICK button: it shows which way to pull.</summary>
         public static Sprite ArrowDown => _arrow != null ? _arrow : (_arrow = Make(128, (x, y) =>

@@ -144,7 +144,7 @@ namespace FootballGame.Game
             GameSetup.Career = true;
             GameSetup.Drill = true;
             GameSetup.Started = true;
-            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+            LoadingScreen.Load(gameObject.scene.name);
         }
 
         /// <summary>True when the app closed in the middle of this week's game (O2): PLAY GAME picks it back up.</summary>
@@ -168,9 +168,9 @@ namespace FootballGame.Game
 
         public void PlayGame()
         {
-            if (ResumeDue() && ResumeStore.Arm()) { UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name); return; }
+            if (ResumeDue() && ResumeStore.Arm()) { LoadingScreen.Load(gameObject.scene.name); return; }
             SetUpGame();
-            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+            LoadingScreen.Load(gameObject.scene.name);
         }
 
         void Close()

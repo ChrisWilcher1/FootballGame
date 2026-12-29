@@ -47,6 +47,7 @@ namespace FootballGame.Game
             Menus.gameObject.SetActive(true);
             ClearBanner(); EndMatchup();   // nothing of the last moment stays behind the words
             HideUnderMenu(true); Hide(_pauseBtn);
+            TimeoutButton(false, false);   // the runner brings it back over the playbook, never over another menu
             if (fresh) Deal(page, 1); else _menus.Go(page);
         }
 
@@ -205,6 +206,7 @@ namespace FootballGame.Game
                 s.Piece(s.Style.Title(s.Stage, 0, 6, 530, title, 60));
                 s.Piece(s.Style.Name(s.Stage, 810, 2, 530, rest.Replace(Dot, "    "), 44, TextAnchor.MiddleRight));
                 s.Say(810, 40, 530, 32, sub, 25, MenuTone.Soft, TextAnchor.MiddleRight);
+                _bookSlot = MenuPage.At(MenuPage.NewRect(s.Stage, "TimeoutSlot"), 268, 4, 218, 66);
                 float top = 92;
                 if (tabs.Count > 1 || toggle != null)
                 {

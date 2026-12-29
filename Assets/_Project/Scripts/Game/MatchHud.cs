@@ -98,12 +98,17 @@ namespace FootballGame.Game
         {
             r = default;
             if (_bug == null || !_bug.gameObject.activeInHierarchy) return false;
-            _bug.GetWorldCorners(_corners);
+            r = ScreenRect(_bug);
+            return true;
+        }
+
+        Rect ScreenRect(RectTransform rt)
+        {
+            rt.GetWorldCorners(_corners);
             // an overlay canvas has no camera and its corners are pixels already; the captures draw through a camera
             var cam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
             Vector2 lo = RectTransformUtility.WorldToScreenPoint(cam, _corners[0]), hi = RectTransformUtility.WorldToScreenPoint(cam, _corners[2]);
-            r = Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
-            return true;
+            return Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
         }
 
         void BuildScorebug()
@@ -126,6 +131,9 @@ namespace FootballGame.Game
                 var poss = Chip(blk, "Poss", Gold); UiKit.Place(poss, new Vector2(0f, 0f), new Vector2(98, 5), new Vector2(104, 6), new Vector2(0f, 0f));   // under the letters of the side with the ball
                 if (s == 0) { _homeBlock = blk.GetComponent<Graphic>(); _homeLogo = logo.GetComponent<Image>(); _home = abbr; _homeScore = score; _possH = poss.GetComponent<Graphic>(); }
                 else { _awayBlock = blk.GetComponent<Graphic>(); _awayLogo = logo.GetComponent<Image>(); _away = abbr; _awayScore = score; _possA = poss.GetComponent<Graphic>(); }
+                // the timeout light over the letters: gold while the team has one, dark once it's used
+                var to = Chip(blk, "Timeout", Gold); UiKit.Place(to, new Vector2(0f, 1f), new Vector2(104, -5), new Vector2(44, 6), new Vector2(0f, 1f));
+                if (s == 0) _toH = to.GetComponent<Graphic>(); else _toA = to.GetComponent<Graphic>();
             }
             var clockBg = Chip(bug, "ClockBg", Panel2);
             UiKit.Place(clockBg, new Vector2(0, 0.5f), new Vector2(594, 0), new Vector2(200, 64), new Vector2(0, 0.5f));

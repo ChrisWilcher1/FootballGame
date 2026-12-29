@@ -179,6 +179,7 @@ namespace FootballGame.Game.Menu
             bool go = set();
             if (go)
             {
+                LoadingScreen.TipBehindDoors();
                 yield return SceneManager.LoadSceneAsync(scene);
                 for (int i = 0; i < 3; i++) yield return null;   // the stadium's first frames, unseen
             }
