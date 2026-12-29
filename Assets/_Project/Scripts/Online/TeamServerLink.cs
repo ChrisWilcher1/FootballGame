@@ -16,7 +16,7 @@ namespace FootballGame.Online
     public sealed class TeamServerLink : ITeamServer
     {
         const string Url = "https://cloud-code.services.api.unity.com/v1/projects/{0}/modules/TeamAccount/Sync";
-        const int SecondsToWait = 15;
+        const int SecondsToWait = 25;   // the first save after a quiet spell also starts the server
 
         [Serializable] sealed class Call { public Params @params = new Params(); }
         [Serializable] sealed class Params { public string request; }

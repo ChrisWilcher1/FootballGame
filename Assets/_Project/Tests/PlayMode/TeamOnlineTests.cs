@@ -44,7 +44,7 @@ namespace FootballGame.Tests
                 string notes = TeamSession.FilePath + ".online"; if (File.Exists(notes)) File.Delete(notes);
                 var server = new Pretend(); TeamSession.ServerOverride = server;
                 yield return Title(d, true);
-                Press("MY TEAM"); yield return Portraits();
+                Press("MyTeam"); yield return Portraits();
                 Assert.IsNotNull(server.Record, "saved as soon as the screen opens"); Assert.IsTrue(Shows("Saved online")); Shot("1_saved");
 
                 server.Down = true;
@@ -54,9 +54,9 @@ namespace FootballGame.Tests
                 // meanwhile another phone changed it
                 var other = JsonUtility.FromJson<FranchiseState>(JsonUtility.ToJson(server.Record.Team)); other.Identity.Name = "Comets"; other.Identity.Primary = 0x0B6E4F;
                 server.Down = false; server.Elsewhere(other);
-                Rename("Rockets"); yield return Until(() => Find("USE THIS TEAM") != null); yield return Wait(1f); Shot("3_which_team");
+                Rename("Rockets"); yield return Until(() => Find("Btn USE THIS TEAM") != null); yield return Wait(1f); Shot("3_which_team");
                 Assert.AreEqual("Rockets", TeamSession.Open().Identity.Name);
-                Press("USE THIS TEAM"); yield return Until(() => Screen.Team.Identity.Name == "Comets"); yield return Portraits(); Shot("4_taken");
+                Press("Btn USE THIS TEAM"); yield return Until(() => Screen.Team.Identity.Name == "Comets"); yield return Portraits(); Shot("4_taken");
                 Assert.AreEqual("Comets", TeamSession.Open().Identity.Name);
                 TeamSession.ServerOverride = null;
             }
