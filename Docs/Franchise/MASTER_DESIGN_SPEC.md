@@ -509,23 +509,25 @@ All 39 screens are drawn in the [My Team picture set](https://claude.ai/artifact
 
 ### Overall for each position
 
-These weights come from 154 match-ups of 800 to 1,600 games. Each row adds to 100%.
+These weights are in the game since December 29. They come from 41,500 computer games with random ratings, on the gameplay with timeouts and stamina (rules 34). Each row adds to 100%.
 
 | Position | Weights, % |
 | --- | --- |
-| QB | Accuracy 70, under pressure 15, arm power 5, decision making 5, speed 5 |
-| RB | Speed 43, acceleration 19, break tackle 11, agility 10, strength 10, carrying 7 |
-| WR | Catching 32, break tackle 24, speed 21, route running 9, acceleration 9, agility 5 |
+| QB | Deep accuracy 48, arm power 13, throw on the run 12, under pressure 10, medium accuracy 9, speed 5, short accuracy 3 |
+| RB | Speed 43, acceleration 16, break tackle 14, agility 11, strength 6, stamina 6, carrying 4 |
+| WR | Speed 22, break tackle 20, catch in traffic 16, acceleration 11, catching 10, agility 7, stamina 7, release 7 |
 | TE, not measured | Catching 30, run blocking 20, strength 15, route running 15, speed 10, break tackle 10 |
-| OL | Pass blocking 37, strength 34, run blocking 29 |
-| DL | Acceleration 35, pass rush 25, speed 20, block shedding 10, strength 5, tackling 5 |
-| LB | Speed 25, awareness 20, acceleration 12, pass rush 10, agility 9, tackling 8, block shedding 6, man 5, zone 5 |
-| CB | Speed 21, tackling 20, awareness 14, strength 14, man 13, acceleration 8, agility 6, zone 4 |
-| S | Speed 36, agility 26, tackling 16, awareness 8, zone 8, acceleration 3, man 3 |
+| OL | Pass blocking 52, run blocking 26, strength 22 |
+| DL | Pass rush 29, acceleration 20, strength 19, speed 16, block shedding 10, awareness 6 |
+| LB | Speed 30, acceleration 15, awareness 13, man 9, pass rush 7, agility 7, block shedding 6, zone 5, tackling 4, stamina 4 |
+| CB | Speed 23, strength 19, tackling 16, agility 11, awareness 11, acceleration 10, man 5, stamina 5 |
+| S | Speed 44, agility 14, tackling 14, acceleration 11, awareness 8, man 5, zone 4 |
 
-**They make Team OVR honest.** Buying speed first now wins 48% against an even build at the same overall, where today’s average gives 63% in the same test. 13 of 17 test teams land within 5 points of an even game. The worst miss is a pair of cover corners who can’t tackle, at 38%.
+Each position also has a fixed step (from -8 to +2) so that an average man rates about the same at every position. Until players differ in the five split-off ratings, accuracy, agility and catching stand in for them and the card shows those.
 
-The weights describe today’s game, so safety coverage looks too small. As coverage and the other quiet attributes get jobs, the weights are measured again. That must happen before upgrades go live. Line weights are the least certain.
+**They make Team OVR more honest.** Buying speed first now wins 46% against an even build at the same overall, where a flat average gave 63% on the earlier gameplay. Six lopsided test teams win 43 to 50%: extremes give a little less than they cost.
+
+Routes, high catches, line and passer awareness, and defenders’ catching have no measurable effect in computer games today, so they don’t count until they get a job. The weights are measured again after that, and that must happen before upgrades go live.
 
 **Specialists:** in 7 of 13 roles, a 75 specialist matches or beats an 85 all-rounder in his own job, for example contested catches or blitzing. Speed backs, man corners and interior linemen still fall short.
 

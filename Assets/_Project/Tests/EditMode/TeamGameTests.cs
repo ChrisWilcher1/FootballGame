@@ -122,7 +122,7 @@ namespace FootballGame.Tests
         {
             var team = TeamSession.Open(); Arm(team);
             string good = GameSetup.TeamGame;
-            foreach (var bad in new[] { "", "{", "{}", good.Replace("copperbay", "nowhere"), good.Replace("SPD 76", "SPD fast"), good.Replace("SPD 76", "XXX 76") })
+            foreach (var bad in new[] { "", "{", "{}", good.Replace("copperbay", "nowhere"), good.Replace("SPD 75", "SPD fast"), good.Replace("SPD 75", "XXX 75") })
             {
                 Assert.AreNotEqual(good, bad);
                 Assert.IsNull(TeamGames.Build(bad), bad.Length > 60 ? bad.Substring(0, 60) : bad);

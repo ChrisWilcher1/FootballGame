@@ -50,15 +50,15 @@ namespace FootballGame.FranchiseMatch
     {
         public static readonly Opponent[] All =
         {
-            Make("millbrook", "Millbrook", "Otters", "MBO", "MO", 0x1F6F78, 0xF2E3C6, LogoShape.Circle, 50.5, 24, OffScheme.Control, DefScheme.Balanced,
+            Make("millbrook", "Millbrook", "Otters", "MBO", "MO", 0x1F6F78, 0xF2E3C6, LogoShape.Circle, 49.9, 24, OffScheme.Control, DefScheme.Balanced,
                 "Short passes and long drives.", "Millbrook Field", 6500, BowlKind.Horseshoe, SkyKind.Day, Backdrop.Hills),
-            Make("fernwick", "Fernwick", "Badgers", "FWB", "FB", 0x2F5D3A, 0xE6D9B8, LogoShape.Circle, 51.5, 72, OffScheme.Ground, DefScheme.Balanced,
+            Make("fernwick", "Fernwick", "Badgers", "FWB", "FB", 0x2F5D3A, 0xE6D9B8, LogoShape.Circle, 50.9, 72, OffScheme.Ground, DefScheme.Balanced,
                 "They run the ball and run it again.", "Badger Park", 7200, BowlKind.Bowl, SkyKind.Overcast, Backdrop.Hills),
-            Make("stonebridge", "Stonebridge", "Mules", "STM", "SM", 0x5A1F2E, 0xB9BEC6, LogoShape.Badge, 54.5, 35, OffScheme.Balanced, DefScheme.Man,
+            Make("stonebridge", "Stonebridge", "Mules", "STM", "SM", 0x5A1F2E, 0xB9BEC6, LogoShape.Badge, 53.9, 35, OffScheme.Balanced, DefScheme.Man,
                 "Man coverage all afternoon.", "Quarry Road Stadium", 8400, BowlKind.Horseshoe, SkyKind.Dusk, Backdrop.Hills),
-            Make("drycreek", "Dry Creek", "Jackals", "DCJ", "DC", 0x7A4B1E, 0xF0B24A, LogoShape.Diamond, 57, 167, OffScheme.AirRaid, DefScheme.Balanced,
+            Make("drycreek", "Dry Creek", "Jackals", "DCJ", "DC", 0x7A4B1E, 0xF0B24A, LogoShape.Diamond, 56.4, 167, OffScheme.AirRaid, DefScheme.Balanced,
                 "They throw it deep and often.", "Red Bluff Field", 7800, BowlKind.Bowl, SkyKind.Day, Backdrop.Mesas),
-            Make("copperbay", "Copper Bay", "Herons", "CBH", "CB", 0x9A4A22, 0x8FD0D6, LogoShape.Hexagon, 57, 89, OffScheme.Spread, DefScheme.Zone,
+            Make("copperbay", "Copper Bay", "Herons", "CBH", "CB", 0x9A4A22, 0x8FD0D6, LogoShape.Hexagon, 56.4, 89, OffScheme.Spread, DefScheme.Zone,
                 "Spread out, with zone coverage behind it.", "Bayside Field", 9100, BowlKind.Horseshoe, SkyKind.Night, Backdrop.Water),
             Make("portalder", "Port Alder", "Lanterns", "PAL", "PA", 0x3D2466, 0xF4C94B, LogoShape.Shield, 59.5, 174, OffScheme.Balanced, DefScheme.Pressure,
                 "They blitz from everywhere.", "Lantern Point Stadium", 10400, BowlKind.Bowl, SkyKind.Night, Backdrop.Water),

@@ -191,8 +191,8 @@ namespace FootballGame.Tests
                 var e = Assert.Throws<FormatException>(() => new Catalog(file, new SimRatingBook()));
                 StringAssert.Contains("Boone Tarrant", e.Message);
             }
-            Broken("STR 73, RBK 59, PBK 60, STA 49\"}", "STR 73, RBK 59, STA 49\"}");      // a rating his overall needs
-            Broken("STR 73, RBK 59, PBK 60, STA 49\"}", "STR 173, RBK 59, PBK 60, STA 49\"}");
+            Broken("STR 73, RBK 59, PBK 59, STA 49\"}", "STR 73, RBK 59, STA 49\"}");      // a rating his overall needs
+            Broken("STR 73, RBK 59, PBK 59, STA 49\"}", "STR 173, RBK 59, PBK 60, STA 49\"}");
             Broken("\"Position\": \"C\", \"AlsoPlays\": \"G\"", "\"Position\": \"C\", \"AlsoPlays\": \"CB\"");
         }
     }

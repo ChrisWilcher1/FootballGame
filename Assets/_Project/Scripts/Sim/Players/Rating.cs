@@ -28,7 +28,13 @@ namespace FootballGame.Sim.Players
         KAC, // Kick Accuracy
         STA, // Stamina: how long his turbo lasts, and how little a long run tires him
         RCT, // Reaction (derived stand-in)
-        CMP  // Composure (derived stand-in)
+        CMP, // Composure (derived stand-in)
+        // Dec 29, split off from the rating that decided the play before. Nobody carries them yet: each stands in for that one.
+        SAC, // Short accuracy (from ACC)
+        MAC, // Medium accuracy (from ACC)
+        DAC, // Deep accuracy (from ACC)
+        TOR, // Throwing on the run (from AGI)
+        CIT  // Catching in traffic (from CTH)
     }
 
     /// <summary>Position groups, which decide which ratings a player carries.</summary>

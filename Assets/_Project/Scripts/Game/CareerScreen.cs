@@ -200,6 +200,8 @@ namespace FootballGame.Game
                 case Rating.STA: return "STAMINA";
                 case Rating.AWR: return "AWARENESS";
                 case Rating.ACC: return "ACCURACY";
+                case Rating.SAC: return "SHORT ACCURACY"; case Rating.MAC: return "MEDIUM ACCURACY"; case Rating.DAC: return "DEEP ACCURACY";
+                case Rating.TOR: return "THROW ON THE RUN"; case Rating.CIT: return "CATCH IN TRAFFIC";
                 case Rating.PWR: return "ARM POWER";
                 case Rating.CAR: return "BALL SECURITY";
                 case Rating.BTK: return "BREAK TACKLE";

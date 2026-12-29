@@ -68,7 +68,7 @@ namespace FootballGame.Sim.Matches
             double d = SimMath.Hypot(px - sx, pz - sz);
             double pres = ThrowPressure(Passer);
             // how hard he is running for him: going by yards a second, the faster passer threw worse on the move
-            double run = Passer.B.Speed / Math.Max(1, Passer.B.Caps.Top) * PassMath.OnTheMove(Eff(Passer, Rating.AGI));
+            double run = Passer.B.Speed / Math.Max(1, Passer.B.Caps.Top) * PassMath.OnTheMove(Eff(Passer, Rating.TOR));
             double px0 = px, pz0 = pz;
             double err = Attr.ThrowError(Passer.A, d, pt.Type, pres, run * 6, Ctx(Passer));
             if (pt.ByHand) err *= HandError(pt.Type, d);
@@ -244,7 +244,7 @@ namespace FootballGame.Sim.Matches
                     double edge = pc - Attr.CatchChance(rec.A, mode, bulletClose, null, Ctx(rec)) + SimMath.Clamp((Dist(dfd, px, pz) - Dist(rec, px, pz)) * 0.05, -0.06, 0.06) - racPen;
                     if (human && cm == 2) edge += 0.05;   // secures it through the contact
                     if (r < pInt - edge * 0.3) { Interception(dfd); return; }
-                    if (r < pInt + 0.47 + DeepContest * SimMath.Clamp((f.Ez - f.Sz - 14) / 10, 0, 1) - (Eff(rec, Rating.CTH) - 72) / 180 - edge) { StatPassDefended("BROKEN UP", rec, dfd); LoosePass("BROKEN UP", dfd); return; }
+                    if (r < pInt + 0.47 + DeepContest * SimMath.Clamp((f.Ez - f.Sz - 14) / 10, 0, 1) - (Eff(rec, Rating.CIT) - 72) / 180 - edge) { StatPassDefended("BROKEN UP", rec, dfd); LoosePass("BROKEN UP", dfd); return; }
                 }
                 else if (Rng.Next() > pc) { StatPassDefended("DROPPED!", rec, null); LoosePass("DROPPED!"); return; }
                 if (!ArcadeRules.CatchInBounds(rec.B.X, rec.B.Z, Field.HalfWidth)) { LoosePass("OUT OF BOUNDS"); return; }

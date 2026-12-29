@@ -17,17 +17,15 @@ namespace FootballGame.Franchise
 
     /// <summary>
     /// The strength of a team: its starters' overalls, each weighed by how much his position helps to win.
-    /// PROVISIONAL weights: points a game from raising one position group by 8, computer against computer on the ratings
-    /// build ef243ed, shared between the players in the group (TEAM_DESIGN_SPEC.md, section 6). Measure again when that
-    /// build is approved.
+    /// Points a game from raising every rating of one position group by 10, computer against computer on rules 34 (Dec 29,
+    /// 31,000 games), shared between the players in the group. Measure again after every change in play.
     /// </summary>
     public static class TeamPower
     {
         static double Weight(Position p) => p switch
         {
-            Position.RB => 4.4, Position.WR => 4.8 / 2, Position.QB => 1.3,
-            Position.C => 1.0 / 3, Position.G => 1.0 / 3,
-            Position.DT => 1.3 / 2, Position.OLB => 1.2 / 2, Position.MLB => 1.2 / 2, Position.CB => 1.5 / 2, Position.S => 1.5,
+            Position.QB => 0.7, Position.RB => 1.6, Position.WR => 2.3 / 2, Position.C => 0.7 / 3, Position.G => 0.7 / 3,
+            Position.DT => 0.9 / 2, Position.OLB => 1.4 / 2, Position.MLB => 1.4 / 2, Position.CB => 1.8 / 2, Position.S => 0.8,
             _ => throw new ArgumentOutOfRangeException(nameof(p))
         };
 

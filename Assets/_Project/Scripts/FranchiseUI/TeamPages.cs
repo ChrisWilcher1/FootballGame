@@ -61,7 +61,8 @@ namespace FootballGame.FranchiseUI
             "AWR" => "Awareness", "STR" => "Strength", "CAR" => "Carrying", "BTK" => "Break tackle", "VIS" => "Vision",
             "CTH" => "Catching", "RTE" => "Routes", "REL" => "Release", "JMP" => "High catches", "RBK" => "Run block",
             "PBK" => "Pass block", "MCV" => "Man coverage", "ZCV" => "Zone coverage", "TAK" => "Tackling",
-            "PRS" => "Pass rush", "BSH" => "Block shedding", "CMP" => "Composure", "STA" => "Stamina", _ => k
+            "PRS" => "Pass rush", "BSH" => "Block shedding", "CMP" => "Composure", "STA" => "Stamina",
+            "SAC" => "Short accuracy", "MAC" => "Medium accuracy", "DAC" => "Deep accuracy", "TOR" => "Throw on the run", "CIT" => "Catch in traffic", _ => k
         };
     }
 
@@ -106,7 +107,7 @@ namespace FootballGame.FranchiseUI
             Style.Name(strip, 34, 14, 720, me.Template.Name, 50);
             Style.Tint(Style.Words(strip, 35, 62, 720, 32, $"{me.Template.Rarity} {me.Template.Archetype.ToLowerInvariant()}, level {me.Owned.Level}", 26), MetalOf(me));
             var keys = Team.KeyRatings(me.Job);
-            for (int i = 0; i < keys.Length; i++)
+            for (int i = 0; i < keys.Length && i < 5; i++)   // the five that count most; DETAILS has them all
             {
                 Style.Name(strip, 34 + i * 158, 102, 150, me.Ratings[keys[i]].ToString(), 38);
                 Style.Words(strip, 35 + i * 158, 137, 150, 28, RatingName(keys[i]), 23, MenuTone.Soft);
@@ -165,7 +166,9 @@ namespace FootballGame.FranchiseUI
                 Style.Words(box, x, y, w - 70, step - 12, RatingName(ratings[i]), 27, tone, strong: tone == MenuTone.Plain);
                 Style.Name(box, x + w - 80, y + (step - 12 - 30) * 0.5f, 80, v.ToString(), 34, TextAnchor.MiddleRight);
                 // 40 is the lowest rating there is, so a bar starts just below it
-                Style.Bar(box, x, y + step - 11, w, 6, (v - 35) / 64f);
+                // under his name when there is room, beside it in a long list
+                if (step >= 44) Style.Bar(box, x, y + step - 11, w, 6, (v - 35) / 64f);
+                else Style.Bar(box, x + 190, y + (step - 12) * 0.5f - 3, 150, 6, (v - 35) / 64f);
             }
         }
 

@@ -65,6 +65,9 @@ namespace FootballGame.Sim.Players
                 case Rating.MCV: return 40;
                 case Rating.ZCV: return 40;
                 case Rating.ACC: return 48;
+                case Rating.SAC: case Rating.MAC: case Rating.DAC: return Raw(p, Rating.ACC);
+                case Rating.TOR: return Raw(p, Rating.AGI);
+                case Rating.CIT: return Raw(p, Rating.CTH);
                 case Rating.PWR: return 62;
                 case Rating.KPW: return 60;
                 case Rating.KAC: return 60;
@@ -85,6 +88,7 @@ namespace FootballGame.Sim.Players
                 Rating.SPD => Config.FatigueSpd,
                 Rating.ACL => Config.FatigueAcl,
                 Rating.AGI => Config.FatigueAgi,
+                Rating.TOR => Config.FatigueAgi,
                 Rating.STR => Config.FatigueStr,
                 Rating.AWR => Config.FatigueAwr,
                 Rating.RCT => Config.FatigueAwr,
@@ -97,6 +101,7 @@ namespace FootballGame.Sim.Players
                 {
                     Rating.SPD => Config.InjurySpd,
                     Rating.AGI => Config.InjuryAgi,
+                    Rating.TOR => Config.InjuryAgi,
                     Rating.STR => Config.InjuryStr,
                     _ => 0
                 };
@@ -174,11 +179,21 @@ namespace FootballGame.Sim.Players
 
         public double MaxThrowDistance(Athlete p, in AttrContext ctx = default) => Lin(Eff(p, Rating.PWR, ctx), Config.ThrowMaxDist);
 
+        /// <summary>
+        /// His accuracy at this length: short to 10 yards in the air, medium at 18, deep from 28, and a mix in between.
+        /// </summary>
+        public double Accuracy(Athlete p, double dist, in AttrContext ctx = default)
+        {
+            double m = Eff(p, Rating.MAC, ctx);
+            if (dist <= 18) { double s = Eff(p, Rating.SAC, ctx); return m + (s - m) * SimMath.Clamp((18 - dist) / 8, 0, 1); }
+            return m + (Eff(p, Rating.DAC, ctx) - m) * SimMath.Clamp((dist - 18) / 10, 0, 1);
+        }
+
         /// <summary>Expected miss in yards. dist: throw length; pressure 0..1; moving: QB speed.</summary>
         public double ThrowError(Athlete p, double dist, ThrowType type, double pressure, double moving, in AttrContext ctx = default)
         {
             var C = Config;
-            double acc = Eff(p, Rating.ACC, ctx) + (ctx.Clutch ? C.ClutchBonus : 0);
+            double acc = Accuracy(p, dist, ctx) + (ctx.Clutch ? C.ClutchBonus : 0);
             double comp = Lin(Eff(p, Rating.CMP, ctx), C.Composure);
             double d = dist > 0 ? dist : 10;
             double e = (C.ErrBase + (99 - acc) * C.ErrSlope) * (d / 20) * (type == ThrowType.Bullet ? C.BulletErr : 1);
