@@ -199,11 +199,14 @@ namespace FootballGame.Game
             if (_tackleLabel != null) _tackleLabel.text = inAir ? "SWAT" : "TACKLE";
         }
 
+        bool _shownClassic, _shownFlicks;   // the settings the buttons on the screen were picked for
+
         public void SetMode(ControlMode m, string[] targetLabels = null)
         {
             var old = Mode;
             Mode = m;
             bool classic = ControlSettings.Scheme == ControlScheme.Classic;
+            _shownClassic = classic; _shownFlicks = ControlSettings.DefenseFlicks;
             var show = new HashSet<string>();
             switch (m)
             {
@@ -245,6 +248,8 @@ namespace FootballGame.Game
 
         void Update()
         {
+            // a setting changed from the pause menu in the middle of a play: the right buttons at once, not at the next change of mode
+            if (_shownClassic != (ControlSettings.Scheme == ControlScheme.Classic) || _shownFlicks != ControlSettings.DefenseFlicks) SetMode(Mode);
             ComputeMetrics();
             Layout();
             bool stickOn = StickShown;
@@ -811,9 +816,11 @@ namespace FootballGame.Game
             Add("high", "HIGH\nPOINT", new Color(0.25f, 0.75f, 1f), Slot.A, ControlArt.Circle);
             Add("secure", "SECURE", new Color(0.3f, 0.85f, 0.4f), Slot.B, ControlArt.Circle);
             Add("stride", "IN\nSTRIDE", new Color(1f, 0.6f, 0.2f), Slot.C, ControlArt.Circle);
+            var flickBack = UiKit.RoundRect(32, 10);
             for (int i = 0; i < _flickWord.Length; i++)
             {
-                _flickWord[i] = UiKit.Img(_canvas.transform, "FlickWord" + i, null, new Color(0, 0, 0, 0));
+                _flickWord[i] = UiKit.Img(_canvas.transform, "FlickWord" + i, flickBack, new Color(0.03f, 0.04f, 0.07f, 0.55f));   // a dark plate: the field's white paint runs under it
+                _flickWord[i].GetComponent<Image>().type = Image.Type.Sliced;
                 _flickWord[i].sizeDelta = new Vector2(120, 30);
                 _flickText[i] = UiKit.Label(_flickWord[i], "", 26, Color.white);
                 _flickWord[i].gameObject.SetActive(false);
@@ -966,7 +973,7 @@ namespace FootballGame.Game
         // Dec 28: with the flicks on, what each way does is written around TACKLE: HIT over it, DIVE under it, STRIP (SHED while
         // blocked) at both sides, a little high so the near one clears SWITCH
         readonly RectTransform[] _flickWord = new RectTransform[4]; readonly Text[] _flickText = new Text[4];
-        static readonly Vector2[] FlickAt = { new Vector2(0, 1.26f), new Vector2(0, -1.26f), new Vector2(-1.42f, 0.5f), new Vector2(1.42f, 0.5f) };   // in button radii
+        static readonly Vector2[] FlickAt = { new Vector2(0, 1.26f), new Vector2(0, -1.26f), new Vector2(-1.5f, 0.5f), new Vector2(1.5f, 0.5f) };   // in button radii
 
         void DrawFlickWords()
         {
@@ -978,8 +985,9 @@ namespace FootballGame.Game
                 if (_flickWord[i].gameObject.activeSelf != on) _flickWord[i].gameObject.SetActive(on);
                 if (!on) continue;
                 bool shed = Blocked && i > 1;
-                _flickText[i].text = i == 0 ? "HIT" : i == 1 ? "DIVE" : shed ? "SHED" : "STRIP";
-                _flickText[i].color = shed ? new Color(1f, 0.8f, 0.18f, 1f) : new Color(1f, 1f, 1f, 0.8f);
+                string word = i == 0 ? "HIT" : i == 1 ? "DIVE" : shed ? "SHED" : "STRIP";
+                if (_flickText[i].text != word) { _flickText[i].text = word; _flickWord[i].sizeDelta = new Vector2(_flickText[i].preferredWidth + 14f, 30); }
+                _flickText[i].color = shed ? new Color(1f, 0.8f, 0.18f, 1f) : Color.white;
                 _flickWord[i].anchoredPosition = b.Rt.anchoredPosition + FlickAt[i] * r;
                 _flickWord[i].localScale = Vector3.one * (k * 12f / 26f);   // 12 pt
             }

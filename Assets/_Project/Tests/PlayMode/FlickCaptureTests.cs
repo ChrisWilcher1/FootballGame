@@ -73,6 +73,7 @@ namespace FootballGame.Tests
         IEnumerator Device(string dev, int w, int h, Rect safe)
         {
             ControlSettings.DefenseFlicks = true;
+            Time.timeScale = 1f;   // the last one ended on the pause menu
             _dev = dev; _w = w; _h = h;
             SafeFrame.Override = safe;
             MatchControls.ScreenOverride = new Vector2(w, h);

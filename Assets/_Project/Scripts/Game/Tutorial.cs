@@ -333,7 +333,9 @@ namespace FootballGame.Game
                     if (shown >= _rings.Length || !_ctl.ButtonScreenRect(k, out var r)) continue;
                     var ring = _rings[shown++];
                     float scale = _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
-                    float pulse = 1.18f + 0.12f * Mathf.Sin(_t * 6f);
+                    // with the flicks on, their words stand around TACKLE: the ring stays between them and the button
+                    bool tight = k == "tackle" && Controls.ControlSettings.DefenseFlicks;
+                    float pulse = tight ? 1.04f + 0.03f * Mathf.Sin(_t * 6f) : 1.18f + 0.12f * Mathf.Sin(_t * 6f);
                     float size = Mathf.Max(r.width, r.height) / scale * pulse;
                     RectTransformUtility.ScreenPointToLocalPointInRectangle(_root, r.center, null, out var local);
                     UiKit.Place(ring, new Vector2(0.5f, 0.5f), local, new Vector2(size, size));
