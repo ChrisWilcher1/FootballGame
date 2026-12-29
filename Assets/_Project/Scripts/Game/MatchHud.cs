@@ -99,12 +99,17 @@ namespace FootballGame.Game
         {
             r = default;
             if (_bug == null || !_bug.gameObject.activeInHierarchy) return false;
-            _bug.GetWorldCorners(_corners);
+            r = ScreenRect(_bug);
+            return true;
+        }
+
+        Rect ScreenRect(RectTransform rt)
+        {
+            rt.GetWorldCorners(_corners);
             // an overlay canvas has no camera and its corners are pixels already; the captures draw through a camera
             var cam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
             Vector2 lo = RectTransformUtility.WorldToScreenPoint(cam, _corners[0]), hi = RectTransformUtility.WorldToScreenPoint(cam, _corners[2]);
-            r = Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
-            return true;
+            return Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
         }
 
         void BuildScorebug()
@@ -131,6 +136,9 @@ namespace FootballGame.Game
                 var scoreBg = Img(rt, "ScoreBg", _round, new Color(0, 0, 0, 0.35f)); UiKit.Place(scoreBg, new Vector2(1, 0.5f), new Vector2(-6, 0), new Vector2(64, 58), new Vector2(1, 0.5f));
                 var score = TextAt(scoreBg, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(64, 58), 46, TextAnchor.MiddleCenter);
                 var poss = Img(rt, "Poss", _round, Gold); UiKit.Place(poss, new Vector2(0.5f, 0f), new Vector2(0, 3), new Vector2(230, 6), new Vector2(0.5f, 0f));
+                // Dec 28: the timeout light over the initials: gold while the team has one, dark once it's used
+                var to = Img(rt, "Timeout", _round, Gold); UiKit.Place(to, new Vector2(0, 1f), new Vector2(104, -6), new Vector2(44, 7), new Vector2(0, 1f));
+                if (isHome) _toH = to.GetComponent<Image>(); else _toA = to.GetComponent<Image>();
                 if (isHome) { _homeLogo = logo.GetComponent<Image>(); _home = abbr; _homeScore = score; _possH = poss.GetComponent<Image>(); }
                 else { _awayLogo = logo.GetComponent<Image>(); _away = abbr; _awayScore = score; _possA = poss.GetComponent<Image>(); }
             }
@@ -769,6 +777,7 @@ namespace FootballGame.Game
             if (!tabs) _tabs = null;
             _menu.SetAsLastSibling();
             _menu.gameObject.SetActive(true);
+            TimeoutButton(false, false);   // the runner brings it back over the playbook, never over another menu
             if (_bannerRt != null) _bannerRt.gameObject.SetActive(false);   // a lingering FINAL / TOUCHDOWN banner sat on top of the cards
             // the scorebug and the play result sit where the cards and the menu's second line go: hide them under the menu
             HideUnderMenu(true);

@@ -88,7 +88,7 @@ namespace FootballGame.Tests
 
         /// <summary>The rules these games were recorded under. When the rules change, run this test, and copy in the new number and fingerprint it prints.</summary>
         const int GamesRules = 35;
-        const string GamesBits = "bc3587e94cd3cacc";
+        const string GamesBits = "c086d458cedd6c12";
 
         /// <summary>
         /// Six whole games (three CPU against CPU, three with two scripted players who press everything). A change to what
@@ -130,6 +130,7 @@ namespace FootballGame.Tests
             else if (off && m.NeedOffenseCall)
                 Call(CmdKind.Offense, m.Down == 4 && m.CanFieldGoal && r.Next() < 0.7 ? "fg" : m.Down == 4 && m.CanPunt && r.Next() < 0.5 ? "punt" : Playbook.Plays[(int)(r.Next() * Playbook.Plays.Length)].Id);
             if (!off && m.NeedDefenseCall) Call(CmdKind.Defense, DefenseCalls.Calls[(int)(r.Next() * DefenseCalls.Calls.Length)].Id);
+            if (m.CanTimeout(side) && r.Next() < 0.002) Call(CmdKind.Timeout, null);
             if (m.TickNo % 20 == 0) { stick.MoveX = r.Range(-1, 1); stick.MoveZ = r.Range(-0.3, 1); stick.Turbo = r.Next() < 0.4; }
             var i = stick;
             bool kicker = m.Kick == KickKind.Kickoff ? !off : off;   // a kickoff's kicking team is the defense in the match frame

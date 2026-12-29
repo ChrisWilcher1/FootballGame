@@ -89,7 +89,7 @@ namespace FootballGame.Game
             GameSetup.Home = Home; GameSetup.Away = Away;
             GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Online = false;
             GameSetup.Practice = (int)kind;
-            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+            LoadingScreen.Load(gameObject.scene.name);
         }
 
         void Close()

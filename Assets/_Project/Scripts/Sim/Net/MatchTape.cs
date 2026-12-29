@@ -6,14 +6,14 @@ using FootballGame.Sim.Matches;
 namespace FootballGame.Sim.Net
 {
     /// <summary>Something the human (or the game around the match) did between ticks.</summary>
-    public enum TapeKind : byte { Offense = 1, Defense = 2, Conv = 3, HurryUp = 4, Unit = 5, TakeOver = 6, Assist = 7, Audible = 8, Pick = 9, OffAudible = 10 }
+    public enum TapeKind : byte { Offense = 1, Defense = 2, Conv = 3, HurryUp = 4, Unit = 5, TakeOver = 6, Assist = 7, Audible = 8, Pick = 9, OffAudible = 10, Timeout = 11 }
 
     public struct TapeCmd
     {
         public int Tick;      // applied when the match has run this many ticks (before the next one)
         public TapeKind Kind;
         public string Id;     // play / call id, "1"/"2" for a try
-        public int N;         // HurryUp 0/1, Unit = HumanUnit, Assist: level
+        public int N;         // HurryUp 0/1, Unit = HumanUnit, Assist: level, Timeout: the side
         public double A, B, C; // Assist: AssistStrength, HumanWrapReach, InputBuffer (N bit 1 = AutoSwitchOnThrow)
     }
 
@@ -52,6 +52,13 @@ namespace FootballGame.Sim.Net
         /// <summary>Dec 18: a defender taken while the coach cam holds the game (N = role index, -1 = SWITCH).</summary>
         public void Pick(Match m, int role) => Do(m, new TapeCmd { Kind = TapeKind.Pick, N = role });
         public void HurryUp(Match m, bool on) => Do(m, new TapeCmd { Kind = TapeKind.HurryUp, N = on ? 1 : 0 });
+        /// <summary>A timeout; nothing goes on the tape when that side can't have one now.</summary>
+        public bool Timeout(Match m, int side)
+        {
+            if (!m.CanTimeout(side)) return false;
+            Do(m, new TapeCmd { Kind = TapeKind.Timeout, N = side });
+            return true;
+        }
         public void Unit(Match m, int unit) => Do(m, new TapeCmd { Kind = TapeKind.Unit, N = unit });
         public void TakeOver(Match m) => Do(m, new TapeCmd { Kind = TapeKind.TakeOver });
         public void Assist(Match m, double strength, double reach, double buffer, bool autoSwitch) =>
@@ -76,6 +83,7 @@ namespace FootballGame.Sim.Net
                 case TapeKind.OffAudible: m.OffAudible(c.Id); break;
                 case TapeKind.Pick: m.HumanPick(c.N); break;
                 case TapeKind.HurryUp: m.HurryUp = c.N != 0; break;
+                case TapeKind.Timeout: m.Timeout(c.N); break;
                 case TapeKind.Unit: m.HumanUnit = c.N; break;
                 case TapeKind.TakeOver: m.HumanUnit = -1; m.TakeOverUnits(); break;
                 case TapeKind.Assist: m.AssistStrength = c.A; m.HumanWrapReach = c.B; m.InputBuffer = c.C; m.AutoSwitchOnThrow = c.N != 0; break;

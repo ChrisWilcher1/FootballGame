@@ -253,7 +253,6 @@ namespace FootballGame.Game
             var mk = _pendingReplay; _pendingReplay = null;
             if (_m.Phase == Phase.Final) return false;
             StartReplay(mk, false);
-            Tips.Show(_hud, "replay", "TAP SKIP TO JUMP BACK TO THE GAME");
             return true;
         }
 
@@ -288,7 +287,6 @@ namespace FootballGame.Game
             _cutPoss = _m.Poss;
             _hud.ActionButton(null, false, null);
             _hud.Hint("");
-            Tips.Show(_hud, "tracker", "The unit you don't play is on the field. You'll see its drive here, with replays of the big plays. SKIP jumps to your series.");
         }
 
         /// <summary>

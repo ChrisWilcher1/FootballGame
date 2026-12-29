@@ -23,7 +23,8 @@ namespace FootballGame.Sim.Matches
         /// 30: a placed pass stays within the receiver's reach, and he runs to the ball himself (Dec 28).
         /// 31: holding a bullet longer throws it harder (Dec 28).
         /// 32: quarterback and line ratings count: throw pressure, poor balls, scrambles, quicker throws to an open man (approved Dec 28).
-        /// 34 (33 is the timeouts): every player has a Stamina rating, and turbo lasts as long as it says (Dec 28).
+        /// 33: one timeout per half for each team (Dec 28).
+        /// 34: every player has a Stamina rating, and turbo lasts as long as it says (Dec 28).
         /// 35: the simulation's own sine, exponential and the like (DetMath), the same on every device (Dec 28).
         /// </summary>
         public const int RulesVersion = 35;
@@ -40,6 +41,7 @@ namespace FootballGame.Sim.Matches
             void D(double v) => Mix(BitConverter.DoubleToInt64Bits(v));
             Mix(TickNo); Mix((int)Phase); D(PhaseT); Mix(Poss); D(Los); D(FirstDown); Mix(Down);
             Mix(Score.H); Mix(Score.A); D(Clock); Mix(Half); Mix((int)Kick); Mix((int)Conv);
+            Mix(_timeouts[0]); Mix(_timeouts[1]); Mix(ClockRunning ? 1 : 0);
             void P(Player p) => Mix(p != null ? p.B.Id : -1);
             foreach (var p in All)
             {

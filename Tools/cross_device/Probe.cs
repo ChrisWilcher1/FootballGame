@@ -10,6 +10,7 @@ static class Cross {
     if (off && m.NeedConvChoice) s.Apply(new NetCommand { Side=(byte)side, Kind=CmdKind.Conv, Id=r.Next()<0.6?"1":"2" });
     else if (off && m.NeedOffenseCall) { string id = m.Down==4&&m.CanFieldGoal&&r.Next()<0.7?"fg":m.Down==4&&m.CanPunt&&r.Next()<0.5?"punt":Playbook.Plays[(int)(r.Next()*Playbook.Plays.Length)].Id; s.Apply(new NetCommand{Side=(byte)side,Kind=CmdKind.Offense,Id=id}); }
     if (!off && m.NeedDefenseCall) s.Apply(new NetCommand{Side=(byte)side,Kind=CmdKind.Defense,Id=DefenseCalls.Calls[(int)(r.Next()*DefenseCalls.Calls.Length)].Id});
+    if (m.CanTimeout(side)&&r.Next()<0.002) s.Apply(new NetCommand{Side=(byte)side,Kind=CmdKind.Timeout});
     if (m.TickNo%20==0) { stick.MoveX=r.Range(-1,1); stick.MoveZ=r.Range(-0.3,1); stick.Turbo=r.Next()<0.4; }
     var inp=stick; bool kicker = m.Kick==KickKind.Kickoff?!off:off;
     if (m.Phase==Phase.PreSnap&&kicker&&m.PhaseT>1.0&&r.Next()<0.04) { if(m.Kick!=KickKind.None&&r.Next()<0.6){inp.KickGo=true;inp.KickPower=r.Next();inp.KickAim=r.Range(-12,12);} else inp.Snap=true; }

@@ -307,6 +307,7 @@ namespace FootballGame.Game
             _ctl.PickAt = DefenderAt;
             _tackleRing = MakeTackleRing();
             _coverage = new CoverageView(transform, RingMaterial, (x, z, y) => World(x, z, y), Y);
+            _aimRing = new AimRingView(transform, RingMaterial, (x, z, y) => World(x, z, y), Y);
             _passTarget = new PassTargetView(transform, RingMaterial, (x, z, y) => World(x, z, y), Y);
             _turboMeter = new TurboMeterView(transform, RingMaterial);
             _hud = gameObject.AddComponent<MatchHud>();
@@ -333,7 +334,7 @@ namespace FootballGame.Game
                     _hud.ShowMatchup(home.Style, away.Style, $"LIVE FROM {_venue.Name.ToUpperInvariant()}  ·  {home.Style.City.ToUpperInvariant()}  ·  {diff}{(_weather.Falling ? "  ·  " + _weather.Label : "")}");
                 _flyT = FlyDur; _flyCut = true;
             }
-            Tips.Suppressed = _tutLesson >= 0;
+            Tips.Suppressed = _drill == null || _tutLesson >= 0;   // Dec 28 (Chris): no tips in the middle of a game, only in practice
             if (_tutLesson >= 0)
             {
                 _tutorial = gameObject.AddComponent<TutorialCoach>();
@@ -347,6 +348,7 @@ namespace FootballGame.Game
             }
             PushAll(true);
             PauseAfterResume();
+            LoadingScreen.MatchReady(() => _flyT > 0f && !_paused && !_hud.MenuOpen);
         }
 
         /// <summary>
@@ -464,15 +466,14 @@ namespace FootballGame.Game
             UpdateControlsMode();
         }
 
-        /// <summary>Coach tips (O3): the first couple of times each control situation comes up.</summary>
+        /// <summary>Coach tips (O3): in practice, the first couple of times each control situation comes up.</summary>
         void CoachTip(ControlMode mode)
         {
             if (_attract || CpuOnly || Autoplay) return;
             switch (mode)
             {
                 case ControlMode.PreSnapOffense:
-                    if (_m.OffStartRole >= 0) Tips.Show(_hud, "snap_skill", "You play as yourself, not the quarterback. Tap SNAP and run your route.");
-                    else Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button for a lob, or hold it for a bullet (longer is harder). Slide your thumb before you let go to put the ball away from the defender.");
+                    Tips.Show(_hud, "snap", "Tap SNAP, then tap a receiver's button for a lob, or hold it for a bullet (longer is harder). Slide your thumb before you let go to put the ball away from the defender.");
                     break;
                 case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense4", "Tap any defender to take him, and move him with the stick before the snap. Hold ZOOM OUT to see every defender's job. Let go of the stick and he plays his assignment."); break;
                 case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK the way the arrow points to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
@@ -510,6 +511,7 @@ namespace FootballGame.Game
         bool _coachCam;
         CoverageView _coverage;
         readonly List<Rect> _ltgBlockers = new List<Rect>();
+        AimRingView _aimRing;   // where a throw would land, while it is being aimed
         PassTargetView _passTarget;   // Dec 20: where a thrown ball will land
         TurboMeterView _turboMeter;   // Dec 21: turbo left, on the grass around your man
 
@@ -880,7 +882,14 @@ namespace FootballGame.Game
                         break;
                     case EvKind.FirstDown: _hud.Banner(e.Text, 1.2f); _audio.Roar(0.35f); break;
                     case EvKind.Toast:
-                        _hud.Toast(e.Text);
+                        bool timeout = e.Text.StartsWith(Match.TimeoutText);
+                        bool mine = timeout && _m.Human >= 0 && !Replaying && e.Text == Match.TimeoutText + _m.Teams[_m.Human].Abbr && TimeoutScreen;
+                        if (!mine) _hud.Toast(e.Text, timeout ? 1.8f : 1f);   // his own: the button says CLOCK STOPPED
+                        if (timeout)
+                        {
+                            _audio.PlayWhistle();
+                            if (mine) _timeoutSaid = Time.unscaledTime + 1.4f;
+                        }
                         if (e.Text == "FUMBLE... HE FELL ON IT") GameplayLog.Note("fumble_fell_on", Vector3.zero);
                         if (e.Text == "JUKED!" || e.Text == "SPUN AWAY!" || e.Text == "STIFF ARM!" || e.Text == "TRUCKED!" || Match.IsBrokenTackle(e.Text)) { _audio.Roar(0.45f); Haptics.Light(); }
                         break;
@@ -981,10 +990,10 @@ namespace FootballGame.Game
             {
                 var r = recv[ai];
                 var at = _m.PredictPass(r, _ctl.AimBullet, _ctl.AimYards.x, _ctl.AimYards.y, _ctl.AimPower / 100.0);
-                var spot = World(at.X, at.Z, 0.05);
-                _ctl.ShowAimAt(_camera.WorldToScreenPoint(spot), true, _m.SpotRoom(at, _ctl.AimBullet));
+                _aimRing.Show(ai, at.X, at.Z, _m.SpotRoom(at, _ctl.AimBullet), _camera, _ctl.PointPx);
+                _ctl.ShowAimAt(_camera.WorldToScreenPoint(_aimRing.Position), true, _aimRing.HalfWidthPx);
             }
-            else _ctl.ShowAimAt(Vector3.zero, false);
+            else { _aimRing.Hide(); _ctl.ShowAimAt(Vector3.zero, false); }
             // kick preview while KICK is pulled back
             if (_ctl.KickAiming && _m.HumanKicks && _camera != null)
             {
@@ -995,22 +1004,25 @@ namespace FootballGame.Game
             else _ctl.ShowKickAt(Vector3.zero, false, true);
             _ctl.KickHintAvoid = _ctl.TurboTagAvoid = _hud.ScorebugScreenRect(out var bugRect) ? bugRect : Rect.zero;
             string hint = "";
+            // Dec 28 (Chris): a real game says what's happening; which button to press is for practice
+            bool teach = _drill != null;
             if (_m.Phase == Phase.PreSnap)
             {
-                const string pull = "PULL BACK ON KICK · SLIDE TO AIM · LET GO (TAP = AUTO)";
+                string pull = teach ? "PULL BACK ON KICK · SLIDE TO AIM · LET GO (TAP = AUTO)" : "";
+                string punt = teach ? "PUNT · YOUR MAN RETURNS IT · AUDIBLE: BLOCK OR SAFE" : "PUNT";
+                string goal = teach ? "FIELD GOAL TRY · AUDIBLE: BLOCK OR SAFE" : "FIELD GOAL TRY";
                 if (_m.Kick == KickKind.Kickoff) hint = _m.HumanKicks ? pull : "KICKOFF";
-                else if (_m.Kick == KickKind.Punt) hint = _m.HumanOnOffense ? pull : "PUNT · YOUR MAN RETURNS IT · AUDIBLE: BLOCK OR SAFE";
-                else if (_m.Kick == KickKind.FieldGoal) hint = _m.HumanOnOffense ? pull : "FIELD GOAL TRY · AUDIBLE: BLOCK OR SAFE";
+                else if (_m.Kick == KickKind.Punt) hint = _m.HumanOnOffense ? pull : punt;
+                else if (_m.Kick == KickKind.FieldGoal) hint = _m.HumanOnOffense ? pull : goal;
                 // Dec 20: a fake shows the defense exactly what the real kick shows
-                else if (_m.LooksLike == KickKind.Punt && !_m.HumanOnOffense) hint = "PUNT · YOUR MAN RETURNS IT · AUDIBLE: BLOCK OR SAFE";
-                else if (_m.LooksLike == KickKind.FieldGoal && !_m.HumanOnOffense) hint = "FIELD GOAL TRY · AUDIBLE: BLOCK OR SAFE";
-                else if (_m.LooksLike != KickKind.None) hint = "IT'S A FAKE · TAP SNAP";
+                else if (_m.LooksLike == KickKind.Punt && !_m.HumanOnOffense) hint = punt;
+                else if (_m.LooksLike == KickKind.FieldGoal && !_m.HumanOnOffense) hint = goal;
+                else if (_m.LooksLike != KickKind.None) hint = teach ? "IT'S A FAKE · TAP SNAP" : "IT'S A FAKE";
                 else if (_drill != null && _tutorial == null) hint = _drill.Goal.ToUpperInvariant() + (_m.HumanOnOffense ? " · TAP SNAP" : "");
                 else if (_m.Human < 0) hint = "";
                 else if (_coachCam) hint = _m.Call.Name + (_peer == null ? " · GAME WAITS" : "") + " · LET GO TO PLAY";
-                else hint = !_m.HumanOnOffense ? "TAP A DEFENDER · STICK MOVES HIM · HOLD ZOOM OUT TO SEE EVERY JOB" : _m.OffStartRole >= 0 ? "TAP SNAP · RUN YOUR ROUTE · TAP BALL! WHEN OPEN" : _m.Play != null && _m.Play.Type == PlayType.Run ? "TAP SNAP · TAKE THE HANDOFF AND HIT THE HOLE" : "TAP SNAP · THEN TAP A RECEIVER TO THROW";
             }
-            else if (_m.Phase == Phase.Live && _m.HumanOnDefense && _m.Ball.Holder != null && _m.Ball.Holder.Offense) hint = "GET CLOSE · TAP TACKLE";
+            else if (teach && _m.Phase == Phase.Live && _m.HumanOnDefense && _m.Ball.Holder != null && _m.Ball.Holder.Offense) hint = "GET CLOSE · TAP TACKLE";
             // a kick fielded in your end zone: run it out, or stand still and take a knee
             if (_m.Phase == Phase.Live && _m.ReturnerInEndZone && _m.Returner == _m.Ctrl && _m.Human >= 0)
                 hint = _m.KneelProgress > 0.05 ? "TAKING A KNEE..." : "RUN IT OUT · OR STAND STILL TO TAKE A KNEE";
@@ -1018,6 +1030,7 @@ namespace FootballGame.Game
             if (Replaying || _cutting) hint = "";   // the replay and the drive tracker have the screen
             if (_tutorial != null) hint = "";   // the tutorial's coach card says what to do (the hint line ran under it)
             _hud.Hint(hint);
+            UpdateTimeouts();
         }
 
         void UpdateMenus()
@@ -1466,7 +1479,7 @@ namespace FootballGame.Game
             OnlineSession.Again();
             Time.timeScale = 1f;
             GameSetup.Online = true; GameSetup.Started = true;
-            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+            LoadingScreen.Load(gameObject.scene.name);
         }
 
         /// <summary>The other phone: waiting for it, or it's gone, or the two games disagree.</summary>
@@ -1655,7 +1668,8 @@ namespace FootballGame.Game
             if (id == "tmenu") { GameSetup.Started = false; GameSetup.OpenTutorial = true; }
             Tips.Suppressed = false;
             if (id == "career") { GameSetup.Started = false; GameSetup.Drill = false; CareerSession.OpenHub = true; }
-            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+            if (GameSetup.Started) LoadingScreen.Load(gameObject.scene.name);   // another game or lesson
+            else UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
 
         bool _turboHinted, _savedThisCall;
@@ -1749,8 +1763,8 @@ namespace FootballGame.Game
                 if (_ctl.Mode == ControlMode.Kick && mode != ControlMode.Kick) _hud.HideTip();   // the KICK tip was left over the camera swing
                 _ctl.SetMode(mode);
                 CoachTip(mode);
-                // the first few times he has the ball or is chasing it, say how turbo works
-                if ((mode == ControlMode.Carrier || mode == ControlMode.Defense) && !_turboHinted)
+                // practice and lessons: the first few times he has the ball or is chasing it, say how turbo works
+                if (_drill != null && (mode == ControlMode.Carrier || mode == ControlMode.Defense) && !_turboHinted)
                 {
                     int seen = PlayerPrefs.GetInt("hint.turbo", 0);
                     if (seen < 3)
@@ -1773,7 +1787,7 @@ namespace FootballGame.Game
         /// <summary>Tap-to-select: the defender whose body (feet to chest) is nearest the screen point, within radiusPx.</summary>
         int DefenderAt(Vector2 screen, float radiusPx)
         {
-            if (_camera == null || _m == null) return -1;
+            if (_camera == null || _m == null || _hud.OnTimeoutButton(screen)) return -1;   // that tap was for the clock
             int best = -1; float bd = radiusPx;
             for (int i = 0; i < _m.All.Count; i++)
             {
