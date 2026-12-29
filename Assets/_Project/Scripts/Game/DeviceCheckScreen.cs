@@ -48,13 +48,13 @@ namespace FootballGame.Game
 
             Label(p, new Vector2(0.5f, 1f), new Vector2(0, -95), new Vector2(1400, 120), 96, "DEVICE CHECK", Color.white, FontStyle.BoldAndItalic);
             UiKit.Place(Img(p, "Rule", _slant, Gold), new Vector2(0.5f, 1f), new Vector2(0, -160), new Vector2(520, 8));
-            Label(p, new Vector2(0.5f, 1f), new Vector2(0, -196), new Vector2(1600, 40), 28, "BOTH PHONES IN AN ONLINE GAME MUST WORK OUT EXACTLY THE SAME PLAYS", Soft, FontStyle.BoldAndItalic);
+            Label(p, new Vector2(0.5f, 1f), new Vector2(0, -196), new Vector2(1600, 40), 28, "BOTH DEVICES IN AN ONLINE GAME MUST WORK OUT EXACTLY THE SAME PLAYS", Soft, FontStyle.BoldAndItalic);
 
             var box = Img(p, "Box", _round, Panel); UiKit.Place(box, new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(1300, 440));
             var edge = Img(box, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0.5f, 1f), new Vector2(0, -3), new Vector2(1300, 8)); _edge = edge.GetComponent<Image>();
             _head = Label(box, new Vector2(0.5f, 1f), new Vector2(0, -110), new Vector2(1200, 100), 76, "", Color.white, FontStyle.BoldAndItalic);
             _line = Label(box, new Vector2(0.5f, 1f), new Vector2(0, -200), new Vector2(1200, 50), 34, "", Color.white);
-            var track = Img(box, "Track", null, new Color(1, 1, 1, 0.12f)); UiKit.Place(track, new Vector2(0.5f, 0.5f), new Vector2(0, -45), new Vector2(BarWidth, 14));
+            var track = Img(box, "Track", null, new Color(0.02f, 0.03f, 0.05f, 1f)); UiKit.Place(track, new Vector2(0.5f, 0.5f), new Vector2(0, -45), new Vector2(BarWidth, 14));
             _bar = Img(track, "Bar", null, Gold); UiKit.Place(_bar, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(0, 14), new Vector2(0f, 0.5f));
             _code = Label(box, new Vector2(0.5f, 0f), new Vector2(0, 110), new Vector2(1200, 60), 48, "", Gold, FontStyle.BoldAndItalic);
             Label(box, new Vector2(0.5f, 0f), new Vector2(0, 48), new Vector2(1200, 36), 24, Device(), Soft);
