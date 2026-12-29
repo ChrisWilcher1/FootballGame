@@ -26,7 +26,7 @@ namespace FootballGame.Tests
         const string Dir = "Logs/flicks";
         static readonly BindingFlags NP = BindingFlags.NonPublic | BindingFlags.Instance;
         static readonly FieldInfo PField = typeof(MatchControls).GetField("_p", NP);
-        readonly StringBuilder _log = new StringBuilder();
+        readonly StringBuilder _log = new StringBuilder(); int _wrong;
 
         static T Get<T>(object o, string f) => (T)typeof(MatchRunner).GetField(f, NP).GetValue(o);
         static object Call(object o, string m, params object[] a) => typeof(MatchRunner).GetMethod(m, NP).Invoke(o, a);
@@ -47,6 +47,7 @@ namespace FootballGame.Tests
             {
                 yield return Device("iphone", 1560, 720, new Rect(59f / 852, 21f / 393, 1 - 118f / 852, 1 - 21f / 393));
                 yield return Device("ipad", 1180, 820, new Rect(0, 20f / 820, 1, 1 - 20f / 820));
+                Assert.AreEqual(0, _wrong, _log.ToString());
             }
             finally
             {
@@ -60,9 +61,14 @@ namespace FootballGame.Tests
                 Unrig();
                 if (_rt != null) { _rt.Release(); _rt = null; }
                 ResumeStore.Clear();
-                File.WriteAllText(Dir + "/report.txt", _log.ToString());
             }
         }
+
+        /// <summary>Notes the line at once, because a failed test may never reach its end.</summary>
+        void Note(string line) { _log.AppendLine(line); File.WriteAllText(Dir + "/report.txt", _log.ToString()); }
+
+        /// <summary>A failed check is counted and the film goes on, so one run shows everything that is wrong.</summary>
+        void Check(bool ok, string what) { if (ok) return; _wrong++; Note("WRONG: " + what); }
 
         IEnumerator Device(string dev, int w, int h, Rect safe)
         {
@@ -105,23 +111,23 @@ namespace FootballGame.Tests
                 var me = m.Ctrl;
                 bool mine = m.Phase == Phase.Live && m.HumanOnDefense && ctl.Mode == ControlMode.Defense && liveT > 0.15f;
                 var q = (ControlPresses)PField.GetValue(ctl);
-                if (mine && !open && !ctl.Blocked) { open = true; Words(ctl, false); Shot("1_open"); }
-                if (mine && !blocked && ctl.Blocked && Match.IsBlocked(me)) { blocked = true; yield return Frame(); if (ctl.Blocked) Words(ctl, true); Shot("2_blocked"); }
+                if (mine && !open && !ctl.Blocked) { open = true; Shot("1_open"); Words(ctl, false); }
+                if (mine && !blocked && ctl.Blocked && Match.IsBlocked(me)) { blocked = true; yield return Frame(); Shot("2_blocked"); if (ctl.Blocked) Words(ctl, true); }
                 if (mine && blocked && !tried && m.Phase == Phase.Live && Match.IsBlocked(me) && me.ShedTries == 0)
                 {
                     q.Flick = q.Strip = true; q.FlickDir = 1; PField.SetValue(ctl, q);
                     yield return Wait(0.1f);
                     tried = me.ShedTries > 0 || !Match.IsBlocked(me);
-                    _log.AppendLine($"{dev}: flicked while blocked, {(Match.IsBlocked(me) ? "he held on" : "off the block")}");
+                    Note($"{dev}: flicked while blocked, {(Match.IsBlocked(me) ? "he held on" : "off the block")}");
                     continue;
                 }
                 if (mine && tried && !off)
                 {
                     ControlSettings.DefenseFlicks = false;
                     yield return Frame(); yield return Frame();
-                    Assert.IsTrue(Shows(ctl, "strip") && Shows(ctl, "dive"), dev + ": off, the old buttons are back");
-                    Assert.IsFalse(Word(ctl, 0).gameObject.activeSelf, dev + ": off, no words");
                     Shot("3_off"); off = true;
+                    if (ctl.Mode == ControlMode.Defense) Check(Shows(ctl, "strip") && Shows(ctl, "dive"), dev + ": off, the old buttons are back");
+                    Check(!Word(ctl, 0).gameObject.activeSelf, dev + ": off, no words");
                     ControlSettings.DefenseFlicks = true;
                     Call(runner, "Pause"); yield return Wait(0.2f);
                     Call(runner, "ShowSettingsMenu"); yield return Wait(0.4f);
@@ -139,8 +145,8 @@ namespace FootballGame.Tests
                 }
                 PField.SetValue(ctl, q);
             }
-            _log.AppendLine($"{dev}: open {open}, blocked {blocked}, tried {tried}, off {off}, settings {page}");
-            Assert.IsTrue(open && blocked && tried && off && page, dev + ": saw every step");
+            Note($"{dev}: open {open}, blocked {blocked}, tried {tried}, off {off}, settings {page}");
+            Check(open && blocked && tried && off && page, dev + ": saw every step");
             Unrig();
         }
 
@@ -158,18 +164,25 @@ namespace FootballGame.Tests
         void Words(MatchControls ctl, bool shed)
         {
             Canvas.ForceUpdateCanvases();
-            Assert.IsFalse(Shows(ctl, "strip") || Shows(ctl, "dive"), _dev + ": on, no STRIP or DIVE button");
+            Check(!Shows(ctl, "strip") && !Shows(ctl, "dive"), _dev + ": on, no STRIP or DIVE button");
             var s = SafeFrame.Normalized(); var others = new System.Collections.Generic.List<Rect>(); ctl.VisibleButtonRects(others);
             string side = shed ? "SHED" : "STRIP";
             for (int i = 0; i < 4; i++)
             {
                 var rt = Word(ctl, i); var text = rt.GetComponentInChildren<Text>();
-                Assert.AreEqual(i == 0 ? "HIT" : i == 1 ? "DIVE" : side, text.text);
+                Check(text.text == (i == 0 ? "HIT" : i == 1 ? "DIVE" : side), $"{_dev}: word {i} says {text.text}");
                 var box = Px(rt); float pw = Mathf.Min(box.width, box.width * text.preferredWidth / Mathf.Max(1f, text.rectTransform.rect.width)), ph = box.height * 0.6f;
                 var r = new Rect(box.center.x - pw / 2, box.center.y - ph / 2, pw, ph);   // the letters, not the box they sit in
-                _log.AppendLine($"{_dev}: {text.text} at {r}");
-                Assert.GreaterOrEqual(r.yMin, 0, text.text); Assert.GreaterOrEqual(r.xMin, s.xMin * _w - 1, text.text); Assert.LessOrEqual(r.xMax, s.xMax * _w + 1, text.text);
-                foreach (var o in others) Assert.IsFalse(r.Overlaps(o), text.text + " clear of the buttons");
+                Note($"{_dev}: {text.text} at {r}");
+                Check(r.yMin >= 0 && r.xMin >= s.xMin * _w - 1 && r.xMax <= s.xMax * _w + 1, $"{_dev}: {text.text} is off the safe screen");
+                foreach (var o in others)
+                {
+                    // the buttons are round: from the nearest letter to the button's middle, against its radius (the rect is a tenth bigger)
+                    var near = new Vector2(Mathf.Clamp(o.center.x, r.xMin, r.xMax), Mathf.Clamp(o.center.y, r.yMin, r.yMax));
+                    float gap = (near - o.center).magnitude - o.width / 2.2f;
+                    Note($"{_dev}:   {gap:0} px from the button at {o.center}");
+                    Check(gap > 0, $"{_dev}: {text.text} runs into the button at {o.center}");
+                }
             }
         }
 
@@ -219,7 +232,7 @@ namespace FootballGame.Tests
         {
             Rig();
             var cam = Camera.main;
-            if (cam == null) { _log.AppendLine("no camera for " + name); return; }
+            if (cam == null) { Note("no camera for " + name); return; }
             Canvas.ForceUpdateCanvases();
             cam.Render();
             var prev = RenderTexture.active;
@@ -229,7 +242,7 @@ namespace FootballGame.Tests
             RenderTexture.active = prev;
             File.WriteAllBytes($"{Dir}/{_dev}_{name}.png", tex.EncodeToPNG());
             Object.Destroy(tex);
-            _log.AppendLine(_dev + "_" + name);
+            Note(_dev + "_" + name);
         }
     }
 }

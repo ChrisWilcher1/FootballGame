@@ -265,8 +265,9 @@ namespace FootballGame.Sim.Matches
             if (_in.Pick && IsBlocked(c)) { DropTackle(c); TryShed(c, _in.JukeDir < 0 ? -1 : 1); return true; }
             if (_in.Dive && !c.Offense && !c.LayOut && c.Eng == null && Ball.Holder != null && Ball.Holder.Offense != c.Offense)
             {
-                // the wrap he had just started becomes the dive, from the speed he was running
-                if (c.Lunge && PlayT - c.LungeAt <= FlickTurn + 1e-9) { c.Lunge = false; c.Diving = false; c.B.Vx = c.RunVx; c.B.Vz = c.RunVz; }
+                // the wrap he had just started becomes the dive, from the speed he was running. A wrap that is still going hasn't had
+                // its try: any wait on him is from reaching a runner who had just broken a tackle, and it goes with the wrap
+                if (c.Lunge && PlayT - c.LungeAt <= FlickTurn + 1e-9) { c.Lunge = false; c.Diving = false; c.TackleCd = 0; c.B.Vx = c.RunVx; c.B.Vz = c.RunVz; }
                 if (!c.Lunge) { DropTackle(c); return true; }
             }
             return false;

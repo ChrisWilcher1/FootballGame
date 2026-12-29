@@ -96,13 +96,13 @@ namespace FootballGame.Tests
 
         /// <summary>
         /// The human's man chases a runner from behind; the touch presses TACKLE, then the flick comes this many ticks later (-1: none).
-        /// "flicked" is true for a flick that has something to change: he isn't being blocked, and the runner isn't already diving or sliding,
+        /// "flicked" is true for a flick that has something to change: he isn't being blocked, and the runner isn't already diving or sliding (for a STRIP: nor does he before contact),
         /// and he gets there before the flick has worn off. Regulation only: there are no fumbles, so no strips, in overtime.
         /// </summary>
         static Match.TackleTry Chase(uint seed, int flickAfter, MatchInput flick, out bool got, out bool flicked, bool button = false)
         {
-            var m = NewGame(seed); Match.TackleTry t = default; bool have = false; int touch = -1, live = 0; double flickT = -99; bool fits = false;
-            m.OnTackleTry = x => { if (!have && x.Human) { have = true; t = x; } };
+            var m = NewGame(seed); Match.TackleTry t = default; bool have = false; int touch = -1, live = 0; double flickT = -99; bool fits = false, dived = false;
+            m.OnTackleTry = x => { if (!have && x.Human) { have = true; t = x; dived = m.Ball.Holder != null && (m.Ball.Holder.DiveT >= 0 || m.Ball.Holder.SlideT >= 0); } };
             for (int i = 0; i < 60 * 60 * 40 && !have && m.Phase != Phase.Final && !m.Ot.Active; i++)
             {
                 if (m.NeedConvChoice) m.ChooseConversion(false);
@@ -121,7 +121,7 @@ namespace FootballGame.Tests
                 }
                 m.Tick(inp, Dt); m.Events.Clear();
             }
-            got = have; flicked = fits && m.PlayT - flickT <= Match.StripWindow;
+            got = have; flicked = fits && (flick.Dive || !dived) && m.PlayT - flickT <= Match.StripWindow;
             return t;
         }
 
@@ -129,7 +129,7 @@ namespace FootballGame.Tests
         public void AFlickTurnsTheTackleItStartedInto()
         {
             int n = 0, dive = 0, strip = 0, dives = 0, strips = 0;
-            for (uint s = 1; s <= 80 && n < 40; s++)
+            for (uint s = 1; s <= 160 && n < 110; s++)
             {
                 var tap = Chase(s, -1, default, out bool got, out _);
                 if (!got) continue;   // a game where his man never gets to the runner
@@ -145,10 +145,10 @@ namespace FootballGame.Tests
                 if (fb) { strips++; if (side.Strip) strip++; }
                 Assert.AreEqual(button.LayOut, once.LayOut); Assert.AreEqual(button.Final, once.Final, 1e-12);
             }
-            Assert.Greater(n, 20);
+            Assert.Greater(n, 60);
             TestContext.WriteLine($"of {n}: dives {dive} of {dives} flicks, strips {strip} of {strips}");
             Assert.AreEqual(dives, dive); Assert.AreEqual(strips, strip);
-            Assert.Greater(dives, 15); Assert.Greater(strips, 15);
+            Assert.Greater(dives, 40); Assert.Greater(strips, 40);
         }
     }
 }
