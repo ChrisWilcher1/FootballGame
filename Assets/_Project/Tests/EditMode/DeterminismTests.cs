@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text;
 using Regex = System.Text.RegularExpressions.Regex;
 using FootballGame.Sim.Core;
 using FootballGame.Sim.Matches;
@@ -86,79 +87,36 @@ namespace FootballGame.Tests
             foreach (double x in new[] { Math.PI, Math.PI / 2, -3 * Math.PI, 1000 * Math.PI, 12345.678 }) { Assert.AreEqual(Math.Sin(x), DetMath.Sin(x), 1e-15); Assert.AreEqual(Math.Cos(x), DetMath.Cos(x), 1e-15); }
         }
 
-        /// <summary>The rules these games were recorded under. When the rules change, run this test, and copy in the new number and fingerprint it prints.</summary>
-        const int GamesRules = 35;
-        const string GamesBits = "c086d458cedd6c12";
-
         /// <summary>
-        /// Six whole games (three CPU against CPU, three with two scripted players who press everything). A change to what
-        /// the simulation does shows up here too: it needs a new rules version, or two builds would take each other for the same.
+        /// The device check's games (half CPU against CPU, half two scripted players who press everything). A change to
+        /// what the simulation does shows up here too: it needs a new rules version, or two builds would take each other
+        /// for the same. Then copy what this test prints into DeviceCheck.
         /// </summary>
         [Test]
         public void WholeGamesPlayTheSameEverywhere()
         {
-            ulong all = H0;
-            for (uint seed = 1; seed <= 6; seed++) { ulong h = PlayGame(seed, seed % 2 == 0); TestContext.WriteLine($"game {seed}: {h:x16}"); all = Mix(all, h); }
-            TestContext.WriteLine($"rules {Match.RulesVersion}: {all:x16}");
-            Assert.AreEqual(Match.RulesVersion, GamesRules, $"the rules changed: put {Match.RulesVersion} and {all:x16} in this test");
-            Assert.AreEqual(GamesBits, all.ToString("x16"), "this machine plays the same game differently, or the simulation changed without a new rules version");
+            var c = new DeviceCheck(); c.Run();
+            Assert.IsNull(c.Error);
+            var sb = new StringBuilder($"public const int Rules = {Match.RulesVersion};\n");
+            for (int i = 0; i < c.Games.Length; i++) sb.Append($"0x{c.Games[i]:x16},").Append(i % 4 == 3 ? "\n" : " ");
+            sb.Append($"ExpectedMath = 0x{c.MathBits:x16};");
+            TestContext.WriteLine(sb.ToString());
+            Assert.AreEqual(Match.RulesVersion, DeviceCheck.Rules, "the rules changed: put these in DeviceCheck\n" + sb);
+            Assert.IsTrue(c.MathSame, "the math differs");
+            Assert.AreEqual(DeviceCheck.Count, c.Same, "this machine plays the same games differently, or the simulation changed without a new rules version\n" + sb);
+            Assert.IsTrue(c.Matches);
+            StringAssert.IsMatch("^[0-9A-F]{4}-[0-9A-F]{4}$", c.Code);
         }
 
-        static ulong PlayGame(uint seed, bool twoPlayers)
+        [Test]
+        public void TheDeviceCheckNoticesAWrongGameAndStopsWhenAsked()
         {
-            var s = new MatchSession(new MatchSetup
-            {
-                Seed = seed * 977 + 5, Home = (int)(seed % 10), Away = (int)((seed + 4) % 10), HomeSeed = seed + 11, AwaySeed = seed + 500,
-                Difficulty = (Difficulty)(seed % 3), Human = twoPlayers ? 0 : -1, Versus = twoPlayers,
-            });
-            var r = new[] { new SimRandom(seed * 3 + 1), new SimRandom(seed * 7 + 5) }; var stick = new MatchInput[2]; ulong h = H0;
-            while (s.Match.Phase != Phase.Final && s.Match.TickNo < 60 * 60 * 40)
-            {
-                if (twoPlayers) for (int side = 0; side < 2; side++) Press(s, side, r[side], ref stick[side]);
-                s.Step(); s.Match.Events.Clear();
-                if (s.Match.TickNo % 10 == 0) h = Mix(h, s.Match.StateHash());
-            }
-            Assert.AreEqual(Phase.Final, s.Match.Phase);
-            return Mix(h, s.Match.StateHash());
-        }
-
-        static void Press(MatchSession s, int side, SimRandom r, ref MatchInput stick)
-        {
-            var m = s.Match; bool off = side == m.Poss;
-            void Call(CmdKind k, string id) => s.Apply(new NetCommand { Side = (byte)side, Kind = k, Id = id });
-            if (off && m.NeedConvChoice) Call(CmdKind.Conv, r.Next() < 0.6 ? "1" : "2");
-            else if (off && m.NeedOffenseCall)
-                Call(CmdKind.Offense, m.Down == 4 && m.CanFieldGoal && r.Next() < 0.7 ? "fg" : m.Down == 4 && m.CanPunt && r.Next() < 0.5 ? "punt" : Playbook.Plays[(int)(r.Next() * Playbook.Plays.Length)].Id);
-            if (!off && m.NeedDefenseCall) Call(CmdKind.Defense, DefenseCalls.Calls[(int)(r.Next() * DefenseCalls.Calls.Length)].Id);
-            if (m.CanTimeout(side) && r.Next() < 0.002) Call(CmdKind.Timeout, null);
-            if (m.TickNo % 20 == 0) { stick.MoveX = r.Range(-1, 1); stick.MoveZ = r.Range(-0.3, 1); stick.Turbo = r.Next() < 0.4; }
-            var i = stick;
-            bool kicker = m.Kick == KickKind.Kickoff ? !off : off;   // a kickoff's kicking team is the defense in the match frame
-            if (m.Phase == Phase.PreSnap && kicker && m.PhaseT > 1.0 && r.Next() < 0.04)
-            {
-                if (m.Kick != KickKind.None && r.Next() < 0.6) { i.KickGo = true; i.KickPower = r.Next(); i.KickAim = r.Range(-12, 12); }
-                else i.Snap = true;
-            }
-            if (m.Phase == Phase.PreSnap && !off && r.Next() < 0.02) i.Select = 1 + (int)(r.Next() * 7);
-            if (m.Phase == Phase.Live && off)
-            {
-                double x = r.Next();
-                if (x < 0.02)
-                {
-                    if (x < 0.009) i.PassX = true; else if (x < 0.016) i.PassZ = true; else i.PassRB = true;
-                    if (r.Next() < 0.5) { i.PassBullet = true; i.BulletPower = (int)(r.Next() * 101); }
-                    if (r.Next() < 0.5) { i.AimX = r.Range(-4, 4); i.AimZ = r.Range(-4, 4); }
-                }
-                else if (x < 0.025) { i.Action = true; i.JukeDir = r.Next() < 0.5 ? -1 : 1; } else if (x < 0.03) i.Spin = true; else if (x < 0.035) i.StiffArm = true;
-                else if (x < 0.036) i.Slide = true; else if (x < 0.038) i.Dive = true; else if (x < 0.0385) i.ThrowAway = true;
-                i.Catch = m.TickNo / 60 % 4;
-            }
-            if (m.Phase == Phase.Live && !off)
-            {
-                double x = r.Next();
-                if (x < 0.03) { i.Action = true; i.HitStick = r.Next() < 0.3; } else if (x < 0.035) i.Dive = true; else if (x < 0.045) i.Switch = true; else if (x < 0.055) i.Pick = true;
-            }
-            s.Apply(new NetCommand { Kind = CmdKind.Input, Side = (byte)side, Input = i });
+            var c = new DeviceCheck(); c.Run(2);
+            Assert.AreEqual(2, c.Done); Assert.IsFalse(c.Matches, "not finished, so no verdict");
+            Assert.AreEqual(2, c.Same);
+            c.Games[1] ^= 1; Assert.AreEqual(1, c.Same);
+            var stopped = new DeviceCheck(); stopped.Stop(); stopped.Run();
+            Assert.AreEqual(0, stopped.Done); Assert.IsFalse(stopped.Matches);
         }
 
         [Test]

@@ -123,7 +123,16 @@ namespace FootballGame.Game
             Button(p, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "BACK", 38, Btn, Close);
             int n = Rivals.All.List.Count;
             Button(p, new Vector2(0.5f, 0f), new Vector2(0, 72), new Vector2(480, 84), n > 0 ? $"RIVALS  ({n})" : "RIVALS", 38, new Color(0.62f, 0.16f, 0.2f, 0.97f), () => ShowRivals(0));
+            Button(p, new Vector2(0.5f, 0f), new Vector2(-405, 72), new Vector2(270, 60), "DEVICE CHECK", 24, Btn, OpenDeviceCheck);
             NameBox(p);
+        }
+
+        /// <summary>Whether this phone works out the same plays as every other one (Dec 29).</summary>
+        void OpenDeviceCheck()
+        {
+            _root.parent.gameObject.SetActive(false);
+            var dc = gameObject.AddComponent<DeviceCheckScreen>();
+            dc.OnClose = () => { if (_root != null) _root.parent.gameObject.SetActive(true); };
         }
 
         /// <summary>The name friends see: tap it and type.</summary>
