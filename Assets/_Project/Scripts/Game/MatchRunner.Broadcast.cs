@@ -192,6 +192,7 @@ namespace FootballGame.Game
                 _ghost.Match.Events.Clear();
                 if (_ghost.Tick < _repStart) return;
                 _live = _m; _m = _ghost.Match;
+                _td.Clear();   // the play again, with all fourteen men on it
                 _hud.ClearBanner();
                 _contacts.Reset();
                 _drawnPoss = -1; PushAll(true);

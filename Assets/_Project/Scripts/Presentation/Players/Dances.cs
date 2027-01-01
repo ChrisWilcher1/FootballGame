@@ -159,16 +159,24 @@ namespace FootballGame.Presentation.Players
         /// </summary>
         public static void Shot(Kind kind, float t, out Vector3 pos, out Vector3 look)
         {
+            float g = Open(t);
             if (kind == Kind.CWalk)
             {
                 float u = Mathf.Min(1f, t / 2.2f), e = Smooth(u);
                 float ang = (-12f + 42f * e) * D, dist = 1.35f + 2.4f * e;
-                pos = new Vector3(-Mathf.Sin(ang) * dist, 1.6f - 0.1f * e, Mathf.Cos(ang) * dist);
-                look = new Vector3(0, 1.55f - 0.6f * e, 0);
+                pos = Vector3.Lerp(Face, new Vector3(-Mathf.Sin(ang) * dist, 1.6f - 0.1f * e, Mathf.Cos(ang) * dist), g);
+                look = Vector3.Lerp(FaceLook, new Vector3(0, 1.55f - 0.6f * e, 0), g);
                 return;
             }
-            pos = new Vector3(-1.5f, 1.35f, 3.1f);
-            look = new Vector3(0, 0.95f, 0);
+            pos = Vector3.Lerp(Face, new Vector3(-1.5f, 1.35f, 3.1f), g);
+            look = Vector3.Lerp(FaceLook, new Vector3(0, 0.95f, 0), g);
         }
+
+        /// <summary>Every celebration opens on his face, this close, before the camera goes back to take in the dance (or the team).</summary>
+        public static readonly Vector3 Face = new Vector3(-0.25f, 1.68f, 1.05f), FaceLook = new Vector3(0, 1.64f, 0);
+        /// <summary>The lens on his face (degrees): a long one, so the helmet fills the picture and a raised hand or the ball isn't blown up.</summary>
+        public const float FaceLens = 33f;
+        /// <summary>0 on his face, 1 at the full shot.</summary>
+        public static float Open(float t) => Smooth(Mathf.Clamp01((t - 0.7f) / 1.1f));
     }
 }

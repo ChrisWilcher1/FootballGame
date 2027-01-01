@@ -22,6 +22,7 @@
     <Compile Remove="$(EditMode)/ControlsTests.cs" />
     <Compile Remove="$(EditMode)/LeagueTests.cs" />
     <Compile Remove="$(EditMode)/LoadingTipTests.cs" />
+    <Compile Remove="$(EditMode)/PlayerFacesTests.cs" />
     <Compile Remove="$(EditMode)/MenuTests.cs" />
     <Compile Remove="$(EditMode)/MyTeamTests.cs" />
     <Compile Remove="$(EditMode)/PlayerBodiesTests.cs" />

@@ -154,14 +154,19 @@ namespace UnityEngine
     public struct Matrix4x4 { public Vector3 T; public static Matrix4x4 Translate(Vector3 v) => new Matrix4x4 { T = v }; }
     public struct Bounds { public Bounds(Vector3 c, Vector3 s) { } }
     public struct BoneWeight { public int boneIndex0, boneIndex1, boneIndex2, boneIndex3; public float weight0, weight1, weight2, weight3; }
-    public enum SkinQuality { Bone4 }
+    public enum SkinQuality { Bone1, Bone4 }
     public enum TextureFormat { RGBA32 }
 
     public class Object { public string name; public static void Destroy(object o) { } public static void DestroyImmediate(object o) { } public static implicit operator bool(Object o) => o != null; }
-    public class Material : Object { }
-    public struct Color32 { public byte r, g, b, a; }
+    public class Shader : Object { public bool isSupported; public static int PropertyToID(string n) => n.GetHashCode(); }
+    public class MaterialPropertyBlock { public void Clear() { } public void SetTexture(int i, Texture2D t) { } public void SetFloat(int i, float f) { } }
+    public class Material : Object { public Material() { } public Material(Shader s) { } public void SetTexture(int i, Texture2D t) { } public void SetFloat(int i, float f) { } public void SetVector(int i, Vector4 v) { } }
+    public struct Vector4 { public float x, y, z, w; public Vector4(float a, float b, float c, float d) { x = a; y = b; z = c; w = d; } }
+    public struct Color { public float r, g, b, a; public Color linear => this; public static implicit operator Color(Color32 c) => new Color { r = c.r / 255f, g = c.g / 255f, b = c.b / 255f, a = c.a / 255f }; }
+    public struct Color32 { public byte r, g, b, a; public Color32(byte r, byte g, byte b, byte a) { this.r = r; this.g = g; this.b = b; this.a = a; } }
+    public enum TextureWrapMode { Clamp }
     public static class Application { public static bool isPlaying => true; }
-    public class Texture2D : Object { public Texture2D(int a, int b, TextureFormat f, bool m, bool l) { } public int width; public Color32[] GetPixels32() => new Color32[0]; public byte[] Png; public void LoadImage(byte[] b, bool r) { Png = b; } }
+    public class Texture2D : Object { public Texture2D(int a, int b, TextureFormat f, bool m, bool l) { } public int width, anisoLevel; public TextureWrapMode wrapMode; public Color32[] GetPixels32() => new Color32[0]; public byte[] Png; public void LoadImage(byte[] b, bool r) { Png = b; } }
     public class TextAsset : Object { public byte[] bytes; }
     public static class Resources
     {
@@ -171,6 +176,8 @@ namespace UnityEngine
     public class Mesh : Object
     {
         public Rendering.IndexFormat indexFormat; public Vector3[] vertices, normals; public Vector2[] uv; public BoneWeight[] boneWeights; public int[] triangles; public Matrix4x4[] bindposes;
+        public int vertexCount => vertices.Length; public readonly List<(string Name, Vector3[] Move)> Shapes = new List<(string, Vector3[])>();
+        public void AddBlendShapeFrame(string n, float w, Vector3[] v, Vector3[] nrm, Vector3[] t) { Shapes.Add((n, v)); }
         public void RecalculateTangents() { } public void RecalculateNormals() { } public void RecalculateBounds() { } public void UploadMeshData(bool b) { }
     }
     public class Component : Object
@@ -180,7 +187,7 @@ namespace UnityEngine
     }
     public class Behaviour : Component { public bool enabled = true; }
     public class MonoBehaviour : Behaviour { }
-    public class SkinnedMeshRenderer : Component { public Mesh sharedMesh; public Transform[] bones; public Transform rootBone; public Material sharedMaterial; public bool updateWhenOffscreen, receiveShadows; public Bounds localBounds; public SkinQuality quality; }
+    public class SkinnedMeshRenderer : Component { public Rendering.ShadowCastingMode shadowCastingMode; public void SetBlendShapeWeight(int i, float w) { } public void SetPropertyBlock(MaterialPropertyBlock b) { } public Mesh sharedMesh; public Transform[] bones; public Transform rootBone; public Material sharedMaterial; public bool updateWhenOffscreen, receiveShadows; public Bounds localBounds; public SkinQuality quality; }
     public class GameObject : Object
     {
         public Transform transform; public bool activeSelf = true; readonly List<object> _c = new List<object>();
@@ -209,7 +216,7 @@ namespace UnityEngine
     public static class Time { static readonly System.Diagnostics.Stopwatch _sw = System.Diagnostics.Stopwatch.StartNew(); public static double realtimeSinceStartupAsDouble => _sw.Elapsed.TotalSeconds; public static float deltaTime = 1f / 60f, time, unscaledDeltaTime = 1f / 60f; }
     public static class Debug { public static void Log(object o) => Console.WriteLine(o); public static void LogWarning(object o) => Console.WriteLine(o); }
 }
-namespace UnityEngine.Rendering { public enum IndexFormat { UInt16, UInt32 } }
+namespace UnityEngine.Rendering { public enum ShadowCastingMode { Off, On } public enum IndexFormat { UInt16, UInt32 } }
 
 namespace FootballGame.Game
 {

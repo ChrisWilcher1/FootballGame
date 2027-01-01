@@ -11,3 +11,5 @@ Three bodies cover the field: `line` (OL, DL), `middle` (QB, RB, TE, LB, K) and 
 
 A new body must keep the same 24 bones in the same order. Measure it with `Tools/contact_preview` (`stats`, `wraps`, `drop`),
 and film it with `PlayerBodiesCaptureTests`.
+
+A new `_parts` or `_fgs` file needs its face made again: `Tools/player_faces`.
