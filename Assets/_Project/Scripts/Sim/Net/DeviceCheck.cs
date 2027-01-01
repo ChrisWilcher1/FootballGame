@@ -19,16 +19,16 @@ namespace FootballGame.Sim.Net
         public const int Rules = 36;
         static readonly ulong[] Expected =
         {
-            0x71b1ecab7c0ad08e, 0xea9949954a28ea92, 0xc161dd888593ebed, 0x753e0093617be1f8,
-            0xb3547b62339c55ee, 0x1a7315c21f30da45, 0x35bde7efb6842cef, 0x8fde5d99cdcdde44,
-            0x2e7b0fdf3cf45ad0, 0x266f5bdd3d7662bf, 0x22e8703b632feabd, 0x18c0722133d949ae,
-            0xe7332dea9d73cf5a, 0xb176c066ad876dce, 0x27af75ab4d48b937, 0x4fedb3abad864d4b,
-            0xcd0708f15a17e5ef, 0xc8fe13cb445319bc, 0x61f39325db9a204c, 0x5ccd366c9202e206,
-            0x5fd2bde4a7b07fed, 0x6530d5c86793e4ea, 0x22d5665700f258aa, 0x29ee838a74ae586a,
-            0x670b43bc3b997c96, 0x649a9f342001e0c7, 0xabfcdc00aac0fbd9, 0xa4d813467bb0e39f,
-            0xa626b35cb22f87aa, 0x4db6f54830c891a7, 0x5cd498ba9904f08b, 0xe0d6198a8052e932,
-            0x4a75b1511c9c4292, 0xe126cb298bb584a0, 0x9211db1386dc6c6f, 0x9d64eaaf0c3dff38,
-            0x8fba4fc060f40a89, 0xf50b0967a86377d4, 0x5ce74938c1eea64f, 0xe7136dc10ac04ea2,
+            0x71b1ecab7c0ad08e, 0x8f053f9c7b042792, 0xc161dd888593ebed, 0x902353c2628c7104,
+            0xb3547b62339c55ee, 0x4ccfaab4d9ce29ef, 0x35bde7efb6842cef, 0xd7a66acfe6196fc5,
+            0x2e7b0fdf3cf45ad0, 0xba34528945cd9e8f, 0x22e8703b632feabd, 0xb1de5e24b9adf253,
+            0xe7332dea9d73cf5a, 0x9ec6273ba2314738, 0x27af75ab4d48b937, 0xddccc06418708141,
+            0xcd0708f15a17e5ef, 0xf0f1112bdb9a9665, 0x61f39325db9a204c, 0x8f319bf7bf5ce2f0,
+            0x5fd2bde4a7b07fed, 0xc48ae6f2b8d1a7b6, 0x22d5665700f258aa, 0x75523dd7e1095ce6,
+            0x670b43bc3b997c96, 0xa49ad4343d82acec, 0xabfcdc00aac0fbd9, 0xd334d4f2db269a78,
+            0xa626b35cb22f87aa, 0x0ab362ae784ae40a, 0x5cd498ba9904f08b, 0x6db48ef5768a864b,
+            0x4a75b1511c9c4292, 0xe90c8d1da8580c9d, 0x9211db1386dc6c6f, 0x97f180318d39e33d,
+            0x8fba4fc060f40a89, 0xac782bc1bd394a40, 0x5ce74938c1eea64f, 0x7e3eddfb64b3e99a,
         };
         const ulong ExpectedMath = 0x07fdb02186634b22;
 
@@ -153,6 +153,11 @@ namespace FootballGame.Sim.Net
             {
                 double x = r.Next();
                 if (x < 0.03) { i.Action = true; i.HitStick = r.Next() < 0.3; } else if (x < 0.035) i.Dive = true; else if (x < 0.045) i.Switch = true; else if (x < 0.055) i.Pick = true;
+                else if (x < 0.075)   // a flick off TACKLE: a dive, or SHED while blocked and STRIP otherwise
+                {
+                    i.Flick = true;
+                    if (x < 0.06) i.Dive = true; else { i.Pick = true; i.JukeDir = r.Next() < 0.5 ? -1 : 1; }
+                }
             }
             s.Apply(new NetCommand { Kind = CmdKind.Input, Side = (byte)side, Input = i });
         }

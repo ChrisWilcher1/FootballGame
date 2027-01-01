@@ -15,7 +15,7 @@ static class Cross {
     var inp=stick; bool kicker = m.Kick==KickKind.Kickoff?!off:off;
     if (m.Phase==Phase.PreSnap&&kicker&&m.PhaseT>1.0&&r.Next()<0.04) { if(m.Kick!=KickKind.None&&r.Next()<0.6){inp.KickGo=true;inp.KickPower=r.Next();inp.KickAim=r.Range(-12,12);} else inp.Snap=true; }
     if (m.Phase==Phase.Live&&off) { double x=r.Next(); if(x<0.02){ if(x<0.012)inp.PassX=true; else inp.PassZ=true; if(r.Next()<0.5){inp.PassBullet=true;inp.BulletPower=(int)(r.Next()*101);} if(r.Next()<0.5){inp.AimX=r.Range(-4,4);inp.AimZ=r.Range(-4,4);} } else if(x<0.025)inp.Action=true; else if(x<0.03)inp.Spin=true; else if(x<0.035)inp.StiffArm=true; }
-    if (m.Phase==Phase.Live&&!off) { double x=r.Next(); if(x<0.03)inp.Action=true; else if(x<0.035)inp.Dive=true; else if(x<0.045)inp.Switch=true; else if(x<0.055)inp.Pick=true; }
+    if (m.Phase==Phase.Live&&!off) { double x=r.Next(); if(x<0.03)inp.Action=true; else if(x<0.035)inp.Dive=true; else if(x<0.045)inp.Switch=true; else if(x<0.055)inp.Pick=true; else if(x<0.075){ inp.Flick=true; if(x<0.06)inp.Dive=true; else { inp.Pick=true; inp.JukeDir=r.Next()<0.5?-1:1; } } }
     s.Apply(new NetCommand{Kind=CmdKind.Input,Side=(byte)side,Input=inp});
   }
   static MatchLog Play(uint seed, List<ulong> ticks) {
