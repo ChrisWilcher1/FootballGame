@@ -59,10 +59,13 @@ namespace FootballGame.Tests
                     var views = (MatchPlayerView[])F("_views").GetValue(runner);
                     F("_celeTeam").SetValue(runner, m.Poss); F("_celeT").SetValue(runner, 3.2f);
                     td.Begin(m, views, m.Poss, m.Ball.X, m.Ball.Z, null);
+                    // the pause after a score is long enough for the dance; after an ordinary play it isn't, so give this one the same
+                    var pause = typeof(Match).GetField("_deadDur", Hidden); Assert.IsNotNull(pause, "_deadDur");
+                    object was = pause.GetValue(m); pause.SetValue(m, 2.8);
                     filmed++;
                     string clip = $"{dir}/{filmed}"; Directory.CreateDirectory(clip);
                     var watch = new Stopwatch(); double ms = 0; int frames = 0, shot = 0;
-                    while (td.Active)
+                    while (td.Active && frames < 900)
                     {
                         watch.Restart();
                         yield return null;
@@ -71,6 +74,7 @@ namespace FootballGame.Tests
                             if (v != null && v.Rig != null && v.Rig.Face != null) { yelled |= v.Rig.Face.Showing == Expression.Yell; grinned |= v.Rig.Face.Showing == Expression.Smile; }
                         if (frames++ % 2 == 0) Shot(Camera.main, $"{clip}/{shot++:0000}.jpg");
                     }
+                    pause.SetValue(m, was);
                     report.AppendLine($"celebration {filmed}: {frames} frames, {ms / Mathf.Max(1, frames):0.0} ms a frame (editor, filming included)");
                 }
                 int faces = Object.FindObjectsByType<PlayerFace>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length;

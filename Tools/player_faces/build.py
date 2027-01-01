@@ -11,11 +11,26 @@ def load(n):
         l=b[o];names.append(b[o+1:o+1+l].decode());o+=1+l+4;rest.append(struct.unpack_from('<3f',b,o));o+=12
     def F(k,d):
         nonlocal o;a=np.frombuffer(b,'<f4',k*d,o).reshape(k,d).copy();o+=k*d*4;return a
-    P=F(nv,3);N=F(nv,3);U=F(nv,2);B=np.frombuffer(b,'u1',nv*4,o).reshape(nv,4);o+=nv*4;W=F(nv,4)
+    P=F(nv,3);N=F(nv,3);U=F(nv,2);at=o;B=np.frombuffer(b,'u1',nv*4,o).reshape(nv,4);o+=nv*4;W=F(nv,4)
     T=np.frombuffer(b,'<u2',ni,o).reshape(-1,3).astype(int)
     parts=np.asarray(Image.open(io.BytesIO(open(D+n+'_parts.bytes','rb').read())).convert('RGBA'))
     c=U[T].mean(1);s=parts.shape[0];k=parts[np.clip(((1-c[:,1])*s).astype(int),0,s-1),np.clip((c[:,0]*s).astype(int),0,s-1),0]//32
-    return dict(names=names,rest=np.array(rest),P=P,N=N,U=U,B=B,W=W,T=T,part=k)
+    return dict(at=at,names=names,rest=np.array(rest),P=P,N=N,U=U,B=B,W=W,T=T,part=k)
+def rigid(n):
+    """The helmet, its cage and straps, and the face in it turn with the head as one hard piece; the neck bends below them."""
+    b=load(n);H=b['names'].index('Head');K=b['names'].index('neck');P,T,pt=b['P'],b['T'],b['part'];hj=b['rest'][H]
+    hard=np.zeros(len(P),bool);hard[T[np.isin(pt,(4,5))].ravel()]=True;hard=hard&(P[:,1]>1.555)&(abs(P[:,0])<.17)|(P[:,1]>1.64)&(abs(P[:,0])<.17)
+    chin=BD[n][2]-.05;up=ss(chin-.07,chin-.012,P[:,1]+.25*np.clip(hj[2]-P[:,2],0,.06));skin=np.zeros(len(P),bool);skin[T[pt==0].ravel()]=True;skin&=(abs(P[:,0])<.12)&(up>0)
+    k=np.where(hard,1.,np.where(skin,up,0.))
+    _,inv=np.unique(P.round(5),axis=0,return_inverse=True);inv=inv.ravel();m=np.zeros(inv.max()+1);np.maximum.at(m,inv,k);k=m[inv]   # both sides of a texture seam move alike
+    W,J=b['W'].astype(float),b['B'].copy()
+    for i in np.where(k>0)[0]:
+        d={}
+        for j,w in zip(J[i],W[i]):d[int(j)]=d.get(int(j),0)+w*(1-k[i])
+        d[H]=d.get(H,0)+k[i];q=sorted(((w,j) for j,w in d.items() if w>1e-4),reverse=True)[:4];t=sum(w for w,_ in q);q+=[(0,0)]*(4-len(q))
+        W[i]=[w/t for w,_ in q];J[i]=[j for _,j in q]
+    path=D+n+'_fgs.bytes';r=bytearray(open(path,'rb').read());a=b['at'];r[a:a+len(P)*20]=J.astype('u1').tobytes()+W.astype('<f4').tobytes();open(path,'wb').write(r)
+    print(n,'points that turn with the head',int((k>=1).sum()),'bending',int(((k>0)&(k<1)).sum()))
 # canonical rows of the face maps (0 top, 1 chin)
 EYE,NOSE,MO,CH=.42,.62,.75,1.
 ROWS=dict(calm=(.745,.755),smile=(.735,.775),yell=(.725,.835))
@@ -191,8 +206,13 @@ def gear_only(n,b,stray):
         g=[a[int(y)%s,int(x)%s,1] for y,x in (px(k).mean(0)[::-1] for k in q)]
         m=Image.new('L',(s,s));ImageDraw.Draw(m).polygon([tuple(v) for v in px(t)],fill=1,outline=1);m=(np.asarray(m)>0)&(a[...,0]//32==0)
         a[m,0]=p*32+16;a[m,1]=max(int(np.median(g)),170)
+    # spots of skin in the middle of the jersey
+    p=a[...,0]//32;l,_=nd.label(p==0)
+    for i,(y,x) in enumerate(nd.find_objects(l)):
+        w=(slice(max(y.start-3,0),y.stop+3),slice(max(x.start-3,0),x.stop+3));m=l[w]==i+1;r=nd.binary_dilation(m,iterations=3)&~m
+        if 20<m.sum()<1500 and (p[w][r]==1).mean()>.9:a[w][m]=np.median(a[w][r],0)
     Image.fromarray(a).save(path,'PNG',optimize=True)
 if __name__=='__main__':
     only=sys.argv[2] if len(sys.argv)>2 else ''
     if only!='bodies':maps(sys.argv[1])
-    if only!='maps':[patch(n) for n in('line','middle','lean')]
+    if only!='maps':[rigid(n) for n in BD];[patch(n) for n in('line','middle','lean')]

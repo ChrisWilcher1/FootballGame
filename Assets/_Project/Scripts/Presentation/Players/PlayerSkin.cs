@@ -75,7 +75,7 @@ namespace FootballGame.Presentation.Players
             var normal = Resources.Load<TextAsset>(file + "_normal");
             if (normal != null) a.Normal = Drawn(normal.bytes);
             a.Face = FaceShape.Load(file);
-            a.Face?.Fit(a.Mesh, a.Index("Head"), a.Index("neck"));
+            a.Face?.Fit(a.Mesh, a.Index("Head"));
             return _cached[k] = a;
         }
 

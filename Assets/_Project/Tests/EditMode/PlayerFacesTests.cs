@@ -24,8 +24,12 @@ namespace FootballGame.Tests
                 var m = a.Face.Mesh;
                 Assert.AreEqual(2, m.blendShapeCount); Assert.AreEqual(2, a.Mesh.blendShapeCount, "the chin cup follows the jaw");
                 Assert.Less(m.triangles.Length / 3, 2400);
-                var uv = m.uv; var bones = m.boneWeights; int neck = a.Index("neck");
-                for (int i = 0; i < uv.Length; i++) { Assert.AreEqual(uv[i].x > 2.75f ? neck : a.Index("Head"), bones[i].boneIndex0); Assert.AreEqual(1f, bones[i].weight0); }
+                var uv = m.uv; var bones = m.boneWeights; int head = a.Index("Head");
+                for (int i = 0; i < uv.Length; i++) if (uv[i].x < 2.75f) { Assert.AreEqual(head, bones[i].boneIndex0); Assert.AreEqual(1f, bones[i].weight0); }
+                // helmet, cage and face turn as one hard piece: none of it bends when he looks up out of a stance
+                var at = a.Mesh.vertices; var skin = a.Mesh.boneWeights;
+                for (int i = 0; i < at.Length; i++)
+                    if (at[i].y > 1.64f && Mathf.Abs(at[i].x) < 0.17f) { Assert.AreEqual(head, skin[i].boneIndex0, b + " helmet bends at " + at[i]); Assert.AreEqual(1f, skin[i].weight0, 1e-4f, b + " helmet bends at " + at[i]); }
                 // cushions fill the helmet beside the face: at eye height nothing is open between the cheek and the shell
                 float eyes = m.vertices.Where((v, i) => uv[i].x <= 1f).Average(v => v.y);
                 foreach (float side in new[] { -1f, 1f })

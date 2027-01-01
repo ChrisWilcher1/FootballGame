@@ -52,12 +52,19 @@ namespace FootballGame.Presentation.Players
             return f;
         }
 
-        /// <summary>Binds the face to the head bone (the collar to the neck) and makes room on the body: the old face goes in behind it, and the chin cup follows the jaw.</summary>
-        public void Fit(Mesh body, int head, int neck)
+        /// <summary>Binds the face to the head bone (the inside of the collar moves with the jersey around it) and makes room on the body: the old face goes in behind it, and the chin cup follows the jaw.</summary>
+        public void Fit(Mesh body, int head)
         {
             var uv = Mesh.uv;
             var w = new BoneWeight[uv.Length];
-            for (int i = 0; i < w.Length; i++) w[i] = new BoneWeight { boneIndex0 = uv[i].x > 2.75f ? neck : head, weight0 = 1f };
+            var at = Mesh.vertices; var cloth = body.vertices; var bones = body.boneWeights;
+            for (int i = 0; i < w.Length; i++)
+            {
+                w[i] = new BoneWeight { boneIndex0 = head, weight0 = 1f };
+                if (uv[i].x < 2.75f) continue;
+                float near = float.MaxValue;
+                for (int k = 0; k < cloth.Length; k++) { float d = (cloth[k] - at[i]).sqrMagnitude; if (d < near) { near = d; w[i] = bones[k]; } }
+            }
             Mesh.boneWeights = w; Mesh.bindposes = body.bindposes;
             Mesh.UploadMeshData(false);
             var v = body.vertices;
@@ -138,7 +145,7 @@ namespace FootballGame.Presentation.Players
             var r = g.AddComponent<SkinnedMeshRenderer>();
             r.sharedMesh = a.Face.Mesh;
             r.bones = body.bones; r.rootBone = body.rootBone; r.localBounds = body.localBounds;
-            r.quality = SkinQuality.Bone1;
+            r.quality = SkinQuality.Bone4;
             r.updateWhenOffscreen = false;
             r.sharedMaterial = mat;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;   // the helmet around it casts it already
