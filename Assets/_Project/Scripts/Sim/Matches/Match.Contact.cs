@@ -476,6 +476,7 @@ namespace FootballGame.Sim.Matches
         void MaybeInjure(Player p, double odds)
         {
             if (!Injuries || p.Spot == null || p.Spot == _protect || Ot.Active) return;
+            if (p.Offense && p.Spot == Teams[p.TeamIdx].TightEnd) return;   // he has no backup
             foreach (var h in _hurt) if (h.Team == p.TeamIdx && h.Offense == p.Offense && h.Slot == p.Slot) return;
             if (Rng.Next() >= odds) return;
             var team = Teams[p.TeamIdx];

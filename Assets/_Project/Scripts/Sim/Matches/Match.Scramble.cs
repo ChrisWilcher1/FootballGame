@@ -133,7 +133,7 @@ namespace FootballGame.Sim.Matches
         /// it while he runs, blocked ones and their blockers only fill the space they stand in.</summary>
         double PathRoom(Player qb, double x, double z)
         {
-            double dx = x - qb.B.X, dz = z - qb.B.Z, len = SimMath.Hypot(dx, dz), v = qb.B.Caps.Top * 0.85, m = 99;
+            double dx = x - qb.B.X, dz = z - qb.B.Z, len = SimMath.Hypot(dx, dz); bool te = Playbook.NeedsTe(Play); double v = qb.B.Caps.Top * 0.85, m = 99;
             double going = len < 1e-6 ? v : (qb.B.Vx * dx + qb.B.Vz * dz) / len, start = SimMath.Clamp((v - going) / v, 0, 1.6) * 0.3;   // a standing start costs him
             for (int i = 1; i <= 4; i++)
             {
@@ -142,8 +142,9 @@ namespace FootballGame.Sim.Matches
                 {
                     if (d.B.Down) continue;
                     double k = SimMath.Hypot(d.B.X + d.B.Vx * 0.15 - px, d.B.Z + d.B.Vz * 0.15 - pz);
-// a blocked man starts when he gets loose, a man in coverage once he has seen it
-                    double late = d.Eng != null ? 0.15 + (1 - d.BlkWin) * d.BlkHold * 0.7 : d.Job.Type == JobType.Rush ? 0 : 0.7;
+                    // a blocked man starts when he gets loose, a man in coverage once he has seen it; against a tight end the man
+                    // who keeps the edge is looking at him already
+                    double late = d.Eng != null ? 0.15 + (1 - d.BlkWin) * d.BlkHold * 0.7 : d.Job.Type == JobType.Rush ? 0 : te && d.B.Z < Los + 7 ? 0.15 : 0.7;
                     m = Math.Min(m, k - (d.Eng != null ? 0.4 : 0) - SimMath.Clamp(t - late, 0, 1.2) * d.B.Caps.Top * CloseK);
                 }
             }

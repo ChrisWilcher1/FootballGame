@@ -172,8 +172,8 @@ namespace FootballGame.Sim.Matches
 
         // ================================================================ quarterback
 
-        static readonly HashSet<string> Quick = new HashSet<string> { "slant", "curl", "mesh", "screen", "smash7", "fades", "stick", "snag", "spacing" };
-        static readonly HashSet<string> Deep = new HashSet<string> { "verts", "post", "flood7", "wheel", "dagger", "seams" };
+        static readonly HashSet<string> Quick = new HashSet<string> { "slant", "curl", "mesh", "screen", "smash7", "fades", "stick", "snag", "spacing", "testick" };
+        static readonly HashSet<string> Deep = new HashSet<string> { "verts", "post", "flood7", "wheel", "dagger", "seams", "teseam" };
 
         /// <summary>What a yard downfield is worth to the passer against a yard of separation, what a throw of 18+ yards costs, how
         /// open a man must be before he settles for him (he used to throw to the first one he looked at), and how much he minds a
@@ -229,6 +229,7 @@ namespace FootballGame.Sim.Matches
                 double Depth(Player r) => r.Route.Count > 0 ? r.Route[r.Route.Count - 1].Z - r.B.Z : 0;
                 _readOrder.Sort((p, q) => deepPlay ? Depth(q).CompareTo(Depth(p)) : Depth(p).CompareTo(Depth(q)));
                 if (O(OffRole.RB).Route.Count > 0) _readOrder.Add(O(OffRole.RB));
+                if (Playbook.NeedsTe(Play) && _readOrder.Remove(O(OffRole.Z))) _readOrder.Insert(0, O(OffRole.Z));
                 _readOrder.Remove(e);
                 _readT0 = Play.Screen ? 0.55 : Play.PlayAction ? 1.65 : Quick.Contains(Play.Id) ? 1.0 : Deep.Contains(Play.Id) ? 1.55 : 1.3;
                 double pace = Level(e).Pace;
@@ -258,7 +259,7 @@ namespace FootballGame.Sim.Matches
             double need = (Play.Fake != FakeKind.None ? 0 : OpenEnough) + (iq > 80 ? 1.25 : iq > 65 ? 1.45 : 1.65) - (Quick.Contains(Play.Id) ? 0.4 : 0) - pres * 0.5 - Math.Max(0, t - 2.6) * 0.45;
             Player best = null; double bestSc = need;
             Player any = null; double anySc = -99;
-            double togo = FirstDown - Los;
+            double togo = FirstDown - Los; bool te = Playbook.NeedsTe(Play);
             for (int i = 0; i < _readOrder.Count; i++)
             {
                 var w = _readOrder[i];
@@ -266,6 +267,7 @@ namespace FootballGame.Sim.Matches
                 var W = Window(e, w);
                 double gainZ = W.Z - Los;
                 double sc = _misjudge[(int)w.ORole] + W.Sep + Math.Min(W.Lane, 3) * 0.3 - (W.Lane < 1.1 ? (1.1 - W.Lane) * (Play.Fake != FakeKind.None ? 1.6 : LaneRisk) : 0) + SimMath.Clamp(gainZ, -3, 25) * (Play.Fake != FakeKind.None ? 0.03 : GainWorth);
+                if (te && w.ORole == OffRole.Z) sc += TeLook;
                 bool goalToGo = FirstDown >= 100;
                 bool inEz = W.Z >= 100.3 && W.Z <= 109.2;
                 if (Conv != ConvType.None)
@@ -294,6 +296,9 @@ namespace FootballGame.Sim.Matches
             }
             else if (any != null && t > 4.2) Fire(any);
         }
+
+        /// <summary>How much more open the tight end looks to the computer's passer on his own plays: they are drawn for him.</summary>
+        public double TeLook = 1.2;
 
         /// <summary>How long the man who gets the ball on a trick pass looks before he can throw it.</summary>
         public double TrickRead = 0.45;
@@ -394,7 +399,7 @@ namespace FootballGame.Sim.Matches
         {
             var b = qb.B; var rb = O(OffRole.RB).B;
             double tx = b.X, tz = b.Z;
-            if (Play.Form == "tight" && !Play.Pitch)   // under center, off the back's path; from the gun and the pistol he is already on it
+            if ((Play.Form == "tight" || Play.Form == "te") && !Play.Pitch)   // under center, off the back's path; from the gun and the pistol he is already on it
             {
                 // to arm's length of where the back is about to be, no closer (he mustn't stand in the hole)
                 double px = rb.X + rb.Vx * 0.2, pz = rb.Z + rb.Vz * 0.2, dx = b.X - px, dz = b.Z - pz, m = SimMath.Hypot(dx, dz);

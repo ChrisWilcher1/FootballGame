@@ -61,6 +61,7 @@ namespace FootballGame.Sim.Teams
     public struct AlignCtx
     {
         public double Bx, L, S, Xx, Zx; // ball x, line of scrimmage, formation flip sign, X and Z receiver x
+        public bool Te; // Z is a tight end next to the guard
     }
 
     /// <summary>The 7-on-7 defensive call sheet and its landmark/alignment math, ported from defense.js (CALLS7).</summary>
@@ -175,10 +176,25 @@ namespace FootballGame.Sim.Teams
         {
             var (dx, dz) = LM[job.Zone];
             double sg = SideSign(job.Side, c);
+            if (c.Te && job.Deep && job.Side == ZoneSide.OX) dx *= TeDeepIn;
             double mul = job.Deep && call != null ? call.DeepMul : 1;
             double x = job.Zone == ZoneSpot.DeepM ? c.Bx * 0.4 : job.Zone == ZoneSpot.Hook && job.Side == ZoneSide.M ? c.Bx : c.Bx + sg * dx;
             return (SimMath.Clamp(x, -half + 2, half - 2), c.L + dz * mul);
         }
+
+        // Jan 2027, the answer to the tight end: nobody is split out on his side, so the corner there comes in to stand just outside
+        // him, where he can meet a run or carry him on a route, and a safety who has the deep middle walks down toward that side.
+        /// <summary>Against a tight end: how far outside him and how deep the corner on his side stands, in man and in zone.</summary>
+        public static double TeManOut = 3, TeManDepth = 3.5, TeZoneOut = 3.5, TeZoneDepth = 6;
+        /// <summary>Against a tight end: how much of its usual way out the deep zone on his side keeps. Nobody is out there.</summary>
+        public static double TeDeepIn = 0.6;
+        /// <summary>Against a tight end the backers stand closer to the ball: this share of their usual distance.</summary>
+        public static double TeTight = 0.65;
+        /// <summary>Against a tight end: how far toward him and how deep the middle safety stands.</summary>
+        public static double TeSafetyOut = 2.5, TeSafetyDepth = 11;
+
+        /// <summary>What a man does against a tight end: nobody presses him, the line is too crowded for it.</summary>
+        public static Job AgainstTe(in Job job) => job.Type == JobType.Man && job.On == OffRole.Z ? Job.Man(OffRole.Z) : job;
 
         /// <summary>Pre-snap spot. recX/recZ/recRB: receiver spots.</summary>
         public static (double X, double Z, bool Stance) Align(DefRole role, in Job job, in AlignCtx c, double[] recX, double[] recZ, DefCall call)
@@ -206,6 +222,13 @@ namespace FootballGame.Sim.Teams
                 }
                 return (c.Bx + (role == DefRole.LB ? c.S : 0), L + 2.6, false);
             }
+            if (c.Te && (role == DefRole.CBZ || role == DefRole.S) && !job.Blitz)
+            {
+                double te = Math.Sign(c.Zx - c.Bx);
+                if (job.Type == JobType.Man && job.On == OffRole.Z) return (c.Zx + te * TeManOut, L + TeManDepth, false);
+                if (role == DefRole.CBZ && job.Type == JobType.Zone) return (c.Zx + te * TeZoneOut, L + TeZoneDepth + (job.Zone == ZoneSpot.Half ? 3 : 0), false);
+                if (role == DefRole.S && job.Type == JobType.Zone && job.Zone == ZoneSpot.DeepM) return (c.Bx + te * TeSafetyOut, L + TeSafetyDepth, false);
+            }
             if (job.Type == JobType.Man)
             {
                 int on = (int)job.On;
@@ -225,6 +248,7 @@ namespace FootballGame.Sim.Teams
                 double r = role == DefRole.CBX ? c.Xx : c.Zx;
                 return (r + (job.Zone == ZoneSpot.Flat ? 0 : -Math.Sign(r - c.Bx) * 1), L + (job.Zone == ZoneSpot.Flat ? 5 : 8), false);
             }
+            if (c.Te && !job.Deep && (role == DefRole.OLBL || role == DefRole.LB)) return (c.Bx + (lm.X - c.Bx) / 2 * TeTight, L + 4.5, false);
             if (job.Deep) return (lm.X * 0.8 + c.Bx * 0.2, L + Math.Min(lm.Z - L, 13), false);
             return ((lm.X + c.Bx) / 2, L + 4.5, false);
         }

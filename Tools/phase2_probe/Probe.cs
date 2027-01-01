@@ -282,7 +282,7 @@ static class Probe
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         // trial values, for tuning: any public number of the match, or of BlockMath / ContactMath / ContactGeometry, as Name=value
         foreach (var x in a.Where(x => x.Contains('='))) { var kv = x.Split('='); Set1.Add((kv[0], double.Parse(kv[1]))); }
-        foreach (var (k, v) in Set1) foreach (var t in typeof(Match).Assembly.GetTypes().Where(t => t.Name == "BlockMath" || t.Name == "ContactMath" || t.Name == "ContactGeometry")) t.GetField(k, BindingFlags.Public | BindingFlags.Static)?.SetValue(null, v);
+        foreach (var (k, v) in Set1) foreach (var t in typeof(Match).Assembly.GetTypes().Where(t => t.Name == "BlockMath" || t.Name == "ContactMath" || t.Name == "ContactGeometry" || t.Name == "DefenseCalls")) t.GetField(k, BindingFlags.Public | BindingFlags.Static)?.SetValue(null, v);
         a = a.Where(x => !x.Contains('=')).ToArray();
         string what = a.Length > 0 ? a[0] : "all"; int n = a.Length > 1 ? int.Parse(a[1]) : 4000;
         bool all = what == "all";
@@ -295,6 +295,12 @@ static class Probe
             foreach (var g in s.GroupBy(x => x.Rushers).OrderBy(x => x.Key)) Console.WriteLine(RunLine($"  {g.Key} rushers", g.ToList()));
             foreach (var g in s.GroupBy(x => x.Call).OrderBy(x => x.Key)) Console.WriteLine(RunLine("  v " + g.Key, g.ToList()));
         }
+        if (what == "play")   // play 4000 teoff,power: each play by itself, against every call
+            foreach (var id in a[2].Split(','))
+            {
+                bool run = Playbook.ById(id).Type == PlayType.Run; var s = Many(n, run, id).S; string Line(string nm, List<Snap> l) => run ? RunLine(nm, l) : PassLine(nm, l);
+                Console.WriteLine(Line(id.ToUpperInvariant(), s)); foreach (var g in s.GroupBy(x => x.Call).OrderBy(x => x.Key)) Console.WriteLine(Line("  v " + g.Key, g.ToList()));
+            }
         if (all || what == "pass")
         {
             var (s, t) = Many(n, false); Console.WriteLine(PassLine("PASS", s)); Console.WriteLine(Contact(s, t));

@@ -33,6 +33,9 @@ namespace FootballGame.Sim.Matches
         /// <summary>Yards the last man keeps on top of a runner who still has help to beat, and his speed doing it.</summary>
         public double DeepCushion = 7, DeepSpeed = 0.7;
 
+        /// <summary>Against a tight end: how far outside him and how deep the corner on his side meets a run.</summary>
+        public double TeEdgeOut = 3, TeEdgeDepth = 2, TeHalfDepth = 9;
+
         /// <summary>He has seen that it's a run (Awareness, and a little luck). The ball hasn't been handed over yet.</summary>
         bool KeysRun(Player d) => Kick == KickKind.None && Play.Type == PlayType.Run && Play.Fake == FakeKind.None && !Handed && Ball.Holder == Passer
             && d.Job.Type != JobType.Rush && PlayT > Attr.Recognize(d.A, Ctx(d)) * RunKeyK + d.NoiseX * 0.06;
@@ -43,6 +46,14 @@ namespace FootballGame.Sim.Matches
         {
             var b = d.B; var rb = O(OffRole.RB).B; double flow = rb.X + rb.Vx * 0.45, top = b.Caps.Top;
             b.Pedal = false;
+            if (d.DRole == DefRole.CBZ && Playbook.NeedsTe(Play))
+            {
+                // the corner on the tight end's side has nobody split out to cover: he is the edge, outside everybody. In a
+                // two-deep call he and the other corner are the last men, so he stays back
+                var te = O(OffRole.Z).B;
+                Move.MoveToward(b, te.X + Math.Sign(te.X - Bx) * TeEdgeOut, d.Job.Zone == ZoneSpot.Half && d.Job.Deep ? Math.Max(b.Z, Los + TeHalfDepth) : Los + TeEdgeDepth, top * FitSpeed, dt);
+                return;
+            }
             if (d.Job.Deep) { Move.MoveToward(b, SimMath.Lerp(b.X, flow, 0.3), b.Z, top * 0.5, dt); return; }
             if (d.Job.Type == JobType.Man && d.Job.On != OffRole.RB)
             {

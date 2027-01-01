@@ -127,7 +127,9 @@ namespace FootballGame.Sim.Career
                 if (v.HasValue) spot.Athlete.Ratings.Set(k, v.Value);
             }
             CareerStory.ApplyAbility(save, spot.Athlete.Ratings);   // your signature ability (C6)
+            if (p.Pos == CareerPos.TE) t.TightEnd = spot;   // you are the tight end, so nobody comes in for you
             // nobody else on the team wears your number
+            if (t.TightEnd != null && t.TightEnd != spot && t.TightEnd.Number == p.Number) t.TightEnd.Number = 87;
             foreach (var other in t.Offense) if (other != spot && other.Number == p.Number) other.Number = other.Number == 99 ? 98 : other.Number + 1;
             foreach (var other in t.Defense) if (other != spot && other.Number == p.Number) other.Number = other.Number == 99 ? 98 : other.Number + 1;
         }

@@ -113,6 +113,6 @@ namespace FootballGame.Sim.Matches
             Act = a; ActDur = dur; ActT = dur; ActDir = dir;
         }
 
-        public string Label => Offense ? Roles.ShortName(ORole) : Roles.ShortName(DRole);
+        public string Label => Offense ? ORole == OffRole.Z && Spot != null && Spot.Group == PositionGroup.TE ? "TE" : Roles.ShortName(ORole) : Roles.ShortName(DRole);
     }
 }

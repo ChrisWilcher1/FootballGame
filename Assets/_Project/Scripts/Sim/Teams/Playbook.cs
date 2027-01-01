@@ -21,6 +21,8 @@ namespace FootballGame.Sim.Teams
         public string Id, Name;
         public double Xx, Xz, Zx, Zz, RBx, RBz, QB;
         public bool RbWide;
+        /// <summary>The team's tight end comes in for the Z receiver and lines up next to the guard.</summary>
+        public bool Te;
     }
 
     /// <summary>
@@ -81,6 +83,9 @@ namespace FootballGame.Sim.Teams
     /// <summary>The 7-on-7 playbook, ported from the reference game's PLAYS7 / FORMS7 tables.</summary>
     public static class Playbook
     {
+        /// <summary>The play needs a tight end on the roster (<see cref="TeamInfo.TightEnd"/>).</summary>
+        public static bool NeedsTe(OffPlay p) => Form(p.Form).Te;
+
         static Leg L(double i, double f) => new Leg(i, f);
         const RouteEnd C = RouteEnd.Continue, S = RouteEnd.Sit;
 
@@ -91,6 +96,8 @@ namespace FootballGame.Sim.Teams
             ["empty"] = new Formation { Id = "empty", Name = "SHOTGUN EMPTY", Xx = 13, Xz = -1, Zx = -13, Zz = -1, RBx = 6, RBz = -1.4, QB = -5, RbWide = true },
             ["ace"] = new Formation { Id = "ace", Name = "PISTOL", Xx = 12, Xz = -1, Zx = -12, Zz = -1, RBx = 0, RBz = -7, QB = -3.6 },
             ["tight"] = new Formation { Id = "tight", Name = "TIGHT", Xx = 6, Xz = -1.4, Zx = -6, Zz = -1.4, RBx = 0, RBz = -6, QB = -1.6 },
+            // Jan 2027: one receiver comes off for a tight end, next to the guard on the side away from X
+            ["te"] = new Formation { Id = "te", Name = "TIGHT END", Xx = 12, Xz = -1, Zx = -2.45, Zz = -1, RBx = 0, RBz = -6, QB = -1.6, Te = true },
         };
 
         public static readonly OffPlay[] Plays =
@@ -168,6 +175,19 @@ namespace FootballGame.Sim.Teams
             new OffPlay { Id = "wrpass", Cat = PlayCat.Trick, Name = "REVERSE PASS", Desc = "Receiver comes around and throws", Type = PlayType.Pass, Form = "tight",
                 Chain = new[] { new Exchange(OffRole.RB, -0.8, -3.8), new Exchange(OffRole.Z, -3.4, -4.8) }, RunPath = new[] { L(-7, -3), L(-11, 2), L(-12, 8) },
                 X = new[] { L(-1, 4), L(-5, 30) }, ZPath = new[] { L(3, -6), L(6.5, -6.5) }, EndX = C },
+            // Jan 2027 (Chris: one formation with a tight end): runs to his side and away from him, and throws off the same look
+            new OffPlay { Id = "teoff", Cat = PlayCat.Run, Name = "OFF TACKLE", Desc = "Run behind the tight end", Type = PlayType.Run, Form = "te", Side = -1, Front = FrontBlock.Pull,
+                RunPath = new[] { L(2.2, -4.6), L(4.4, -1.5), L(5, 9) } },
+            new OffPlay { Id = "teweak", Cat = PlayCat.Run, Name = "WEAK SIDE ZONE", Desc = "Run away from the tight end", Type = PlayType.Run, Form = "te",
+                RunPath = new[] { L(0.6, -4.2), L(1.6, -1), L(2.4, 9) } },
+            new OffPlay { Id = "testick", Cat = PlayCat.Quick, Name = "TIGHT END STICK", Desc = "He turns around at five yards", Type = PlayType.Pass, Form = "te",
+                X = new[] { L(0, 10), L(1, 8.5) }, Z = new[] { L(0.6, 5.8), L(-0.4, 5.2) }, RB = new[] { L(-4, 0.5), L(-11, 2) }, EndX = S, EndZ = S, EndRB = C },
+            new OffPlay { Id = "tecorner", Cat = PlayCat.Short, Name = "TIGHT END CORNER", Desc = "Inside, then out to the corner", Type = PlayType.Pass, Form = "te",
+                X = new[] { L(0, 12), L(4, 24) }, Z = new[] { L(0.8, 7), L(-9, 15) }, RB = new[] { L(-4, 0.5), L(-11, 2) }, EndX = C, EndZ = C, EndRB = C },
+            new OffPlay { Id = "teseam", Cat = PlayCat.Deep, Name = "TIGHT END SEAM", Desc = "Straight up the middle of the field", Type = PlayType.Pass, Form = "te",
+                X = new[] { L(0, 13), L(11, 13.5) }, Z = new[] { L(1, 2.5), L(-0.5, 28) }, RB = new[] { L(3, 1), L(8, 2.5) }, EndX = C, EndZ = C, EndRB = S },
+            new OffPlay { Id = "teboot", Cat = PlayCat.Special, Name = "TIGHT END BOOT", Desc = "Fake the run, he slips out", Type = PlayType.Pass, Form = "te", PlayAction = true,
+                X = new[] { L(0, 12), L(18, 17) }, Z = new[] { L(0.5, 1.5), L(-9, 4) }, RB = new[] { L(1.6, 2.5) }, EndX = C, EndZ = C, EndRB = S },
         };
 
         /// <summary>A play id ending in this mark is the play flipped to the other side (P4).</summary>

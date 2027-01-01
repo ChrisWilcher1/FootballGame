@@ -68,10 +68,19 @@ namespace FootballGame.Game
                 {
                     if (p.Cat != c) continue;
                     if (kickDrill) continue;
+                    if (Playbook.NeedsTe(p)) continue;   // they have a tab of their own
                     if (_drill != null && (p.Type == PlayType.Run) != (_drill.Kind == DrillKind.Run)) continue;   // a drill only offers its kind of play
                     t.Items.Add(why.TryGetValue(p.Id, out var w) ? PlayCard(p, w, "FEATURED") : PlayCard(p));
                 }
                 if (t.Items.Count > 0) tabs.Add(t);
+            }
+            // Jan 2027: everything with the tight end in one place, when the team has one
+            if (_m.OffTeam.TightEnd != null && !kickDrill)
+            {
+                var te = new MatchHud.Tab { Name = "TIGHT END" };
+                foreach (var p in Playbook.Plays)
+                    if (Playbook.NeedsTe(p) && (_drill == null || (p.Type == PlayType.Run) == (_drill.Kind == DrillKind.Run))) te.Items.Add(PlayCard(p, null, Playbook.CatName(p.Cat)));
+                if (te.Items.Count > 0) tabs.Add(te);
             }
             // Dec 20 (Chris): SPECIAL TEAMS on 4th down: the kicks and their fakes, run and pass
             if (_drill == null && (_m.CanPunt || _m.CanFieldGoal))

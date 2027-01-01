@@ -13,6 +13,7 @@ namespace FootballGame.Sim.Teams
         public bool Late;              // the last minute of a half
         public int Margin;             // the offense's score minus the defense's
         public int Seed;               // varies the picks play to play (never the match's own random numbers)
+        public bool HasTe;             // the team has a tight end to send in
         public bool MobileQb;          // the passer can run (QB DRAW is in his coach's plans)
         // Dec 20 special teams: on 4th down, whether the offense may punt / kick a field goal, and what the CPU
         // offense's book says it would do here (None = go for it)
@@ -81,6 +82,8 @@ namespace FootballGame.Sim.Teams
             // a trick play takes time and room behind the line: not backed up, not at the goal, not with a yard to go
             if (p.Cat == PlayCat.Trick && (s.GoalLine || s.Try || s.Los < 15 || s.Los >= 88 || (s.Short && s.Down >= 3))) return false;
             if (p.TrickPass && s.Los > 75) return false;
+            if (!s.HasTe && Playbook.NeedsTe(p)) return false;
+            if (p.Id == "teseam" && (s.GoalLine || s.Los >= 88)) return false;
             if (p.Id == "fades" && !s.RedZone && !s.Try) return false;   // jump balls are a red zone call
             if (p.Id == "qbdraw" && !s.MobileQb) return false;           // only a quarterback with legs is called on to run
             return true;
@@ -89,8 +92,26 @@ namespace FootballGame.Sim.Teams
         /// <summary>How often QB DRAW is called, next to other trick plays: a change-up, not a staple.</summary>
         public static double DrawOften = 0.5;
 
+        static double Often(OffPlay p) => p.Id == "qbdraw" ? DrawOften : 1;
+
+        /// <summary>
+        /// With a tight end there are more plays to pick from in a tab. They share what the tab had before, so a team with
+        /// one runs and throws as often as a team without.
+        /// </summary>
+        static double TeShare(PlayCat c, CallSituation s)
+        {
+            if (!s.HasTe) return 1;
+            double without = 0, all = 0;
+            foreach (var p in Playbook.Plays)
+            {
+                if (p.Cat != c || !Fits(p, s)) continue;
+                all += Often(p); if (!Playbook.NeedsTe(p)) without += Often(p);
+            }
+            return all > 0 && without > 0 ? without / all : 1;
+        }
+
         public static double Weight(OffPlay p, CallSituation s, OffScheme k) =>
-            Fits(p, s) ? CatWeight(p.Cat, s) * SchemeWeight(p.Cat, k) * (p.Id == "qbdraw" ? DrawOften : 1) : 0;
+            Fits(p, s) ? CatWeight(p.Cat, s) * SchemeWeight(p.Cat, k) * Often(p) * TeShare(p.Cat, s) : 0;
 
         /// <summary>
         /// The coach's picks: the career's featured plays that fit (up to 3), then the best-weighted plays from

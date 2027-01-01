@@ -29,9 +29,11 @@ namespace FootballGame.Tests
             }
             foreach (PlayCat c in Enum.GetValues(typeof(PlayCat)))
             {
-                int n = 0; foreach (var p in Playbook.Plays) if (p.Cat == c) n++;
+                int n = 0; foreach (var p in Playbook.Plays) if (p.Cat == c && !Playbook.NeedsTe(p)) n++;
                 Assert.That(n, Is.InRange(3, 6), Playbook.CatName(c) + " tab fits on one screen");
             }
+            int te = 0; foreach (var p in Playbook.Plays) if (Playbook.NeedsTe(p)) te++;
+            Assert.That(te, Is.InRange(3, 6), "the TIGHT END tab fits on one screen");
             var ids = new HashSet<string>();
             foreach (var p in Playbook.Plays) Assert.IsTrue(ids.Add(p.Id), "unique id " + p.Id);
             Assert.GreaterOrEqual(Playbook.Plays.Length, 25);

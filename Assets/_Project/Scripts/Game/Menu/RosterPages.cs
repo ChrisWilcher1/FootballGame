@@ -18,8 +18,18 @@ namespace FootballGame.Game.Menu
         TeamInfo[] _cache;
 
         public TeamInfo Team => (_cache ??= new TeamInfo[Mathf.Max(1, Count)])[Index] ??= Build(Index);
-        public RosterSpot[] Unit => Defense ? Team.Defense : Team.Offense;
-        public string Job(int slot) => Defense ? Roles.ShortName((DefRole)slot) : Roles.ShortName((OffRole)slot);
+        /// <summary>The seven starters, and on offense the tight end who comes in for a receiver.</summary>
+        public RosterSpot[] Unit
+        {
+            get
+            {
+                if (Defense) return Team.Defense;
+                if (Team.TightEnd == null || Array.IndexOf(Team.Offense, Team.TightEnd) >= 0) return Team.Offense;
+                var all = new RosterSpot[Team.Offense.Length + 1]; Team.Offense.CopyTo(all, 0); all[all.Length - 1] = Team.TightEnd;
+                return all;
+            }
+        }
+        public string Job(int slot) => slot >= Roles.Count ? "TE" : Defense ? Roles.ShortName((DefRole)slot) : Roles.ShortName((OffRole)slot);
 
         /// <summary>All fourteen players averaged, the way the matchup page's grades are (League.Grades).</summary>
         public int Overall { get { double s = 0; foreach (var p in Team.Offense) s += p.Overall; foreach (var p in Team.Defense) s += p.Overall; return (int)Math.Round(s / 14); } }
@@ -60,19 +70,20 @@ namespace FootballGame.Game.Menu
             Piece(Style.Button(Stage, Width - 150, 24, 150, 84, "BACK", MenuTone.Plain, GoBack));
 
             var box = Piece(Style.Panel(Stage, 0, 124, Width, 548));
-            const float head = 14, first = 56, rowH = 69, each = 104, from = 458;
+            const float head = 14, first = 56, each = 104, from = 458;
             var columns = _book.Defense ? Defense : Offense;
             Style.Words(box, 40, head, 60, 36, "Pos", 23, MenuTone.Soft);
             Style.Words(box, 118, head, 230, 36, "Name", 23, MenuTone.Soft);
             Style.Words(box, 364, head, 90, 36, "Overall", 23, MenuTone.Soft, TextAnchor.MiddleCenter);
             for (int c = 0; c < columns.Length; c++) Style.Words(box, from + c * each, head, each, 36, columns[c].Item2, 23, MenuTone.Soft, TextAnchor.MiddleCenter);
             var unit = _book.Unit;
+            float rowH = unit.Length > 7 ? 60 : 69;
             for (int r = 0; r < unit.Length; r++)
             {
                 var p = unit[r]; int slot = r;
                 bool me = _book.Highlight != null && _book.Highlight(p);
                 var row = Style.Band(box, 20, first + r * rowH, Width - 40, rowH - 4, me ? 0.2f : r % 2 == 0 ? 0.055f : 0f, () => _pages.Go(new RosterPlayerPage(_book, slot, _pages, _close, _depth)));
-                const float h = rowH - 4;
+                float h = rowH - 4;
                 Style.Words(row, 20, 0, 70, h, _book.Job(r), 26, MenuTone.Soft);
                 Style.Words(row, 98, 0, 250, h, p.Name, 29, me ? MenuTone.Star : MenuTone.Plain, TextAnchor.MiddleLeft, true);
                 Style.Name(row, 344, (h - 34) * 0.5f, 90, p.Overall.ToString(), 38, TextAnchor.MiddleCenter);

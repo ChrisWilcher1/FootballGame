@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using FootballGame.Sim.Matches;
 using FootballGame.Sim.Teams;
 using NUnit.Framework;
@@ -19,7 +20,7 @@ namespace FootballGame.Tests
         public void TheWorkIsCountedAndAgreesWithTheBoxScore()
         {
             var all = new WorkLine(); var line = new WorkLine(); int missed = 0, broke = 0;
-            for (int g = 0; g < 8; g++)
+            for (int g = 0; g < 24; g++)   // 24 games: in 8 there was sometimes no scramble at all
             {
                 var teams = new[] { League.Build(g % 6, (uint)(g * 7 + 1)), League.Build((g + 3) % 6, (uint)(g * 13 + 5)) };
                 var m = new Match(teams[0], teams[1], (uint)(1000 + g * 77), human: -1);
@@ -27,8 +28,9 @@ namespace FootballGame.Tests
                 Assert.AreEqual(Phase.Final, m.Phase, "game finished");
                 for (int s = 0; s < 2; s++)
                 {
-                    var off = Of(m, teams[s].Offense); var def = Of(m, teams[s].Defense); var box = Box(m, teams[s].Offense); var theirs = Box(m, teams[1 - s].Defense);
-                    foreach (var spot in teams[s].Offense)
+                    var offense = teams[s].Offense.Append(teams[s].TightEnd).ToArray();   // the tight end comes in for a receiver
+                    var off = Of(m, offense); var def = Of(m, teams[s].Defense); var box = Box(m, offense); var theirs = Box(m, teams[1 - s].Defense);
+                    foreach (var spot in offense)
                     {
                         var w = m.Stats.WorkOf(spot); var b = m.Stats.For(spot);
                         Assert.LessOrEqual(w.PassHeld, w.PassBlocks); Assert.LessOrEqual(w.RunHeld, w.RunBlocks); Assert.LessOrEqual(w.Opened, w.RunHeld);
@@ -45,7 +47,7 @@ namespace FootballGame.Tests
             }
             // the rest of the missed tackles are on men running back an interception
             Assert.That(broke, Is.InRange(missed * 0.9, missed), "every tackle beaten is somebody's miss");
-            TestContext.WriteLine($"a team a game: pass blocks {all.PassBlocks / 16.0:F1} held {all.PassHeld / 16.0:F1}, run blocks {all.RunBlocks / 16.0:F1} held {all.RunHeld / 16.0:F1} opened {all.Opened / 16.0:F1}, pressures {all.Pressures / 16.0:F1}, stuffs {all.Stuffs / 16.0:F1}, broken {all.Broken / 16.0:F1}, moves {all.Moves / 16.0:F1}, contested {all.Contested / 16.0:F1}, scrambles {all.Scrambles / 16.0:F1}");
+            TestContext.WriteLine($"a team a game: pass blocks {all.PassBlocks / 48.0:F1} held {all.PassHeld / 48.0:F1}, run blocks {all.RunBlocks / 48.0:F1} held {all.RunHeld / 48.0:F1} opened {all.Opened / 48.0:F1}, pressures {all.Pressures / 48.0:F1}, stuffs {all.Stuffs / 48.0:F1}, broken {all.Broken / 48.0:F1}, moves {all.Moves / 48.0:F1}, contested {all.Contested / 48.0:F1}, scrambles {all.Scrambles / 48.0:F1}");
             foreach (var (what, n) in new[] { ("held pass blocks", all.PassHeld), ("held run blocks", all.RunHeld), ("opened runs", all.Opened), ("pressures", all.Pressures), ("stuffs", all.Stuffs), ("broken tackles", all.Broken), ("moves", all.Moves), ("contested catches", all.Contested), ("scrambles", all.Scrambles) })
                 Assert.Greater(n, 0, what + " are counted");
             Assert.Greater(line.PassBlocks + line.RunBlocks, (all.PassBlocks + all.RunBlocks) / 2, "the line does most of the blocking");

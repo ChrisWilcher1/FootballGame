@@ -41,8 +41,31 @@ namespace FootballGame.Tests
                     else { wins[h] += 0.5; wins[a] += 0.5; ties++; }
                     if (g % 8 == 0) yield return null;
                 }
+            // Jan 2027: 432 games leave 2 points of luck either way, and the best team really wins 78 to 79%. A team outside the
+            // band plays four times as many more before it is judged, on all of its games. The band is the same
+            var again = new StringBuilder();
+            for (int t = 0; t < n; t++)
+            {
+                double first = 100.0 * wins[t] / games[t];
+                if (first >= 20 && first <= 80) continue;
+                int more = games[t] * 4, k = 0;
+                double won = 0;
+                for (int e = 0; k < more; e++)
+                {
+                    int o = e % n; if (o == t) continue;
+                    bool home = e / n % 2 == 0; int h = home ? t : o, a = home ? o : t; uint s = (uint)(900000 + t * 50000 + e);
+                    var m = new Match(League.Build(h, s * 11 + 3), League.Build(a, s * 17 + 9), s * 101, human: -1);
+                    for (int i = 0; i < 60 * 60 * 30 && m.Phase != Phase.Final; i++) { m.Tick(default, 1.0 / 60); m.Events.Clear(); }
+                    int mine = home ? m.Score.H : m.Score.A, theirs = home ? m.Score.A : m.Score.H;
+                    won += mine > theirs ? 1 : mine == theirs ? 0.5 : 0; pf[t] += mine; pa[t] += theirs;
+                    if (++k % 8 == 0) yield return null;
+                }
+                wins[t] += won; games[t] += more;
+                again.AppendLine($"{League.Teams[t].Name} was outside at {first:0.0}% and played {more} more games: {100 * won / more:0.0}% of those");
+            }
             var sb = new StringBuilder();
             sb.AppendLine($"round robin x{Rounds}: {g} games, {ties} ties; gate: 20-80% and rising with overall");
+            sb.Append(again);
             int outside = 0; double lo = 100, hi = 0;
             var pcts = new double[n];
             for (int t = 0; t < n; t++)

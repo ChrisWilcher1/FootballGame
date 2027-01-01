@@ -401,7 +401,7 @@ namespace FootballGame.Sim.Matches
         void CoverZone(Player d, Job job, double dt)
         {
             var b = d.B;
-            var ctx = new AlignCtx { Bx = Bx, L = Los, S = Flip, Xx = O(OffRole.X).B.X, Zx = O(OffRole.Z).B.X };
+            var ctx = new AlignCtx { Bx = Bx, L = Los, S = Flip, Xx = O(OffRole.X).B.X, Zx = O(OffRole.Z).B.X, Te = Playbook.NeedsTe(Play) };
             var lm = DefenseCalls.Landmark(job, ctx, Call);
             // Dec 17 IQ pass: the middle safety rotates toward a passer who rolls out (that's where the ball goes)
             if (IqPass && job.Zone == ZoneSpot.DeepM && Ball.Holder == Passer && !Thrown && Math.Abs(Passer.B.X - Bx) > 4)

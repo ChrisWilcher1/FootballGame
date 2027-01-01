@@ -354,6 +354,7 @@ namespace FootballGame.Sim.Matches
             Late = !Ot.Active && Clock < 60, Margin = Score[Poss] - Score[1 - Poss],
             Seed = TickNo,
             MobileQb = QB != null && Eff(QB, Rating.SPD) >= MobileQbSpeed,
+            HasTe = Teams[Poss].TightEnd != null,
             CanPunt = PuntAllowed, CanFg = FieldGoalAllowed,
             FourthKick = FourthKickPlan() == "punt" ? FakeKind.Punt : FourthKickPlan() == "fg" ? FakeKind.FieldGoal : FakeKind.None,
         };

@@ -225,7 +225,7 @@ namespace FootballGame.Sim.Matches
 
         void SetupKick(OffPlay pl, KickKind k)
         {
-            if (k != KickKind.Kickoff) RestoreQb();
+            if (k != KickKind.Kickoff) { RestoreQb(); SendZ(false); }
             Play = pl;
             Call = _defPick != null ? DefenseCalls.ById(_defPick) : DefenseCalls.Calls[0];
             // Dec 20: the special teams unit the defense sent out (a normal call gets the plain return / rush unit)

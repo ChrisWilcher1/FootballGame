@@ -121,7 +121,7 @@ namespace FootballGame.Game
         }
 
         /// <summary>What a defender's job reads as on his tag.</summary>
-        public static string JobText(in Job j)
+        public static string JobText(in Job j, bool tightEnd = false)
         {
             switch (j.Type)
             {
@@ -132,7 +132,7 @@ namespace FootballGame.Game
                     return j.Contain ? "RUSH · CONTAIN" : "RUSH";
                 case JobType.Spy: return "QB SPY";
                 case JobType.Man:
-                    string who = j.On == OffRole.X ? "WR 1" : j.On == OffRole.Z ? "WR 2" : j.On == OffRole.RB ? "RB" : Roles.ShortName(j.On);
+                    string who = j.On == OffRole.X ? "WR 1" : j.On == OffRole.Z ? tightEnd ? "TE" : "WR 2" : j.On == OffRole.RB ? "RB" : Roles.ShortName(j.On);
                     return (j.Press ? "PRESS " : "MAN ") + who;
             }
             switch (j.Zone)
@@ -175,7 +175,7 @@ namespace FootballGame.Game
         public void Draw(Match m, Camera cam, IList<Component> views, float pt, List<Rect> blockers = null)
         {
             if (!_shown || m == null || cam == null) return;
-            var ctx = new AlignCtx { Bx = m.Bx, L = m.Los, S = m.Flip, Xx = m.O(OffRole.X).B.X, Zx = m.O(OffRole.Z).B.X };
+            var ctx = new AlignCtx { Bx = m.Bx, L = m.Los, S = m.Flip, Xx = m.O(OffRole.X).B.X, Zx = m.O(OffRole.Z).B.X, Te = m.Play != null && Playbook.NeedsTe(m.Play) };
             var mine = m.Human >= 0 ? m.CtrlOf(m.Human) : null;
             var qb = m.QB.B;
             Placed.Clear();
@@ -243,7 +243,7 @@ namespace FootballGame.Game
                 bool you = d == mine;
                 if (sp.z <= 0) { mk.Plate.gameObject.SetActive(false); continue; }
                 mk.Plate.gameObject.SetActive(true);
-                mk.Text.text = (you ? "YOU · " : Roles.ShortName(d.DRole) + " · ") + JobText(job);
+                mk.Text.text = (you ? "YOU · " : Roles.ShortName(d.DRole) + " · ") + JobText(job, ctx.Te);
                 mk.Text.color = you ? Gold : Color.white;
                 mk.Text.fontSize = mk.Text.resizeTextMaxSize = Mathf.RoundToInt(12f * pt);
                 var tc = c; tc.a = 0.9f;

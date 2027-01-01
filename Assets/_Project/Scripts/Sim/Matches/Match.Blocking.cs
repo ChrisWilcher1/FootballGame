@@ -221,7 +221,7 @@ namespace FootballGame.Sim.Matches
                     {
                         bool meets = MeetHim(e, d, gx, gz, out _, out _, out double tm, out double late);
                         w = meets ? th + 3 - tm * 3 + job : th * 0.25 - 1 - late * 0.3 + Math.Min(job, 1);
-                        if (!IsLineman(e) && e.ORole != OffRole.RB && e.Front != FrontJob.Crack && d.DRole <= DefRole.OLBL) w -= 6;   // a receiver doesn't take on the front
+                        if (!IsLineman(e) && e.ORole != OffRole.RB && !OnTheLine(e) && e.Front != FrontJob.Crack && d.DRole <= DefRole.OLBL) w -= 6;   // a receiver doesn't take on the front
                         if (e.BlockOn == d) w += Sticky;
                     }
                     _worth[i * nd + j] = w;

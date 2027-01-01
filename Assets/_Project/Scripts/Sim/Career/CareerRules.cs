@@ -584,7 +584,8 @@ namespace FootballGame.Sim.Career
         {
             var b = new TeamBox { Name = name, Abbr = team.Abbr };
             RosterSpot passer = null, rusher = null, catcher = null, tackler = null; StatLine ps = null, rs = null, cs = null, ts = null;
-            foreach (var unit in new[] { team.Offense, team.Defense })
+            var extra = team.TightEnd != null && Array.IndexOf(team.Offense, team.TightEnd) < 0 ? new[] { team.TightEnd } : new RosterSpot[0];
+            foreach (var unit in new[] { team.Offense, extra, team.Defense })
                 foreach (var spot in unit)
                 {
                     if (spot == null) continue;

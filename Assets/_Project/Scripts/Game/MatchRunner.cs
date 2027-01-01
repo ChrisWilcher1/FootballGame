@@ -48,7 +48,7 @@ namespace FootballGame.Game
         GameAudio _audio;
         BroadcastCamera _cam;
         Camera _camera;
-        readonly MatchPlayerView[,,] _models = new MatchPlayerView[2, 2, Roles.Count]; // team, unit (0 offense, 1 defense), slot
+        readonly MatchPlayerView[,,] _models = new MatchPlayerView[2, 2, Roles.Count + 1]; // team, unit (0 offense, 1 defense), slot; the last slot of the offense is the tight end
         readonly bool[] _lying = new bool[Roles.Count * 2]; readonly float[] _lieYaw = new float[Roles.Count * 2];
         readonly MatchPlayerView[] _views = new MatchPlayerView[Roles.Count * 2];      // current view per match player
         BallView _ball;
@@ -261,12 +261,14 @@ namespace FootballGame.Game
             _sideline.Build(HomeMaterial, uniforms[0], uniforms[1], home.Style, away.Style, _sky);
             for (int t = 0; t < 2; t++)
                 for (int unit = 0; unit < 2; unit++)
-                    for (int slot = 0; slot < Roles.Count; slot++)
+                    for (int slot = 0; slot <= Roles.Count; slot++)
                     {
                         var team = t == 0 ? home : away;
-                        var spot = unit == 0 ? team.Offense[slot] : team.Defense[slot];
+                        bool tightEnd = slot == Roles.Count;
+                        if (tightEnd && (unit == 1 || team.TightEnd == null || System.Array.IndexOf(team.Offense, team.TightEnd) >= 0)) continue;
+                        var spot = tightEnd ? team.TightEnd : unit == 0 ? team.Offense[slot] : team.Defense[slot];
                         float bulk = spot.Group == PositionGroup.OL || spot.Group == PositionGroup.DL ? 1.18f : spot.Group == PositionGroup.LB ? 1.06f : 1f;
-                        int tone = _career != null && spot == _mySpot ? _career.Player.Skin : _teamGame != null && t == _teamGame.Side ? _teamGame.Skin[unit, slot] : _peer != null && OnlineSession.Own != null ? OnlineSession.Own.Skin[t][unit, slot] : -1;
+                        int tone = _career != null && spot == _mySpot ? _career.Player.Skin : tightEnd ? -1 : _teamGame != null && t == _teamGame.Side ? _teamGame.Skin[unit, slot] : _peer != null && OnlineSession.Own != null ? OnlineSession.Own.Skin[t][unit, slot] : -1;
                         var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk, t * 97 + unit * 13 + slot, tone, PlayerModelBuilder.BuildFor(spot.Group));
                         go.transform.SetParent(transform, false);
                         if (_career != null && tone >= 0 && _career.Player.Height > 0)
@@ -276,7 +278,7 @@ namespace FootballGame.Game
                             go.transform.localScale = new Vector3((float)wide, (float)tall, (float)wide);
                         }
                         var v = go.AddComponent<MatchPlayerView>();
-                        if (unit == 0) v.StanceKind = slot <= (int)OffRole.RG ? 0 : slot == (int)OffRole.QB ? 2 : 1;
+                        if (unit == 0) v.StanceKind = slot <= (int)OffRole.RG || tightEnd ? 0 : slot == (int)OffRole.QB ? 2 : 1;
                         else v.StanceKind = slot <= (int)DefRole.OLBL ? 0 : 1;
                         v.Variation = ((uint)(t * 7919 + unit * 104729 + slot * 1299709) * 2654435761u >> 8) / 16777216f;
                         var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -661,6 +663,7 @@ namespace FootballGame.Game
         {
             int unit = p.Offense ? 0 : 1, slot = p.Slot;
             var team = _m.Teams[p.TeamIdx];
+            if (p.Spot != null && p.Spot == team.TightEnd && _models[p.TeamIdx, 0, Roles.Count] != null) return _models[p.TeamIdx, 0, Roles.Count];
             if (p.Spot != null && (p.Offense ? team.Offense[slot] : team.Defense[slot]) != p.Spot)
                 for (int u = 0; u < 2; u++)
                     for (int k = 0; k < Roles.Count; k++)
@@ -680,7 +683,7 @@ namespace FootballGame.Game
             if (possChanged)
             {
                 _drawnPoss = _m.Poss;
-                foreach (var mv in _models) mv.gameObject.SetActive(false);
+                foreach (var mv in _models) if (mv != null) mv.gameObject.SetActive(false);
             }
             // each slot shows the model of the man in it (a corner stands in for the QB on kickoff returns)
             bool swapped = false;
@@ -1224,7 +1227,7 @@ namespace FootballGame.Game
         const string TagsKey = "fg.ratingtags";
         public static bool RatingTagsOn { get => PlayerPrefs.GetInt(TagsKey, 1) == 1; set { PlayerPrefs.SetInt(TagsKey, value ? 1 : 0); PlayerPrefs.Save(); } }
 
-        static string PosLabel(Player p) => p.Offense ? Roles.ShortName(p.ORole) : Roles.ShortName(p.DRole);
+        static string PosLabel(Player p) => p.Label;
 
         /// <summary>His key ratings as "SPD 95  CTH 88", the first n of the ones that make his position overall.</summary>
         static string KeyLine(RosterSpot s, int n)

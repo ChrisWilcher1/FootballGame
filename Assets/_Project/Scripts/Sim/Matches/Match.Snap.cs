@@ -35,11 +35,22 @@ namespace FootballGame.Sim.Matches
             if (q.Spot != spot) { q.Spot = spot; q.B.Athlete = spot.Athlete; }
         }
 
+        /// <summary>The tight end in for the Z receiver, or the receiver back in. A team without a tight end keeps its receiver.</summary>
+        void SendZ(bool tightEnd)
+        {
+            var z = Off[(int)OffRole.Z]; var t = Teams[Poss]; var spot = tightEnd && t.TightEnd != null ? t.TightEnd : t.Offense[(int)OffRole.Z];
+            if (z.Spot != spot) { z.Spot = spot; z.B.Athlete = spot.Athlete; }
+        }
+
+        /// <summary>The Z man is lined up next to the guard: on a run he blocks the front like a lineman.</summary>
+        bool OnTheLine(Player e) => e.ORole == OffRole.Z && Play != null && Playbook.NeedsTe(Play);
+
         void SetupPlay(OffPlay pl, DefCall call)
         {
             Play = pl; Call = call;
             // after a kickoff return the corner leaves and the quarterback comes back in
             RestoreQb();
+            SendZ(Playbook.NeedsTe(pl));
             Kick = KickKind.None; _ret = false; _kicked = false; _held = false; Kicker = null; Returner = null;
             _callFor = null;
             _rbRead = 0;
@@ -78,9 +89,10 @@ namespace FootballGame.Sim.Matches
                 Place(O(OffRole.X), pXx, pXz, 0);
                 Place(O(OffRole.Z), pZx, pZz, 0);
                 foreach (var p in new[] { O(OffRole.C), O(OffRole.LG), O(OffRole.RG) }) p.SetAct(Act.Stance, 99);
+                if (fm.Te) O(OffRole.Z).SetAct(Act.Stance, 99);
             }
 
-            var ctx = new AlignCtx { Bx = bx, L = L, S = s, Xx = pXx, Zx = pZx };
+            var ctx = new AlignCtx { Bx = bx, L = L, S = s, Xx = pXx, Zx = pZx, Te = fm.Te };
             var recX = new double[Roles.Count]; var recZ = new double[Roles.Count];
             recX[(int)OffRole.X] = pXx; recZ[(int)OffRole.X] = pXz;
             recX[(int)OffRole.Z] = pZx; recZ[(int)OffRole.Z] = pZz;
@@ -203,7 +215,7 @@ namespace FootballGame.Sim.Matches
             foreach (var w in Off) { w.JamBy = null; w.JamKind = 0; w.JamSide = 0; w.JamDur = 0; w.JamT = 0; }
             var recX = new double[Roles.Count]; var recZ = new double[Roles.Count];
             foreach (var r in Roles.Eligible) { recX[(int)r] = O(r).B.X; recZ[(int)r] = O(r).B.Z; }
-            var ctx = new AlignCtx { Bx = Bx, L = Los, S = Flip, Xx = O(OffRole.X).B.X, Zx = O(OffRole.Z).B.X };
+            var ctx = new AlignCtx { Bx = Bx, L = Los, S = Flip, Xx = O(OffRole.X).B.X, Zx = O(OffRole.Z).B.X, Te = Playbook.NeedsTe(Play) };
             AlignDefense(call, ctx, recX, recZ);
             ReadBlitz();
             PlanBlocks();
@@ -227,7 +239,7 @@ namespace FootballGame.Sim.Matches
             for (int i = 0; i < Roles.Count; i++)
             {
                 var d = Def[i];
-                var job = call.Jobs[i];
+                var job = ctx.Te ? DefenseCalls.AgainstTe(call.Jobs[i]) : call.Jobs[i];
                 if (fake == FakeKind.None)
                 {
                     var al = DefenseCalls.Align((DefRole)i, job, ctx, recX, recZ, call);

@@ -23,6 +23,8 @@ namespace FootballGame.Sim.Teams
         public TeamStyle Style;
         public RosterSpot[] Offense = new RosterSpot[Roles.Count]; // indexed by OffRole
         public RosterSpot[] Defense = new RosterSpot[Roles.Count]; // indexed by DefRole
+        /// <summary>Comes in for the Z receiver in the tight end formation. Null: the team has none and never uses it.</summary>
+        public RosterSpot TightEnd;
     }
 
     /// <summary>
@@ -109,6 +111,10 @@ namespace FootballGame.Sim.Teams
                 case PositionGroup.WR:
                     S(Rating.SPD, 89); S(Rating.ACL, 88); S(Rating.AGI, 87); S(Rating.STR, 60); S(Rating.AWR, 74);
                     S(Rating.CTH, 84); S(Rating.RTE, 82); S(Rating.REL, 78); S(Rating.JMP, 80); S(Rating.CAR, 72); S(Rating.BTK, 60); S(Rating.VIS, 70); break;
+                case PositionGroup.TE:
+                    S(Rating.SPD, 77); S(Rating.ACL, 77); S(Rating.AGI, 73); S(Rating.STR, 78); S(Rating.AWR, 75);
+                    S(Rating.CTH, 79); S(Rating.RTE, 72); S(Rating.REL, 72); S(Rating.JMP, 74); S(Rating.CAR, 74); S(Rating.BTK, 74); S(Rating.VIS, 66);
+                    S(Rating.PBK, 66); S(Rating.RBK, 74); break;
                 case PositionGroup.OL:
                     S(Rating.SPD, 54); S(Rating.ACL, 62); S(Rating.AGI, 55); S(Rating.STR, 88); S(Rating.AWR, 76);
                     S(Rating.PBK, 82); S(Rating.RBK, 80); break;
@@ -146,7 +152,7 @@ namespace FootballGame.Sim.Teams
 
         static double WeightOf(PositionGroup g) => g switch
         {
-            PositionGroup.OL => 1.45, PositionGroup.DL => 1.4, PositionGroup.LB => 1.15, PositionGroup.RB => 1.0,
+            PositionGroup.OL => 1.45, PositionGroup.DL => 1.4, PositionGroup.LB => 1.15, PositionGroup.TE => 1.18, PositionGroup.RB => 1.0,
             PositionGroup.QB => 1.03, PositionGroup.S => 0.97, _ => 0.9
         };
 
@@ -171,6 +177,8 @@ namespace FootballGame.Sim.Teams
                 t.Offense[i] = Spot(OffGroups[i], OffNums[i], overall, offBoost != null ? offBoost[i] : 0, offSpeed != null ? offSpeed[i] : 0, runningQb, rng, noise);
                 t.Defense[i] = Spot(DefGroups[i], DefNums[i], overall, defBoost != null ? defBoost[i] : 0, defSpeed != null ? defSpeed[i] : 0, false, rng, noise);
             }
+            // the tight end has his own dice, so everybody else keeps the name and the ratings he had
+            t.TightEnd = Spot(PositionGroup.TE, 88, overall, 0, 0, false, new SimRandom(seed * 2654435761u ^ 0x7E7E7E7Eu), noise);
             return t;
         }
 

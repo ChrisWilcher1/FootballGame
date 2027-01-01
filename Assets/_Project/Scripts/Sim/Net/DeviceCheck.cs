@@ -16,19 +16,19 @@ namespace FootballGame.Sim.Net
         public const int Count = 40;
 
         // When the rules change, run DeterminismTests: it prints the new numbers to put here.
-        public const int Rules = 36;
+        public const int Rules = 37;
         static readonly ulong[] Expected =
         {
-            0x71b1ecab7c0ad08e, 0x8f053f9c7b042792, 0xc161dd888593ebed, 0x902353c2628c7104,
-            0xb3547b62339c55ee, 0x4ccfaab4d9ce29ef, 0x35bde7efb6842cef, 0xd7a66acfe6196fc5,
-            0x2e7b0fdf3cf45ad0, 0xba34528945cd9e8f, 0x22e8703b632feabd, 0xb1de5e24b9adf253,
-            0xe7332dea9d73cf5a, 0x9ec6273ba2314738, 0x27af75ab4d48b937, 0xddccc06418708141,
-            0xcd0708f15a17e5ef, 0xf0f1112bdb9a9665, 0x61f39325db9a204c, 0x8f319bf7bf5ce2f0,
-            0x5fd2bde4a7b07fed, 0xc48ae6f2b8d1a7b6, 0x22d5665700f258aa, 0x75523dd7e1095ce6,
-            0x670b43bc3b997c96, 0xa49ad4343d82acec, 0xabfcdc00aac0fbd9, 0xd334d4f2db269a78,
-            0xa626b35cb22f87aa, 0x0ab362ae784ae40a, 0x5cd498ba9904f08b, 0x6db48ef5768a864b,
-            0x4a75b1511c9c4292, 0xe90c8d1da8580c9d, 0x9211db1386dc6c6f, 0x97f180318d39e33d,
-            0x8fba4fc060f40a89, 0xac782bc1bd394a40, 0x5ce74938c1eea64f, 0x7e3eddfb64b3e99a,
+            0x1d84c87237ca4c0f, 0x2b2b924bdaf0b2d6, 0x5ac44225f0b73aa0, 0x71568972e7519e70,
+            0x6a540ad34e2c0840, 0x7f1dd147935f6733, 0x50f7ea4044879b77, 0xb77253009d6471b3,
+            0x1d36fc9f2877e9b2, 0x8c345212550a58de, 0xaa97af451a7c0bbe, 0xbca3089adfcfd1c0,
+            0xc5e47f7e968c27f1, 0x0e40338b4421a05d, 0x94b4ca86af07e084, 0xd3ac28563ca83c32,
+            0x8c23f3a61bfb21c6, 0x636e19089ef9291f, 0xcb9e5b4728fbc7b8, 0x52bcbf398e6ec299,
+            0x7523c6e68812969c, 0x2be26ec440952bdb, 0xb25995f06e98cfd8, 0xc033ff1f92049f95,
+            0xb436996c751e02b7, 0xeab1452b6f68e20e, 0xd477737a41ec13e9, 0x7184da7149746cb9,
+            0x79990735a7777511, 0x366177345e5256f7, 0x76e4964586abcb32, 0xd9a5005e25a1e722,
+            0x4a79a5f3e0b43543, 0x52c2d876898c392a, 0x4bd589960cc6c7b7, 0xcb855e6c3029e9ab,
+            0x70bdd1ade01e9423, 0x0ada30fdc4ac6c81, 0xc84684df02dd2b43, 0x884523e19df697f3,
         };
         const ulong ExpectedMath = 0x07fdb02186634b22;
 
