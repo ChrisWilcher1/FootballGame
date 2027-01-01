@@ -2,6 +2,7 @@ using System;
 using System.Text;
 using FootballGame.Franchise;
 using FootballGame.FranchiseMatch;
+using FootballGame.Sim.Matches;
 using FootballGame.Sim.Net;
 using FootballGame.Sim.Players;
 using FootballGame.Sim.Teams;
@@ -37,6 +38,24 @@ namespace FootballGame.FranchiseUI
 
         public static RosterSnapshot HomeOf(MatchSetup s) => Roster(s.HomeTeam);
         public static RosterSnapshot AwayOf(MatchSetup s) => Roster(s.AwayTeam);
+
+        /// <summary>What this side's 14 starters did, for the server (<see cref="StatSheet"/>).</summary>
+        public static string Sheet(Match m, int side)
+        {
+            var lines = new int[Lineup.Starters][];
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var spot = i < Lineup.PerSide ? m.Teams[side].Offense[i] : m.Teams[side].Defense[i - Lineup.PerSide];
+                var b = m.Stats.For(spot); var w = m.Stats.WorkOf(spot);
+                // in the order of Stat
+                lines[i] = new[]
+                {
+                    b.Comp, b.PassYd, b.PassTd, b.Int, b.RushYd, b.RushTd, b.Rec, b.RecYd, b.RecTd, b.Tkl, b.Sack, b.Tfl, b.Pbu, b.DefInt, b.FF,
+                    w.PassHeld, w.RunHeld, w.Opened, w.Pressures, w.Stuffs, w.Broken, w.Moves, w.Contested, w.Scrambles
+                };
+            }
+            return StatSheet.Write(lines);
+        }
 
         /// <summary>The same on both phones and never used before: both seeds and both players go into it. A rematch has new seeds.</summary>
         public static string MatchId(MatchSetup s, string home, string away)

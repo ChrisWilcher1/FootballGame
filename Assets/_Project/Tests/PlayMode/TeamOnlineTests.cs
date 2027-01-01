@@ -139,7 +139,9 @@ namespace FootballGame.Tests
                 buy = phones[1].Buy(new[] { First() }); yield return Done(buy); Assert.IsNotNull(buy.Result, "only one is free");
 
                 string id = Guid.NewGuid().ToString("N"); var codes = new[] { AccountRules.RosterCode(Open(dir, "p0").Snapshot()), AccountRules.RosterCode(Open(dir, "p1").Snapshot()) };
-                MatchNote Note(int me, bool over) => new MatchNote { Id = id, Account = ids[me], Opponent = ids[1 - me], TheirRoster = codes[1 - me], Over = over, Result = me == 0 ? 1 : -1, Us = me == 0 ? 21 : 14, Them = me == 0 ? 14 : 21, Game = over ? "test" : null };
+                string Sheet(int done) { var l = new int[Lineup.Starters][]; for (int i = 0; i < l.Length; i++) l[i] = new int[StatSheet.Stats]; l[3][(int)Stat.Completions] = done; return StatSheet.Write(l); }
+                var sheets = new[] { Sheet(2), Sheet(3) };   // the passer's completions
+                MatchNote Note(int me, bool over) => new MatchNote { Id = id, Account = ids[me], Opponent = ids[1 - me], TheirRoster = codes[1 - me], Over = over, Result = me == 0 ? 1 : -1, Us = me == 0 ? 21 : 14, Them = me == 0 ? 14 : 21, Game = over ? "test" : null, Sheet = over ? sheets[me] : null, TheirSheet = over ? sheets[1 - me] : null };
                 yield return Timed(phones[1].Report(Note(1, false)), "kickoff 1", log);
                 yield return Be("fgtest0", false); Assert.AreEqual(ids[0], auth.PlayerId);
                 yield return Timed(phones[0].Report(Note(0, false)), "kickoff 0", log);
@@ -148,8 +150,8 @@ namespace FootballGame.Tests
                 Assert.AreEqual(1, pays.Count); Assert.AreEqual(0, pays[0].Coins); Assert.AreEqual(AccountRules.LossXp, pays[0].Xp);
                 yield return Be("fgtest0", false); yield return Timed(phones[0].Run(), "the winner is paid", log);
                 Assert.AreEqual(2, pays.Count); Assert.AreEqual(AccountRules.WinCoins, pays[1].Coins);
-                Assert.AreEqual(1100, Open(dir, "p0").Coins); Assert.AreEqual(AccountRules.WinXp, Open(dir, "p0").Players().First(p => p.Spot >= 0).Owned.Xp);
-                yield return Done(phones[0].Report(Note(0, true))); Assert.AreEqual(1100, Open(dir, "p0").Coins, "the same match never pays twice");
+                int coins = 1100 + pays[1].ExtraCoins; Assert.AreEqual(coins, Open(dir, "p0").Coins); Assert.AreEqual(MasteryRules.ForPlaying + 12, Open(dir, "p0").Players()[3].Owned.Mastery, "two completions"); Assert.AreEqual(AccountRules.WinXp, Open(dir, "p0").Players().First(p => p.Spot >= 0).Owned.Xp);
+                yield return Done(phones[0].Report(Note(0, true))); Assert.AreEqual(coins, Open(dir, "p0").Coins, "the same match never pays twice");
             }
             finally { Directory.CreateDirectory("Logs/team_online"); File.WriteAllText("Logs/team_online/server_match_report.txt", log.ToString()); auth.SignOut(); auth.SwitchProfile(was); }
         }

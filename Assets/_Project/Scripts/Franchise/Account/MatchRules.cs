@@ -34,7 +34,13 @@ namespace FootballGame.Franchise
         public int Result, Us, Them;
         /// <summary>The fingerprint of the final state, equal on both phones.</summary>
         public string Game;
+        /// <summary>What this team and the other one did (<see cref="StatSheet"/>). Empty from a game that doesn't send it.</summary>
+        public string Sheet = "", TheirSheet = "";
     }
+
+    /// <summary>Something reached in a match and what it brought, in words for the screen.</summary>
+    [Serializable]
+    public sealed class Extra { public string What, Brings; }
 
     /// <summary>One side of a match as the server keeps it. Each player's own calls write only his own side.</summary>
     [Serializable]
@@ -50,6 +56,7 @@ namespace FootballGame.Franchise
         public MatchEnd How;
         public int Result, Us, Them;
         public string Game;
+        public string Sheet = "", TheirSheet = "";
 
         public MatchSide Copy() => (MatchSide)MemberwiseClone();
     }
@@ -68,6 +75,12 @@ namespace FootballGame.Franchise
         /// <summary>The players who reached a new level.</summary>
         public string[] LevelUps = new string[0];
         public int TeamLevelBefore, TeamLevel;
+        /// <summary>From goals, milestones and mastery, on top of <see cref="Coins"/> and <see cref="Xp"/>.</summary>
+        public int ExtraCoins, Fragments, ExtraXp;
+        /// <summary>Goals, milestones and mastery tiers reached, a line each for the screen.</summary>
+        public Extra[] Extras = new Extra[0];
+        /// <summary>Mastery points by starting spot; empty when it didn't count for mastery.</summary>
+        public int[] Mastery = new int[0];
     }
 
     /// <summary>How often this opponent was met today.</summary>
@@ -108,7 +121,7 @@ namespace FootballGame.Franchise
             if (now == null) return new SyncReply { Result = SyncResult.NoTeam };
             if (ask.SaveVersion > FranchiseState.CurrentVersion) return new SyncReply { Result = SyncResult.ServerBehind };
             if (ask.SaveVersion < now.Team.Version) return new SyncReply { Result = SyncResult.UpdateGame };
-            if (!GoodId(n?.Id) || !GoodId(n.Opponent) || n.Opponent == me || n.TheirRoster == null || n.TheirRoster.Length > 32 || n.Game?.Length > 32)
+            if (!GoodId(n?.Id) || !GoodId(n.Opponent) || n.Opponent == me || n.TheirRoster == null || n.TheirRoster.Length > 32 || n.Game?.Length > 32 || n.Sheet?.Length > StatSheet.Longest || n.TheirSheet?.Length > StatSheet.Longest)
                 return new SyncReply { Result = SyncResult.Refused, Problem = "a match that can't be" };
             var done = Array.Find(now.Decided, d => d.Id == n.Id);
             if (done != null) return Reply(now, done);   // it came twice
@@ -129,7 +142,7 @@ namespace FootballGame.Franchise
             if (n.Over && !mine.Over)
             {
                 mine = side = mine.Copy();
-                mine.Over = true; mine.Ended = utc; mine.How = n.How; mine.Result = Math.Sign(n.Result); mine.Us = n.Us; mine.Them = n.Them; mine.Game = n.Game;
+                mine.Over = true; mine.Ended = utc; mine.How = n.How; mine.Result = Math.Sign(n.Result); mine.Us = n.Us; mine.Them = n.Them; mine.Game = n.Game; mine.Sheet = n.Sheet; mine.TheirSheet = n.TheirSheet;
             }
 
             var verdict = Judge(mine, theirs, utc, out int result, out bool quit, out string why);
@@ -138,7 +151,7 @@ namespace FootballGame.Franchise
 
             store = store ?? now.Copy();
             store.OpenMatches = Array.FindAll(store.OpenMatches, id => id != n.Id);
-            if (verdict == MatchState.Counted) { Pay(store, mine, pay, quit, utc); Up(store); }
+            if (verdict == MatchState.Counted) { Pay(store, mine, AgreedSheet(mine, theirs), pay, quit, utc); Up(store); }
             store.Decided = Add(store.Decided, pay, Remembered);
             return Reply(store, pay);
         }
@@ -186,7 +199,7 @@ namespace FootballGame.Franchise
             return MatchState.NoGame;
         }
 
-        void Pay(AccountRecord r, MatchSide mine, MatchPay pay, bool quit, long utc)
+        void Pay(AccountRecord r, MatchSide mine, int[][] sheet, MatchPay pay, bool quit, long utc)
         {
             int day = (int)(utc / 86400);
             if (r.Day != day) { r.Day = day; r.PaidWins = 0; r.Today = new Faced[0]; }
@@ -207,8 +220,9 @@ namespace FootballGame.Franchise
             }
             t.Coins += pay.Coins; t.Xp += pay.Xp;
             pay.TeamLevel = UpgradeRules.TeamLevel(t);
+            int more = PayExtras(t, mine, sheet, pay, utc);
             var up = new List<string>();
-            foreach (var p in t.Players) if (Array.IndexOf(mine.Starters, p.OwnedId) >= 0 && UpgradeRules.AddXp(p, pay.Xp) > 0) up.Add(p.OwnedId);
+            foreach (var p in t.Players) if (Array.IndexOf(mine.Starters, p.OwnedId) >= 0 && UpgradeRules.AddXp(p, pay.Xp + more) > 0) up.Add(p.OwnedId);
             pay.LevelUps = up.ToArray();
         }
     }

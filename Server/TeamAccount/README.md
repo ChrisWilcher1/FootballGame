@@ -7,7 +7,8 @@ tested without a server in `TeamAccountTests` and `TeamUpgradeTests`.
 - The team is private player data in Cloud Save (key `team`). Only this module can read or write it.
 - The server owns the players, their levels and upgrades, and the Coins. Upgrades are bought here, all of a list or none.
 - Each online match has a private custom item `match-<id>` with one key per player. Both phones report; a player is paid on
-  his own call once the two reports agree (`MatchRules`). The owner's choices (name, colors, styles, lineup, season) come from the
+  his own call once the two reports agree (`MatchRules`). Goals,
+  milestones and mastery are paid with it (`ExtraRules`), from the statistics both phones sent. The owner's choices (name, colors, styles, lineup, season) come from the
   phone and are checked. A season earns nothing.
 - `Franchise` changes that alter the saved team or the player list need a new deployment before a game that has them.
 

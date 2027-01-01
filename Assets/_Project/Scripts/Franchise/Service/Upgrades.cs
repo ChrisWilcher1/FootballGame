@@ -44,6 +44,11 @@ namespace FootballGame.Franchise
         public int TeamXp => _state.Xp;
         public int TeamLevel => UpgradeRules.TeamLevel(_state);
         public int FreeUpgrades => _state.FreeUpgrades;
+        public int Fragments => _state.Fragments;
+        /// <summary>Milestones reached (<see cref="Milestones"/>).</summary>
+        public int MilestonesHad => _state.Milestones;
+        /// <summary>Goals as they stand on this day (<see cref="GoalRules.DayOf"/>).</summary>
+        public GoalState GoalsOn(int day) => GoalRules.At(_state.Goals, day);
         public int Matches => _state.Matches;
         public int Wins => _state.Wins;
 
@@ -181,6 +186,7 @@ namespace FootballGame.Franchise
         internal static void CopyEarnings(FranchiseState from, FranchiseState to)
         {
             to.Coins = from.Coins; to.Xp = from.Xp; to.FreeUpgrades = from.FreeUpgrades; to.Matches = from.Matches; to.Wins = from.Wins;
+            to.Milestones = from.Milestones; to.Fragments = from.Fragments; to.Goals = from.Goals?.Copy() ?? new GoalState();
             to.Players = from.Copy().Players;
         }
     }

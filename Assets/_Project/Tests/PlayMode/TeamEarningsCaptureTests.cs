@@ -46,7 +46,7 @@ namespace FootballGame.Tests
             public void TheyReport(MatchNote n)
             {
                 var m = Side(n.Id, "me");
-                _sides[n.Id + "/them"] = new MatchSide { Player = "them", Opponent = "me", Roster = n.TheirRoster, TheirRoster = m.Roster, Began = m.Began, Ended = m.Ended, Over = true, How = n.How, Result = -n.Result, Us = n.Them, Them = n.Us, Game = n.Game };
+                _sides[n.Id + "/them"] = new MatchSide { Player = "them", Opponent = "me", Roster = n.TheirRoster, TheirRoster = m.Roster, Began = m.Began, Ended = m.Ended, Over = true, How = n.How, Result = -n.Result, Us = n.Them, Them = n.Us, Game = n.Game, Sheet = n.TheirSheet, TheirSheet = n.Sheet };
             }
         }
 
@@ -61,7 +61,7 @@ namespace FootballGame.Tests
 
         Func<string, MatchSetup, LanMatch> _meet; LanMatch _mine;
         [SetUp] public void Stranger() { _meet = OnlineSession.InternetMeet; OnlineSession.InternetMeet = (place, setup) => _mine = LanMatch.Pending(true, setup, "LOOKING FOR YOUR OPPONENT"); }
-        [TearDown] public void NoServer() { OnlineSession.End(); OnlineSession.InternetMeet = _meet; TeamSession.ServerOverride = null; }
+        [TearDown] public void NoServer() { OnlineSession.End(); MyTeamScreen.NowOverride = null; OnlineSession.InternetMeet = _meet; TeamSession.ServerOverride = null; }
 
         [UnityTest, Timeout(900000)]
         public IEnumerator AMatchPaysAndThePlayersGrow()
@@ -71,7 +71,7 @@ namespace FootballGame.Tests
 
         IEnumerator Tour()
         {
-            var server = new Pretend(); TeamSession.ServerOverride = server;
+            var server = new Pretend(); TeamSession.ServerOverride = server; MyTeamScreen.NowOverride = 1_800_000_000;
             Press("MyTeam"); yield return Portraits(); Shot("01_team");
             Assert.IsTrue(Screen.SavedOnline); Assert.AreEqual(1000, Screen.Team.Coins);
 
@@ -108,10 +108,16 @@ namespace FootballGame.Tests
             server.TheyReport(Screen.JustPlayed[0].Note); TeamSession.SaveOnline();
             yield return Until(() => Screen.Team.Coins == 1100); yield return Wait(0.3f); Shot("10_paid");
             Assert.AreEqual(100, Screen.Team.Players().First(p => p.Spot >= 0).Owned.Xp); Assert.AreEqual(1, Screen.Team.Wins);
+            Assert.GreaterOrEqual(Screen.Team.Players()[0].Owned.Mastery, MasteryRules.ForPlaying, "both phones sent the same stats");
+            Press("Btn PLAY AGAIN"); yield return Wait(0.9f); Press("Btn SEE GOALS"); yield return Wait(0.9f); Shot("10b_goals"); Assert.AreEqual(1, Screen.Team.GoalsOn(GoalRules.DayOf(Screen.Now)).Today[0], "one match of today's three");
+            Press("Btn BACK"); yield return Wait(0.9f); Press("Btn BACK"); yield return Wait(0.9f);
 
             // many matches later
-            foreach (var p in server.Record.Team.Players) p.Level = 6;
+            foreach (var p in server.Record.Team.Players) { p.Level = 6; p.Mastery = 3400; }
+            server.Record.Team.Xp = 1900; server.Record.Team.Matches = 19; server.Record.Team.Milestones = 1; server.Record.Team.Goals.ThisWeek = new[] { 7, 3, 412, 8 }; server.Record.Team.Goals.Today = new[] { 2, 150, 11 };
             server.Record.Revision++; server.Record.Chosen = server.Record.Revision; TeamSession.SaveOnline(); yield return Until(() => Screen.Points > 20); yield return Portraits();
+            Press("Btn DETAILS"); yield return Wait(0.9f); Shot("10c_details"); Press("Btn MASTERY"); yield return Wait(0.9f); Shot("10d_mastery"); Press("Btn BACK"); yield return Wait(0.9f); Press("Btn BACK"); yield return Wait(0.9f);
+            Screen.ShowGoals(); yield return Wait(0.9f); Shot("10e_goals_week"); Press("Btn BACK"); yield return Wait(0.9f); Press("Btn BACK"); yield return Wait(0.9f);
             Press("Btn UPGRADE"); yield return Wait(0.9f); Press("Btn MORE"); yield return Wait(0.3f); Shot("11_two_at_once");
             Press("Btn UPGRADE"); yield return Until(() => !Screen.Buying); yield return Wait(0.3f); Shot("12_upgraded"); Assert.Less(Screen.Team.Coins, 1100);
             Press("Btn BACK"); yield return Wait(0.9f); Press("Btn PLAY A MATCH"); yield return Wait(0.9f); Press("Btn UPGRADE"); yield return Wait(0.9f); Shot("13_suggested");

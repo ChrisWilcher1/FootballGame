@@ -227,20 +227,20 @@ The 70 fictional players already written keep their people and ratings. Their ar
 
 ## 5. Mastery
 
-**A player masters his job by doing it. An average match is worth about 100 mastery points for every position.** The points below are set from 600 computer games by the starting team.
+**A player masters his job by doing it. An average match is worth about 100 mastery points for every position.** The points below were set on January 1 from 210 computer games by the starting team; they give every position between 87 and 119 points a match.
 
 | Position | An average match today | Earns points for |
 | --- | --- | --- |
-| QB | 8.3 completions, 122 yards, 0.8 touchdowns | Completions 4, yards 0.25, touchdowns 30, scrambles 15; an interception costs 10 |
-| RB | 27 yards, 2.5 catches, 0.15 touchdowns | Yards 1.5, catches 8, touchdowns 40, broken tackles and moves 10 |
-| WR and TE | 2.9 catches, 51 yards, 0.3 touchdowns | Catches 12, yards 0.6, touchdowns 40, contested catches 15, tight end blocks 5 |
-| C and G | 5 to 10 pass blocks held, 3 to 4 run blocks held, 1 run opened | Pass blocks held 5, run blocks held 6, runs opened 15 (proposed) |
-| DT | 0.5 tackles, 0.1 sacks, 2 pressures, 0.2 stuffed runs | Tackles 40, sacks 120, pressures 15, stuffed runs 40 (proposed) |
-| LB | 2.1 tackles, 0.2 sacks, 0.5 tackles for loss | Tackles 20, sacks 80, tackles for loss 20, breakups 30, interceptions 60 |
-| CB | 2 tackles, 1.2 breakups, 0.2 interceptions | Tackles 15, breakups 25, interceptions 80 |
-| S | 1.7 tackles, 0.4 breakups, 0.1 interceptions | Tackles 25, breakups 30, interceptions 90 |
+| QB | 7.1 completions, 68 yards, 0.3 touchdowns | Completions 6, yards 0.4, touchdowns 40, scrambles 15; an interception costs 10 |
+| RB | 11 rushing yards, 2.7 catches | Yards 1.5, catches 8, touchdowns 40, broken tackles and moves 10, blocks held 5 |
+| WR | 2.2 catches, 26 yards, 0.1 touchdowns | Catches 15, yards 1, touchdowns 40, contested catches 15, run blocks held 5 |
+| C and G | 5 to 10 pass blocks held, 3 to 4 run blocks held, 1 run opened | Pass blocks held 6, run blocks held 7, runs opened 15 |
+| DT | 0.5 tackles, 0.1 sacks, 2 pressures, 0.2 stuffed runs | Tackles 40, sacks 120, pressures 18, stuffed runs 40 |
+| LB | 2.1 tackles, 0.2 sacks, 0.5 tackles for loss | Tackles 20, sacks 80, tackles for loss 20, breakups 30, interceptions 60, pressures 10 |
+| CB | 1.6 tackles, 1.1 breakups, 0.3 interceptions | Tackles 15, breakups 30, interceptions 80 |
+| S | 1.7 tackles, 0.4 breakups, 0.1 interceptions | Tackles 28, breakups 30, interceptions 90, pressures 10 |
 
-The counts for C, G and DT are from 210 computer games on January 1. The other rows are older, and computer passing is lower in today's game, so every row is set again when mastery is built.
+Tight ends get their own row when they arrive (step 9). The Gold card frame and the Master card come with the looks (step 11); until then the card says the tier.
 
 Every player also gets 15 for finishing the match.
 
@@ -287,6 +287,8 @@ Dropping Fragments would leave copies worthless, or make them pay Coins and spee
 | Finish the week’s four goals | - | 500 Coins, 20 Fragments, a Scout Pick |
 | Open a Recruit Pack | 750 Coins | Two players |
 | Trade in four Uncommon copies | 120 Fragments | Choose one of three Rares |
+
+**The goals.** Everybody has the same three a day and four a week. One is about playing, one about the offense and one about the defense, and the week adds one for winning. They change at midnight UTC, the weekly ones on Monday; the weekly ones open at Team Level 3. In computer games a day's goals take two or three matches and a week's about 12. They count only when both phones sent the same statistics. Packs for finished days and weeks start with step 8; the finished days and weeks are counted from now on.
 
 League fees, payouts and cup prizes stay as approved on December 26.
 
@@ -450,7 +452,7 @@ Team Level fills with the XP of confirmed online matches, 215 for each level. Ev
 | Home, Casual, today’s goals, My Team season | After the first team match | Minute 8 | Locked door with that line |
 | Recruit, collection book, first free pack | Team Level 2 | Match 3 | Silhouettes of the players |
 | Exchange, Fragments | First copy | Match 10 | A line in the collection: copies will be useful |
-| Mastery, weekly goals, Store looks | Team Level 3 | Match 6 | Locked tab with progress |
+| Weekly goals, Store looks (mastery counts from the first match) | Team Level 3 | Match 6 | Locked tab with progress |
 | Coaches | Team Level 4 | Match 9 | Locked row |
 | Other formations, playbook | Team Level 5 and a tight end | Match 10 | Grey formation with what is missing |
 | Ranked, season rewards | Team Level 6 | Match 11 | Locked row with matches to go |
@@ -631,7 +633,7 @@ Since January 1 the later steps may go on without asking about each one. Each st
 | 4 | Counters for blocks, pressures and moves (built January 1) | Step 1 |
 | 5 | Team account on a server | A choice of service and its cost |
 | 6 | Coins, XP and upgrades (built January 1, in the test area) | Steps 2 and 5 |
-| 7 | Goals and mastery | Steps 4 and 6 |
+| 7 | Goals, milestones and mastery (built January 1) | Steps 4 and 6 |
 | 8 | Packs, collection and exchange, with the other 50 players | Step 6 |
 | 9 | One tight end, two tight ends, I-Formation, each with its defense | Step 2, one approval each |
 | 10 | Ranked, then cups and events | Steps 5, 6 and the same result on every phone |

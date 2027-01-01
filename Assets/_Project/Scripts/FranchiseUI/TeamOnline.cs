@@ -60,9 +60,10 @@ namespace FootballGame.FranchiseUI
             OnlineSession.Start(lan, true);
             var setup = lan.Peer.Session.Log.Setup;
             RosterSnapshot home = RosterWire.HomeOf(setup), away = RosterWire.AwayOf(setup);
-            MatchNote note = null;
+            MatchNote note = null; LockstepPeer playing = null;
             void Begin(LockstepPeer peer)
             {
+                playing = peer;
                 var s = peer.Session.Log.Setup; bool atHome = peer.Side == 0;
                 note = new MatchNote
                 {
@@ -80,7 +81,8 @@ namespace FootballGame.FranchiseUI
                     note = new MatchNote
                     {
                         Id = note.Id, Account = note.Account, Opponent = note.Opponent, TheirRoster = note.TheirRoster,
-                        Over = true, How = (MatchEnd)(int)how, Result = result, Us = us, Them = them, Game = game
+                        Over = true, How = (MatchEnd)(int)how, Result = result, Us = us, Them = them, Game = game,
+                        Sheet = RosterWire.Sheet(playing.Match, playing.Side), TheirSheet = RosterWire.Sheet(playing.Match, 1 - playing.Side)
                     };
                     _played.Add(new Played { Note = note, Them = (lan.Peer.Side == 0 ? away : home).Identity });
                     TeamSession.Report(note);

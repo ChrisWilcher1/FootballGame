@@ -25,6 +25,12 @@ namespace FootballGame.FranchiseUI
 
         public void ShowPlay() { Note = null; StopLooking(); _pages.Go(new PlayPage(this)); }
 
+        /// <summary>The time the goals go by. The server decides; this is for showing them.</summary>
+        public long Now => NowOverride ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        public static long? NowOverride;
+        public void ShowGoals() => _pages.Turn(new GoalsPage(this), 1);
+        public void ShowMastery() => _pages.Turn(new MasteryPage(this), 1);
+
         /// <summary>What the page says while nobody has been found.</summary>
         public string LookingLine =>
             _lan == null ? "Saving your team online" :
@@ -123,7 +129,7 @@ namespace FootballGame.FranchiseUI
         void MatchDecided(MatchPay pay)
         {
             if (JustPlayed.Exists(p => p.Note.Id == pay.Id)) { foreach (var p in JustPlayed) if (p.Note.Id == pay.Id) p.Pay = pay; }
-            else if (pay.Coins > 0 || pay.Xp > 0) { Note = pay.Coins > 0 ? $"Your online match came in: {pay.Coins} Coins and {pay.Xp} XP." : $"Your online match came in: {pay.Xp} XP."; NoteTone = MenuTone.Good; }
+            else if (pay.Coins > 0 || pay.Xp > 0) { int coins = pay.Coins + pay.ExtraCoins, xp = pay.Xp + pay.ExtraXp; Note = coins > 0 ? $"Your online match came in: {coins} Coins and {xp} XP." : $"Your online match came in: {xp} XP."; NoteTone = MenuTone.Good; }
             _refresh = true;
         }
 

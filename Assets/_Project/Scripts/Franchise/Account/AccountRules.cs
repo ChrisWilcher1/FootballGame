@@ -125,8 +125,8 @@ namespace FootballGame.Franchise
 
         /// <summary>The same Coins, XP, players, levels and upgrades?</summary>
         public static bool SameEarnings(FranchiseState a, FranchiseState b) =>
-            a.Coins == b.Coins && a.Xp == b.Xp && a.FreeUpgrades == b.FreeUpgrades && a.Matches == b.Matches && a.Wins == b.Wins
-            && SameList(a.Players, b.Players, (x, y) => x.OwnedId == y.OwnedId && x.TemplateId == y.TemplateId && x.Level == y.Level && x.Xp == y.Xp && x.Extra == y.Extra
+            a.Coins == b.Coins && a.Xp == b.Xp && a.FreeUpgrades == b.FreeUpgrades && a.Matches == b.Matches && a.Wins == b.Wins && a.Milestones == b.Milestones && a.Fragments == b.Fragments && a.Goals.Same(b.Goals)
+            && SameList(a.Players, b.Players, (x, y) => x.OwnedId == y.OwnedId && x.TemplateId == y.TemplateId && x.Level == y.Level && x.Xp == y.Xp && x.Extra == y.Extra && x.Mastery == y.Mastery
                 && SameList(x.Ups, y.Ups, (u, v) => u.Rating == v.Rating && u.Times == v.Times && u.Added == v.Added));
 
         static bool SameList<T>(T[] a, T[] b, Func<T, T, bool> same)

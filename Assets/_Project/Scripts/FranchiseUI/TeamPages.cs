@@ -37,7 +37,7 @@ namespace FootballGame.FranchiseUI
             {
                 First = t.First, Last = t.Last, Metal = MetalOf(p), Portrait = Screen.PortraitOf(p),
                 Position = at == null ? JobName(p) : at.ToString(), Overall = at == null ? p.Overall : Team.OverallAt(p, at.Value) ?? p.Overall,
-                Rarity = big ? t.Rarity : null, Level = big ? "Level " + p.Owned.Level : null
+                Rarity = big ? t.Rarity : null, Level = big ? (MasteryRules.TierOf(p.Owned.Mastery) is int m && m > 0 ? $"Level {p.Owned.Level}, {MasteryRules.Names[m - 1]}" : "Level " + p.Owned.Level) : null
             }, chosen, click), PieceKind.Card);
         }
 
@@ -156,8 +156,9 @@ namespace FootballGame.FranchiseUI
             Fact(214, 210, "Also trained at", t.Also.Length == 0 ? "Nothing else" : string.Join(", ", t.Also));
             Fact(0, 200, "Height", $"{t.HeightIn / 12} ft {t.HeightIn % 12} in", 66);
             Fact(214, 210, "Weight", t.WeightLb + " lb", 66);
-            var foot = Piece(MenuPage.At(NewRect(Stage, "Swap"), 990, 560, 350, 92));
-            CompareButton(foot, p, 0, 0, 350, 92, MenuTone.Main);
+            var foot = Piece(MenuPage.At(NewRect(Stage, "Swap"), 990, 532, 350, 140));
+            CompareButton(foot, p, 0, 0, 350, 66, MenuTone.Main);
+            Style.Button(foot, 0, 74, 350, 66, "MASTERY", MenuTone.Plain, Screen.ShowMastery);
         }
 
         void Column(RectTransform box, float x, string title, PlayerInfo p, List<string> ratings, MenuTone tone)

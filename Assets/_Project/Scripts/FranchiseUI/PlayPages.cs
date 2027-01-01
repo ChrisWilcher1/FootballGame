@@ -34,9 +34,12 @@ namespace FootballGame.FranchiseUI
             string said = Screen.Note ?? (!Screen.OnlineOpen ? "Online matches aren't available in this version." : Team.Matches == 0 ? "Your first online match" : $"{Team.Wins} {(Team.Wins == 1 ? "win" : "wins")} in {Count(Team.Matches, "match", "matches")}");
             Style.Words(p, Screen.OnlineOpen ? 494 : 36, 404, Screen.OnlineOpen ? 256 : 700, 108, said, 25, MenuTone.Plain, TextAnchor.MiddleLeft, Screen.Note != null);
 
-            Way(124, "Season", "Seven games against the computer's clubs, then playoffs", "NEXT GAME", () => Screen.ShowSeason());
-            Way(309, "Friendly", "Any club, just for fun", "PICK A CLUB", Screen.ShowOpponents);
-            Way(494, "Upgrades", Screen.FreeOne ? "Your first one is free" : Screen.Points > 0 ? $"{Count(Screen.Points, "Skill Point")} to spend" : "Levels bring Skill Points", "UPGRADE", Screen.FreeOne ? Screen.ShowFreeUpgrade : (Action)Screen.ShowSuggested);
+            Way(0, "Season", "Seven games, then playoffs", "NEXT GAME", () => Screen.ShowSeason());
+            Way(1, "Friendly", "Any club, just for fun", "PICK A CLUB", Screen.ShowOpponents);
+            Way(2, "Upgrades", Screen.FreeOne ? "Your first one is free" : Screen.Points > 0 ? $"{Count(Screen.Points, "Skill Point")} to spend" : "Levels bring Skill Points", "UPGRADE", Screen.FreeOne ? Screen.ShowFreeUpgrade : (Action)Screen.ShowSuggested);
+            var g = Team.GoalsOn(GoalRules.DayOf(Screen.Now)); var today = GoalRules.ForDay(g.Day); int done = 0;
+            for (int i = 0; i < today.Length; i++) if (g.Today[i] >= today[i].Need) done++;
+            Way(3, "Goals", $"{done} of {today.Length} done today", "SEE GOALS", Screen.ShowGoals);
         }
 
         void Pay(RectTransform p, float y, string what, string brings)
@@ -45,12 +48,12 @@ namespace FootballGame.FranchiseUI
             Style.Words(p, 250, y, 300, 40, brings, 29, MenuTone.Star, TextAnchor.MiddleLeft, true);
         }
 
-        RectTransform Way(float y, string title, string line, string label, Action click)
+        RectTransform Way(int i, string title, string line, string label, Action click)
         {
-            var box = Piece(Style.Panel(Stage, 800, y, 540, 178 - 3));
-            Style.Name(box, 28, 24, 290, title, 46);
-            Style.Words(box, 28, 74, 270, 78, line, 24, MenuTone.Soft, TextAnchor.UpperLeft);
-            Style.Button(box, 310, 42, 206, 92, label, MenuTone.Chosen, click, 32);
+            var box = Piece(Style.Panel(Stage, 800, 124 + i * 139, 540, 131));
+            Style.Name(box, 28, 26, 280, title, 42);
+            Style.Words(box, 28, 72, 280, 34, line, 24, MenuTone.Soft);
+            Style.Button(box, 318, 24, 198, 83, label, MenuTone.Chosen, click, 32);
             return box;
         }
     }
@@ -119,7 +122,7 @@ namespace FootballGame.FranchiseUI
         {
             Behind();
             var all = Screen.JustPlayed; var last = all[all.Count - 1];
-            int coins = all.Sum(p => p.Pay?.Coins ?? 0), xp = all.Sum(p => p.Pay?.Xp ?? 0);
+            int coins = all.Sum(p => p.Pay == null ? 0 : p.Pay.Coins + p.Pay.ExtraCoins), xp = all.Sum(p => p.Pay == null ? 0 : p.Pay.Xp + p.Pay.ExtraXp);
             bool waiting = all.Exists(p => p.Pay == null);
             Head(last.Note.Result > 0 ? "You won" : last.Note.Result < 0 ? "You lost" : last.Note.How == MatchEnd.Played ? "It's a tie" : "The match didn't finish", "Against the " + last.Them.FullName);
 
@@ -140,6 +143,8 @@ namespace FootballGame.FranchiseUI
             if (before < Team.TeamLevel) Style.Words(right, 330, 18, 300, 40, "New level", 26, MenuTone.Star, TextAnchor.MiddleRight);
             Style.Bar(right, 30, 64, 600, 12, Team.TeamXp % UpgradeRules.XpPerTeamLevel / (float)UpgradeRules.XpPerTeamLevel);
             var ups = all.Where(p => p.Pay != null).SelectMany(p => p.Pay.LevelUps).Distinct().Select(Team.Find).Where(p => p != null).ToList();
+            var extras = all.Where(p => p.Pay?.Extras != null).SelectMany(p => p.Pay.Extras).ToList();
+            if (extras.Count > 0) { Reached(right, extras, ups.Count); Buttons(); return; }
             Style.Words(right, 30, 92, 600, 36, ups.Count == 0 ? waiting ? "" : "Nobody reached a new level this time. Your starters' progress:" : "New levels, and a Skill Point for each:", 25, MenuTone.Soft);
             var rows = ups.Count > 0 ? ups : Team.Players().Where(p => p.Spot >= 0).OrderByDescending(p => p.Owned.Xp / (float)UpgradeRules.XpForNext(p.Owned.Level)).Take(5).ToList();
             bool two = rows.Count > 7;   // all 14 can reach a level together
@@ -151,6 +156,26 @@ namespace FootballGame.FranchiseUI
                 Style.Words(right, x, y, w, 38, ups.Count > 0 ? "Level " + p.Owned.Level : $"Level {p.Owned.Level}, {p.Owned.Xp:n0} of {next:n0} XP", 23, ups.Count > 0 ? MenuTone.Star : MenuTone.Soft, TextAnchor.MiddleRight);
             }
 
+            Buttons();
+        }
+
+        /// <summary>Goals, milestones and mastery, with the new levels in one line under them.</summary>
+        void Reached(RectTransform box, System.Collections.Generic.List<Extra> extras, int ups)
+        {
+            Style.Words(box, 30, 92, 600, 36, "Reached in this match:", 25, MenuTone.Soft);
+            int room = ups > 0 ? 6 : 7, show = extras.Count <= room ? extras.Count : room - 1;
+            for (int i = 0; i < show; i++) Row(i, extras[i].What, extras[i].Brings);
+            if (show < extras.Count) Row(show, $"And {extras.Count - show} more", "");
+            if (ups > 0) Row(Math.Min(extras.Count, room), Count(ups, "player") + " reached a new level", "A Skill Point each");
+            void Row(int i, string what, string brings)
+            {
+                Style.Words(box, 30, 134 + i * 41, 410, 38, what, 25, MenuTone.Plain, TextAnchor.MiddleLeft, true);
+                Style.Words(box, 440, 134 + i * 41, 190, 38, brings, 24, MenuTone.Star, TextAnchor.MiddleRight, true);
+            }
+        }
+
+        void Buttons()
+        {
             Piece(Style.Button(Stage, 0, 576, 420, 96, "PLAY AGAIN", MenuTone.Main, Screen.ShowPlay, 42));
             Piece(Style.Button(Stage, 440, 576, 440, 96, "UPGRADE PLAYERS", MenuTone.Plain, Screen.ShowSuggested, 38));
             Piece(Style.Button(Stage, 900, 576, 440, 96, "MY TEAM", MenuTone.Plain, () => Screen.ShowCards(false, false), 38));

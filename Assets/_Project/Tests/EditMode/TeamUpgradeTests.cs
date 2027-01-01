@@ -366,6 +366,78 @@ namespace FootballGame.Tests
             _server.Now += AccountRules.GiveUp; Assert.AreEqual(MatchState.NoGame, Ask(alone).Match.State); Assert.AreEqual(1000, _server.Of("ann").Team.Coins);
         }
 
+        // ------------------------------------------------------------------ goals, mastery and milestones
+
+        static string Sheet(Action<int[][]> fill) { var l = Enumerable.Range(0, Lineup.Starters).Select(_ => new int[StatSheet.Stats]).ToArray(); fill(l); return StatSheet.Write(l); }
+        static MatchNote With(MatchNote n, string mine, string theirs) { n.Sheet = mine; n.TheirSheet = theirs; return n; }
+
+        [Test]
+        public void AStatSheetComesBackAsItWasAndNonsenseIsNoSheet()
+        {
+            string s = Sheet(l => { l[3][0] = 12; l[3][1] = 140; l[4][4] = -3; l[13][(int)Stat.Scrambles] = 1; });
+            var back = StatSheet.Read(s); Assert.AreEqual(12, back[3][0]); Assert.AreEqual(140, back[3][1]); Assert.AreEqual(-3, back[4][4]); Assert.AreEqual(1, back[13][StatSheet.Stats - 1]); Assert.AreEqual(s, StatSheet.Write(back));
+            foreach (var bad in new[] { null, "", "1;2", new string(';', 13) + "x", new string(';', 13) + "99999", new string(';', 13) + new string(',', StatSheet.Stats), new string(';', 14) }) Assert.IsNull(StatSheet.Read(bad), bad);
+        }
+
+        [Test]
+        public void GoalsPayOnceAndStartAgainTheNextDay()
+        {
+            _server.Now = 20_000L * 86400 + 3600; int day = 20_000; var goals = GoalRules.ForDay(day);
+            // does all three of today's goals in one match, whatever they are; the other team does nothing
+            string all = Sheet(l => { for (int k = 0; k < StatSheet.Stats; k++) l[3][k] = k == (int)Stat.Thrown ? 0 : 160; }), none = Sheet(l => { });
+            Phone a = null, b = null; MatchNote na, nb;
+            (a, b, na, nb) = Kickoff("g0", a, b); a.Report(With(End(na, MatchEnd.Played, 35, 0), all, none)); b.Report(With(End(nb, MatchEnd.Played, 0, 35), none, all)); a.Run();
+            int done = goals.Count(g => g.Text != "Finish 3 matches");
+            Assert.AreEqual(done * GoalRules.DayCoins, a.Paid[0].ExtraCoins); Assert.AreEqual(1000 + 100 + done * 40, a.Open().Coins); Assert.AreEqual(done, a.Paid[0].Extras.Length);
+            Assert.AreEqual(0, b.Paid[0].ExtraCoins, "the other team's sheet is its own");
+            (a, b, na, nb) = Kickoff("g1", a, b); a.Report(With(End(na, MatchEnd.Played, 35, 0), all, none)); b.Report(With(End(nb, MatchEnd.Played, 0, 35), none, all)); a.Run();
+            Assert.AreEqual(0, a.Paid[1].ExtraCoins, "a goal pays once");
+            var g1 = a.Open().GoalsOn(day); for (int i = 0; i < 3; i++) Assert.LessOrEqual(g1.Today[i], goals[i].Need);
+            Assert.AreEqual(new int[3], a.Open().GoalsOn(day + 1).Today, "tomorrow starts from nothing"); Assert.AreEqual(g1.ThisWeek, a.Open().GoalsOn(day + 1).ThisWeek);
+        }
+
+        [Test]
+        public void TheWeekCountsFromTeamLevelThreeAndEveryGoalCanBeReached()
+        {
+            string all = Sheet(l => { for (int k = 0; k < StatSheet.Stats; k++) l[3][k] = k == (int)Stat.Thrown ? 0 : 400; }), none = Sheet(l => { });
+            var a = Owner("ann"); var b = Owner("bob"); int n = 0;
+            void Win() { MatchNote na, nb; (a, b, na, nb) = Kickoff("w" + n++, a, b); a.Report(With(End(na, MatchEnd.Played, 35, 0), all, none)); b.Report(With(End(nb, MatchEnd.Played, 0, 35), none, all)); a.Run(); }
+            _server.Now = (7L * 2900 - 3) * 86400;   // a Monday
+            Win(); Assert.AreEqual(0, a.Open().GoalsOn(GoalRules.DayOf(_server.Now)).ThisWeek.Sum(), "not before Team Level 3");
+            _server.Change("ann", r => r.Team.Xp = 2 * UpgradeRules.XpPerTeamLevel);
+            int fragments = 0, paid = 0, week = GoalRules.WeekOf(GoalRules.DayOf(_server.Now));
+            for (int d = 0; d < 7; d++) { for (int k = d == 0 ? 1 : 0; k < 3; k++) { Win(); var p = a.Paid.Last(); paid += p.Extras.Count(x => x.Brings == GoalRules.WeekCoins + " Coins"); fragments += p.Extras.Count(x => x.What.StartsWith("Every goal")); } _server.Now += 86400; if (d < 6) Assert.AreEqual(week, GoalRules.WeekOf(GoalRules.DayOf(_server.Now))); }
+            Assert.AreEqual(4, paid); Assert.AreEqual(1, fragments); Assert.AreEqual(1, a.Open().GoalsOn(GoalRules.DayOf(_server.Now - 86400)).Weeks); Assert.AreEqual(7, a.Open().GoalsOn(GoalRules.DayOf(_server.Now)).Days);
+            Assert.AreEqual(week + 1, GoalRules.WeekOf(GoalRules.DayOf(_server.Now)));
+            for (int d = 0; d < 60; d++) { Assert.AreEqual(3, GoalRules.ForDay(d).Length); Assert.AreEqual(4, GoalRules.ForWeek(d).Length); }
+        }
+
+        [Test]
+        public void MasteryComesFromTheJobAndItsTiersPay()
+        {
+            var a = Owner("ann"); var b = Owner("bob"); int n = 0;
+            string good = Sheet(l => { l[3][(int)Stat.Completions] = 10; l[3][(int)Stat.PassYards] = 100; l[3][(int)Stat.Tackles] = 9; l[7][(int)Stat.Sacks] = 9; }), none = Sheet(l => { });
+            void Win(string mine, string told) { MatchNote na, nb; _server.Now += 86400; (a, b, na, nb) = Kickoff("t" + n++, a, b); a.Report(With(End(na, MatchEnd.Played, 7, 0), mine, none)); b.Report(With(End(nb, MatchEnd.Played, 0, 7), none, told)); a.Run(); }
+            Win(good, good); var qb = a.Open().Players()[3]; var dt = a.Open().Players()[7];
+            Assert.AreEqual(115, qb.Owned.Mastery, "60 for completions, 40 for yards, 15 for playing; a passer's tackles are nothing"); Assert.AreEqual(MasteryRules.MostAMatch, dt.Owned.Mastery, "the most a match can bring"); Assert.AreEqual(0, a.Open().Players().First(p => p.Spot < 0).Owned.Mastery);
+            _server.Change("ann", r => { r.Team.Players.First(p => p.OwnedId == qb.Id).Mastery = 2950; r.Team.Players.First(p => p.OwnedId == dt.Id).Mastery = 900; }); a.Run();
+            int points = qb.Points, coins = a.Open().Coins; Win(good, good);
+            var pay = a.Paid.Last(); Assert.AreEqual(points + 1, a.Open().Find(qb.Id).Points, "Silver brings a Skill Point");
+            StringAssert.Contains("Bronze", string.Join("|", pay.Extras.Select(x => x.What))); StringAssert.Contains("Silver", string.Join("|", pay.Extras.Select(x => x.What))); Assert.AreEqual(coins + 100 + pay.ExtraCoins, a.Open().Coins); Assert.GreaterOrEqual(pay.ExtraCoins, 100);
+            // two phones that tell different stories: the match counts, its sheets don't
+            int before = a.Open().Find(qb.Id).Owned.Mastery; Win(good, none); Assert.AreEqual(100, a.Paid.Last().Coins); Assert.IsEmpty(a.Paid.Last().Mastery); Assert.AreEqual(0, a.Paid.Last().ExtraCoins); Assert.AreEqual(before, a.Open().Find(qb.Id).Owned.Mastery);
+            Assert.IsNull(a.Open().Check(a.Open().Saved())); Assert.AreEqual(SyncState.Saved, a.Sync.State);
+        }
+
+        [Test]
+        public void MilestonesPayOnceAndAreNotMissed()
+        {
+            var (a, b, na, nb) = Kickoff(); _server.Change("ann", r => r.Team.Matches = 24);
+            a.Report(End(na, MatchEnd.Played, 7, 0)); b.Report(End(nb, MatchEnd.Played, 0, 7)); a.Run();
+            Assert.AreEqual(2, a.Paid[0].Extras.Length, "10 and 25"); Assert.AreEqual(2, a.Open().MilestonesHad); var qb = At(a.Open(), Position.QB); Assert.AreEqual(3, qb.Owned.Level); Assert.AreEqual(600 - 580, qb.Owned.Xp);
+            Assert.AreEqual(100, a.Open().TeamXp, "the team's own XP is for matches");
+        }
+
         // ------------------------------------------------------------------ two phones with their own teams
 
         sealed class Line : IMatchLink
@@ -418,6 +490,12 @@ namespace FootballGame.Tests
                 wire.Advance();
             }
             Assert.AreEqual(Phase.Final, a.Match.Phase); Assert.AreEqual(Phase.Final, b.Match.Phase); Assert.AreEqual(-1, a.DesyncTick); Assert.AreEqual(a.Session.Log.EndHash, b.Session.Log.EndHash); Assert.AreNotEqual(0ul, a.Session.Log.EndHash);
+            for (int side = 0; side < 2; side++)
+            {
+                string sheet = RosterWire.Sheet(a.Match, side); Assert.AreEqual(sheet, RosterWire.Sheet(b.Match, side), "both phones write the same sheet"); Assert.Less(sheet.Length, StatSheet.Longest);
+                var l = StatSheet.Read(sheet); Assert.AreEqual(a.Match.Teams[side].Offense.Sum(x => a.Match.Stats.For(x).Comp), StatSheet.Total(l, Stat.Completions)); Assert.AreEqual(a.Match.Teams[side].Defense.Sum(x => a.Match.Stats.WorkOf(x).Pressures), StatSheet.Total(l, Stat.Pressures));
+                TestContext.WriteLine($"{sheet.Length} characters; mastery " + string.Join(" ", l.Select((x, i) => Lineup.NameOf(i) + " " + MasteryRules.PointsOf(Lineup.PositionAt(i), x))));
+            }
 
             // the log plays again by itself, and a rematch is another match between the same teams
             var log = MatchLog.FromBytes(a.Session.Log.ToBytes());
