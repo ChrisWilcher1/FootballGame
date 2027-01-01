@@ -19,7 +19,7 @@ namespace FootballGame.Game
         int _scorer = -1, _count;
         Kind _kind;
         float _t, _len;
-        Vector3 _anchor; Quaternion _facing;
+        Vector3 _anchor, _face; Quaternion _facing;
         readonly System.Collections.Generic.List<MatchPlayerView> _puppets = new System.Collections.Generic.List<MatchPlayerView>();
         readonly System.Collections.Generic.List<(MatchPlayerView v, Renderer r)> _aside = new System.Collections.Generic.List<(MatchPlayerView, Renderer)>();
         readonly System.Collections.Generic.List<Renderer> _parts = new System.Collections.Generic.List<Renderer>();
@@ -68,7 +68,43 @@ namespace FootballGame.Game
             if (booth != null) booth.PlayerLine(VoiceFor(views[best].Rig.Tone, sp.TeamIdx * 7 + sp.Slot), ev);
         }
 
-        public void Stop() { _scorer = -1; BackInShot(null); }
+        /// <summary>The celebration is over. Whoever was left out of the picture stays out while the camera is still on it (see Tick).</summary>
+        public void Stop() { _scorer = -1; }
+
+        /// <summary>Everyone back to the sim and back in the picture: a replay or the next play is about to be drawn.</summary>
+        public void Clear() { Stop(); Release(); }
+
+        /// <summary>The look of the close-up: on his head, wherever the jump has taken it, without following every bounce.</summary>
+        Vector3 OnFace(MatchPlayerView v, float dt, bool cut)
+        {
+            Vector3 head = v.Rig.Head != null ? v.Rig.Head.position + v.Rig.Head.up * 0.1f : v.transform.position + Dances.FaceLook;
+            return _face = cut ? head : Vector3.Lerp(_face, head, 1f - Mathf.Exp(-9f * dt));
+        }
+
+        static float Lens(BroadcastCamera cam, float g) => Mathf.Lerp(Dances.FaceLens, cam.FieldOfView, g);
+
+        /// <summary>The rally is his team's: men of the other team standing where it gathers are left out of the picture on the cut.</summary>
+        void ClearRing(Match m, MatchPlayerView[] views)
+        {
+            for (int i = 0; i < views.Length && i < m.All.Count; i++)
+            {
+                var v = views[i];
+                if (v == null || v.Rig == null || m.All[i].TeamIdx == m.All[_scorer].TeamIdx || IsAside(v)) continue;
+                Vector3 d = v.transform.position - views[_scorer].transform.position; d.y = 0f;
+                if (d.magnitude < 3.4f) Aside(v);
+            }
+        }
+
+        bool IsAside(MatchPlayerView v) { foreach (var h in _aside) if (h.v == v) return true; return false; }
+
+        void Aside(MatchPlayerView v)
+        {
+            v.GetComponentsInChildren(false, _parts);
+            foreach (var part in _parts) if (part.enabled) { part.enabled = false; _aside.Add((v, part)); }
+            if (v.Rig.transform.IsChildOf(v.transform)) return;
+            v.Rig.GetComponentsInChildren(false, _parts);
+            foreach (var part in _parts) if (part.enabled) { part.enabled = false; _aside.Add((v, part)); }
+        }
 
         /// <summary>
         /// Nobody stands between the camera and the scorer's face: whoever is in the way is left out of the picture, a wider lane
@@ -85,15 +121,9 @@ namespace FootballGame.Game
                 if (i == _scorer || v == null || v.Rig == null) continue;
                 Vector3 p = v.transform.position; p.y = 0f;
                 float off = (p - from - line * Mathf.Clamp01(Vector3.Dot(p - from, line) / len2)).magnitude;
-                bool aside = false;
-                foreach (var h in _aside) if (h.v == v) { aside = true; break; }
-                if (aside) { if (off > 1.1f && _puppets.Contains(v)) BackInShot(v); continue; }
+                if (IsAside(v)) { if (off > 1.1f && _puppets.Contains(v)) BackInShot(v); continue; }
                 if (off > (cut ? 1.3f : 0.7f) || !cut && _puppets.Contains(v)) continue;
-                v.GetComponentsInChildren(false, _parts);
-                foreach (var part in _parts) if (part.enabled) { part.enabled = false; _aside.Add((v, part)); }
-                if (v.Rig.transform.IsChildOf(v.transform)) continue;
-                v.Rig.GetComponentsInChildren(false, _parts);
-                foreach (var part in _parts) if (part.enabled) { part.enabled = false; _aside.Add((v, part)); }
+                Aside(v);
             }
         }
 
@@ -145,7 +175,7 @@ namespace FootballGame.Game
         /// <summary>Runs after the views are drawn: dance on the scorer, close-up camera, the rally.</summary>
         public void Tick(Match m, MatchPlayerView[] views, BroadcastCamera cam, float dt, System.Func<int, bool> onTurf = null)
         {
-            if (m.Phase != Phase.Dead && _puppets.Count > 0) Release();
+            if (m.Phase != Phase.Dead && (_puppets.Count > 0 || _aside.Count > 0)) Release();
             if (!Active) return;
             if (m.Phase == Phase.Live || m.Phase == Phase.PreSnap || _scorer >= views.Length || views[_scorer] == null) { Stop(); return; }
             var v = views[_scorer];
@@ -159,7 +189,7 @@ namespace FootballGame.Game
             Vector3 pos = v.transform.position, at = Vector3.Lerp(_anchor, pos, 0.5f);
             if (_kind == Kind.Rally)
             {
-                if (prev < 0f) StartRally(m, views);
+                if (prev < 0f) { StartRally(m, views); ClearRing(m, views); }
                 if (cam != null)
                 {
                     // his face first, then up and back as the team piles in
@@ -167,7 +197,7 @@ namespace FootballGame.Game
                     Vector3 cp = new Vector3(-1.2f - 1.8f * e, 1.7f + 1.6f * e, 3.2f + 3.6f * e);
                     Vector3 from = at + _facing * Vector3.Lerp(Dances.Face, cp, g);
                     ClearShot(views, from, pos, prev < 0f);
-                    cam.Shot(from, at + Vector3.Lerp(Dances.FaceLook, Vector3.up * (1.3f - 0.3f * e), g), prev < 0f);
+                    cam.Shot(from, Vector3.Lerp(OnFace(v, dt, prev < 0f), at + Vector3.up * (1.3f - 0.3f * e), g), prev < 0f, Lens(cam, g));
                 }
                 return;
             }
@@ -179,7 +209,8 @@ namespace FootballGame.Game
                 // frame the shot from where he planted, so his drift doesn't shake the camera
                 Dances.Shot(dk, _t, out var cp, out var cl);
                 ClearShot(views, at + _facing * cp, pos, prev < 0f);
-                cam.Shot(at + _facing * cp, at + _facing * cl, prev < 0f);
+                float g = Dances.Open(_t);
+                cam.Shot(at + _facing * cp, Vector3.Lerp(OnFace(v, dt, prev < 0f), at + _facing * cl, g), prev < 0f, Lens(cam, g));
             }
         }
     }

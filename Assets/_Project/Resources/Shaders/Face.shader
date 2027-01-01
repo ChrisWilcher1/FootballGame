@@ -77,7 +77,7 @@ Shader "FootballGame/Face"
                 #else
                 d.shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 #endif
-                d.bakedGI = SampleSH(normal) * 1.5 + 0.05;   // light off the jersey and the turf finds its way in behind the mask, so a face never goes black
+                d.bakedGI = SampleSH(normal) * 1.7 + 0.08;   // light off the jersey and the turf finds its way in behind the mask, so a face never goes black
                 d.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
                 d.shadowMask = half4(1, 1, 1, 1);
 

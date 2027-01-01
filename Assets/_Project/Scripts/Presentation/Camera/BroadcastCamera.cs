@@ -43,11 +43,12 @@ namespace FootballGame.Presentation.CameraRig
         public void Shake(float amount) { _shake = Mathf.Max(_shake, amount); }
 
         // a close-up shot (a touchdown dance) that takes over from the broadcast view while it is set each frame
-        Vector3 _shotPos, _shotLook; float _shotW; bool _shotOn;
+        Vector3 _shotPos, _shotLook; float _shotW, _shotLens; bool _shotOn;
 
-        /// <summary>Hold this shot this frame (call every frame). cut = jump straight to it instead of easing in.</summary>
-        public void Shot(Vector3 pos, Vector3 look, bool cut)
+        /// <summary>Hold this shot this frame (call every frame). cut = jump straight to it instead of easing in. lens = its field of view (0 = the broadcast one).</summary>
+        public void Shot(Vector3 pos, Vector3 look, bool cut, float lens = 0f)
         {
+            _shotLens = lens > 0f ? lens : FieldOfView;
             _shotPos = pos; _shotLook = look; _shotOn = true;
             if (cut) _shotW = 1f;
         }
@@ -86,12 +87,14 @@ namespace FootballGame.Presentation.CameraRig
             var rot = Quaternion.Euler(0f, _yaw, 0f);
             transform.position = _focus + rot * new Vector3(0f, Height * _zoom * _lift, -Back * _zoom);
             transform.LookAt(_focus + Vector3.up * (1f + _lookUp * 0.5f) + rot * Vector3.forward * 2f);
+            if (_cam != null && _cam.fieldOfView != FieldOfView) _cam.fieldOfView = FieldOfView;
             if (_shotW > 0f)
             {
                 float w = _shotW * _shotW * (3f - 2f * _shotW);
                 Vector3 look = Vector3.Lerp(_focus + Vector3.up * (1f + _lookUp * 0.5f) + rot * Vector3.forward * 2f, _shotLook, w);
                 transform.position = Vector3.Lerp(transform.position, _shotPos, w);
                 transform.LookAt(look);
+                if (_cam != null) _cam.fieldOfView = Mathf.Lerp(FieldOfView, _shotLens, w);
             }
             if (_shake > 0f)
             {

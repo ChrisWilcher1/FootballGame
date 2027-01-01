@@ -58,6 +58,7 @@ namespace FootballGame.Tests
                     if (!whistle || td.Active) continue;
                     var views = (MatchPlayerView[])F("_views").GetValue(runner);
                     F("_celeTeam").SetValue(runner, m.Poss); F("_celeT").SetValue(runner, 3.2f);
+                    int drawn = Bodies(views);
                     td.Begin(m, views, m.Poss, m.Ball.X, m.Ball.Z, null);
                     // the pause after a score is long enough for the dance; after an ordinary play it isn't, so give this one the same
                     var pause = typeof(Match).GetField("_deadDur", Hidden); Assert.IsNotNull(pause, "_deadDur");
@@ -75,7 +76,9 @@ namespace FootballGame.Tests
                         if (frames++ % 2 == 0) Shot(Camera.main, $"{clip}/{shot++:0000}.jpg");
                     }
                     pause.SetValue(m, was);
-                    report.AppendLine($"celebration {filmed}: {frames} frames, {ms / Mathf.Max(1, frames):0.0} ms a frame (editor, filming included)");
+                    int shown = Bodies(views); td.Clear();
+                    Assert.AreEqual(drawn, Bodies(views), "everyone left out of the close-up is back");
+                    report.AppendLine($"celebration {filmed}: {frames} frames, {ms / Mathf.Max(1, frames):0.0} ms a frame (editor, filming included), {drawn - shown} body parts left out of the picture at the end");
                 }
                 int faces = Object.FindObjectsByType<PlayerFace>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length;
                 report.AppendLine($"{faces} players have a face");
@@ -90,6 +93,9 @@ namespace FootballGame.Tests
             Assert.AreEqual(3, filmed, "every celebration was filmed");
             Assert.IsTrue(yelled && grinned, "they yell and they grin");
         }
+
+        static int Bodies(MatchPlayerView[] views) =>
+            views.Where(v => v != null && v.Rig != null).Sum(v => v.Rig.GetComponentsInChildren<SkinnedMeshRenderer>(true).Count(r => r.enabled));
 
         static void Stills(string dir)
         {

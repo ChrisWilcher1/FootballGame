@@ -92,7 +92,7 @@ namespace FootballGame.Tests
             foreach (var k in new[] { Dances.Kind.Floss, Dances.Kind.CWalk })
             {
                 Dances.Shot(k, 0f, out var near, out var look);
-                Assert.Less(near.magnitude, 2.2f); Assert.Greater(look.y, 1.5f);
+                Assert.Less((near - Dances.Face).magnitude, 1e-4f, "his face first"); Assert.Greater(look.y, 1.5f);
                 Dances.Shot(k, 2.5f, out var far, out _);
                 Assert.Greater(new Vector2(far.x, far.z).magnitude, 3.3f, "then the whole dance");
             }
