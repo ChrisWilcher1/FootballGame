@@ -123,6 +123,7 @@ namespace FootballGame.Presentation.Players
                 Look = _hasLook ? inv * (_lookWorld - transform.position) : Vector3.zero, Variation = Variation
             };
             _anim.Tick(Time.deltaTime, local, ForceDown ? Pose.Down : ForceUp && (_pose == Pose.Down || _pose == Pose.Dive) ? Pose.Normal : _pose, _poseT, _dir, ctx);
+            if (Rig.Face != null) Rig.Face.Tick(Time.deltaTime, _pose == Pose.Celebrate);
         }
 
         void DrawPuppet()
@@ -147,6 +148,7 @@ namespace FootballGame.Presentation.Players
             var ctx = new AnimCtx { Variation = Variation, Look = inv * (PuppetFace + Vector3.up * 1.6f - _pp) };
             bool there = dist < 0.35f && _pvel.sqrMagnitude < 0.5f;
             _anim.Tick(dt, inv * _pvel, there ? Pose.Celebrate : Pose.Normal, 0f, 0, ctx);
+            if (Rig.Face != null) Rig.Face.Tick(dt, true);   // yelling on the way in, too
         }
     }
 }

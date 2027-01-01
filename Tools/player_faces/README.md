@@ -1,0 +1,18 @@
+# Player faces
+
+Puts a real face with three expressions (calm, yell, smile) behind the mask of each body in `Resources/Players`.
+
+    python3 Tools/player_faces/build.py <folder of pictures> [maps|bodies]     # needs numpy, scipy, Pillow, trimesh, rtree
+
+The pictures are 1280 x 720 front portraits named `A_calm.png`, `A_yell.png`, `A_smile.png` and so on for four men. They are
+generated people, nobody real; keep it that way. They are not in this repository.
+
+- `maps`: every picture is warped so eyes, nose, mouth and chin sit on the same rows (`PH` holds where they are in each
+  picture) and saved as `face_<man>_<expression>.bytes`, a PNG. Alpha says how much the skin tone may tint it: not eyes, teeth, tongue.
+- `bodies`: a smooth patch of 1,632 triangles is fitted to each body's own face and saved as `<build>_face.bytes`, with the
+  jaw, mouth and cheek moves as blend shapes. The old face goes in behind it and the chin cup follows the jaw. Helmet and
+  strap bits the part map called skin are relabelled in `<build>_parts.bytes`, so put back the files from
+  `Tools/player_bodies/pack.py` before running it again.
+
+In the game: `PlayerFace.cs` picks the man by skin tone and changes expression, `Shaders/Face.shader` fades the pictures,
+`TouchdownDirector.cs` opens each celebration on the scorer's face. Film it with `PlayerFacesCaptureTests`.

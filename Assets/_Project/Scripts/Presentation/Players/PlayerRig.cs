@@ -22,6 +22,7 @@ namespace FootballGame.Presentation.Players
         /// <summary>Elbow to wrist, and how much deeper than the standard build the chest and belly are, meters.</summary>
         public float Forearm = ContactIK.Forearm, Girth;
         public PlayerSkin Skin;     // the rigged body that follows these pivots (null for the procedural body)
+        public PlayerFace Face;     // expressions; null on the old body and the stand-in
         public int Tone = -1;       // skin tone index (0..6, see Uniform.SkinTones); picks the player's voice
     }
 

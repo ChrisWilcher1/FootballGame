@@ -167,8 +167,14 @@ namespace FootballGame.Presentation.Players
                 look = new Vector3(0, 1.55f - 0.6f * e, 0);
                 return;
             }
-            pos = new Vector3(-1.5f, 1.35f, 3.1f);
-            look = new Vector3(0, 0.95f, 0);
+            float g = Open(t);
+            pos = Vector3.Lerp(Face, new Vector3(-1.5f, 1.35f, 3.1f), g);
+            look = Vector3.Lerp(FaceLook, new Vector3(0, 0.95f, 0), g);
         }
+
+        /// <summary>Every celebration opens on his face, this close, before the camera goes back to take in the dance (or the team).</summary>
+        public static readonly Vector3 Face = new Vector3(-0.25f, 1.68f, 1.05f), FaceLook = new Vector3(0, 1.64f, 0);
+        /// <summary>0 on his face, 1 at the full shot.</summary>
+        public static float Open(float t) => Smooth(Mathf.Clamp01((t - 0.7f) / 1.1f));
     }
 }

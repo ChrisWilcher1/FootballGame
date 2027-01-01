@@ -268,6 +268,7 @@ namespace FootballGame.Game
             rig.Tone = tone >= 0 ? tone % Uniform.ToneCount : Uniform.ToneFor(skinSeed * 31 + number);
             PlayerSkin.Build(go, rig, a, u.BodyMaterial(a, rig.Tone));
             var body = go.GetComponentInChildren<SkinnedMeshRenderer>();
+            rig.Face = PlayerFace.Build(go, body, a, rig.Tone, Uniform.ToneColor(rig.Tone), skinSeed * 31 + number);
             var chest = body.bones[a.Index("Spine01")];
             float cy = J("Spine01").y;
             if (a.Numbers != null)

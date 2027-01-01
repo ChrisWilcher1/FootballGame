@@ -36,6 +36,8 @@ namespace FootballGame.Presentation.Players
         /// <summary>A jersey number's square laid over this body's own chest or back: a grid of (N + 1) x (N + 1) points, z in model space.</summary>
         public struct Patch { public int N; public float Y, Height, Width; public bool Front; public float[] Z; }
         public Patch[] Numbers;
+        /// <summary>The face behind the mask, with its expressions. Null on the old body.</summary>
+        public FaceShape Face;
         /// <summary>How much deeper this chest is than the build the contact poses were made on, meters (a lineman's belly).</summary>
         public float Girth;
 
@@ -72,6 +74,8 @@ namespace FootballGame.Presentation.Players
             if (a.Detail != null && a.Detail.Length != a.Parts.Length) a.Detail = null;
             var normal = Resources.Load<TextAsset>(file + "_normal");
             if (normal != null) a.Normal = Drawn(normal.bytes);
+            a.Face = FaceShape.Load(file);
+            a.Face?.Fit(a.Mesh, a.Index("Head"));
             return _cached[k] = a;
         }
 

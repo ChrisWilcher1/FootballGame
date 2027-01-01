@@ -114,16 +114,17 @@ namespace FootballGame.Game
             if (_t > -0.25f && _t < 0f && onTurf != null && onTurf(_scorer)) _t = -0.25f;   // he dived in or was hit crossing the line: up first, then dance
             if (_t >= _len) { Stop(); return; }   // rally teammates stay put until the next play takes them
             if (_t < 0f) { _anchor = v.transform.position; _facing = v.transform.rotation; return; }
+            if (prev < 0f && v.Rig.Face != null) v.Rig.Face.Cheer();   // the camera comes to his face as he yells
             Vector3 pos = v.transform.position, at = Vector3.Lerp(_anchor, pos, 0.5f);
             if (_kind == Kind.Rally)
             {
                 if (prev < 0f) StartRally(m, views);
                 if (cam != null)
                 {
-                    // start tight on him, then pull up and back as the team piles in
-                    float e = Mathf.SmoothStep(0f, 1f, _t / 2.5f);
+                    // his face first, then up and back as the team piles in
+                    float g = Dances.Open(_t), e = Mathf.SmoothStep(0f, 1f, (_t - 0.5f) / 2.5f);
                     Vector3 cp = new Vector3(-1.2f - 1.8f * e, 1.7f + 1.6f * e, 3.2f + 3.6f * e);
-                    cam.Shot(at + _facing * cp, at + Vector3.up * (1.3f - 0.3f * e), prev < 0f);
+                    cam.Shot(at + _facing * Vector3.Lerp(Dances.Face, cp, g), at + Vector3.Lerp(Dances.FaceLook, Vector3.up * (1.3f - 0.3f * e), g), prev < 0f);
                 }
                 return;
             }
