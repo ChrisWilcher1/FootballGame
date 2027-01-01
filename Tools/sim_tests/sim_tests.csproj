@@ -27,7 +27,7 @@
     <Compile Remove="$(EditMode)/PlayerBodiesTests.cs" />
     <Compile Remove="$(EditMode)/RivalsTests.cs" />
     <Compile Remove="$(EditMode)/SaveVersionTests.cs" />
-    <Compile Remove="$(EditMode)/TeamAccountTests.cs;$(EditMode)/TeamUpgradeTests.cs" />
+    <Compile Remove="$(EditMode)/TeamAccountTests.cs;$(EditMode)/TeamUpgradeTests.cs;$(EditMode)/TeamServerBench.cs;$(EditMode)/TeamCollectionTests.cs" />
     <Compile Remove="$(EditMode)/TeamGameTests.cs" />
     <Compile Remove="$(EditMode)/TeamSeasonTests.cs" />
   </ItemGroup>

@@ -17,12 +17,13 @@ namespace FootballGame.FranchiseUI
         {
             Behind();
             long now = Screen.Now; int day = GoalRules.DayOf(now); var g = Team.GoalsOn(day);
-            Head("Goals", $"{Team.Coins:n0} Coins, {Count(Team.Fragments, "Fragment")}. Finished online matches count. Fragments are for packs, which come later.");
+            Head("Goals", $"{Team.Coins:n0} Coins, {Count(Team.Fragments, "Fragment")}. Finished online matches count.");
 
             var today = Piece(Style.Panel(Stage, 0, 124, 660, 420));
             int left = GoalRules.SecondsLeft(now), hours = left / 3600;
             Top(today, "Today", "New goals in " + (hours > 0 ? Count(hours, "hour") : Count(Math.Max(1, left / 60), "minute")));
-            Rows(today, GoalRules.ForDay(day), g.Today, GoalRules.DayCoins, 106);
+            Rows(today, GoalRules.ForDay(day), g.Today, GoalRules.DayCoins, 98);
+            Style.Words(today, 30, 374, 600, 34, $"Two finished days bring a Recruit Pack. {(Team.DaysToward == 1 ? "One is done." : "None yet.")}", 24, MenuTone.Soft);
 
             var week = Piece(Style.Panel(Stage, 680, 124, 660, 420)); int days = GoalRules.DaysLeft(day);
             bool open = Team.TeamLevel >= GoalRules.WeeklyAtLevel;
@@ -31,7 +32,7 @@ namespace FootballGame.FranchiseUI
             if (open)
             {
                 Rows(week, goals, g.ThisWeek, GoalRules.WeekCoins, 76);
-                Style.Words(week, 30, 374, 600, 34, $"All four bring {GoalRules.WeekFragments} Fragments too.", 24, MenuTone.Soft);
+                Style.Words(week, 30, 374, 600, 34, $"All four bring {GoalRules.WeekFragments} Fragments and a Scout Pick too.", 24, MenuTone.Soft);
             }
             else
             {

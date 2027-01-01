@@ -101,14 +101,17 @@ namespace FootballGame.FranchiseUI
             Buy(list.ConvertAll(s => s.Buy).ToArray(), () => { Bought = list; PowerWas = was; });
         }
 
-        async void Buy(Purchase[] list, Action done)
+        void Buy(Purchase[] list, Action done) => Order(() => _online.Buy(list), done);
+
+        /// <summary>One request to the server at a time; the page shows that it is under way.</summary>
+        async void Order(Func<System.Threading.Tasks.Task<string>> work, Action done)
         {
             if (Buying || _online == null) return;
             Buying = true; Note = null;
             Redo();
             string problem;
-            try { problem = await _online.Buy(list); }
-            catch (Exception e) { UnityEngine.Debug.LogWarning("Upgrades: " + e); problem = "That didn't work. Nothing was paid; please try again."; }
+            try { problem = await work(); }
+            catch (Exception e) { UnityEngine.Debug.LogWarning("My Team request: " + e); problem = "That didn't work. Nothing was paid; please try again."; }
             if (this == null) return;   // the screen was closed meanwhile
             Buying = false;
             Note = problem; NoteTone = problem == null ? MenuTone.Good : MenuTone.Bad;
@@ -120,6 +123,7 @@ namespace FootballGame.FranchiseUI
         void Redo()
         {
             if (_pages.Page is UpgradePage) _pages.Put(new UpgradePage(this));
+            else if (RedoPlayers()) { }
             else if (_pages.Page is SuggestedPage) { if (!Buying) Suggested = Team.Suggest(); _pages.Put(new SuggestedPage(this)); }
         }
 

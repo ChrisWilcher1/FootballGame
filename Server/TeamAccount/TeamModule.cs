@@ -66,7 +66,7 @@ namespace FootballGame.Server
                         var (mine, theirs) = await Sides(context, ask.Match);
                         reply = Rules.Value.HandleMatch(now, ask, context.PlayerId!, mine, theirs, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out store, out side);
                     }
-                    else reply = Rules.Value.Handle(now, ask, out store);
+                    else reply = Rules.Value.Handle(now, ask, out store, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
                 }
                 catch (Exception e) when (e is NullReferenceException || e is ArgumentException)
                 {

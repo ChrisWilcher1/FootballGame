@@ -20,7 +20,8 @@ namespace FootballGame.Franchise
 
         /// <param name="now">What is stored, or null.</param>
         /// <param name="store">What to store instead, or null when nothing changes.</param>
-        public SyncReply Handle(AccountRecord now, SyncRequest ask, out AccountRecord store)
+        /// <param name="utc">The time, for what is once a day.</param>
+        public SyncReply Handle(AccountRecord now, SyncRequest ask, out AccountRecord store, long utc = 0)
         {
             store = null;
             now?.Team.BringUpToDate();
@@ -30,6 +31,7 @@ namespace FootballGame.Franchise
             if (ask.Format < AccountRecord.CurrentFormat || now != null && ask.SaveVersion < now.Team.Version) return new SyncReply { Result = SyncResult.UpdateGame };
             if (ask.Look) return now == null ? new SyncReply { Result = SyncResult.NoTeam } : Answer(SyncResult.Found, now);
             if (ask.Buy != null && ask.Buy.Length > 0) return Buy(now, ask, out store);
+            if (ask.IsCollect) return Collect(now, ask, utc, out store);
             if (string.IsNullOrEmpty(ask.Id) || ask.Id.Length > 64) return new SyncReply { Result = SyncResult.Refused, Problem = "the request has no number" };
             if (now != null && now.LastRequest == ask.Id) return Answer(SyncResult.Saved, now);   // it came twice
 
@@ -79,6 +81,32 @@ namespace FootballGame.Franchise
             return Answer(SyncResult.Bought, store);
         }
 
+        /// <summary>Packs, trades and the like, on the server's own copy of the team. Nobody but the server rolls.</summary>
+        SyncReply Collect(AccountRecord now, SyncRequest ask, long utc, out AccountRecord store)
+        {
+            store = null;
+            if (now == null) return new SyncReply { Result = SyncResult.NoTeam };
+            if (string.IsNullOrEmpty(ask.Id) || ask.Id.Length > 64 || ask.Collect == null) return new SyncReply { Result = SyncResult.Refused, Problem = "the request has no number" };
+            if (Array.IndexOf(now.Bought, ask.Id) >= 0) return Answer(SyncResult.Bought, now);   // it came twice
+            var team = _rules.Request(now.Team, ask.Collect, GoalRules.DayOf(utc), Roll, out string problem, out var came);
+            if (team == null) { var no = Answer(SyncResult.Refused, now); no.Problem = problem; return no; }
+            store = now.Copy();
+            store.Team = team; store.Bought = Add(store.Bought, ask.Id, Remembered);
+            Up(store);
+            var yes = Answer(SyncResult.Bought, store); yes.Came = came;
+            return yes;
+        }
+
+        /// <summary>A number from 0 up to, not including, this one. Tests bring their own.</summary>
+        public Func<int, int> Roll = Fair;
+        static readonly System.Security.Cryptography.RandomNumberGenerator Dice = System.Security.Cryptography.RandomNumberGenerator.Create();
+        static int Fair(int n)
+        {
+            var b = new byte[4]; uint most = uint.MaxValue - uint.MaxValue % (uint)n, x;
+            do { lock (Dice) Dice.GetBytes(b); x = BitConverter.ToUInt32(b, 0); } while (x >= most);
+            return (int)(x % (uint)n);
+        }
+
         /// <summary>The owner's choices on the server's players. The first time, the players are the ones his styles bring.</summary>
         FranchiseState Merge(FranchiseState mine, FranchiseState sent)
         {
@@ -125,8 +153,8 @@ namespace FootballGame.Franchise
 
         /// <summary>The same Coins, XP, players, levels and upgrades?</summary>
         public static bool SameEarnings(FranchiseState a, FranchiseState b) =>
-            a.Coins == b.Coins && a.Xp == b.Xp && a.FreeUpgrades == b.FreeUpgrades && a.Matches == b.Matches && a.Wins == b.Wins && a.Milestones == b.Milestones && a.Fragments == b.Fragments && a.Goals.Same(b.Goals)
-            && SameList(a.Players, b.Players, (x, y) => x.OwnedId == y.OwnedId && x.TemplateId == y.TemplateId && x.Level == y.Level && x.Xp == y.Xp && x.Extra == y.Extra && x.Mastery == y.Mastery
+            a.Coins == b.Coins && a.Xp == b.Xp && a.FreeUpgrades == b.FreeUpgrades && a.Matches == b.Matches && a.Wins == b.Wins && a.Milestones == b.Milestones && a.Fragments == b.Fragments && a.Goals.Same(b.Goals) && a.Collection.Same(b.Collection)
+            && SameList(a.Players, b.Players, (x, y) => x.OwnedId == y.OwnedId && x.TemplateId == y.TemplateId && x.Level == y.Level && x.Xp == y.Xp && x.Extra == y.Extra && x.Mastery == y.Mastery && x.Bought == y.Bought
                 && SameList(x.Ups, y.Ups, (u, v) => u.Rating == v.Rating && u.Times == v.Times && u.Added == v.Added));
 
         static bool SameList<T>(T[] a, T[] b, Func<T, T, bool> same)

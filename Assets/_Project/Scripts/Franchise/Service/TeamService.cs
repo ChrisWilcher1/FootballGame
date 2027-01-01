@@ -82,7 +82,7 @@ namespace FootballGame.Franchise
         public string Check(FranchiseState s)
         {
             if (s?.Identity == null || s.Players == null || s.Starters == null) return "parts are missing";
-            if (s.Players.Length != Lineup.Roster) return $"{s.Players.Length} players";
+            if (s.Players.Length < Lineup.Roster || s.Players.Length > PackRules.MostPlayers) return $"{s.Players.Length} players";
             if (s.Starters.Length != Lineup.Starters) return $"{s.Starters.Length} starting spots";
             var byId = new Dictionary<string, PlayerTemplate>();
             var templates = new HashSet<string>();
@@ -91,12 +91,14 @@ namespace FootballGame.Franchise
                 var t = _catalog.Find(p?.TemplateId);
                 if (t == null) return $"unknown player '{p?.TemplateId}'";
                 if (string.IsNullOrEmpty(p.OwnedId) || byId.ContainsKey(p.OwnedId) || !templates.Add(p.TemplateId)) return $"{t.Name} is there twice";
-                if (p.Level < 1 || p.Xp < 0 || p.Extra < 0 || p.Mastery < 0 || p.Ups == null) return $"{t.Name} has level {p.Level}";
+                if (p.Level < 1 || p.Xp < 0 || p.Extra < 0 || p.Mastery < 0 || p.Bought < 0 || p.Ups == null) return $"{t.Name} has level {p.Level}";
                 foreach (var u in p.Ups) if (u?.Rating == null || !t.Start.ContainsKey(u.Rating) || u.Times < 1 || u.Added < 1 || u.Added > u.Times * UpgradeRules.Step) return $"{t.Name} has an upgrade that can't be";
                 if (UpgradeRules.PointsLeft(p) < 0) return $"{t.Name} has more upgrades than Skill Points";
                 byId[p.OwnedId] = t;
             }
             if (s.Coins < 0 || s.Xp < 0 || s.FreeUpgrades < 0 || s.Fragments < 0 || s.Milestones < 0 || s.Goals == null || !s.Goals.Whole) return "less than nothing";
+            string odd = CheckCollection(s);
+            if (odd != null) return odd;
             var used = new HashSet<string>();
             for (int i = 0; i < Lineup.Starters; i++)
             {

@@ -30,7 +30,12 @@ namespace FootballGame.Franchise
         /// not, in words for the screen. Nothing is sent twice by itself: when the answer gets lost, the next
         /// <see cref="Run"/> brings whatever the server did.
         /// </summary>
-        public async Task<string> Buy(Purchase[] list)
+        public Task<string> Buy(Purchase[] list) => Order(new SyncRequest { Buy = list }, "upgrade players", "Upgrades need", null);
+
+        /// <summary>Opens a pack, trades or lets somebody go, in the same way. <paramref name="came"/> gets the new players.</summary>
+        public Task<string> Collect(CollectAsk ask, Action<Newcomer[]> came) => Order(new SyncRequest { IsCollect = true, Collect = ask }, "get new players", "New players need", came);
+
+        async Task<string> Order(SyncRequest order, string toDo, string needs, Action<Newcomer[]> came)
         {
             string problem = null;
             await Turn(async () =>
@@ -40,24 +45,26 @@ namespace FootballGame.Franchise
                     string account = await _server.Account();
                     var notes = _store.Load();
                     if (notes.Account != account || notes.ServerRevision == 0) { problem = "Your team isn't saved online yet. Try again in a moment."; _again = true; return; }
-                    var reply = await _server.Send(new SyncRequest { Id = Guid.NewGuid().ToString("N"), Buy = list });
+                    var reply = await _server.Send(Numbered(order));
                     switch (reply.Result)
                     {
-                        case SyncResult.Bought: problem = Bring(reply); break;
+                        case SyncResult.Bought: problem = Bring(reply); if (problem == null) came?.Invoke(reply.Came ?? new Newcomer[0]); break;
                         case SyncResult.Refused: problem = reply.Problem; if (reply.Team != null && reply.Team.Players.Length > 0) Bring(reply); break;
-                        case SyncResult.UpdateGame: problem = "Update the game to upgrade players."; break;
+                        case SyncResult.UpdateGame: problem = $"Update the game to {toDo}."; break;
                         case SyncResult.NoTeam: problem = "Your team isn't saved online yet. Try again in a moment."; _again = true; break;
-                        default: problem = "Upgrades aren't open yet. Try again later."; break;
+                        default: problem = "That isn't open yet. Try again later."; break;
                     }
                 }
                 catch (ServerUnreachable e)
                 {
                     Problem = e.Message; Tell(SyncState.Offline);
-                    problem = "No connection. Upgrades need the internet, so please try again when you're online.";
+                    problem = $"No connection. {needs} the internet, so please try again when you're online." + (order.IsCollect ? " If it went through, you'll see it then." : "");
                 }
             });
             return problem;
         }
+
+        static SyncRequest Numbered(SyncRequest r) { r.Id = Guid.NewGuid().ToString("N"); return r; }
 
         /// <summary>Puts the server's Coins, XP, levels and upgrades into the team here. Null when that worked.</summary>
         string Bring(SyncReply reply)

@@ -10,7 +10,7 @@ using UnityEngine;
 namespace FootballGame.FranchiseUI
 {
     /// <summary>
-    /// Card portraits: the game's own 3D player in the team's home uniform, filmed once each on a stage far below the
+    /// Card portraits: the game's own 3D player in the team's home uniform, filmed once each (the team first, then whoever a pack or an offer shows) on a stage far below the
     /// field (the layer <see cref="PlayerPreview"/> uses), one player at a time so the screen never waits for them.
     /// </summary>
     public sealed class PortraitStudio : MonoBehaviour
@@ -20,6 +20,8 @@ namespace FootballGame.FranchiseUI
         public const float Aspect = (float)Width / Height;
         static readonly Vector3 Stage = new Vector3(60f, -1000f, 0f);
 
+        readonly Queue<PlayerTemplate> _queue = new Queue<PlayerTemplate>();
+        TeamIdentity _id;
         readonly Dictionary<string, RenderTexture> _shots = new Dictionary<string, RenderTexture>();
         /// <summary>The one smoothed target everybody is filmed on; the finished shots are plain copies, which take a fifth of the memory.</summary>
         RenderTexture _film;
@@ -27,26 +29,30 @@ namespace FootballGame.FranchiseUI
         static Uniform _uniform;
         static string _uniformKey;
 
-        public bool Done { get; private set; }
+        public bool Done { get; private set; } = true;
 
-        /// <summary>His portrait. Clear until he has been filmed.</summary>
-        public Texture Of(string ownedId) => _shots.TryGetValue(ownedId, out var t) ? t : null;
+        /// <summary>The portrait of this player (template id). Clear until he has been filmed, null when nobody asked for him.</summary>
+        public Texture Of(string template) => _shots.TryGetValue(template, out var t) ? t : null;
 
-        public static PortraitStudio Create(Transform parent, TeamIdentity id, List<PlayerInfo> players)
+        public static PortraitStudio Create(Transform parent, TeamIdentity id)
         {
             var go = new GameObject("PortraitStudio");
             go.transform.SetParent(parent, false);
             var s = go.AddComponent<PortraitStudio>();
+            s._id = id;
             s.Build();
-            foreach (var p in players)
-            {
-                var rt = new RenderTexture(Width, Height, 0, RenderTextureFormat.ARGB32) { name = "Portrait " + p.Template.Name, wrapMode = TextureWrapMode.Clamp };
-                rt.Create();
-                var was = RenderTexture.active; RenderTexture.active = rt; GL.Clear(false, true, Color.clear); RenderTexture.active = was;
-                s._shots[p.Id] = rt;
-            }
-            s.StartCoroutine(s.Film(id, players));
             return s;
+        }
+
+        /// <summary>Films this player too, unless he has been.</summary>
+        public void Want(PlayerTemplate t)
+        {
+            if (_shots.ContainsKey(t.Id)) return;
+            var rt = new RenderTexture(Width, Height, 0, RenderTextureFormat.ARGB32) { name = "Portrait " + t.Name, wrapMode = TextureWrapMode.Clamp };
+            rt.Create();
+            var was = RenderTexture.active; RenderTexture.active = rt; GL.Clear(false, true, Color.clear); RenderTexture.active = was;
+            _shots[t.Id] = rt; _queue.Enqueue(t);
+            if (Done) { Done = false; StartCoroutine(Film()); }
         }
 
         void Build()
@@ -82,17 +88,18 @@ namespace FootballGame.FranchiseUI
             l.shadows = LightShadows.None;
         }
 
-        IEnumerator Film(TeamIdentity id, List<PlayerInfo> players)
+        IEnumerator Film()
         {
+            var id = _id;
             var runner = FindAnyObjectByType<MatchRunner>();
             var template = runner != null ? runner.HomeMaterial : null;
             if (template != null)
             {
                 string key = id.Mono + id.Badge + "/" + id.Primary + "/" + id.Secondary + "/" + id.Accent;
                 if (_uniform == null || _uniformKey != key || _uniform.Template != template) { _uniform = Uniform.ForTeam(template, SnapshotToTeam.StyleOf(id), true); _uniformKey = key; }
-                foreach (var p in players)
+                while (_queue.Count > 0)
                 {
-                    var t = p.Template;
+                    var t = _queue.Dequeue();
                     var model = PlayerModelBuilder.Create("Portrait", _uniform, t.Number, 1f, 0, t.Skin, PlayerModelBuilder.BuildFor(SimRatingBook.GroupOf(t.Pos)));
                     model.transform.SetParent(transform, false);
                     model.transform.position = Stage;
@@ -105,11 +112,12 @@ namespace FootballGame.FranchiseUI
                     yield return null;   // drawn at the end of this frame
                     yield return null;
                     _cam.enabled = false;
-                    var was = RenderTexture.active; Graphics.Blit(_film, _shots[p.Id]); RenderTexture.active = was;
+                    var was = RenderTexture.active; Graphics.Blit(_film, _shots[t.Id]); RenderTexture.active = was;
                     model.SetActive(false);
                     Destroy(model);
                 }
             }
+            _queue.Clear();
             Done = true;
         }
 

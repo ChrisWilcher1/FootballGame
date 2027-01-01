@@ -33,7 +33,7 @@ namespace FootballGame.FranchiseUI
 
         /// <summary>Every portrait is ready (captures wait for it).</summary>
         public bool PortraitsDone => _studio == null || _studio.Done;
-        public Texture PortraitOf(PlayerInfo p) => _studio != null ? _studio.Of(p.Id) : null;
+        public Texture PortraitOf(PlayerInfo p) => _studio != null ? _studio.Of(p.Template.Id) : null;
 
         void Start()
         {
@@ -52,16 +52,21 @@ namespace FootballGame.FranchiseUI
             else _pages.Put(new CardsPage(this));
         }
 
-        /// <summary>Takes the players' pictures in the team's uniform as it is now, unless that is what they show already.</summary>
+        /// <summary>Takes the players' pictures in the team's uniform as it is now, the starters first. Who has one already keeps it.</summary>
         void Film()
         {
             var id = Team.Identity;
-            var men = Team.Players().ConvertAll(p => p.Template.Id); men.Sort(string.CompareOrdinal);   // a swap changes nobody's picture
-            string key = $"{id.Mono}/{id.Badge}/{id.Primary}/{id.Secondary}/{id.Accent}/{string.Join(",", men)}";
-            if (_studio != null && _filmed == key) return;
-            if (_studio != null) Destroy(_studio.gameObject);
-            _studio = PortraitStudio.Create(transform, id, Team.Players()); _filmed = key;
+            string key = $"{id.Mono}/{id.Badge}/{id.Primary}/{id.Secondary}/{id.Accent}";
+            if (_studio == null || _filmed != key)
+            {
+                if (_studio != null) Destroy(_studio.gameObject);
+                _studio = PortraitStudio.Create(transform, id); _filmed = key;
+            }
+            foreach (var p in Team.Players()) _studio.Want(p.Template);
         }
+
+        /// <summary>A card shows somebody who may not be on the team.</summary>
+        void FilmToo(string template) { var t = Team.Template(template); if (t != null && _studio != null) _studio.Want(t); }
 
         // ------------------------------------------------------------------ moving around (buttons, tests and captures)
 
@@ -69,6 +74,7 @@ namespace FootballGame.FranchiseUI
         public void ShowCards(bool defense, bool bench)
         {
             bool here = _pages.Page is CardsPage;
+            if (!bench || !Bench) BenchFrom = 0;
             int from = Bench ? 2 : Defense ? 1 : 0, to = bench ? 2 : defense ? 1 : 0;
             Defense = defense; Bench = bench; Note = null;
             var on = OnPage();
@@ -138,7 +144,32 @@ namespace FootballGame.FranchiseUI
 
         // ------------------------------------------------------------------ who is where
 
-        public List<PlayerInfo> OnPage() => Team.Players().FindAll(p => Bench ? p.Spot < 0 : p.Spot >= 0 && p.Spot >= Lineup.PerSide == Defense);
+        public List<PlayerInfo> OnPage()
+        {
+            if (!Bench) return Team.Players().FindAll(p => p.Spot >= 0 && p.Spot >= Lineup.PerSide == Defense);
+            var all = Reserves();
+            if (all.Count <= Lineup.PerSide) return all;
+            if (BenchFrom >= all.Count) BenchFrom = 0;
+            return all.GetRange(BenchFrom, Math.Min(BenchAtOnce, all.Count - BenchFrom));
+        }
+
+        /// <summary>Everybody who doesn't start, by position once they no longer fit on one page.</summary>
+        public List<PlayerInfo> Reserves()
+        {
+            var all = Team.Players().FindAll(p => p.Spot < 0);
+            if (all.Count > Lineup.PerSide) all.Sort((a, b) => a.Template.Pos != b.Template.Pos ? a.Template.Pos.CompareTo(b.Template.Pos) : a.Overall != b.Overall ? b.Overall - a.Overall : string.CompareOrdinal(a.Id, b.Id));
+            return all;
+        }
+
+        /// <summary>Reserves shown at once when there are too many for one page, and the first one showing.</summary>
+        public const int BenchAtOnce = Lineup.PerSide - 1;
+        public int BenchFrom { get; private set; }
+        public void MoreReserves()
+        {
+            BenchFrom += BenchAtOnce; if (BenchFrom >= Reserves().Count) BenchFrom = 0;
+            _chosen = OnPage()[0].Id; Note = null;
+            _pages.Put(new CardsPage(this)); _pages.Play(_pages.Style.Motion.Deal(_pages.Page, 1));
+        }
 
         /// <summary>The job two players are compared at: the starting spot in question, or else the chosen player's own.</summary>
         public static Position JobFor(PlayerInfo a, PlayerInfo b) => a.Spot >= 0 || b.Spot < 0 ? a.Job : b.Job;

@@ -127,11 +127,12 @@ namespace FootballGame.Franchise
 
         /// <summary>
         /// How to spend what there is: again and again the upgrade that brings the team the most for its Coins, leaning
-        /// toward what each player is made for. A reserve counts for little, so he comes last.
+        /// toward what each player is made for. Starters only: with up to 26 reserves the Coins would be gone before they
+        /// reach anybody who plays.
         /// </summary>
         public List<Suggestion> Suggest()
         {
-            var men = Players();
+            var men = Players().FindAll(p => p.Spot >= 0);
             var now = new Dictionary<string, Dictionary<string, int>>(); var left = new Dictionary<string, int>();
             foreach (var p in men)
             {
@@ -153,7 +154,7 @@ namespace FootballGame.Franchise
                         if (v >= top) continue;
                         int price = UpgradeRules.PriceAt(v);
                         if (price > coins) continue;
-                        double worth = percent * Math.Min(UpgradeRules.Step, top - v) * TeamPower.Weight(p.Job) * (p.Spot < 0 ? 0.2 : 1)
+                        double worth = percent * Math.Min(UpgradeRules.Step, top - v) * TeamPower.Weight(p.Job)
                             * (UpgradeRules.IsSpecialty(p.Template, rating) ? 1.25 : 1) / price;
                         if (worth > best) { best = worth; who = p; what = rating; pay = price; }
                     }
@@ -186,7 +187,7 @@ namespace FootballGame.Franchise
         internal static void CopyEarnings(FranchiseState from, FranchiseState to)
         {
             to.Coins = from.Coins; to.Xp = from.Xp; to.FreeUpgrades = from.FreeUpgrades; to.Matches = from.Matches; to.Wins = from.Wins;
-            to.Milestones = from.Milestones; to.Fragments = from.Fragments; to.Goals = from.Goals?.Copy() ?? new GoalState();
+            to.Milestones = from.Milestones; to.Fragments = from.Fragments; to.Goals = from.Goals?.Copy() ?? new GoalState(); to.Collection = from.Collection?.Copy() ?? new CollectionState();
             to.Players = from.Copy().Players;
         }
     }

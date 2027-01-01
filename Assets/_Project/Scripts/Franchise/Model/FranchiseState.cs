@@ -23,6 +23,8 @@ namespace FootballGame.Franchise
         public int Extra;
         /// <summary>Points from doing his job (<see cref="MasteryRules"/>).</summary>
         public int Mastery;
+        /// <summary>Skill Points bought with Fragments. They are in <see cref="Extra"/> too.</summary>
+        public int Bought;
         public RatingUp[] Ups = new RatingUp[0];
 
         public OwnedPlayer Copy()
@@ -92,9 +94,10 @@ namespace FootballGame.Franchise
         public int Matches, Wins;
         /// <summary>Milestones he has had (<see cref="Franchise.Milestones"/>).</summary>
         public int Milestones;
-        /// <summary>For packs and the exchange, which come later.</summary>
+        /// <summary>From copies, weekly goals and mastery; they buy players and Skill Points (<see cref="PackRules"/>).</summary>
         public int Fragments;
         public GoalState Goals = new GoalState();
+        public CollectionState Collection = new CollectionState();
 
         /// <summary>What every owner starts with. A team from before there were Coins starts with it too.</summary>
         public void GiveStart() { Coins = UpgradeRules.StartCoins; FreeUpgrades = 1; }
@@ -104,6 +107,7 @@ namespace FootballGame.Franchise
         {
             if (Version < 3) GiveStart();
             if (Goals == null || !Goals.Whole) Goals = new GoalState();   // from before there were goals
+            if (Collection == null || !Collection.Whole) Collection = new CollectionState();   // from before there were packs
             if (Players != null) foreach (var p in Players) if (p != null && p.Ups == null) p.Ups = new RatingUp[0];
             Version = CurrentVersion;
         }
@@ -116,6 +120,7 @@ namespace FootballGame.Franchise
             c.Starters = (string[])Starters.Clone();
             c.Season = Season.Copy();
             c.Goals = Goals.Copy();
+            c.Collection = Collection.Copy();
             return c;
         }
     }

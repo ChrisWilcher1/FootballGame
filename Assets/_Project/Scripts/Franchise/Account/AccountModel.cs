@@ -53,6 +53,9 @@ namespace FootballGame.Franchise
         public FranchiseState Team;
         /// <summary>Raise these ratings, all or none. The rest of the request is ignored.</summary>
         public Purchase[] Buy = new Purchase[0];
+        /// <summary>Something about new players (<see cref="Franchise.Collect"/>). The rest of the request is ignored.</summary>
+        public CollectAsk Collect;
+        public bool IsCollect;   // as with IsMatch
         /// <summary>An online match that began or ended. The rest of the request is ignored.</summary>
         public MatchNote Match;
         public bool IsMatch;   // Unity's JSON writer has no null for Match
@@ -89,6 +92,8 @@ namespace FootballGame.Franchise
         /// <summary>The revision of the owner's last own choices (<see cref="AccountRecord.Chosen"/>).</summary>
         public int Chosen;
         public MatchPay Match;
+        /// <summary>Who came with a pack or a trade.</summary>
+        public Newcomer[] Came = new Newcomer[0];
         /// <summary>The server's team (Saved, Found, Changed, Bought, and a match that is decided).</summary>
         public FranchiseState Team;
         /// <summary>Its Team OVR as the server works it out.</summary>

@@ -85,6 +85,7 @@ namespace FootballGame.FranchiseUI
             else if (_pages.Page is PlayPage) _pages.Put(new PlayPage(this));
             else if (_pages.Page is RewardsPage) _pages.Put(new RewardsPage(this));
             else if (_pages.Page is DetailsPage) _pages.Put(new DetailsPage(this));
+            else if (_pages.Page is GoalsPage) _pages.Put(new GoalsPage(this));
             else Redo();
         }
 

@@ -61,10 +61,11 @@ namespace FootballGame.FranchiseUI
             }
             // while UPGRADE can be tapped its price is always there; what just happened goes under it
             if (see.Allowed) Style.Words(side, 30, 336, 440, 36, Screen.FreeOne ? "Free" : $"{see.Coins:n0} Coins and {Count(see.Points, "Skill Point")}", 27, MenuTone.Plain, TextAnchor.MiddleLeft, true);
-            string said = Screen.Note ?? (see.Allowed ? "Upgrades are permanent." : p.Points == 0 && !Screen.FreeOne ? NoPoints(p) : see.Problem);
+            string said = Screen.Note ?? (see.Allowed ? "Upgrades are permanent." : p.Points == 0 && !Screen.FreeOne ? Screen.PointForFragments(p) ? $"{p.Template.Last} needs a Skill Point. {PackRules.PointFragments} Fragments buy one, at most {PackRules.MostBoughtPoints} times. You have {Team.Fragments:n0}." : NoPoints(p) : see.Problem);
             Style.Words(side, 30, see.Allowed ? 372 : 350, 440, see.Allowed ? 62 : 84, said, 24, Screen.Note != null ? Screen.NoteTone : MenuTone.Soft);
             if (Screen.Buying) Style.Words(side, 30, 446, 440, 84, "Upgrading", 34, MenuTone.Soft, TextAnchor.MiddleCenter, true);
             else if (see.Allowed) Style.Button(side, 30, 446, 440, 84, "UPGRADE", MenuTone.Main, Screen.BuyUpgrade, 44);
+            else if (Screen.PointForFragments(p)) Style.Button(side, 30, 446, 440, 84, "BUY A SKILL POINT", MenuTone.Plain, Screen.BuyPoint, 36);
             else Style.Button(side, 30, 446, 440, 84, p.Points == 0 ? "PLAY ONLINE" : "SUGGESTED UPGRADES", MenuTone.Plain, p.Points == 0 ? Screen.ShowPlay : (Action)Screen.ShowSuggested, 34);
         }
 

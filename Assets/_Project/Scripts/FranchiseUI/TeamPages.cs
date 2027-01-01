@@ -24,7 +24,8 @@ namespace FootballGame.FranchiseUI
 
         protected static string JobName(PlayerInfo p) => p.Spot >= 0 ? Lineup.NameOf(p.Spot) : p.Template.Position;
 
-        protected static CardMetal MetalOf(PlayerInfo p) => p.Template.Tier switch
+        protected static CardMetal MetalOf(PlayerInfo p) => MetalOf(p.Template.Tier);
+        protected static CardMetal MetalOf(Rarity r) => r switch
         {
             Rarity.Uncommon => CardMetal.Emerald, Rarity.Rare => CardMetal.Sapphire, Rarity.Elite => CardMetal.Gold, _ => CardMetal.Steel
         };
@@ -95,7 +96,8 @@ namespace FootballGame.FranchiseUI
             var players = Screen.OnPage();
             var me = Screen.Chosen;
             const float w = 184, gap = 8.666f, y = 136, h = 326;
-            float left = (Width - players.Count * w - (players.Count - 1) * gap) * 0.5f;
+            int more = Screen.Bench ? Screen.Reserves().Count : 0; bool pages = more > players.Count; int places = pages ? Lineup.PerSide : players.Count;
+            float left = (Width - places * w - (places - 1) * gap) * 0.5f;
             for (int i = 0; i < players.Count; i++)
             {
                 var p = players[i];
@@ -104,6 +106,12 @@ namespace FootballGame.FranchiseUI
                 else Card(p, x, y, w, h, click: () => Screen.Choose(p.Id));
             }
             ChosenCard.SetAsLastSibling();
+            if (pages)
+            {
+                float x = left + (places - 1) * (w + gap);
+                Piece(Style.Button(Stage, x, y + 90, w, 110, "MORE", MenuTone.Plain, Screen.MoreReserves, 38));
+                Piece(Style.Words(Stage, x, y + 212, w, 34, $"{Screen.BenchFrom + 1} to {Screen.BenchFrom + players.Count} of {more}", 24, MenuTone.Soft, TextAnchor.MiddleCenter));
+            }
 
             var strip = Piece(Style.Panel(Stage, 0, 488, Width, 184));
             Style.Name(strip, 34, 14, 530, me.Template.Name, 50);
@@ -124,7 +132,7 @@ namespace FootballGame.FranchiseUI
 
         /// <summary>What there is to spend comes first; a team that isn't saved says so instead.</summary>
         string OnlineLine => !Screen.SavedOnline ? Screen.OnlineLine ?? "Saved on this device"
-            : Screen.FreeOne ? "You have a free upgrade. Pick a player and tap UPGRADE." : Screen.Points > 0 ? Count(Screen.Points, "Skill Point") + " to spend" : Screen.OnlineLine;
+            : Screen.FreeOne ? "You have a free upgrade. Pick a player and tap UPGRADE." : Screen.PacksWaiting > 0 ? "New players are waiting under PLAY A MATCH" : Screen.Points > 0 ? Count(Screen.Points, "Skill Point") + " to spend" : Screen.OnlineLine;
         /// <summary>Whether the team is saved online changes while the page is showing.</summary>
         public void ShowOnlineLine() { if (_online != null && _online.text != OnlineLine) _online.text = OnlineLine; }
 
@@ -158,7 +166,9 @@ namespace FootballGame.FranchiseUI
             Fact(214, 210, "Weight", t.WeightLb + " lb", 66);
             var foot = Piece(MenuPage.At(NewRect(Stage, "Swap"), 990, 532, 350, 140));
             CompareButton(foot, p, 0, 0, 350, 66, MenuTone.Main);
-            Style.Button(foot, 0, 74, 350, 66, "MASTERY", MenuTone.Plain, Screen.ShowMastery);
+            bool free = Screen.CanUpgrade && Team.CantRelease(p) == null;
+            Style.Button(foot, 0, 74, free ? 171 : 350, 66, "MASTERY", MenuTone.Plain, Screen.ShowMastery);
+            if (free) Style.Button(foot, 179, 74, 171, 66, "RELEASE", MenuTone.Plain, Screen.ShowRelease);
         }
 
         void Column(RectTransform box, float x, string title, PlayerInfo p, List<string> ratings, MenuTone tone)

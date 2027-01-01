@@ -23,10 +23,10 @@ namespace FootballGame.Franchise
             {
                 int day = GoalRules.DayOf(utc);
                 var g = t.Goals = GoalRules.At(t.Goals, day);
-                if (Count(GoalRules.ForDay(day), g.Today, GoalRules.DayCoins)) g.Days++;
+                if (Count(GoalRules.ForDay(day), g.Today, GoalRules.DayCoins)) { g.Days++; Say("Every goal today", g.Days % PackRules.DaysForAPack == 0 ? "A Recruit Pack" : "Half a pack"); }
                 if (UpgradeRules.TeamLevel(t) >= GoalRules.WeeklyAtLevel && Count(GoalRules.ForWeek(g.Week), g.ThisWeek, GoalRules.WeekCoins))
                 {
-                    g.Weeks++; pay.Fragments += GoalRules.WeekFragments; Say("Every goal this week", GoalRules.WeekFragments + " Fragments");
+                    g.Weeks++; pay.Fragments += GoalRules.WeekFragments; Say("Every goal this week", $"Scout Pick, {GoalRules.WeekFragments} Fragments");
                 }
                 pay.Mastery = new int[Lineup.Starters];
                 for (int i = 0; i < mine.Starters.Length && i < Lineup.Starters; i++)

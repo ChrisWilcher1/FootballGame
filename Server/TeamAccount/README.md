@@ -10,6 +10,8 @@ tested without a server in `TeamAccountTests` and `TeamUpgradeTests`.
   his own call once the two reports agree (`MatchRules`). Goals,
   milestones and mastery are paid with it (`ExtraRules`), from the statistics both phones sent. The owner's choices (name, colors, styles, lineup, season) come from the
   phone and are checked. A season earns nothing.
+- Packs, trades, the daily offer, releasing and Skill Points for Fragments run here too (`PackRules`, `Collection`). The draw
+  uses the system's secure random numbers, never the phone's.
 - `Franchise` changes that alter the saved team or the player list need a new deployment before a game that has them.
 
 Build a `.ccm`, which is a zip of the published files:

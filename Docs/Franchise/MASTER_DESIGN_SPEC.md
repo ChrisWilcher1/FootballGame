@@ -119,10 +119,12 @@ Position speed limits always apply. An Elite receiver or corner can reach 99, wh
 | --- | --- | --- |
 | Recruit Pack | Two players: 70% Common, 23% Uncommon, 6% Rare, 1% Elite each | Every second day of finished goals, reaching a new league, or 750 Coins (one a day) |
 | First pack | Two players, one of them Uncommon or better | Team Level 2 |
-| Scout Pick | Three players shown, keep one; at least one is Rare or better | A finished week of goals |
+| Scout Pick | Three players shown, keep one; the first is always Rare or better (1% Elite) | A finished week of goals |
 | Exchange | See below | Fragments |
 | Daily offer | A named player at a fixed price: Common 400, Uncommon 1,000, Rare 3,000. No Elites. | Coins; shares the one purchase a day with the Recruit Pack |
 
+- The book holds 49 Common, 39 Uncommon, 22 Rare and 10 Elite players. Each side’s starting list has three Uncommon players among its ten.
+- A full position (or a full team of 40) makes a new player wait until somebody is released.
 - The odds sit on the pack before it is opened. Cash never buys a pack or a player.
 - A new player joins two levels behind your best player, with his Skill Points waiting. A good recruit is usable at once and costs only Coins to raise.
 - What was spent on the player he replaces stays with that player. Nobody has to be thrown away.
@@ -139,7 +141,7 @@ Position speed limits always apply. An Elite receiver or corner can reach 99, wh
 | Elite | 270 | 360 | 540 |
 
 - 60 Fragments can instead buy one extra Skill Point for a player, at most three times each.
-- Releasing a player you own gives the same as a copy. Starters and locked players can’t be released by accident.
+- Releasing a player you own gives the same as a copy. A starter can’t be released, and the game asks before anybody goes. A team never drops below 20 players.
 - An owner who never uses a single copy still follows the growth targets: about 3 points lower after 1,000 matches in the first model run.
 
 ### The collection book
@@ -197,7 +199,8 @@ Prices follow the rating, not the overall gained. I tried the second as well: it
 - Routes, high catches, vision, a passer's and a lineman's awareness and a defender's catching are not for sale, because they change next to nothing in a match today.
 - **Online My Team matches pay.** A win brings 100 Coins and 100 XP for each starter, a loss or a tie 60 XP. Ten wins a day pay Coins, and three matches a day against the same opponent count. Leaving is a loss without XP. A lost connection counts for nobody.
 - Both phones report each match, and it counts when the two reports agree and each side had the team it showed.
-- **Growth is slower until packs exist.** Without packs, goals and milestones a regular owner reaches 68 at 50 matches, 72 at 100 and 74 at 150, because Common players stop near 85. The table in section 6 includes all of those.
+- **Growth is slower until Ranked exists.** With goals, mastery and packs as built, a regular owner reaches 70.5 at 50 matches, 75.0 at 100, 78.0 at 150, 81.8 at 250, 85.4 at 500 and 88.4 at 1,000. The table in section 6 also has Ranked income. Measure again with step 10.
+- Suggested upgrades cover the starters only, so reserves don’t use up the Coins.
 
 ### Archetypes
 
@@ -288,7 +291,7 @@ Dropping Fragments would leave copies worthless, or make them pay Coins and spee
 | Open a Recruit Pack | 750 Coins | Two players |
 | Trade in four Uncommon copies | 120 Fragments | Choose one of three Rares |
 
-**The goals.** Everybody has the same three a day and four a week. One is about playing, one about the offense and one about the defense, and the week adds one for winning. They change at midnight UTC, the weekly ones on Monday; the weekly ones open at Team Level 3. In computer games a day's goals take two or three matches and a week's about 12. They count only when both phones sent the same statistics. Packs for finished days and weeks start with step 8; the finished days and weeks are counted from now on.
+**The goals.** Everybody has the same three a day and four a week. One is about playing, one about the offense and one about the defense, and the week adds one for winning. They change at midnight UTC, the weekly ones on Monday; the weekly ones open at Team Level 3. In computer games a day's goals take two or three matches and a week's about 12. They count only when both phones sent the same statistics. Every second finished day brings a Recruit Pack, and every finished week a Scout Pick.
 
 League fees, payouts and cup prizes stay as approved on December 26.
 
@@ -422,7 +425,7 @@ Ten matches at an eligible second position make a player Trained there. Until th
 | Man or zone corner | Man coverage, or zone coverage and awareness |
 | Ball-hawk safety | Zone coverage, awareness and catching |
 
-Zone corners, coverage linebackers and blocking tight ends gain nothing from their specialty in today’s game. Those archetypes stay out of packs until their ratings have a job.
+Zone corners, coverage linebackers and blocking tight ends gain nothing from their specialty in today’s game. Zone corners and coverage linebackers stay out of packs, trades for three and daily offers until their ratings have a job.
 
 ## 9. Screens and unlocks
 
@@ -582,7 +585,7 @@ The architecture stays. The match engine never learns about Coins, levels or pac
 
 | Record | Added | Kept where |
 | --- | --- | --- |
-| Owned player | Points added to each rating, XP, Skill Points, mastery points, two abilities, lock | Server, with a copy on the phone |
+| Owned player | Points added to each rating, XP, Skill Points, mastery points, two abilities | Server, with a copy on the phone |
 | Team | Coins, Fragments, Team Level, collection book, goals, packs waiting, limits | Server |
 | Online record | Competitive Rating, league, placement matches, season | Server |
 | Player catalog | Archetype names, 50 more players, tight ends and fullbacks | In the game |
@@ -610,7 +613,7 @@ Overalls and Team OVR are never saved. They are always worked out, so a new form
 | Upgrades | Right price, right +2, never past a ceiling, never without a point or Coins, never twice from one tap |
 | XP and levels | Win, loss, quit and repeated opponent |
 | Packs | 1,000,000 seeded openings match the printed odds |
-| Copies and exchange | Exact Fragments; no trade gains value; locked players and starters are safe |
+| Copies and exchange | Exact Fragments; no trade gains value; starters are safe |
 | Roster | 40 places, position limits, eligibility, formation warnings |
 | Mastery | Match limit of 200, tiers paid once, offline matches ignored |
 | Matchmaking | The four cases above, rating changes, wait times with 50, 500 and 5,000 people online |
@@ -634,7 +637,7 @@ Since January 1 the later steps may go on without asking about each one. Each st
 | 5 | Team account on a server | A choice of service and its cost |
 | 6 | Coins, XP and upgrades (built January 1, in the test area) | Steps 2 and 5 |
 | 7 | Goals, milestones and mastery (built January 1) | Steps 4 and 6 |
-| 8 | Packs, collection and exchange, with the other 50 players | Step 6 |
+| 8 | Packs, collection and exchange, with the other 50 players (built January 1) | Step 6 |
 | 9 | One tight end, two tight ends, I-Formation, each with its defense | Step 2, one approval each |
 | 10 | Ranked, then cups and events | Steps 5, 6 and the same result on every phone |
 | 11 | Store for looks | Step 5 and a paid Apple account |

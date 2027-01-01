@@ -38,7 +38,7 @@ namespace FootballGame.Tests
                     reply = _rules.HandleMatch(Record, ask, "me", Side(ask.Match.Id, "me"), Side(ask.Match.Id, ask.Match.Opponent), 1_800_000_000, out store, out var side);
                     if (side != null) _sides[ask.Match.Id + "/me"] = side;
                 }
-                else reply = _rules.Handle(Record, ask, out store);
+                else reply = _rules.Handle(Record, ask, out store, 1_800_000_000);
                 if (store != null) Record = JsonUtility.FromJson<AccountRecord>(JsonUtility.ToJson(store));
                 return Task.FromResult(JsonUtility.FromJson<SyncReply>(JsonUtility.ToJson(reply)));
             }
@@ -122,6 +122,21 @@ namespace FootballGame.Tests
             Press("Btn UPGRADE"); yield return Until(() => !Screen.Buying); yield return Wait(0.3f); Shot("12_upgraded"); Assert.Less(Screen.Team.Coins, 1100);
             Press("Btn BACK"); yield return Wait(0.9f); Press("Btn PLAY A MATCH"); yield return Wait(0.9f); Press("Btn UPGRADE"); yield return Wait(0.9f); Shot("13_suggested");
             double ovr = Screen.Team.Power; Press("Btn UPGRADE ALL"); yield return Until(() => !Screen.Buying); yield return Wait(0.3f); Shot("14_suggested_done"); Assert.Greater(Screen.Team.Power, ovr);
+
+            // new players: the first pack, a week's Scout Pick, the book, and somebody who goes
+            server.Record.Team.Coins = 3000; server.Record.Team.Fragments = 200; server.Record.Team.Goals.Weeks = 1; server.Record.Revision++; server.Record.Chosen = server.Record.Revision;
+            TeamSession.SaveOnline(); yield return Until(() => Screen.Team.Coins == 3000);
+            Press("Btn BACK"); yield return Wait(0.9f); Shot("14b_play_packs"); Press("Btn SEE PLAYERS"); yield return Portraits(); yield return Wait(0.9f); Shot("14c_new_players");
+            Assert.AreEqual(1, Screen.Team.FirstPacks); int had = Screen.Team.Players().Count;
+            Press("Btn OPEN"); yield return Until(() => !Screen.Buying); yield return Portraits(); yield return Wait(0.9f); Shot("14d_pack"); Assert.AreEqual(0, Screen.Team.FirstPacks); Assert.AreEqual(2, Screen.Came.Length);
+            Assert.AreEqual(had + Screen.Came.Count(c => c.Fragments == 0 && !c.Waits), Screen.Team.Players().Count);
+            Press("Btn MORE PLAYERS"); yield return Wait(0.9f); Press("Btn OPEN"); yield return Until(() => !Screen.Buying); yield return Portraits(); yield return Wait(0.9f); Shot("14e_choice"); Assert.AreEqual(3, Screen.Team.Choice.Length);
+            Screen.Mark(Screen.Team.Choice[0]); yield return Wait(0.3f); Shot("14f_marked"); Screen.KeepPicked(); yield return Until(() => !Screen.Buying); yield return Wait(0.9f); Assert.AreEqual(0, Screen.Team.Choice.Length);
+            Press("Btn MORE PLAYERS"); yield return Wait(0.9f); Press("Btn TRADE"); yield return Wait(0.9f); Shot("14g_trade"); Press("Btn OPEN BOOK"); yield return Wait(0.9f); Press("Btn LINE"); yield return Wait(0.3f); Shot("14h_book");
+            Screen.ShowCards(false, true); yield return Portraits(); yield return Wait(0.9f); Shot("14i_reserves"); had = Screen.Team.Players().Count;
+            Press("Btn DETAILS"); yield return Wait(0.9f); Press("Btn RELEASE"); yield return Wait(0.9f); Shot("14j_release");
+            Press("Btn RELEASE HIM"); yield return Until(() => !Screen.Buying); yield return Wait(0.9f); Shot("14k_released"); StringAssert.Contains("was released", Screen.Note); Assert.LessOrEqual(Screen.Team.Players().Count, had);
+            Press("Btn PLAY A MATCH"); yield return Wait(0.9f); Press("Btn UPGRADE"); yield return Wait(0.9f);
 
             // no signal: nothing is taken, and the page says so
             int coins = Screen.Team.Coins; server.Down = true; Press("Btn BACK"); yield return Wait(0.9f);

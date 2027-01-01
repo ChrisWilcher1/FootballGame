@@ -40,6 +40,7 @@ namespace FootballGame.FranchiseUI
             var g = Team.GoalsOn(GoalRules.DayOf(Screen.Now)); var today = GoalRules.ForDay(g.Day); int done = 0;
             for (int i = 0; i < today.Length; i++) if (g.Today[i] >= today[i].Need) done++;
             Way(3, "Goals", $"{done} of {today.Length} done today", "SEE GOALS", Screen.ShowGoals);
+            Way(4, "New players", !Team.PacksOpen ? $"Open at Team Level {PackRules.OpensAtLevel}" : Screen.PacksWaiting > 0 ? Count(Screen.PacksWaiting, "pack") + " to open" : $"{Team.BookCount()} of {Team.Everybody.Count} found", "SEE PLAYERS", Screen.ShowRecruit);
         }
 
         void Pay(RectTransform p, float y, string what, string brings)
@@ -50,10 +51,10 @@ namespace FootballGame.FranchiseUI
 
         RectTransform Way(int i, string title, string line, string label, Action click)
         {
-            var box = Piece(Style.Panel(Stage, 800, 124 + i * 139, 540, 131));
-            Style.Name(box, 28, 26, 280, title, 42);
-            Style.Words(box, 28, 72, 280, 34, line, 24, MenuTone.Soft);
-            Style.Button(box, 318, 24, 198, 83, label, MenuTone.Chosen, click, 32);
+            var box = Piece(Style.Panel(Stage, 800, 124 + i * 111, 540, 104));
+            Style.Name(box, 28, 16, 280, title, 38);
+            Style.Words(box, 28, 56, 285, 34, line, 24, MenuTone.Soft);
+            Style.Button(box, 318, 14, 198, 76, label, MenuTone.Chosen, click, 30);
             return box;
         }
     }

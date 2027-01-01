@@ -20,71 +20,8 @@ namespace FootballGame.Tests
     /// Coins, XP and upgrades (My Team step 6): the right price, never past a ceiling, never without a Skill Point or Coins,
     /// never twice from one tap, and online matches that pay only when the server agrees.
     /// </summary>
-    public class TeamUpgradeTests
+    public class TeamUpgradeTests : TeamServerBench
     {
-        sealed class Server
-        {
-            public readonly Dictionary<string, string> Accounts = new Dictionary<string, string>(), Sides = new Dictionary<string, string>();
-            public readonly AccountRules Rules = new AccountRules(TeamSession.LoadCatalog(), new SimRatingBook(), new ClubBook());
-            public long Now = 1_800_000_000;
-            public AccountRecord Of(string who) => Accounts.TryGetValue(who, out var r) ? JsonUtility.FromJson<AccountRecord>(r) : null;
-            MatchSide Side(string match, string who) => Sides.TryGetValue(match + "/" + who, out var s) ? JsonUtility.FromJson<MatchSide>(s) : null;
-
-            public void Change(string who, Action<AccountRecord> how) { var r = Of(who); how(r); r.Revision++; Accounts[who] = JsonUtility.ToJson(r); }
-
-            public string Answer(string who, string json)
-            {
-                var ask = JsonUtility.FromJson<SyncRequest>(json); SyncReply reply; AccountRecord store;
-                if (ask.IsMatch)
-                {
-                    reply = Rules.HandleMatch(Of(who), ask, who, Side(ask.Match.Id, who), Side(ask.Match.Id, ask.Match.Opponent), Now, out store, out var side);
-                    if (side != null) Sides[ask.Match.Id + "/" + who] = JsonUtility.ToJson(side);
-                }
-                else reply = Rules.Handle(Of(who), ask, out store);
-                if (store != null) Accounts[who] = JsonUtility.ToJson(store);
-                return JsonUtility.ToJson(reply);
-            }
-        }
-
-        sealed class Phone : ITeamServer, ISyncNotesStore, IMatchListStore
-        {
-            readonly Server _server; readonly string _file, _who; string _notes, _matches;
-            public bool NoSignal, LoseAnswer; public TeamSync Sync; public readonly List<MatchPay> Paid = new List<MatchPay>(); public int Replaced;
-            public Phone(Server server, string file, string who) { _server = server; _file = file; _who = who; Restart(); }
-            public void Restart() { Sync = new TeamSync(Open, this, this, this); Sync.Decided += Paid.Add; Sync.Replaced += () => Replaced++; }
-            public TeamService Open() { var t = new TeamService(TeamSession.LoadCatalog(), new SimRatingBook(), new TeamStore(_file), new ClubBook()); t.Open(); return t; }
-            public Task<string> Account() => NoSignal ? throw new ServerUnreachable("no signal") : Task.FromResult(_who);
-            public Task<SyncReply> Send(SyncRequest r)
-            {
-                if (NoSignal) throw new ServerUnreachable("no signal");
-                string answer = _server.Answer(_who, JsonUtility.ToJson(r));
-                if (LoseAnswer) { LoseAnswer = false; throw new ServerUnreachable("the answer got lost"); }
-                return Task.FromResult(JsonUtility.FromJson<SyncReply>(answer));
-            }
-            SyncNotes ISyncNotesStore.Load() => _notes == null ? new SyncNotes() : JsonUtility.FromJson<SyncNotes>(_notes);
-            public void Save(SyncNotes n) => _notes = JsonUtility.ToJson(n);
-            MatchList IMatchListStore.Load() => _matches == null ? new MatchList() : JsonUtility.FromJson<MatchList>(_matches);
-            public void Save(MatchList l) => _matches = JsonUtility.ToJson(l);
-
-            static T Done<T>(Task<T> t) { Assert.IsTrue(t.IsCompleted); return t.GetAwaiter().GetResult(); }
-            static void Done(Task t) { Assert.IsTrue(t.IsCompleted); t.GetAwaiter().GetResult(); }
-            public void Run() => Done(Sync.Run());
-            public string Buy(params Purchase[] list) => Done(Sync.Buy(list));
-            public void Report(MatchNote n) => Done(Sync.Report(n));
-            public MatchNote Note(string id, string them, string theirRoster) => new MatchNote { Id = id, Account = _who, Opponent = them, TheirRoster = theirRoster };
-            public string Code => AccountRules.RosterCode(Open().Snapshot());
-        }
-
-        string _dir; Server _server;
-        [SetUp] public void Clean() { _dir = Path.Combine(Application.temporaryCachePath, "team_upgrade_test"); if (Directory.Exists(_dir)) Directory.Delete(_dir, true); Directory.CreateDirectory(_dir); _server = new Server(); }
-        [TearDown] public void Tidy() { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); }
-
-        /// <summary>A phone with a team that is saved online.</summary>
-        Phone Owner(string who, string file = null) { var p = new Phone(_server, Path.Combine(_dir, (file ?? who) + ".json"), who); var t = p.Open(); if (file == null) Assert.IsNull(t.GoToStep(SetupStep.Done)); p.Run(); Assert.AreEqual(SyncState.Saved, p.Sync.State, p.Sync.Problem); return p; }
-        void Give(Phone p, string who, int coins, int level) { _server.Change(who, r => { r.Team.Coins = coins; foreach (var x in r.Team.Players) x.Level = level; }); p.Run(); }
-        static Purchase One(PlayerInfo p, string rating, int times = 1, bool free = false) => new Purchase { OwnedId = p.Id, Rating = rating, From = p.Ratings[rating], Times = times, Free = free };
-        static PlayerInfo At(TeamService t, Position job) => t.Players().First(p => p.Job == job && p.Spot >= 0);
-
         // ------------------------------------------------------------------ the rules by themselves
 
         [Test]
@@ -388,7 +325,7 @@ namespace FootballGame.Tests
             Phone a = null, b = null; MatchNote na, nb;
             (a, b, na, nb) = Kickoff("g0", a, b); a.Report(With(End(na, MatchEnd.Played, 35, 0), all, none)); b.Report(With(End(nb, MatchEnd.Played, 0, 35), none, all)); a.Run();
             int done = goals.Count(g => g.Text != "Finish 3 matches");
-            Assert.AreEqual(done * GoalRules.DayCoins, a.Paid[0].ExtraCoins); Assert.AreEqual(1000 + 100 + done * 40, a.Open().Coins); Assert.AreEqual(done, a.Paid[0].Extras.Length);
+            Assert.AreEqual(done * GoalRules.DayCoins, a.Paid[0].ExtraCoins); Assert.AreEqual(1000 + 100 + done * 40, a.Open().Coins); Assert.AreEqual(done, a.Paid[0].Extras.Count(x => x.Brings == GoalRules.DayCoins + " Coins")); Assert.AreEqual(done == 3 ? 1 : 0, a.Paid[0].Extras.Count(x => x.What == "Every goal today"));
             Assert.AreEqual(0, b.Paid[0].ExtraCoins, "the other team's sheet is its own");
             (a, b, na, nb) = Kickoff("g1", a, b); a.Report(With(End(na, MatchEnd.Played, 35, 0), all, none)); b.Report(With(End(nb, MatchEnd.Played, 0, 35), none, all)); a.Run();
             Assert.AreEqual(0, a.Paid[1].ExtraCoins, "a goal pays once");
@@ -406,7 +343,7 @@ namespace FootballGame.Tests
             Win(); Assert.AreEqual(0, a.Open().GoalsOn(GoalRules.DayOf(_server.Now)).ThisWeek.Sum(), "not before Team Level 3");
             _server.Change("ann", r => r.Team.Xp = 2 * UpgradeRules.XpPerTeamLevel);
             int fragments = 0, paid = 0, week = GoalRules.WeekOf(GoalRules.DayOf(_server.Now));
-            for (int d = 0; d < 7; d++) { for (int k = d == 0 ? 1 : 0; k < 3; k++) { Win(); var p = a.Paid.Last(); paid += p.Extras.Count(x => x.Brings == GoalRules.WeekCoins + " Coins"); fragments += p.Extras.Count(x => x.What.StartsWith("Every goal")); } _server.Now += 86400; if (d < 6) Assert.AreEqual(week, GoalRules.WeekOf(GoalRules.DayOf(_server.Now))); }
+            for (int d = 0; d < 7; d++) { for (int k = d == 0 ? 1 : 0; k < 3; k++) { Win(); var p = a.Paid.Last(); paid += p.Extras.Count(x => x.Brings == GoalRules.WeekCoins + " Coins"); fragments += p.Extras.Count(x => x.Brings.Contains("Fragments")); } _server.Now += 86400; if (d < 6) Assert.AreEqual(week, GoalRules.WeekOf(GoalRules.DayOf(_server.Now))); }
             Assert.AreEqual(4, paid); Assert.AreEqual(1, fragments); Assert.AreEqual(1, a.Open().GoalsOn(GoalRules.DayOf(_server.Now - 86400)).Weeks); Assert.AreEqual(7, a.Open().GoalsOn(GoalRules.DayOf(_server.Now)).Days);
             Assert.AreEqual(week + 1, GoalRules.WeekOf(GoalRules.DayOf(_server.Now)));
             for (int d = 0; d < 60; d++) { Assert.AreEqual(3, GoalRules.ForDay(d).Length); Assert.AreEqual(4, GoalRules.ForWeek(d).Length); }
