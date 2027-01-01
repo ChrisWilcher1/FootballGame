@@ -46,6 +46,31 @@ def sleeves(n,rounds=10):
     o=np.argsort(-G,1)[:,:4];w=np.take_along_axis(G,o,1);w[w<1e-4]=0;w/=w.sum(1,keepdims=True);W[hit]=w[hit];J[hit]=np.where(w>0,o,0)[hit]
     path=D+n+'_fgs.bytes';r=bytearray(open(path,'rb').read());a=b['at'];r[a:a+len(P)*20]=J.astype('u1').tobytes()+W.astype('<f4').tobytes();open(path,'wb').write(r)
     print(n,'points evened out round the shoulders',int(hit.sum()))
+def texels(b,keep,s=1024,pad=1.5):
+    UV=np.c_[b['U'][:,0]*s,(1-b['U'][:,1])*s];out=[]
+    for t in np.where(keep)[0]:
+        a=UV[b['T'][t]];x0,y0=np.floor(a.min(0)-pad).astype(int);x1,y1=np.ceil(a.max(0)+pad).astype(int)
+        X,Y=np.meshgrid(np.arange(x0,x1+1),np.arange(y0,y1+1));p=np.c_[X.ravel()+.5,Y.ravel()+.5]
+        M=np.array([a[1]-a[0],a[2]-a[0]]).T;d=np.linalg.det(M)
+        if abs(d)<1e-9:continue
+        q=(p-a[0])@np.linalg.inv(M).T;w=np.c_[1-q.sum(1),q];h=min(1.,pad*max(np.linalg.norm(a[1]-a[0]),np.linalg.norm(a[2]-a[1]),np.linalg.norm(a[0]-a[2]))/abs(d))
+        k=w.min(1)>-h;
+        if k.any():out.append((X.ravel()[k]%s,Y.ravel()[k]%s,np.full(k.sum(),t),np.clip(w[k],0,1)/np.clip(w[k],0,1).sum(1,keepdims=True),w[k].min(1)))
+    return [np.concatenate(c) for c in zip(*out)]
+CUFF=dict(line=.135,middle=.085,lean=.065)   # shoulder joint to the end of the sleeve, along the arm
+RIDE=dict(line=0,middle=.02,lean=.02)   # how much shorter the sleeve is under the arm
+def cuffs(n):
+    """The part map runs the jersey down the inside of the arm, where it lay against the chest: past the cuff an arm is skin."""
+    b=load(n);N=b['names'];P,T=b['P'],b['T'];f=np.zeros((len(P),len(N)))
+    for c in range(4):np.add.at(f,(np.arange(len(f)),b['B'][:,c]),b['W'][:,c])
+    pa,da=(f'{D}{n}_{k}.bytes' for k in('parts','detail'));a=np.asarray(Image.open(pa).convert('RGB')).copy();d=np.asarray(Image.open(da).convert('RGBA')).copy();c=0
+    for s in('Left','Right'):
+        J,E=(b['rest'][N.index(s+k)] for k in('Arm','ForeArm'));u=(E-J)/np.linalg.norm(E-J);L=sum(f[:,N.index(s+k)] for k in('Arm','ForeArm','Hand'))
+        x,y,t,w,_=texels(b,(L[T].max(1)>.3)&(np.linalg.norm(P[T].mean(1)-J,axis=1)<.3),a.shape[0])
+        q=np.einsum('ij,ijk->ik',w,P[T[t]])-J;h=q@u;r=np.linalg.norm(q-h[:,None]*u,axis=1);l=(w*L[T[t]]).sum(1)
+        o=(q-h[:,None]*u)[:,0]*np.sign(J[0])/np.maximum(r,1e-6)   # 1 outside of the arm, -1 against the chest: the hem rides up there
+        k=(l>np.where(r<.095,.42,.5))&(h>CUFF[n]-RIDE[n]*np.clip((.25-o)/.4,0,1))&(r<.115)&((h>CUFF[n])|(d[y,x,1]<8));x,y=x[k],y[k];k=a[y,x,0]//32==1;x,y=x[k],y[k];a[y,x]=(16,255,0);d[y,x,1]=0;c+=len(x)
+    Image.fromarray(a).save(pa,'PNG',optimize=True);Image.fromarray(d).save(da,'PNG',optimize=True);print(n,'jersey on the arm past the cuff, painted skin',c,'texels')
 # canonical rows of the face maps (0 top, 1 chin)
 EYE,NOSE,MO,CH=.42,.62,.75,1.
 ROWS=dict(calm=(.745,.755),smile=(.735,.775),yell=(.725,.835))
@@ -230,4 +255,4 @@ def gear_only(n,b,stray):
 if __name__=='__main__':
     only=sys.argv[2] if len(sys.argv)>2 else ''
     if only!='bodies':maps(sys.argv[1])
-    if only!='maps':[(sleeves(n),rigid(n)) for n in BD];[patch(n) for n in('line','middle','lean')]
+    if only!='maps':[(sleeves(n),rigid(n)) for n in BD];[patch(n) for n in('line','middle','lean')];[cuffs(n) for n in BD]   # cuffs last: patch takes small spots of skin for strays

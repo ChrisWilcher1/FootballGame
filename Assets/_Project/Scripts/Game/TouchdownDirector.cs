@@ -60,12 +60,26 @@ namespace FootballGame.Game
             if (best < 0 || views[best] == null || views[best].Rig == null) return;
             var sp = m.All[best];
             _kind = (Kind)(_count++ % 3);
+            if (_kind == Kind.Rally && !CanRally(m, views, best)) _kind = _count % 2 == 0 ? Kind.Floss : Kind.CWalk;   // all alone down there: he dances
             _scorer = best; _t = -0.7f; _len = Length(_kind);   // let him pull up out of his run first
             _anchor = views[best].transform.position;
             _facing = views[best].transform.rotation;
             string ev = _kind == Kind.Floss ? "floss" : _kind == Kind.CWalk ? "cwalk" : "rally";
             GameplayLog.Note("td_" + ev, views[best].transform);
             if (booth != null) booth.PlayerLine(VoiceFor(views[best].Rig.Tone, sp.TeamIdx * 7 + sp.Slot), ev);
+        }
+
+        /// <summary>Teammates run about 6.5 m/s: from further than this they'd reach him after the camera has pulled back on a man alone.</summary>
+        const float RallyReach = 15f;
+
+        /// <summary>A rally needs company: three teammates who can be with him by the time the picture opens up.</summary>
+        static bool CanRally(Match m, MatchPlayerView[] views, int scorer)
+        {
+            int near = 0;
+            for (int i = 0; i < m.All.Count && i < views.Length; i++)
+                if (i != scorer && m.All[i].TeamIdx == m.All[scorer].TeamIdx && views[i] != null
+                    && (views[i].transform.position - views[scorer].transform.position).magnitude < RallyReach) near++;
+            return near >= 3;
         }
 
         /// <summary>The celebration is over. Whoever was left out of the picture stays out while the camera is still on it (see Tick).</summary>

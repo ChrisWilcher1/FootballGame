@@ -21,3 +21,7 @@ In the game: `PlayerFace.cs` picks the man by skin tone and changes expression, 
 
 `sleeves` evens out the bone weights round the shoulders before `rigid` stiffens the helmet. The game then adds a bone at each shoulder
 that turns half as far as the arm (`PlayerMeshAsset.AddPads`), so the cuff stays round a raised arm.
+
+`cuffs` runs last. Meshy painted jersey down the inside of the arms, where they lay against the chest, and it hung off a raised arm
+like a loose flap. Past the end of the sleeve (`CUFF`, metres from the shoulder joint) an arm is skin. It rewrites `<build>_parts.bytes`
+and `<build>_detail.bytes`, so start from the originals of both when you rebuild.
