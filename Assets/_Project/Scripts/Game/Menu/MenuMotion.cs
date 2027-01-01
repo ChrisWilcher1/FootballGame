@@ -81,6 +81,7 @@ namespace FootballGame.Game.Menu
         {
             if (page == null || page.Root == null) return;
             foreach (var p in page.Pieces) Pose(p, Vector2.zero, 1f, 1f);
+            page.Landed();
         }
 
         static void Pose(MenuPiece p, Vector2 offset, float scale, float alpha)

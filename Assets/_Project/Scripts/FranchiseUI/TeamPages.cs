@@ -31,6 +31,10 @@ namespace FootballGame.FranchiseUI
         };
 
         /// <summary>His card. A <paramref name="big"/> one says his rarity and level too; <paramref name="at"/> rates him at another job.</summary>
+        /// <summary>The numbers on this page that just went up, or null.</summary>
+        public MenuRise Rise { get; protected set; }
+        public override void Landed() => Rise?.Done();
+
         protected RectTransform Card(PlayerInfo p, float x, float y, float w, float h, bool big = false, Position? at = null, bool chosen = false, Action click = null)
         {
             var t = p.Template;

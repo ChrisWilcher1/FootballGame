@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FootballGame.Franchise;
+using FootballGame.Game;
 using FootballGame.Game.Menu;
 
 namespace FootballGame.FranchiseUI
@@ -19,24 +20,35 @@ namespace FootballGame.FranchiseUI
         public void ShowWaiting() { Note = null; _pages.Turn(new WaitingPage(this), 1); }
         public void ShowRelease() { Note = null; _pages.Turn(new ReleasePage(this), 1); }
         public void ShowChoice() { Note = null; Picked = null; foreach (var id in Team.Choice) FilmToo(id); _pages.Turn(new ChoicePage(this), 1); }
+        void OpenChoice() { Note = null; Picked = null; foreach (var id in Team.Choice) FilmToo(id); Reveal(new ChoicePage(this, true)); }
+
+        /// <summary>The pack that is being opened, in big letters, or null when a card comes without one.</summary>
+        public string Opening { get; private set; }
+        void Reveal(NewPlayersPage page) { _pages.Put(page); if (MenuPages.Moving) _pages.Play(page.Reveal.Play()); else page.Landed(); }
+        /// <summary>Something on the page is still moving (captures wait for it).</summary>
+        public bool Moving => _pages.Busy;
+        /// <summary>A tap while cards are turning over: all of them at once.</summary>
+        public void Skip() => _pages.FinishMove();
+        /// <summary>What a card's metal feels like in the hand.</summary>
+        public static void Feel(CardMetal m) { if (m == CardMetal.Gold) Haptics.Heavy(); else if (m >= CardMetal.Emerald) Haptics.Medium(); else Haptics.Light(); }
 
         void Ask(Collect what, string who, Action done) => Order(() => _online.Collect(new CollectAsk { What = what, Who = who }, c => Came = c), () => { Film(); done(); });
 
         /// <summary>Opens the pack that waits, the first one before the others.</summary>
-        public void OpenPack() => Ask(Team.FirstPacks > 0 ? Collect.OpenFirst : Collect.OpenRecruit, "", ShowCame);
-        public void BuyPack() => Ask(Collect.BuyRecruit, "", ShowCame);
-        public void BuyOffer() => Ask(Collect.BuyOffer, Team.OfferOn(Today).Id, ShowCame);
+        public void OpenPack() { Opening = Team.FirstPacks > 0 ? "First pack" : "Recruit pack"; Ask(Team.FirstPacks > 0 ? Collect.OpenFirst : Collect.OpenRecruit, "", ShowCame); }
+        public void BuyPack() { Opening = "Recruit pack"; Ask(Collect.BuyRecruit, "", ShowCame); }
+        public void BuyOffer() { Opening = null; Ask(Collect.BuyOffer, Team.OfferOn(Today).Id, ShowCame); }
 
-        void ShowCame() { Note = null; foreach (var c in Came) FilmToo(c.TemplateId); _pages.Turn(new CamePage(this), 1); }
+        void ShowCame() { Note = null; foreach (var c in Came) FilmToo(c.TemplateId); Reveal(new CamePage(this)); }
 
         // ------------------------------------------------------------------ one of three
 
         /// <summary>The one of the three that is marked.</summary>
         public string Picked { get; private set; }
-        public void OpenScout() { if (Team.Choice.Length > 0) ShowChoice(); else Ask(Collect.OpenPick, "", ShowChoice); }
-        public void BuyChoice(Rarity r) => Ask(Collect.BuyChoice, r.ToString(), ShowChoice);
+        public void OpenScout() { if (Team.Choice.Length > 0) ShowChoice(); else { Opening = "Scout pick"; Ask(Collect.OpenPick, "", OpenChoice); } }
+        public void BuyChoice(Rarity r) { Opening = r + " trade"; Ask(Collect.BuyChoice, r.ToString(), OpenChoice); }
         public void Mark(string template) { if (Buying) return; Picked = template; Note = null; _pages.Put(new ChoicePage(this)); }
-        public void KeepPicked() => Ask(Collect.Keep, Picked, ShowCame);
+        public void KeepPicked() { Opening = null; Ask(Collect.Keep, Picked, ShowCame); }
 
         // ------------------------------------------------------------------ the book
 
@@ -57,9 +69,9 @@ namespace FootballGame.FranchiseUI
             return l;
         }
 
-        public void ShowBook(int page = 0) { bool here = _pages.Page is BookPage; BookAt = page; BookChosen = OnBookPage(page)[0].Id; Note = null; if (here) _pages.Put(new BookPage(this)); else _pages.Turn(new BookPage(this), 1); }
+        public void ShowBook(int page = 0) { bool here = _pages.Page is BookPage; BookAt = page; BookChosen = OnBookPage(page)[0].Id; Note = null; foreach (var t in OnBookPage(page)) FilmToo(t.Id, true); if (here) { _pages.Put(new BookPage(this)); _pages.Play(_pages.Style.Motion.Deal(_pages.Page, 1)); } else _pages.Turn(new BookPage(this), 1); }
         public void ChooseInBook(string template) { if (Buying) return; BookChosen = template; Note = null; _pages.Put(new BookPage(this)); }
-        public void TradeForChosen() => Ask(Collect.BuyNamed, BookChosen, ShowCame);
+        public void TradeForChosen() { Opening = null; Ask(Collect.BuyNamed, BookChosen, ShowCame); }
         public void SeeChosen() { _chosen = Team.OwnerOf(BookChosen).Id; var p = Chosen; Bench = p.Spot < 0; Defense = p.Spot >= Lineup.PerSide; BenchFrom = 0; if (Bench) BenchFrom = Math.Max(0, Reserves().FindIndex(x => x.Id == p.Id)) / BenchAtOnce * BenchAtOnce; ShowDetails(); }
 
         // ------------------------------------------------------------------ letting go

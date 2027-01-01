@@ -82,6 +82,9 @@ namespace FootballGame.Game.Menu
             _move = StartCoroutine(Run(move));
         }
 
+        /// <summary>A move is still going on.</summary>
+        public bool Busy => _move != null;
+
         /// <summary>No more taps: something else has taken over.</summary>
         public void Block() => _touch.blocksRaycasts = false;
 

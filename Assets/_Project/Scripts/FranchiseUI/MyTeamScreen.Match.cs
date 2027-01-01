@@ -13,7 +13,7 @@ namespace FootballGame.FranchiseUI
     /// <summary>Finding an online match against another owner's team, and what it brought afterwards.</summary>
     public sealed partial class MyTeamScreen
     {
-        const float VersusSeconds = 2.4f, Quiet = 25f;
+        const float VersusSeconds = 3.8f, Quiet = 25f;
 
         LanMatch _lan, _closing;
         string _account;
@@ -102,7 +102,11 @@ namespace FootballGame.FranchiseUI
                     if (_lan.TheirAccount == _account) { GiveUp("That was your own team on another device. Try again with only one of them looking."); return; }
                     Haptics.Medium();
                     var s = _lan.Peer.Session.Log.Setup;
-                    _pages.Turn(new VersusPage(this, RosterWire.HomeOf(s), RosterWire.AwayOf(s), _lan.Peer.Side), 1);
+                    RosterSnapshot home = RosterWire.HomeOf(s), away = RosterWire.AwayOf(s); int mine = _lan.Peer.Side;
+                    if (_theirs != null) Destroy(_theirs.gameObject);
+                    _theirs = PortraitStudio.Create(transform, (mine == 0 ? away : home).Identity, mine == 1);   // whoever is at home wears the home uniform
+                    foreach (var star in VersusPage.Stars(Team, mine == 0 ? away : home)) _theirs.Want(star.Template);
+                    _pages.Turn(new VersusPage(this, home, away, mine), 1);
                     _startAt = Time.unscaledTime + VersusSeconds;
                     return;
                 }

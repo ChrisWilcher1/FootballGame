@@ -32,7 +32,7 @@ namespace FootballGame.FranchiseUI
         PortraitStudio _studio;
 
         /// <summary>Every portrait is ready (captures wait for it).</summary>
-        public bool PortraitsDone => _studio == null || _studio.Done;
+        public bool PortraitsDone => (_studio == null || _studio.Done) && (_theirs == null || _theirs.Done);
         public Texture PortraitOf(PlayerInfo p) => _studio != null ? _studio.Of(p.Template.Id) : null;
 
         void Start()
@@ -65,8 +65,12 @@ namespace FootballGame.FranchiseUI
             foreach (var p in Team.Players()) _studio.Want(p.Template);
         }
 
+        /// <summary>Another owner's players, in their own uniform.</summary>
+        PortraitStudio _theirs;
+        public Texture PortraitOf(PlayerTemplate t, bool theirs) => theirs ? _theirs?.Of(t.Id) : _studio?.Of(t.Id);
+
         /// <summary>A card shows somebody who may not be on the team.</summary>
-        void FilmToo(string template) { var t = Team.Template(template); if (t != null && _studio != null) _studio.Want(t); }
+        void FilmToo(string template, bool small = false) { var t = Team.Template(template); if (t != null && _studio != null) _studio.Want(t, small); }
 
         // ------------------------------------------------------------------ moving around (buttons, tests and captures)
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using FootballGame.Franchise;
 using FootballGame.FranchiseMatch;
@@ -93,6 +94,19 @@ namespace FootballGame.FranchiseUI
         public VersusPage(MyTeamScreen screen, RosterSnapshot home, RosterSnapshot away, int mine) : base(screen) { _teams = new[] { home, away }; _mine = mine; }
         protected override void GoBack() { }
 
+        public struct Star { public PlayerTemplate Template; public string Job; public int Overall; }
+        /// <summary>A team's three best starters as they take the field. Somebody this version of the game doesn't know is left out.</summary>
+        public static List<Star> Stars(TeamService known, RosterSnapshot team)
+        {
+            var built = SnapshotToTeam.Build(team); var all = new List<Star>();
+            for (int i = 0; i < Lineup.Starters; i++)
+            {
+                var t = known.Everybody.FirstOrDefault(x => x.Name == team.Starters[i].Name);
+                if (t != null) all.Add(new Star { Template = t, Job = Lineup.NameOf(i), Overall = (i < Lineup.PerSide ? built.Offense[i] : built.Defense[i - Lineup.PerSide]).Overall });
+            }
+            return all.OrderByDescending(x => x.Overall).ThenByDescending(x => x.Template.Tier).Take(3).ToList();
+        }
+
         protected override void Build()
         {
             Behind();
@@ -101,14 +115,20 @@ namespace FootballGame.FranchiseUI
             for (int i = 0; i < 2; i++)
             {
                 var t = _teams[i == 0 ? _mine : 1 - _mine]; var s = SnapshotToTeam.StyleOf(t.Identity);   // you on the left
-                var card = Piece(Style.Panel(Stage, i * 730, 130, 610, 440), PieceKind.Card);
-                Style.Paint(card, LogoPainter.C(s.Primary), LogoPainter.C(s.Secondary));
-                Style.Image(card, 180, 18, 250, 250, LogoPainter.Sprite(s, 256));
-                Style.Name(card, 20, 282, 570, t.Identity.FullName, 58, TextAnchor.MiddleCenter);
-                Style.Words(card, 20, 346, 570, 36, i == 0 ? "You" : "Your opponent", 27, MenuTone.Plain, TextAnchor.MiddleCenter);
-                Style.Words(card, 20, 382, 570, 40, $"Team OVR {t.Power:0.0}", 32, MenuTone.Plain, TextAnchor.MiddleCenter, true);
+                float left = i * 730;
+                var box = Piece(Style.Panel(Stage, left, 124, 610, 476), PieceKind.Card);
+                Style.Paint(box, LogoPainter.C(s.Primary), LogoPainter.C(s.Secondary));
+                Style.Image(box, 24, 18, 124, 124, LogoPainter.Sprite(s, 256));
+                Style.Name(box, 164, 32, 424, t.Identity.FullName, 48);
+                Style.Words(box, 165, 88, 424, 40, $"{(i == 0 ? "You" : "Your opponent")}, Team OVR {t.Power:0.0}", 29, MenuTone.Plain, TextAnchor.MiddleLeft, true);
+                var stars = Stars(Team, t);
+                for (int k = 0; k < stars.Count; k++)
+                {
+                    var p = stars[k].Template;
+                    Piece(Style.Card(Stage, left + 20 + k * 195, 282, 180, 300, new CardFace { First = p.First, Last = p.Last, Position = stars[k].Job, Overall = stars[k].Overall, Metal = MetalOf(p.Tier), Portrait = Screen.PortraitOf(p, i == 1) }, false, null), PieceKind.Card);
+                }
             }
-            Piece(Style.Title(Stage, 570, 300, 200, "VS", 84, TextAnchor.MiddleCenter));
+            Piece(Style.Title(Stage, 570, 320, 200, "VS", 84, TextAnchor.MiddleCenter));
         }
     }
 

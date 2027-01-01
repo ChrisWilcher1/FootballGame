@@ -52,6 +52,8 @@ namespace FootballGame.Game.Menu
         /// <summary>Shows the current choices; runs after building and whenever the page comes back.</summary>
         public virtual void Refresh() { }
         public virtual void Tick(float dt) { }
+        /// <summary>A move has ended, or was cut short: anything it was still showing or counting jumps to its end.</summary>
+        public virtual void Landed() { }
 
         /// <summary>Marks something as a piece of its own for the transitions.</summary>
         public T Piece<T>(T rect, PieceKind kind = PieceKind.Panel) where T : Component

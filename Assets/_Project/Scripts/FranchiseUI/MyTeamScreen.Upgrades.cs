@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FootballGame.Franchise;
+using FootballGame.Game;
 using FootballGame.Game.Menu;
 
 namespace FootballGame.FranchiseUI
@@ -73,16 +74,22 @@ namespace FootballGame.FranchiseUI
             _pages.Put(new UpgradePage(this));
         }
 
+        /// <summary>The rating that went up this moment. Only the page that celebrates it sees it.</summary>
+        internal sealed class Raise { public string Rating; public int From, To, OverallWas; }
+        internal Raise Raised { get; private set; }
+
         /// <summary>The one tap that pays.</summary>
         public void BuyUpgrade()
         {
-            var p = Chosen; bool first = FreeOne; var want = Wanted;
+            var p = Chosen; bool first = FreeOne; var want = Wanted; double power = Team.Power;
             Buy(new[] { want }, () =>
             {
                 var now = Chosen;
                 Note = first ? $"{p.Template.Last}'s {TeamPage.RatingName(want.Rating).ToLowerInvariant()} is {now.Ratings[want.Rating]} now. That one was free."
                     : $"{p.Template.Last}'s {TeamPage.RatingName(want.Rating).ToLowerInvariant()} is {now.Ratings[want.Rating]} now.";
+                if (!first && Team.Power.ToString("0.0") != power.ToString("0.0")) Note += $" Team OVR {power:0.0} to {Team.Power:0.0}.";
                 Times = 1;
+                Raised = new Raise { Rating = want.Rating, From = want.From, To = now.Ratings[want.Rating], OverallWas = p.Overall };
             });
         }
 
@@ -98,7 +105,7 @@ namespace FootballGame.FranchiseUI
         public void BuySuggested()
         {
             var list = Suggested; double was = Team.Power;
-            Buy(list.ConvertAll(s => s.Buy).ToArray(), () => { Bought = list; PowerWas = was; });
+            Buy(list.ConvertAll(s => s.Buy).ToArray(), () => { Bought = list; PowerWas = was; _cheer = true; });
         }
 
         void Buy(Purchase[] list, Action done) => Order(() => _online.Buy(list), done);
@@ -115,17 +122,22 @@ namespace FootballGame.FranchiseUI
             if (this == null) return;   // the screen was closed meanwhile
             Buying = false;
             Note = problem; NoteTone = problem == null ? MenuTone.Good : MenuTone.Bad;
+            var was = _pages.Page;
             if (problem == null) done();
-            Redo();
+            if (_pages.Page == was) Redo();   // otherwise it moved on to a page that already knows, and may still be turning its cards
         }
 
         /// <summary>The page for raising players is drawn again, if it is the one showing.</summary>
         void Redo()
         {
+            bool cheer = _cheer || Raised != null; _cheer = false;
             if (_pages.Page is UpgradePage) _pages.Put(new UpgradePage(this));
             else if (RedoPlayers()) { }
             else if (_pages.Page is SuggestedPage) { if (!Buying) Suggested = Team.Suggest(); _pages.Put(new SuggestedPage(this)); }
+            Raised = null;
+            if (cheer && (_pages.Page as TeamPage)?.Rise is MenuRise rise) { Haptics.Medium(); if (MenuPages.Moving) _pages.Play(rise.Play()); else rise.Done(); }
         }
+        bool _cheer;
 
         /// <summary>Coins, XP or upgrades came from the server: the old copy must never be saved over them.</summary>
         void OnlineBrought()

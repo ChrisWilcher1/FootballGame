@@ -68,7 +68,7 @@ namespace FootballGame.FranchiseUI
             TickMatch();
             if (_looking) return;   // looking for an opponent takes care of saving
             if (_reopen) { _reopen = false; ShowReplaced(); return; }
-            if (_refresh && !Buying) { _refresh = false; Refresh(); }
+            if (_refresh && !Buying && !_pages.Busy) { _refresh = false; Refresh(); }
             float now = Time.unscaledTime;
             if (Team.Revision != _sentRevision) { if (_sendAt == 0) _sendAt = now + Settle; else if (now >= _sendAt) Send(); }
             else if ((_online.State == SyncState.Offline || _online.Undecided.Length > 0) && now >= _retryAt) Send();

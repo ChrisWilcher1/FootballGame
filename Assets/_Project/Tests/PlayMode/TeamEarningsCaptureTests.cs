@@ -42,6 +42,8 @@ namespace FootballGame.Tests
                 if (store != null) Record = JsonUtility.FromJson<AccountRecord>(JsonUtility.ToJson(store));
                 return Task.FromResult(JsonUtility.FromJson<SyncReply>(JsonUtility.ToJson(reply)));
             }
+            /// <summary>The next pack has one Elite and one Rare player, so that the film shows them.</summary>
+            public void Lucky() { int q = 0; var r = new System.Random(5); _rules.Roll = n => n == 100 ? (q++ % 2 == 0 ? 99 : 95) : r.Next(n); }
             /// <summary>The other phone's report arrives, and it says the same.</summary>
             public void TheyReport(MatchNote n)
             {
@@ -78,7 +80,7 @@ namespace FootballGame.Tests
             // the free upgrade
             Press("Btn UPGRADE"); yield return Wait(0.9f); Shot("02_free");
             string rating = Screen.Rating; int before = Screen.Chosen.Ratings[rating];
-            Press("Btn UPGRADE"); yield return Until(() => !Screen.Buying); yield return Wait(0.3f); Shot("03_free_done");
+            Press("Btn UPGRADE"); yield return Until(() => !Screen.Buying); yield return Wait(0.3f); Shot("03_free_done"); yield return Until(() => !Screen.Moving);
             Assert.AreEqual(before + 2, Screen.Chosen.Ratings[rating]); Assert.AreEqual(1000, Screen.Team.Coins); Assert.IsFalse(Screen.FreeOne);
             Press("Btn BACK"); yield return Wait(0.9f);
 
@@ -88,11 +90,12 @@ namespace FootballGame.Tests
             var them = Screen.Team.Snapshot(); them.Identity = them.Identity.Copy(); them.Identity.City = "Charleston"; them.Identity.Name = "Herons"; them.Identity.Primary = 0x4A1F7A; them.Identity.Secondary = 0xC7CCD4;
             var guest = LanMatch.Pending(false, default, ""); guest.MyOwnTeam = RosterWire.Write(them); guest.MyAccount = "them"; LanMatch.BuildId = OnlineSession.BuildId();
             var (la, lb) = LoopbackLink.Pair(1); var line = new Line(la); _mine.Attach(line); guest.Attach(new Line(lb));
-            var old = Runner; float t0 = Time.realtimeSinceStartup; bool shown = false;
+            var old = Runner; float t0 = Time.realtimeSinceStartup; bool shown = false; float ready = 0f;
             while (Runner == null || Runner == old || OnlineSession.Peer == null)
             {
                 guest.Poll(); la.Advance(); Rig(); yield return null; Assert.Less(Time.realtimeSinceStartup - t0, 60f, "the match starts");
-                if (!shown && guest.Now == LanMatch.State.Ready && Time.realtimeSinceStartup - t0 > 1.5f) { shown = true; Shot("06_versus"); }
+                if (ready == 0f && guest.Now == LanMatch.State.Ready) ready = Time.realtimeSinceStartup;
+                if (!shown && ready > 0f && Time.realtimeSinceStartup - ready > 1.8f) { shown = true; Shot("06_versus"); }
             }
             Assert.IsTrue(shown, "the two teams are shown");
             while (Game == null) yield return null;
@@ -119,7 +122,7 @@ namespace FootballGame.Tests
             Press("Btn DETAILS"); yield return Wait(0.9f); Shot("10c_details"); Press("Btn MASTERY"); yield return Wait(0.9f); Shot("10d_mastery"); Press("Btn BACK"); yield return Wait(0.9f); Press("Btn BACK"); yield return Wait(0.9f);
             Screen.ShowGoals(); yield return Wait(0.9f); Shot("10e_goals_week"); Press("Btn BACK"); yield return Wait(0.9f); Press("Btn BACK"); yield return Wait(0.9f);
             Press("Btn UPGRADE"); yield return Wait(0.9f); Press("Btn MORE"); yield return Wait(0.3f); Shot("11_two_at_once");
-            Press("Btn UPGRADE"); yield return Until(() => !Screen.Buying); yield return Wait(0.3f); Shot("12_upgraded"); Assert.Less(Screen.Team.Coins, 1100);
+            Press("Btn UPGRADE"); yield return Until(() => !Screen.Buying); yield return Wait(0.3f); Shot("12_upgraded"); yield return Until(() => !Screen.Moving); Assert.Less(Screen.Team.Coins, 1100);
             Press("Btn BACK"); yield return Wait(0.9f); Press("Btn PLAY A MATCH"); yield return Wait(0.9f); Press("Btn UPGRADE"); yield return Wait(0.9f); Shot("13_suggested");
             double ovr = Screen.Team.Power; Press("Btn UPGRADE ALL"); yield return Until(() => !Screen.Buying); yield return Wait(0.3f); Shot("14_suggested_done"); Assert.Greater(Screen.Team.Power, ovr);
 
@@ -128,11 +131,13 @@ namespace FootballGame.Tests
             TeamSession.SaveOnline(); yield return Until(() => Screen.Team.Coins == 3000);
             Press("Btn BACK"); yield return Wait(0.9f); Shot("14b_play_packs"); Press("Btn SEE PLAYERS"); yield return Portraits(); yield return Wait(0.9f); Shot("14c_new_players");
             Assert.AreEqual(1, Screen.Team.FirstPacks); int had = Screen.Team.Players().Count;
-            Press("Btn OPEN"); yield return Until(() => !Screen.Buying); yield return Portraits(); yield return Wait(0.9f); Shot("14d_pack"); Assert.AreEqual(0, Screen.Team.FirstPacks); Assert.AreEqual(2, Screen.Came.Length);
+            server.Lucky(); Press("Btn OPEN"); yield return Until(() => !Screen.Buying); Assert.IsTrue(Screen.Moving, "the pack opens");
+            for (int i = 0; i < 14 && Screen.Moving; i++) { Shot("14d_opening_" + i.ToString("00")); yield return Wait(0.3f); }
+            yield return Until(() => !Screen.Moving); yield return Portraits(); yield return Wait(0.3f); Shot("14d_pack"); Assert.AreEqual("Elite", Screen.Team.Template(Screen.Came[0].TemplateId).Rarity); Assert.AreEqual(0, Screen.Team.FirstPacks); Assert.AreEqual(2, Screen.Came.Length);
             Assert.AreEqual(had + Screen.Came.Count(c => c.Fragments == 0 && !c.Waits), Screen.Team.Players().Count);
-            Press("Btn MORE PLAYERS"); yield return Wait(0.9f); Press("Btn OPEN"); yield return Until(() => !Screen.Buying); yield return Portraits(); yield return Wait(0.9f); Shot("14e_choice"); Assert.AreEqual(3, Screen.Team.Choice.Length);
-            Screen.Mark(Screen.Team.Choice[0]); yield return Wait(0.3f); Shot("14f_marked"); Screen.KeepPicked(); yield return Until(() => !Screen.Buying); yield return Wait(0.9f); Assert.AreEqual(0, Screen.Team.Choice.Length);
-            Press("Btn MORE PLAYERS"); yield return Wait(0.9f); Press("Btn TRADE"); yield return Wait(0.9f); Shot("14g_trade"); Press("Btn OPEN BOOK"); yield return Wait(0.9f); Press("Btn LINE"); yield return Wait(0.3f); Shot("14h_book");
+            Press("Btn MORE PLAYERS"); yield return Wait(0.9f); Press("Btn OPEN"); yield return Until(() => !Screen.Buying); yield return Wait(1.9f); Shot("14e_choosing"); Assert.IsTrue(Screen.Moving); Press("Btn SKIP"); Assert.IsFalse(Screen.Moving, "a tap shows them all"); yield return Portraits(); yield return Wait(0.3f); Shot("14e_choice"); Assert.AreEqual(3, Screen.Team.Choice.Length);
+            Screen.Mark(Screen.Team.Choice[0]); yield return Wait(0.3f); Shot("14f_marked"); Screen.KeepPicked(); yield return Until(() => !Screen.Buying && !Screen.Moving); yield return Portraits(); yield return Wait(0.3f); Shot("14f_kept"); Assert.AreEqual(0, Screen.Team.Choice.Length);
+            Press("Btn MORE PLAYERS"); yield return Wait(0.9f); Press("Btn TRADE"); yield return Wait(0.9f); Shot("14g_trade"); Press("Btn OPEN BOOK"); yield return Wait(0.9f); Press("Btn LINE"); yield return Portraits(); yield return Until(() => !Screen.Moving); yield return Wait(0.3f); Shot("14h_book");
             Screen.ShowCards(false, true); yield return Portraits(); yield return Wait(0.9f); Shot("14i_reserves"); had = Screen.Team.Players().Count;
             Press("Btn DETAILS"); yield return Wait(0.9f); Press("Btn RELEASE"); yield return Wait(0.9f); Shot("14j_release");
             Press("Btn RELEASE HIM"); yield return Until(() => !Screen.Buying); yield return Wait(0.9f); Shot("14k_released"); StringAssert.Contains("was released", Screen.Note); Assert.LessOrEqual(Screen.Team.Players().Count, had);

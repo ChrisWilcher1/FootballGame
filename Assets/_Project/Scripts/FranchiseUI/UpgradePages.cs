@@ -20,13 +20,20 @@ namespace FootballGame.FranchiseUI
             var p = Screen.Chosen; var t = p.Template;
             var want = Screen.Wanted; var see = Team.Preview(want); var then = Team.After(see, p.Id);
             Head("Upgrade " + t.Last, Screen.FreeOne ? "Your first upgrade is free. Pick the rating you want to raise." : $"{Count(p.Points, "Skill Point")} on {t.Last}, and your team has {Team.Coins:n0} Coins");
-            Card(p, 0, 124, 300, 437, true);
+            var up = Screen.Raised;
+            var burst = up != null ? Style.Burst(Stage, 150, 342, 900, MetalOf(p)) : null;
+            var card = Card(p, 0, 124, 300, 437, true);
+            if (up != null)
+            {
+                Rise = new MenuRise(); Rise.Card(card, burst);
+                if (p.Overall != up.OverallWas) Rise.Count(Array.Find(card.GetComponentsInChildren<Text>(), w => w.name == "Overall"), up.OverallWas, p.Overall);
+            }
             Level(p);
 
             // every rating that can go up, with how far
             var list = Team.Raisable(p);
             var box = Piece(Style.Panel(Stage, 320, 124, 500, 548));
-            float step = Mathf.Min(60f, 524f / list.Count);
+            float step = Mathf.Min(60f, 524f / list.Count); Text plus = null;
             for (int i = 0; i < list.Count; i++)
             {
                 string r = list[i]; int v = p.Ratings[r], top = UpgradeRules.Ceiling(t, r); bool on = r == want.Rating;
@@ -37,7 +44,12 @@ namespace FootballGame.FranchiseUI
                 var upTo = Style.Words(row, 262, 0, 120, step - 5, v >= top ? "Full" : "up to " + top, 21, UpgradeRules.IsSpecialty(t, r) ? MenuTone.Star : MenuTone.Soft, TextAnchor.MiddleRight);
                 var value = Style.Name(row, 392, (step - 5 - 30) * 0.5f - 2, 66, v.ToString(), 32, TextAnchor.MiddleRight);
                 if (on) name.color = upTo.color = value.color = ink;
+                if (up == null || r != up.Rating) continue;
+                Rise.Flash(Style.Glow(row, 476, step - 5)); Rise.Count(value, up.From, v);
+                plus = Style.Name(box, 392, 12 + i * step - 4, 92, "+" + (v - up.From), 52, TextAnchor.MiddleRight, MenuTone.Good);
             }
+
+            if (plus != null) { plus.transform.SetAsLastSibling(); Rise.Float(plus); }
 
             var side = Piece(Style.Panel(Stage, 840, 124, 500, 548));
             int from = p.Ratings[want.Rating], ceiling = UpgradeRules.Ceiling(t, want.Rating), to = from;
@@ -128,7 +140,8 @@ namespace FootballGame.FranchiseUI
             if (done)
             {
                 Style.Words(side, 30, 20, 400, 34, "Team OVR", 26, MenuTone.Soft);
-                Style.Name(side, 30, 54, 400, $"{Screen.PowerWas:0.0} to {Team.Power:0.0}", 60, TextAnchor.MiddleLeft, MenuTone.Good);
+                var power = Style.Name(side, 30, 54, 400, $"{Screen.PowerWas:0.0} to {Team.Power:0.0}", 60, TextAnchor.MiddleLeft, MenuTone.Good);
+                Rise = new MenuRise(); Rise.Count(power, Screen.PowerWas, Team.Power, Screen.PowerWas.ToString("0.0") + " TO {0:0.0}");
                 int n = 0; foreach (var s in list) n += s.Buy.Times;
                 Style.Words(side, 30, 140, 400, 90, Count(n, "upgrade") + (n == 1 ? " is" : " are") + " on your players now.", 28);
                 if (Screen.Suggested.Count > 0) Style.Button(side, 30, 332, 400, 92, "MORE UPGRADES", MenuTone.Plain, Screen.ShowSuggested, 36);

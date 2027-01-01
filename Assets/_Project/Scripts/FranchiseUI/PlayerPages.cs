@@ -1,8 +1,10 @@
 using System;
 using System.Linq;
 using FootballGame.Franchise;
+using FootballGame.Game.Art;
 using FootballGame.Game.Menu;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace FootballGame.FranchiseUI
 {
@@ -11,6 +13,11 @@ namespace FootballGame.FranchiseUI
     {
         protected NewPlayersPage(MyTeamScreen screen) : base(screen) { }
         protected override void GoBack() => Screen.ShowRecruit();
+        /// <summary>The cards on this page turn over when it opens, or null.</summary>
+        public MenuReveal Reveal { get; protected set; }
+        public override void Landed() { base.Landed(); Reveal?.Done(); }
+        public override void Tick(float dt) => Reveal?.Tick(dt);
+        protected Sprite Logo => LogoPainter.Sprite(Screen.MyStyle, 256);
         protected string Purse => $"{Team.Coins:n0} Coins and {Count(Team.Fragments, "Fragment")}";
 
         /// <summary>A button, or that something is on its way.</summary>
@@ -98,18 +105,23 @@ namespace FootballGame.FranchiseUI
         {
             Behind();
             var all = Screen.Came; int fresh = all.Count(c => c.Fragments == 0);
-            Head(fresh == 0 ? "You had them already" : fresh == 1 ? "A new player" : "Two new players", Purse);
+            Reveal = new MenuReveal(Style, Stage);
             const float w = 300, gap = 60; float left = (Width - all.Length * w - (all.Length - 1) * gap) * 0.5f;
+            for (int i = 0; i < all.Length; i++) Reveal.Light(left + i * (w + gap), 124, w, 400, MetalOf(Team.Template(all[i].TemplateId).Tier));
+            Head(fresh == 0 ? "You had them already" : fresh == 1 ? "A new player" : "Two new players", Purse);
             for (int i = 0; i < all.Length; i++)
             {
                 var c = all[i]; var p = Team.CardOf(c.TemplateId); float x = left + i * (w + gap);
-                Card(p, x, 124, w, 400, true);
-                Piece(Style.Words(Stage, x - 30, 530, w + 60, 36, c.Fragments > 0 ? $"A copy: {c.Fragments} Fragments" : c.Waits ? "New, but there's no room yet" : "New on your team", 27, c.Fragments > 0 ? MenuTone.Star : c.Waits ? MenuTone.Plain : MenuTone.Good, TextAnchor.MiddleCenter, true));
+                var card = Card(p, x, 124, w, 400, true);
+                var says = Piece(Style.Words(Stage, x - 30, 530, w + 60, 36, c.Fragments > 0 ? $"A copy: {c.Fragments} Fragments" : c.Waits ? "New, but there's no room yet" : "New on your team", 27, c.Fragments > 0 ? MenuTone.Star : c.Waits ? MenuTone.Plain : MenuTone.Good, TextAnchor.MiddleCenter, true));
+                Reveal.Card(i, card, says);
             }
+            foreach (var head in Pieces.FindAll(q => q.Kind == PieceKind.Panel && q.Home.y > -120f)) Reveal.After(head.Rect);
             bool more = Team.FirstPacks + Team.RecruitPacks > 0, reserve = all.Any(c => c.Fragments == 0 && !c.Waits);
-            if (more) Piece(Style.Button(Stage, 245, 584, 410, 88, "NEXT PACK", MenuTone.Main, Screen.ShowRecruit, 40));
-            else Piece(Style.Button(Stage, 245, 584, 410, 88, "MORE PLAYERS", MenuTone.Plain, Screen.ShowRecruit, 38));
-            Piece(Style.Button(Stage, 685, 584, 410, 88, reserve ? "SEE MY RESERVES" : "MY TEAM", more ? MenuTone.Plain : MenuTone.Main, () => Screen.ShowCards(false, reserve), 38));
+            if (more) Reveal.After(Piece(Style.Button(Stage, 245, 584, 410, 88, "NEXT PACK", MenuTone.Main, Screen.ShowRecruit, 40)));
+            else Reveal.After(Piece(Style.Button(Stage, 245, 584, 410, 88, "MORE PLAYERS", MenuTone.Plain, Screen.ShowRecruit, 38)));
+            Reveal.After(Piece(Style.Button(Stage, 685, 584, 410, 88, reserve ? "SEE MY RESERVES" : "MY TEAM", more ? MenuTone.Plain : MenuTone.Main, () => Screen.ShowCards(false, reserve), 38)));
+            Reveal.Close(Root, Logo, Screen.Opening, Screen.Skip, MyTeamScreen.Feel);
         }
     }
 
@@ -118,24 +130,30 @@ namespace FootballGame.FranchiseUI
     {
         public override string Name => "Choice";
         public override int Depth => 4;
-        public ChoicePage(MyTeamScreen screen) : base(screen) { }
+        readonly bool _turn;
+        /// <summary>With <paramref name="turn"/> the three turn over first.</summary>
+        public ChoicePage(MyTeamScreen screen, bool turn = false) : base(screen) { _turn = turn; }
 
         protected override void Build()
         {
             Behind();
-            Head("Choose one", "He stays on your team. The other two go.");
             var three = Team.Choice; const float w = 290, gap = 50; float left = (Width - 3 * w - 2 * gap) * 0.5f;
+            if (_turn) { Reveal = new MenuReveal(Style, Stage); for (int i = 0; i < three.Length; i++) Reveal.Light(left + i * (w + gap), 124, w, 390, MetalOf(Team.Template(three[i]).Tier)); }
+            Head("Choose one", "He stays on your team. The other two go.");
             for (int i = 0; i < three.Length; i++)
             {
                 string id = three[i]; var p = Team.CardOf(id); float x = left + i * (w + gap);
-                Card(p, x, 124, w, 390, true, chosen: id == Screen.Picked, click: () => Screen.Mark(id));
+                var card = Card(p, x, 124, w, 390, true, chosen: id == Screen.Picked, click: () => Screen.Mark(id));
                 bool copy = Team.OwnerOf(id) != null || Array.IndexOf(Team.Waiting, id) >= 0;
-                Piece(Style.Words(Stage, x - 20, 522, w + 40, 34, copy ? $"A copy: {PackRules.CopyValue(p.Template.Tier)} Fragments" : p.Template.Archetype, 26, copy ? MenuTone.Star : MenuTone.Soft, TextAnchor.MiddleCenter));
+                var says = Piece(Style.Words(Stage, x - 20, 522, w + 40, 34, copy ? $"A copy: {PackRules.CopyValue(p.Template.Tier)} Fragments" : p.Template.Archetype, 26, copy ? MenuTone.Star : MenuTone.Soft, TextAnchor.MiddleCenter));
+                Reveal?.Card(i, card, says);
             }
             if (Screen.Note != null) Piece(Style.Words(Stage, 0, 584, 440, 88, Screen.Note, 26, Screen.NoteTone));
             if (Screen.Buying) Piece(Style.Words(Stage, 445, 584, 450, 88, "One moment", 34, MenuTone.Soft, TextAnchor.MiddleCenter, true));
             else if (Screen.Picked == null) Piece(Style.Words(Stage, 445, 584, 450, 88, "Tap a card", 32, MenuTone.Plain, TextAnchor.MiddleCenter, true));
             else Piece(Style.Button(Stage, 445, 584, 450, 88, "KEEP " + Team.Template(Screen.Picked).Last.ToUpperInvariant(), MenuTone.Main, Screen.KeepPicked, 38));
+            if (_turn) foreach (var q in Pieces.FindAll(q => q.Kind == PieceKind.Panel && (q.Home.y > -120f || q.Home.y < -580f))) Reveal.After(q.Rect);
+            Reveal?.Close(Root, Logo, Screen.Opening, Screen.Skip, MyTeamScreen.Feel);
         }
     }
 
@@ -194,13 +212,14 @@ namespace FootballGame.FranchiseUI
             var list = Screen.OnBookPage(Screen.BookAt);
             for (int i = 0; i < list.Count; i++)
             {
-                var t = list[i]; bool mine = Team.OwnerOf(t.Id) != null, found = Team.InBook(t.Id), on = t.Id == Screen.BookChosen;
-                var b2 = Style.Button(Stage, i % 5 * 269, 198 + i / 5 * 88, 264, 82, "", on ? MenuTone.Chosen : MenuTone.Plain, () => Screen.ChooseInBook(t.Id)); b2.name = "Btn " + t.Last.ToUpperInvariant();
-                var cell = Piece((RectTransform)b2.transform); var ink = b2.GetComponentInChildren<UnityEngine.UI.Text>().color;
-                var name = Style.Words(cell, 16, 8, 232, 36, t.Name, 25, found ? MenuTone.Plain : MenuTone.Dim, TextAnchor.MiddleLeft, true);
-                var tier = Style.Words(cell, 16, 42, 120, 30, t.Rarity, 21);
-                var state = Style.Words(cell, 120, 42, 128, 30, mine ? "On your team" : found ? "Found" : "Not found", 20, mine ? MenuTone.Good : MenuTone.Soft, TextAnchor.MiddleRight);
-                if (on) name.color = tier.color = state.color = ink; else Style.Tint(tier, MetalOf(Team.CardOf(t.Id)));
+                var t = list[i]; bool mine = Team.OwnerOf(t.Id) != null, found = Team.InBook(t.Id);
+                float x = 3 + i % 10 * 133.9f, y = 198 + i / 10 * 180;
+                var card = Style.Card(Stage, x, y, 128, 172, new CardFace
+                {
+                    First = t.First, Last = t.Last, Metal = MetalOf(t.Tier), Portrait = Screen.PortraitOf(t, false), Position = t.Position, Overall = Team.CardOf(t.Id).Overall, Hidden = !found, Faded = found && !mine
+                }, t.Id == Screen.BookChosen, () => Screen.ChooseInBook(t.Id));
+                if (mine) Style.Tick(card, 10, 62, 24);
+                Piece(card, PieceKind.Card);
             }
 
             var who = Team.CardOf(Screen.BookChosen); var tt = who.Template; bool own = who.Id.Length > 0, waits = Array.IndexOf(Team.Waiting, tt.Id) >= 0; int price = PackRules.NamedPrice(tt.Tier);
