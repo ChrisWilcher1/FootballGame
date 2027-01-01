@@ -66,7 +66,7 @@ namespace FootballGame.Sim.Matches
         }
 
         static double OverSwing(double p) => Math.Max(0, (p - KickSweetMax) / (1 - KickSweetMax));
-        static double Tan(double deg) => Math.Tan(deg * Math.PI / 180);
+        static double Tan(double deg) => DetMath.Tan(deg * Math.PI / 180);
         double KickoffDist(double p) => SimMath.Lerp(14, 72, p);
         double PuntDist(double p) => SimMath.Lerp(24, 54, p);
         /// <summary>Longest field goal this power carries (yards).</summary>
@@ -95,8 +95,8 @@ namespace FootballGame.Sim.Matches
                 {
                     double sz = Los - 7, toPosts = 110 - sz;
                     // aim 0 points at the middle of the uprights from wherever the ball is spotted
-                    double ang = Math.Atan2(-Bx, toPosts) + a * Math.PI / 180;
-                    return (Bx + Math.Tan(ang) * toPosts, 110, FieldGoalRange(p) >= ArcadeRules.FieldGoalDistance(Los));
+                    double ang = DetMath.Atan2(-Bx, toPosts) + a * Math.PI / 180;
+                    return (Bx + DetMath.Tan(ang) * toPosts, 110, FieldGoalRange(p) >= ArcadeRules.FieldGoalDistance(Los));
                 }
             }
             return (Ball.X, Ball.Z, false);
@@ -328,7 +328,7 @@ namespace FootballGame.Sim.Matches
                 Place(O(OffRole.Z), bx + s * 2.5, L - 1.3, Up);
                 Place(QB, bx + s * 0.6, hz - 0.1, Up);
                 double kx = bx - s * 2.0, kz = hz - 2.6;
-                Place(O(OffRole.RB), kx, kz, Math.Atan2(bx - kx, hz - kz));
+                Place(O(OffRole.RB), kx, kz, DetMath.Atan2(bx - kx, hz - kz));
                 QB.SetAct(Act.Hold, 99);
             }
             foreach (var p in new[] { O(OffRole.C), O(OffRole.LG), O(OffRole.RG) }) p.SetAct(Act.Stance, 99);

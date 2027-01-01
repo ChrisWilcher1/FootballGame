@@ -37,7 +37,7 @@ namespace FootballGame.Sim.Net
             Put(buf, at + 6, Q(i.AimX, AimScale)); Put(buf, at + 8, Q(i.AimZ, AimScale));
             Put(buf, at + 10, Q(i.JukeDir, StickScale));
             Put(buf, at + 12, Q(i.KickPower, PowerScale)); Put(buf, at + 14, Q(i.KickAim, AimScale));
-            int x = (i.Catch & 3) | (i.Pick ? 4 : 0) | ((i.Select & 7) << 3) | (Math.Max(0, Math.Min(100, i.BulletPower)) << 6);
+            int x = (i.Catch & 3) | (i.Pick ? 4 : 0) | ((i.Select & 7) << 3) | (Math.Max(0, Math.Min(100, i.BulletPower)) << 6) | (i.Flick ? 8192 : 0);
             Put(buf, at + 16, (short)x);
         }
 
@@ -47,7 +47,7 @@ namespace FootballGame.Sim.Net
             int x = buf.Length - at >= Size ? (ushort)Get(buf, at + 16) : 0;
             return new MatchInput
             {
-                Catch = x & 3, Pick = (x & 4) != 0, Select = (x >> 3) & 7, BulletPower = (x >> 6) & 127,
+                Catch = x & 3, Pick = (x & 4) != 0, Select = (x >> 3) & 7, BulletPower = (x >> 6) & 127, Flick = (x & 8192) != 0,
                 Turbo = (b & Bits.Turbo) != 0, PassX = (b & Bits.PassX) != 0, PassZ = (b & Bits.PassZ) != 0, PassRB = (b & Bits.PassRB) != 0,
                 Action = (b & Bits.Action) != 0, Spin = (b & Bits.Spin) != 0, Switch = (b & Bits.Switch) != 0, Snap = (b & Bits.Snap) != 0,
                 PassBullet = (b & Bits.PassBullet) != 0, ThrowAway = (b & Bits.ThrowAway) != 0, StiffArm = (b & Bits.StiffArm) != 0,

@@ -99,8 +99,8 @@ namespace FootballGame.Sim.Matches
                 Ball.X = SimMath.Lerp(f.Sx, f.Ex, u);
                 Ball.Z = SimMath.Lerp(f.Sz, f.Ez, u);
                 Ball.Y = SimMath.Lerp(f.Sy, 1.4, u) + 4 * f.H * u * (1 - u);
-                Ball.RotX = -Math.Atan2(4 * f.H * (1 - 2 * u) / f.T, SimMath.Hypot(f.Ex - f.Sx, f.Ez - f.Sz) / f.T + 0.01) * 0.85;
-                Ball.RotY = Math.Atan2(f.Ex - f.Sx, f.Ez - f.Sz + 0.001);
+                Ball.RotX = -DetMath.Atan2(4 * f.H * (1 - 2 * u) / f.T, SimMath.Hypot(f.Ex - f.Sx, f.Ez - f.Sz) / f.T + 0.01) * 0.85;
+                Ball.RotY = DetMath.Atan2(f.Ex - f.Sx, f.Ez - f.Sz + 0.001);
                 Ball.Spin += dt * 16; Ball.RotZ = Ball.Spin;
                 // a kickoff or a field goal tumbles end over end (a punt spirals like a pass)
                 if (f.Kick && Kick != KickKind.Punt) { Ball.RotX = -f.t * 11; Ball.RotZ = 0; }

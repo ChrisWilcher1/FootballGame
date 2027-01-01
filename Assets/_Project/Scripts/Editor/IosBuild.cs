@@ -20,6 +20,8 @@ namespace FootballGame.EditorTools
             PlayerSettings.iOS.appleEnableAutomaticSigning = true;
             PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;
             PlayerSettings.iOS.targetOSVersionString = "15.0";
+            // two phones must work out the same numbers: never let the compiler merge a multiply and an add, which rounds differently
+            PlayerSettings.SetAdditionalIl2CppArgs("--compiler-flags=\"-ffp-contract=off\"");
             // every build gets its own number (date and time) so the phone shows which one is installed
             string stamp = System.DateTime.Now.ToString("MMdd.HHmm");
             PlayerSettings.iOS.buildNumber = System.DateTime.Now.ToString("yyMMddHHmm");

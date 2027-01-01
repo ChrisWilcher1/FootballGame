@@ -271,7 +271,7 @@ namespace FootballGame.Sim.Matches
             {
                 // sit in the disguise: shuffle toward the lane, a step at a time, eyes on the passer
                 Move.MoveToward(b, SimMath.Lerp(b.X, d.LaneX, 0.5), Math.Max(Los + 1.2, b.Z - 0.8), sp * 0.4, dt);
-                b.Face = Math.Atan2(qb.B.X - b.X, qb.B.Z - b.Z);
+                b.Face = DetMath.Atan2(qb.B.X - b.X, qb.B.Z - b.Z);
                 return true;
             }
             if (j.Lane == RushLane.Straight) { d.LaneDone = true; return false; }
@@ -299,7 +299,7 @@ namespace FootballGame.Sim.Matches
             var b = d.B;
             double qx = Passer.B.X - b.X, qz = Passer.B.Z - b.Z, qm = SimMath.Hypot(qx, qz);
             if (qm < 0.1) return 0;
-            double facing = (Math.Sin(b.Face) * qx + Math.Cos(b.Face) * qz) / qm;   // 1 = looking right at the passer
+            double facing = (DetMath.Sin(b.Face) * qx + DetMath.Cos(b.Face) * qz) / qm;   // 1 = looking right at the passer
             if (facing > 0.2) return 0;
             double aw = SimMath.Clamp((Eff(d, Rating.AWR) - 50) / 49, 0, 1);
             return Level(d).React * SimMath.Lerp(0.5, 0.18, aw) * SimMath.Clamp((0.2 - facing) / 1.0, 0.3, 1);

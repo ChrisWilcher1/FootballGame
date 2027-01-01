@@ -24,6 +24,9 @@ namespace FootballGame.Game.Controls
         public static bool LeftHanded;
         public static bool HapticsOn = true;
         public static bool Gestures = true;
+        /// <summary>Dec 28 (Chris): defense on one button. TACKLE takes flicks (up big hit, down dive, sideways STRIP or SHED) and the
+        /// STRIP and DIVE buttons go. Off: the buttons as they were.</summary>
+        public static bool DefenseFlicks;
 
         static bool _loaded;
 
@@ -37,6 +40,7 @@ namespace FootballGame.Game.Controls
             LeftHanded = PlayerPrefs.GetInt(K + "lefty", 0) == 1;
             HapticsOn = PlayerPrefs.GetInt(K + "haptics", 1) == 1;
             Gestures = PlayerPrefs.GetInt(K + "gestures", 1) == 1;
+            DefenseFlicks = PlayerPrefs.GetInt(K + "defenseflicks", 0) == 1;
         }
 
         public static void EnsureLoaded() { if (!_loaded) Load(); }
@@ -50,6 +54,7 @@ namespace FootballGame.Game.Controls
             PlayerPrefs.SetInt(K + "lefty", LeftHanded ? 1 : 0);
             PlayerPrefs.SetInt(K + "haptics", HapticsOn ? 1 : 0);
             PlayerPrefs.SetInt(K + "gestures", Gestures ? 1 : 0);
+            PlayerPrefs.SetInt(K + "defenseflicks", DefenseFlicks ? 1 : 0);
             PlayerPrefs.Save();
         }
 

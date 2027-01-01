@@ -31,6 +31,10 @@ namespace FootballGame.Game
             public string Head, Text;
             /// <summary>Buttons to ring while this step is up (MatchControls keys).</summary>
             public string[] Ring;
+            /// <summary>What to say and ring instead with Settings > Defense flicks on (null: the same).</summary>
+            public string FlickText; public string[] FlickRing;
+            public string TextNow => FlickText != null && Controls.ControlSettings.DefenseFlicks ? FlickText : Text;
+            public string[] RingNow => FlickRing != null && Controls.ControlSettings.DefenseFlicks ? FlickRing : Ring;
             /// <summary>True on the frame the step is done.</summary>
             public Func<Probe, bool> Done;
             /// <summary>A condition that has to hold for a moment (sprinting): seconds, with <see cref="Hold"/>.</summary>
@@ -107,6 +111,7 @@ namespace FootballGame.Game
                     new Step { Head = "BIG HIT", Text = "Flick up off TACKLE (or swipe up) for a big hit. It can jar the ball loose, but you miss more often.", Ring = new[] { "tackle" },
                                Done = p => p.Mode == ControlMode.Defense && p.Presses.HitStick },
                     new Step { Head = "DIVE TACKLE", Text = "From a few yards away, tap DIVE to lay out at the runner. Miss and you're on the turf.", Ring = new[] { "dive" },
+                               FlickText = "From a few yards away, flick down off TACKLE to lay out at the runner. Miss and you're on the turf.", FlickRing = new[] { "tackle" },
                                Done = p => p.Mode == ControlMode.Defense && p.Presses.Dive },
                 }
             },
@@ -315,7 +320,7 @@ namespace FootballGame.Game
             else
             {
                 _head.text = $"{StepIndex + 1}. {s.Head}"; _head.color = Gold;
-                _text.text = s.Text;
+                _text.text = s.TextNow;
             }
             for (int i = 0; i < _dots.Length; i++)
                 _dots[i].color = Complete || i < StepIndex ? Green : i == StepIndex ? Gold : new Color(Soft.r, Soft.g, Soft.b, 0.35f);
@@ -341,7 +346,7 @@ namespace FootballGame.Game
             _edge.color = Color.Lerp(Gold, Green, _flashT > 0f ? 1f : 0f);
 
             // ring the button(s) this step uses, when they're on screen
-            var keys = hide || Complete ? null : Current.Ring;
+            var keys = hide || Complete ? null : Current.RingNow;
             int shown = 0;
             if (keys != null && _ctl != null)
                 foreach (var k in keys)
@@ -351,7 +356,9 @@ namespace FootballGame.Game
                     if (shown >= _rings.Length || !_ctl.ButtonScreenRect(k, out var r)) continue;
                     var ring = _rings[shown++];
                     float scale = _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
-                    float pulse = 1.18f + 0.12f * Mathf.Sin(_t * 6f);
+                    // with the flicks on, their words stand around TACKLE: the ring stays between them and the button
+                    bool tight = k == "tackle" && Controls.ControlSettings.DefenseFlicks;
+                    float pulse = tight ? 1.04f + 0.03f * Mathf.Sin(_t * 6f) : 1.18f + 0.12f * Mathf.Sin(_t * 6f);
                     float size = Mathf.Max(r.width, r.height) / scale * pulse;
                     RectTransformUtility.ScreenPointToLocalPointInRectangle(_root, r.center, null, out var local);
                     UiKit.Place(ring, new Vector2(0.5f, 0.5f), local, new Vector2(size, size));

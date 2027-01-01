@@ -153,10 +153,10 @@ namespace FootballGame.Sim.Matches
         {
             if (d.B.Down || d.Eng != null || d.Shed > 0 || d.Wrapping != null) return 0;
             double k = Dist(d, gx, gz);
-            if (!run) return RushSeen(d) ? 10 + 12 * Math.Exp(-k / 5) - (d.B.Z > Los + 1.8 && !d.Job.Delay ? OffTheLine : 0) : 0;
+            if (!run) return RushSeen(d) ? 10 + 12 * DetMath.Exp(-k / 5) - (d.B.Z > Los + 1.8 && !d.Job.Delay ? OffTheLine : 0) : 0;
             var h = BlockHolder;
             if (h != null && h != Passer && h.Offense && !Exchanging && d.B.Z < h.B.Z - 1) return 0;   // the runner is already by him
-            double danger = 12 * Math.Exp(-k / 7);
+            double danger = 12 * DetMath.Exp(-k / 7);
             // before the handoff a man already coming is in the backfield long before a linebacker reads the run
             if (Play.Type != PlayType.Run || Handed && !Exchanging || !RushSeen(d)) return danger;
             // with more men coming than blockers, the one left alone is on the back side, where the run is going away from him
@@ -285,7 +285,7 @@ namespace FootballGame.Sim.Matches
             if (e.BeatenBy != null && PlayT - e.BeatenAt < BeatenLag)
             {
                 Move.MoveToward(b, b.X, b.Z, 0, dt);
-                b.FaceAt = Math.Atan2(e.BeatenBy.B.X - b.X, e.BeatenBy.B.Z - b.Z);   // he looks at the man who threw him, not where he was thrown
+                b.FaceAt = DetMath.Atan2(e.BeatenBy.B.X - b.X, e.BeatenBy.B.Z - b.Z);   // he looks at the man who threw him, not where he was thrown
                 return;
             }
             if (car != null && car != e && car.Offense == e.Offense && (Kick != KickKind.None || RunBlocking) && (car != Passer || Scramble)) { Escort(e, car, dt); return; }
@@ -307,6 +307,7 @@ namespace FootballGame.Sim.Matches
             e.Eng = t; t.Eng = e; e.BlockOn = t; t.BlockOn = null;
             t.BlkHold = BlockMath.Hold(BlockEdge(e, t), BlockIsRun || OnWall(e), _blockRng.Next()) * (Kick == KickKind.None && t.B.Z > Los + 3 ? OpenFieldHold : 1);
             t.BlkWin = BlockMath.StartWin(inside, man - blk);
+            t.BlkAt = PlayT; t.ShedNext = 0; t.ShedTries = 0;
             PickMove(t, e);
             e.B.InContact = true; t.B.InContact = true; e.B.FaceAt = null;
             e.SetAct(Act.Block, 99);
@@ -331,6 +332,46 @@ namespace FootballGame.Sim.Matches
             bl.BeatenBy = man; bl.BeatenAt = PlayT; man.Beat = bl; man.BeatAt = PlayT;
             bl.Eng = null; bl.BlockOn = null; bl.B.InContact = false;
             if (bl.Act == Act.Block) bl.SetAct(Act.None, 0);
+        }
+
+        /// <summary>Throws a beaten blocker out of the way. (ux, uz): the way the man is going; side: which side of that line the blocker leaves him, +1 or -1.</summary>
+        void ThrowAside(Player bl, double ux, double uz, double side) { bl.B.Vx = -uz * side * ShedShove; bl.B.Vz = ux * side * ShedShove; }
+
+        // ================================================================ SHED (Dec 28)
+
+        /// <summary>
+        /// A blocked human's flick to one side: he tries to throw the blocker off and go by him on that side. Better than
+        /// waiting the block out only now and then, so it has a price: a try that fails gives back some of what he had won,
+        /// and he can't try again at once, nor as well.
+        /// </summary>
+        public double ShedAgain = 0.7, ShedLost = 0.3, ShedLeave = 4;
+
+        /// <summary>He is locked up with a man who is blocking him (not blocking somebody himself).</summary>
+        public static bool IsBlocked(Player p) => p != null && p.Eng != null && p.Eng.BlockOn == p;
+
+        /// <summary>His Block Shedding against the blocker's run or pass blocking, whichever this play asks for.</summary>
+        double ShedEdge(Player bl, Player man) =>
+            BlockMath.ShedEdge(Eff(man, Rating.BSH), Eff(bl, BlockIsRun || OnWall(bl) ? Rating.RBK : Rating.PBK), Eff(man, Rating.STR), Eff(bl, Rating.STR));
+
+        void TryShed(Player p, double dir)
+        {
+            if (PlayT < p.ShedNext) return;
+            var bl = p.Eng; var g = BlockFrom(p, BlockFor());
+            double tx = g.X - p.B.X, tz = g.Z - p.B.Z, tm = Math.Max(1e-6, SimMath.Hypot(tx, tz)); tx /= tm; tz /= tm;
+            double odds = BlockMath.ShedOdds(ShedEdge(bl, p), PlayT - p.BlkAt, dir * (g.X - p.B.X), p.ShedTries);
+            p.ShedTries++; p.ShedNext = PlayT + ShedAgain;
+            if (_blockRng.Next() >= odds)
+            {
+                p.BlkWin = Math.Max(0, p.BlkWin - ShedLost);
+                Emit(EvKind.Toast, "HE HELD ON", p.B.X, p.B.Z);
+                return;
+            }
+            Release(p);
+            // off the block toward the ball, around the side he picked; the blocker goes the other way
+            double vx = dir * Math.Max(0.5, dir * tx + 0.8), vz = tz, vm = Math.Max(1e-6, SimMath.Hypot(vx, vz));
+            p.B.Vx = vx / vm * ShedLeave; p.B.Vz = vz / vm * ShedLeave;
+            if (!IsHuman(bl)) { bl.B.Vx = -dir * ShedShove; bl.B.Vz = 0; }
+            Emit(EvKind.Toast, "SHED!", p.B.X, p.B.Z);
         }
 
         /// <summary>
@@ -381,12 +422,8 @@ namespace FootballGame.Sim.Matches
                         double gain = ShedBurst - (p.B.Vx * tx + p.B.Vz * tz) / tm;
                         if (gain > 0) { p.B.Vx += tx / tm * gain; p.B.Vz += tz / tm * gain; }
                     }
-                    if (!IsHuman(bl))
-                    {
-                        // thrown off to the side the man isn't going
-                        double side = (p.B.X - bl.B.X) * tz - (p.B.Z - bl.B.Z) * tx >= 0 ? 1 : -1;
-                        bl.B.Vx = -tz / tm * side * ShedShove; bl.B.Vz = tx / tm * side * ShedShove;
-                    }
+                    // thrown off to the side the man isn't going
+                    if (!IsHuman(bl)) ThrowAside(bl, tx / tm, tz / tm, (p.B.X - bl.B.X) * tz - (p.B.Z - bl.B.Z) * tx >= 0 ? 1 : -1);
                     if (rush && OffHuman) Emit(EvKind.Toast, "BEAT HIS MAN");
                     continue;
                 }
@@ -407,7 +444,7 @@ namespace FootballGame.Sim.Matches
                     if (p.Move == RushMove.Power) { vx -= dx * PowerDrive; vz -= dz * PowerDrive; }
                 }
                 Move.Drive(p.B, vx, vz, dt, 6);
-                p.B.Face = Math.Atan2(-dx, -dz);
+                p.B.Face = DetMath.Atan2(-dx, -dz);
                 if (!IsHuman(bl))
                 {
                     // the blocker keeps contact and slides back to the ball's side of him, as fast as his feet allow
@@ -416,7 +453,7 @@ namespace FootballGame.Sim.Matches
                     if (em < 1e-6) em = 1;
                     Move.Drive(bl.B, p.B.Vx + ex / em * sp, p.B.Vz + ez / em * sp, dt, 9);
                 }
-                bl.B.Face = Math.Atan2(dx, dz);
+                bl.B.Face = DetMath.Atan2(dx, dz);
             }
         }
     }

@@ -34,17 +34,18 @@ namespace FootballGame.Game.Menu
             Choice(l, 4, "Buttons on", () => ControlSettings.LeftHanded ? "Left" : "Right", d => ControlSettings.LeftHanded = !ControlSettings.LeftHanded);
             Toggle(l, 5, "Vibration", () => ControlSettings.HapticsOn, v => ControlSettings.HapticsOn = v);
             Toggle(l, 6, "Swipe moves", () => ControlSettings.Gestures, v => ControlSettings.Gestures = v);
-            int rows = _back == null ? 3 : _career ? 5 : 4;
+            int rows = _back == null ? 4 : _career ? 6 : 5;
             var r = Piece(Style.Panel(Stage, 684, 120, 656, rows * RowH + 12));
-            Toggle(r, 0, "Instant replays", () => MatchRunner.ReplaysOn, v => MatchRunner.ReplaysOn = v);
-            Toggle(r, 1, "Coach tips", () => Tips.On, v => { Tips.On = v; if (v) Tips.Reset(); });
-            Toggle(r, 2, "Pass target", () => PassTargetView.On, v => PassTargetView.On = v);
-            if (rows > 3) Toggle(r, 3, "Ratings before the snap", () => MatchRunner.RatingTagsOn, v => MatchRunner.RatingTagsOn = v);
-            if (rows > 4) Choice(r, 4, "Your other unit", () => MatchRunner.WatchLive ? "Live" : "Tracker", d => MatchRunner.WatchLive = !MatchRunner.WatchLive);
+            Toggle(r, 0, "Defense flicks", () => ControlSettings.DefenseFlicks, v => ControlSettings.DefenseFlicks = v);
+            Toggle(r, 1, "Instant replays", () => MatchRunner.ReplaysOn, v => MatchRunner.ReplaysOn = v);
+            Toggle(r, 2, "Coach tips", () => Tips.On, v => { Tips.On = v; if (v) Tips.Reset(); });
+            Toggle(r, 3, "Pass target", () => PassTargetView.On, v => PassTargetView.On = v);
+            if (rows > 4) Toggle(r, 4, "Ratings before the snap", () => MatchRunner.RatingTagsOn, v => MatchRunner.RatingTagsOn = v);
+            if (rows > 5) Choice(r, 5, "Your other unit", () => MatchRunner.WatchLive ? "Live" : "Tracker", d => MatchRunner.WatchLive = !MatchRunner.WatchLive);
             if (_back != null) return;
             var stamp = Resources.Load<TextAsset>("build_stamp");
-            Piece(Style.Words(Stage, 688, 388, 640, 60, "To report a problem, pause a game and tap REPORT A PROBLEM.", 24, MenuTone.Soft));
-            Piece(Style.Words(Stage, 688, 448, 640, 32, stamp != null ? stamp.text.Trim() : "Development build", 22, MenuTone.Soft));
+            Piece(Style.Words(Stage, 688, 466, 640, 60, "To report a problem, pause a game and tap REPORT A PROBLEM.", 24, MenuTone.Soft));
+            Piece(Style.Words(Stage, 688, 526, 640, 32, stamp != null ? stamp.text.Trim() : "Development build", 22, MenuTone.Soft));
         }
 
         public static int Around(int v, int n) => (v % n + n) % n;

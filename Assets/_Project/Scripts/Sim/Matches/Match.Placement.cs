@@ -99,7 +99,7 @@ namespace FootballGame.Sim.Matches
                     Move.MoveToward(g, x, z, sp, dt, 9);
                     if (SimMath.Hypot(x - g.X, z - g.Z) < 0.7 && ++leg < n)
                     {
-                        double da = Math.Abs(SimMath.WrapAngle(Math.Atan2(r.Route[leg].X - r.Route[leg - 1].X, r.Route[leg].Z - r.Route[leg - 1].Z) - Math.Atan2(g.Vx, g.Vz)));
+                        double da = Math.Abs(SimMath.WrapAngle(DetMath.Atan2(r.Route[leg].X - r.Route[leg - 1].X, r.Route[leg].Z - r.Route[leg - 1].Z) - DetMath.Atan2(g.Vx, g.Vz)));
                         if (da > 0.6) { brk = 0.3; keep = 1 - (1 - Attr.BreakKeep(r.A, Ctx(r))) * Math.Min(1, da / (Math.PI / 2)); }
                     }
                 }

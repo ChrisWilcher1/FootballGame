@@ -98,8 +98,17 @@ namespace FootballGame.Game
             int n = Rivals.All.List.Count;
             p.Press(0, 580, 220, 84, n > 0 ? $"RIVALS ({n})" : "RIVALS", MenuTone.Plain, () => ShowRivals(0));
             if (OnlineSession.Internet) p.Press(232, 580, 208, 84, "SAME WI-FI", MenuTone.Plain, HostLan);
+            p.Press(452, 580, 258, 84, "DEVICE CHECK", MenuTone.Plain, OpenDeviceCheck);
             p.Say(724, 580, 190, 84, "Name friends see", 26, MenuTone.Soft, TextAnchor.MiddleRight);
             NameBox(p);
+        }
+
+        /// <summary>Whether this phone works out the same plays as every other one (Dec 29).</summary>
+        void OpenDeviceCheck()
+        {
+            _pages.gameObject.SetActive(false);
+            var dc = gameObject.AddComponent<DeviceCheckScreen>();
+            dc.OnClose = () => { if (_pages != null) _pages.gameObject.SetActive(true); };
         }
 
         void Offer(MenuSheet p, int i, bool half, string title, string line, string button, Action click)

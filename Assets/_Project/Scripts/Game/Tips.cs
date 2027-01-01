@@ -58,11 +58,12 @@ namespace FootballGame.Game
             (Tackler, "Hold ZOOM OUT before the snap to see every defender's job."),
             (Who.Runner, "Your route runs on its own, and the stick adjusts it. Tap BALL! when you're open."),
             (Ball, "DIVE stretches for the goal line or the first down. You go down where you land."),
+            (Tackler, "Settings has Defense flicks: flick TACKLE to dive, STRIP the ball or SHED a blocker."),
             (Tackler, "DIVE at a runner from a few yards away to bring him down. Miss and you're on the turf."),
             (Offense, "COACH'S PICKS fit the down and distance. FLIP runs a play to the other side."),
             (Tackler, "Ball in the air: SWAT knocks it down. PICK goes for the interception, but it's riskier."),
             (Ball, "Ball coming to you? HIGH POINT over a defender, SECURE to hold on, or IN STRIDE to keep running."),
-            (Tackler, "STRIP rips at the ball, but the runner breaks more tackles."),
+            (Tackler, "STRIP is a gamble: the ball can pop loose, but you'll probably miss the tackle."),
             (Offense, "Out of the pocket, SLIDE gives yourself up safely. Slide late and you still take the hit."),
             (Who.Everyone, "Catch a kick in your end zone and you can run it out, or stand still to take a knee."),
         };

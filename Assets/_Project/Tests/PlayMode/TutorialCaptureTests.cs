@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using FootballGame.Game;
+using FootballGame.Game.Controls;
 using FootballGame.Sim.Matches;
 using FootballGame.Sim.Teams;
 using NUnit.Framework;
@@ -60,6 +61,9 @@ namespace FootballGame.Tests
             int n = Tutorial.Lessons.Length;
             var saved = new int[n];
             for (int i = 0; i < n; i++) { saved[i] = PlayerPrefs.GetInt("fg.tutorial.done." + i, 0); PlayerPrefs.DeleteKey("fg.tutorial.done." + i); }
+            ControlSettings.EnsureLoaded();
+            bool oldFlicks = ControlSettings.DefenseFlicks;
+            ControlSettings.DefenseFlicks = false;
             int savedOffer = PlayerPrefs.GetInt("fg.tutorial.offered", 0);
             PlayerPrefs.DeleteKey("fg.tutorial.offered");
             float tAll = Time.realtimeSinceStartup;
@@ -93,6 +97,13 @@ namespace FootballGame.Tests
                     Assert.IsTrue(Tutorial.IsDone(k), $"lesson {k + 1} is kept as done");
                 }
 
+                // the defense lesson again, with Settings > Defense flicks on: the dive comes off TACKLE
+                _fail = null;
+                ControlSettings.DefenseFlicks = true;
+                yield return PlayLesson(2, "_flicks");
+                Assert.IsNull(_fail, _fail);
+                ControlSettings.DefenseFlicks = false;
+
                 // back to the list: every lesson ticked
                 GameSetup.Started = false; GameSetup.OpenTutorial = true;
                 yield return SceneManager.LoadSceneAsync("Match");
@@ -105,6 +116,7 @@ namespace FootballGame.Tests
                 Time.timeScale = 1f;
                 AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 MatchRunner.ReplaysOn = oldReplays;
+                ControlSettings.DefenseFlicks = oldFlicks;
                 MatchRunner.Autoplay = false; MatchRunner.SeedOverride = 0;
                 GameSetup.Started = false; GameSetup.Tutorial = -1; GameSetup.OpenTutorial = false;
                 for (int i = 0; i < n; i++) { if (saved[i] == 1) PlayerPrefs.SetInt("fg.tutorial.done." + i, 1); else PlayerPrefs.DeleteKey("fg.tutorial.done." + i); }
@@ -116,10 +128,10 @@ namespace FootballGame.Tests
             }
         }
 
-        IEnumerator PlayLesson(int k)
+        IEnumerator PlayLesson(int k, string also = "")
         {
             var lesson = Tutorial.Lessons[k];
-            string tag = $"{k + 1}_{lesson.Name.ToLowerInvariant()}";
+            string tag = $"{k + 1}_{lesson.Name.ToLowerInvariant()}{also}";
             GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Online = false; GameSetup.Practice = -1;
             GameSetup.Tutorial = k;
             MatchRunner.SeedOverride = (uint)(1357 + k * 11);
@@ -226,7 +238,7 @@ namespace FootballGame.Tests
                             if (s == 2) q.Switch = true;
                             else if (s == 3) q.Action = true;
                             else if (s == 4) { q.Action = true; q.HitStick = true; }
-                            else if (s == 5) q.Dive = true;
+                            else if (s == 5) { q.Dive = true; q.Flick = ControlSettings.DefenseFlicks; }
                         }
                         break;
                     case ControlMode.Kick:
@@ -252,7 +264,7 @@ namespace FootballGame.Tests
 
         static bool StepButtonUp(MatchControls ctl, TutorialCoach coach)
         {
-            var ring = coach.Current?.Ring;
+            var ring = coach.Current?.RingNow;
             if (ring == null) return true;
             foreach (var key in ring)
                 if (key == "stick" ? ctl.StickScreenRect(out _) : ctl.ButtonScreenRect(key, out _)) return true;

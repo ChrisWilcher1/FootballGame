@@ -84,8 +84,8 @@ namespace FootballGame.Franchise
             foreach (var part in (text ?? "").Split(','))
             {
                 var kv = part.Trim().Split(' ');
-                if (kv.Length != 2 || !book.Knows(kv[0]) || !int.TryParse(kv[1], out int v) || v < 40 || v > 99 || r.ContainsKey(kv[0]))
-                    throw new FormatException($"bad rating '{part.Trim()}' (a known name once, 40 to 99).");
+                if (kv.Length != 2 || !book.Knows(kv[0]) || !int.TryParse(kv[1], out int v) || v < 25 || v > 99 || r.ContainsKey(kv[0]))
+                    throw new FormatException($"bad rating '{part.Trim()}' (a known name once, 25 to 99).");
                 r[kv[0]] = v;
             }
             return r;
