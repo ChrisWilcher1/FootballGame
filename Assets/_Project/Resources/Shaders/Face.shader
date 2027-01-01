@@ -83,6 +83,8 @@ Shader "FootballGame/Face"
 
                 SurfaceData s = (SurfaceData)0;
                 s.albedo = saturate(face.rgb * lerp(float3(1, 1, 1), _Tint.rgb, face.a) * shade);
+                // the helmet's cushions beside the face, and the inside of the collar (see FaceShape)
+                if (i.uv.x > 1.5) { s.albedo = i.uv.x > 2.75 ? 0.012 : 0.03; shade = 1.0; }
                 s.smoothness = _Smoothness;
                 s.normalTS = half3(0, 0, 1);
                 s.occlusion = shade;

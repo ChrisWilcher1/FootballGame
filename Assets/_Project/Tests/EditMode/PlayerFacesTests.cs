@@ -23,8 +23,17 @@ namespace FootballGame.Tests
                 Assert.IsNotNull(a.Face, b + " has no face file");
                 var m = a.Face.Mesh;
                 Assert.AreEqual(2, m.blendShapeCount); Assert.AreEqual(2, a.Mesh.blendShapeCount, "the chin cup follows the jaw");
-                Assert.Less(m.triangles.Length / 3, 2000);
-                Assert.IsTrue(m.boneWeights.All(w => w.boneIndex0 == a.Index("Head") && w.weight0 == 1f));
+                Assert.Less(m.triangles.Length / 3, 2400);
+                var uv = m.uv; var bones = m.boneWeights; int neck = a.Index("neck");
+                for (int i = 0; i < uv.Length; i++) { Assert.AreEqual(uv[i].x > 2.75f ? neck : a.Index("Head"), bones[i].boneIndex0); Assert.AreEqual(1f, bones[i].weight0); }
+                // cushions fill the helmet beside the face: at eye height nothing is open between the cheek and the shell
+                float eyes = m.vertices.Where((v, i) => uv[i].x <= 1f).Average(v => v.y);
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    float cheek = m.vertices.Where((v, i) => uv[i].x <= 1f && Mathf.Abs(v.y - eyes) < 0.03f).Max(v => v.x * side);
+                    var pad = m.vertices.Where((v, i) => uv[i].x > 1.5f && uv[i].x < 2.75f && v.x * side > 0f && Mathf.Abs(v.y - eyes) < 0.03f).Select(v => v.x * side).ToArray();
+                    Assert.Less(pad.Min(), cheek, b + " cushion starts on the cheek"); Assert.Greater(pad.Max(), 0.095f, b + " cushion reaches the shell");
+                }
                 var dv = new Vector3[m.vertexCount]; var dn = new Vector3[m.vertexCount]; var dt = new Vector3[m.vertexCount];
                 m.GetBlendShapeFrameVertices(FaceShape.Yell, 0, dv, dn, dt);
                 Assert.That(dv.Min(v => v.y), Is.InRange(-0.02f, -0.012f), "the jaw drops");

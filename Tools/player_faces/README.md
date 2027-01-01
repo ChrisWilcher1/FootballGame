@@ -9,8 +9,9 @@ generated people, nobody real; keep it that way. They are not in this repository
 
 - `maps`: every picture is warped so eyes, nose, mouth and chin sit on the same rows (`PH` holds where they are in each
   picture) and saved as `face_<man>_<expression>.bytes`, a PNG. Alpha says how much the skin tone may tint it: not eyes, teeth, tongue.
-- `bodies`: a smooth patch of 1,632 triangles is fitted to each body's own face and saved as `<build>_face.bytes`, with the
-  jaw, mouth and cheek moves as blend shapes. The old face goes in behind it and the chin cup follows the jaw. Helmet and
+- `bodies` (2,280 triangles each): a smooth patch is fitted to each body's own face and saved as `<build>_face.bytes`, with the
+  jaw, mouth and cheek moves as blend shapes. The old face goes in behind it and the chin cup follows the jaw.
+  Dark cushions close the helmet from the cheeks to the shell, and the collar gets an inside, so no ears or sky show. Helmet and
   strap bits the part map called skin are relabelled in `<build>_parts.bytes`, so put back the files from
   `Tools/player_bodies/pack.py` before running it again.
 

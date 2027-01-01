@@ -35,6 +35,12 @@ def maps(H):
         v=(np.arange(S)+.5)/S;top=ys[0]-EYE*(ys[1]-ys[0])/(NOSE-EYE)
         y=np.interp(v,[0,EYE,NOSE,a,b,CH],[top]+ys);u=(np.arange(S)+.5)/S;x=cx+(u-.5)/U0*hw
         Y,X=np.meshgrid(y,x,indexing='ij')
+        # past the edge of the jaw is the wall behind him: mirror the last of the skin there instead
+        wall=nd.median_filter(im[...,0]-im[...,2],9)<14
+        for i in np.where(v>.62)[0]:
+            for sd in(1,-1):
+                xs=np.arange(int(.5*hw),int(1.15*hw));q=np.where(wall[min(int(y[i]),719),(cx+sd*xs).clip(0,1279)])[0]
+                if len(q):e=xs[q[0]]-9;o=sd*(X[i]-cx);X[i]=np.where(o>e,cx+sd*(e-.6*(o-e)),X[i])
         o=np.stack([nd.map_coordinates(im[...,c],[Y.clip(0,719),X],order=1,mode='nearest') for c in range(3)],-1)
         # alpha = how much the skin tone may tint it: not the eyes, teeth or tongue
         U,Vv=np.meshgrid(u,v);ex=EYEX[k[0]]
@@ -48,7 +54,48 @@ def maps(H):
 BD=dict(line=(1.715,1.668,1.643,.083),middle=(1.7125,1.675,1.651,.070),lean=(1.710,1.664,1.635,.075))
 NX,NY=24,34
 # how far the chin cup drops: always, smile, yell
-CUP=dict(line=(0,.001,.024),middle=(0,.001,.023),lean=(.006,.008,.026))
+REF={}
+CUP=dict(line=(0,.001,.024),middle=(0,.001,.023),lean=(.006,.012,.032))
+def grid(P,uv0,flip):
+    """Triangles of a (rows, columns, 3) sheet; uv x = uv0 marks it for the shader and the bone."""
+    R,C=P.shape[:2];T=[]
+    for i in range(R-1):
+        for j in range(C-1):
+            a=i*C+j;q=[(a,a+1,a+C),(a+1,a+C+1,a+C)];T+=[t[::-1] for t in q] if flip else q
+    T=np.array(T);V=P.reshape(-1,3);f=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]);N=np.zeros_like(V)
+    for k in range(3):np.add.at(N,T[:,k],f)
+    u,v=np.meshgrid(np.linspace(0,1,C),np.linspace(0,1,R));return V,N/np.maximum(np.linalg.norm(N,axis=1),1e-9)[:,None],np.c_[uv0+.5*u.ravel(),v.ravel()],T
+def lining(b,smp,ys,hwr,yv,hw,low,gap):
+    """What closes the helmet around the face: a cushion from each cheek to the shell, and the dark inside of the collar."""
+    m=trimesh.Trimesh(b['P'],b['T'],process=False);out=[]
+    shell=m.submesh([np.where(np.isin(b['part'],(4,5)))[0]],append=True,repair=False)
+    yp=np.linspace(yv[0]+.012,yv[-1]+low,19);zc=np.array([smp(np.array([hw*.86]),np.array([min(max(y,yv[-1]+.006),yv[0]-.004)]))[0] for y in yp]);zc=nd.gaussian_filter1d(nd.median_filter(zc,5),1.5)
+    k=(yp-yp[-1])/(yp[0]-yp[-1])                                  # 1 at the brow, 0 under the jaw
+    for sx in(1,-1):
+        o=[]
+        for y,z in zip(yp,zc):                                      # the shell's outer wall at this height
+            l,_,_=shell.ray.intersects_location(np.array([[sx*.2,y,z-.012]]),[[-sx,0,0]]);h=abs(l[:,0]) if len(l) else [];o.append(max(h)-.006 if len(h) and max(h)>.085 else np.nan)
+        o=np.array(o);ok=~np.isnan(o);o=np.interp(yp,yp[ok][::-1],o[ok][::-1]);o=np.minimum(nd.gaussian_filter1d(nd.median_filter(o,5),1.2),.118)
+        o=np.where(yp<yv[-1]+.03,np.minimum(o,.088+.5*np.maximum(yp-yv[-1],0)),o)
+        puff=.0035*abs(np.sin(np.pi*(k*3)))**.5                    # three cushions, one over the other
+        rows=[]
+        for y,z,w,pf in zip(yp,zc,o,puff):
+            a=hw*.84;d=.2+.8*ss(.0,.05,y-yv[-1]);rows.append([(a,y,z-.004),(a+.003,y,z+.002+pf*.6),(a+.010,y,z+.004+pf),(a+.55*(w-a),y,z+.001+pf),(w-.008,y,z-.004+pf*.5),(w,y,z-.012),(w-.001,y,z-.012-.023*d),(w-.006,y,z-.012-.053*d)])
+        g=np.array(rows);g[...,0]*=sx;out.append(grid(g,2.,sx>0))
+    # the inside of the collar, seen only from inside: without it you look through the jersey beside his neck
+    nk=b['rest'][b['names'].index('neck')];hd=b['rest'][b['names'].index('Head')];cz=.5*(nk[2]+hd[2])
+    V=b['P'][np.unique(b['T'][b['part']==1])]-[0,0,cz];R=np.hypot(V[:,0],V[:,2]);V=V[(V[:,1]>1.42)&(R<.15)];R=np.hypot(V[:,0],V[:,2]);A=np.arctan2(V[:,0],V[:,2])
+    an=np.linspace(0,2*np.pi,25)[:-1];top=[]
+    for t in an:
+        k=np.where(np.cos(A-t)>np.cos(.16))[0]
+        if not len(k):top.append((np.nan,np.nan));continue        # the V at his throat
+        q=k[(V[k,1]-.5*R[k]).argmax()];top.append((R[q],V[q,1]))
+    top=np.array(top);ok=~np.isnan(top[:,0]);top=np.stack([np.interp(an,an[ok],top[ok,c],period=2*np.pi) for c in(0,1)],1)
+    top=np.c_[nd.gaussian_filter1d(nd.median_filter(top[:,0],3,mode='wrap'),.7,mode='wrap'),nd.gaussian_filter1d(nd.minimum_filter1d(top[:,1],3,mode='wrap'),.7,mode='wrap')]
+    ring=[[((q+dr)*f*np.sin(t),max(y+dy,1.40),cz+(q+dr)*f*np.cos(t)) for t,(q,y) in zip(an,top)] for dr,f,dy in((.002-gap,1,-.004),(.006-2*gap,1,-.03),(.004-2*gap,1,-.07),(0,.15,-.09))]
+    ring=np.array(ring);out.append(grid(np.concatenate([ring,ring[:,:1]],1),3.,False))
+    if (out[-1][1][:,[0,2]]*(out[-1][0][:,[0,2]]-[0,cz])).sum()>0:out[-1]=grid(np.concatenate([ring,ring[:,:1]],1),3.,True)
+    return out
 def patch(n):
     b=load(n);ye,yn,ym,hw=BD[n];hj=b['rest'][b['names'].index('Head')]
     c=b['P'][b['T']].mean(1);f=(b['part']==0)&(c[:,1]>hj[1]-.02)&(c[:,2]>hj[2]-.02)&(abs(c[:,0]-hj[0])<hw*1.15)
@@ -68,9 +115,18 @@ def patch(n):
     sy=(ye-yn)/(NOSE-EYE);v=np.linspace(.19,1.,NY+1);yv=np.interp(v,[0,EYE,NOSE,MO,CH],[ye+EYE*sy,ye,yn,ym,ym-(CH-MO)*sy*.9])
     th=np.linspace(-1,1,NX+1)*np.radians(84)
     V,TH=np.meshgrid(v,th,indexing='ij');Yr=np.repeat(yv[:,None],NX+1,1);w=np.interp(yv,ys,hwr)[:,None];Xr=w*np.sin(TH)
+    if n=='middle':REF.update(Z=ZF,yv=yv,v=v,hw=hw,hwr=hwr)
+    if n=='lean':
+        # this helmet's jaw pads and strap hide his cheeks, so the front scan finds them instead: take the middle man's relief, sized to this head
+        q=np.interp(np.interp(ys,yv[::-1],v[::-1]),v,REF['yv']);Yq,Xq=np.meshgrid(q,xs*REF['hw']/hw,indexing='ij')
+        ref=nd.map_coordinates(REF['Z'],[(Yq-ys[0])/G,(Xq-xs[0])/G],order=1,mode='nearest');k=(abs(X)<.03)&(Y>yn-.005)&(Y<ye+.015)&~bad
+        ZF=ref+np.median((ZF-ref)[k]);hwr=np.interp(q,ys,REF['hwr'])*hw/REF['hw']
+        w=np.interp(yv,ys,hwr)[:,None];Xr=w*np.sin(TH)
     smp=lambda x,y:nd.map_coordinates(ZF,[(y-ys[0])/G,(x-xs[0])/G],order=1,mode='nearest')
     Zr=smp(Xr,Yr)+.0012
-    Ut=.5+Xr/hw*U0
+    # under the chin the patch turns in and back, so it ends behind the strap and not in a straight cut
+    Zc=Zr[::-1,NX//2].copy();tuck=ss(.90,1.,V);Ut=.5+Xr/hw*U0;Xr=Xr*(1-.22*tuck);Zr=Zr-.028*tuck
+    if n!='middle':c=ss(*((.80,.90) if n=='line' else (.86,.95)),V)*ss(.45,.8,abs(np.sin(TH)));Xr=Xr*(1-.22*c);Zr=Zr-.02*c   # the corners of the jaw stay behind the strap, or inside the neck where it is bare
     T=[]
     for i in range(NY):
         for j in range(NX):
@@ -99,21 +155,28 @@ def patch(n):
     # old skin sinks behind the patch; the chin cup rides with the jaw
     B=b['P'];vs=np.zeros(len(B),bool);vs[b['T'][f].ravel()]=True;gear=np.zeros(len(B),bool);gear[b['T'][b['part']==5].ravel()]=True;vs&=~gear
     zf=smp(B[:,0],B[:,1]);sink=vs&(abs(B[:,0])<hw)&(B[:,1]<yv[0]-.004)&(B[:,1]>yv[-1]+.004)&(B[:,2]>zf-.02)&(B[:,2]<zf+np.where((abs(B[:,0])<.035)&(abs(B[:,1]-ym+.012)<.028),.012,.005))
-    inner=gear&(abs(B[:,0])<.032)&(B[:,1]<ym)&(B[:,1]>ym-.05)&(B[:,2]<zf+.006)&(B[:,2]>zf-.02);print('inner',inner.sum());sink|=inner&(n!='lean')
+    if n=='lean':sink=vs&(abs(B[:,0])<hw*1.02)&(B[:,1]<yv[0]-.004)&(B[:,1]>yv[-1]+.004)&(B[:,2]>zf-.02)
+    if n=='lean':sink|=gear&(abs(B[:,0])<.055)&(B[:,1]>ym-.027)&(B[:,1]<yn)&(B[:,2]>zf-.02)&(B[:,2]<zf+.022)   # the ragged top of his chin cup
+    inner=gear&(abs(B[:,0])<.032)&(B[:,1]<ym)&(B[:,1]>ym-.05)&(B[:,2]<zf+.006)&(B[:,2]>zf-.02);sink|=inner&(n!='lean')
     # everything near the chin moves with the jaw by how near it is, so nothing tears; the face cage further out stays
-    yc=np.clip(B[:,1],yv[-1],yv[0]);dz=B[:,2]-np.interp(yc,yv[::-1],Zr[::-1,NX//2])
+    yc=np.clip(B[:,1],yv[-1],yv[0]);dz=B[:,2]-np.interp(yc,yv[::-1],Zc)
     cw=(1-ss(.045,.085,abs(B[:,0])))*(1-ss(.034,.050,dz))*ss(-.09,-.05,dz)*(1-ss(ym-.014,ym+.002,B[:,1]))*ss(*((1.583,1.622) if n=='lean' else (1.545,1.575)),B[:,1])*(B[:,2]>hj[2]);cup=cw>.02
     # bits of helmet, strap and cage that the body's part map calls skin
-    ctr=b['P'][b['T']].mean(1);dc=ctr[:,2]-np.interp(np.clip(ctr[:,1],yv[-1],yv[0]),yv[::-1],Zr[::-1,NX//2])
+    ctr=b['P'][b['T']].mean(1);dc=ctr[:,2]-np.interp(np.clip(ctr[:,1],yv[-1],yv[0]),yv[::-1],Zc)
     stray=(b['part']==0)&(ctr[:,1]>1.57)&((dc>.004)|(ctr[:,1]>yv[0]+.004)|(abs(ctr[:,0])>hw*1.25)|((ctr[:,1]<ym-.02)&(dc>-.004)&(n!='lean')))
     stray&=~sink[b['T']].any(1)
-    print('stray',stray.sum())
     print(n,'face tris',len(T),'sink',sink.sum(),'cup',(cw>.02).sum(),'hw rows',hwr[[30,70,110,150,190]].round(3))
     f4=lambda a:np.asarray(a,'<f4').tobytes();keep=np.where(sink|(cw>.02))[0]
-    deep=np.where((abs(B[:,0])<.034)&(abs(B[:,1]-ym+.014)<.032),.027,.014)   # further in behind the open mouth
+    web=(b['part']==0)&gear[b['T']].any(1)&(ctr[:,1]>yv[-1]-.01)&((dc>-.012)|(abs(ctr[:,0])>.05)&(ctr[:,2]>hj[2]+.03))
+    if n=='line':stray=(stray|web)&(ctr[:,1]>yv[-1]-.012)
+    if n=='lean':stray=(b['part']==0)&(ctr[:,1]>1.575)&(dc>-.012)&(~sink[b['T']].all(1))|web
+    deep=np.where((abs(B[:,0])<.034)&(abs(B[:,1]-ym+.014)<.032),.027,.014);deep=np.maximum(deep,B[:,2]-zf+.014)   # further in behind the open mouth
     with open(f'{D}{n}_face.bytes','wb') as o:
-        o.write(b'FAC1'+struct.pack('<ii',P.size//3,T.size)+f4(P)+f4(N)+f4(np.c_[Ut.ravel(),1-V.ravel()])+T.astype('<u2').tobytes())
-        for e in('yell','smile'):o.write(f4(ex[e])+f4(nx[e]))
+        FP,FN,FU,FT=P.reshape(-1,3),N,np.c_[Ut.ravel(),1-V.ravel()],T;k=len(FP)
+        for p2,n2,u2,t2 in lining(b,smp,ys,hwr,yv,hw,-.022 if n=='middle' else .022,0. if n=='lean' else .005):FT=np.r_[FT,t2+len(FP)];FP=np.r_[FP,p2];FN=np.r_[FN,n2];FU=np.r_[FU,u2]
+        o.write(b'FAC1'+struct.pack('<ii',len(FP),FT.size)+f4(FP)+f4(FN)+f4(FU)+FT.astype('<u2').tobytes());still=np.zeros((len(FP)-k,3))
+        for e in('yell','smile'):o.write(f4(np.r_[ex[e].reshape(-1,3),still])+f4(np.r_[nx[e],still]))
+        print(n,'points',len(FP),'triangles',len(FT))
         # how the body under it moves: always, yell, smile (y down and a little back), and how far the old face goes in
         o.write(struct.pack('<i3f',len(keep),CUP[n][0],CUP[n][2],CUP[n][1]))
         for i in keep:o.write(struct.pack('<iff',i,cw[i],deep[i] if sink[i] else 0))
@@ -132,4 +195,4 @@ def gear_only(n,b,stray):
 if __name__=='__main__':
     only=sys.argv[2] if len(sys.argv)>2 else ''
     if only!='bodies':maps(sys.argv[1])
-    if only!='maps':[patch(n) for n in BD]
+    if only!='maps':[patch(n) for n in('line','middle','lean')]

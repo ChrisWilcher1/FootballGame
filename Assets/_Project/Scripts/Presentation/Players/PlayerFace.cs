@@ -7,7 +7,8 @@ namespace FootballGame.Presentation.Players
 
     /// <summary>
     /// The face mesh of one body (Resources/Players/&lt;build&gt;_face.bytes, made by Tools/player_faces): a smooth patch laid over
-    /// the old face inside the helmet, with a yell and a smile as blend shapes. Every face picture shares its layout.
+    /// the old face inside the helmet, with a yell and a smile as blend shapes, and what closes the gaps around it: cushions from
+    /// each cheek to the shell (uv x = 2 to 2.5) and the dark inside of the collar (3 to 3.5). Every face picture shares its layout.
     /// File: "FAC1", points, indices; positions, normals, uvs; u16 triangles; offsets and normal changes for the yell, then
     /// the smile; then how the body under it makes room (see <see cref="Fit"/>).
     /// </summary>
@@ -51,11 +52,12 @@ namespace FootballGame.Presentation.Players
             return f;
         }
 
-        /// <summary>Binds the face to the head bone and makes room on the body: the old face goes in behind it, and the chin cup follows the jaw.</summary>
-        public void Fit(Mesh body, int head)
+        /// <summary>Binds the face to the head bone (the collar to the neck) and makes room on the body: the old face goes in behind it, and the chin cup follows the jaw.</summary>
+        public void Fit(Mesh body, int head, int neck)
         {
-            var w = new BoneWeight[Mesh.vertexCount];
-            for (int i = 0; i < w.Length; i++) w[i] = new BoneWeight { boneIndex0 = head, weight0 = 1f };
+            var uv = Mesh.uv;
+            var w = new BoneWeight[uv.Length];
+            for (int i = 0; i < w.Length; i++) w[i] = new BoneWeight { boneIndex0 = uv[i].x > 2.75f ? neck : head, weight0 = 1f };
             Mesh.boneWeights = w; Mesh.bindposes = body.bindposes;
             Mesh.UploadMeshData(false);
             var v = body.vertices;
