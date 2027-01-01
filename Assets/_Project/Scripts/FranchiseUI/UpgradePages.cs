@@ -47,19 +47,22 @@ namespace FootballGame.FranchiseUI
             bool full = from >= ceiling;
             if (!full)
             {
-                Change(side, 108, RatingName(want.Rating), from.ToString(), to.ToString(), to > from);
-                Change(side, 168, "Overall", p.Overall.ToString(), (see.Allowed ? then.Overall : p.Overall).ToString(), see.Allowed && then.Overall > p.Overall);
-                Change(side, 228, "Team OVR", $"{see.PowerBefore:0.0}", $"{see.PowerAfter:0.0}", Math.Round(see.PowerAfter, 1) > Math.Round(see.PowerBefore, 1));
+                Change(side, 104, RatingName(want.Rating), from.ToString(), to.ToString(), to > from);
+                Change(side, 158, "Overall", p.Overall.ToString(), (see.Allowed ? then.Overall : p.Overall).ToString(), see.Allowed && then.Overall > p.Overall);
+                // one upgrade can be worth less than a tenth: then two decimals show that it does something
+                string f = see.PowerAfter > see.PowerBefore && see.PowerAfter.ToString("0.0") == see.PowerBefore.ToString("0.0") ? "0.00" : "0.0";
+                Change(side, 212, "Team OVR", see.PowerBefore.ToString(f), see.PowerAfter.ToString(f), see.PowerAfter.ToString(f) != see.PowerBefore.ToString(f));
             }
             if (!Screen.FreeOne && see.Allowed && !Screen.Buying)
             {
-                Style.Words(side, 30, 298, 220, 60, want.Times == 1 ? "One upgrade" : want.Times + " upgrades", 27, MenuTone.Plain, TextAnchor.MiddleLeft, true);
-                if (want.Times > 1) Style.Button(side, 300, 298, 80, 60, "-", MenuTone.Plain, () => Screen.ChangeTimes(-1)).name = "Btn FEWER";
-                if (Team.Preview(More(want)).Allowed) Style.Button(side, 390, 298, 80, 60, "+", MenuTone.Plain, () => Screen.ChangeTimes(1)).name = "Btn MORE";
+                Style.Words(side, 30, 270, 220, 60, want.Times == 1 ? "One upgrade" : want.Times + " upgrades", 27, MenuTone.Plain, TextAnchor.MiddleLeft, true);
+                if (want.Times > 1) Style.Button(side, 300, 270, 80, 60, "-", MenuTone.Plain, () => Screen.ChangeTimes(-1)).name = "Btn FEWER";
+                if (Team.Preview(More(want)).Allowed) Style.Button(side, 390, 270, 80, 60, "+", MenuTone.Plain, () => Screen.ChangeTimes(1)).name = "Btn MORE";
             }
-            string cost = Screen.FreeOne ? "Free. Upgrades are permanent." : $"{see.Coins:n0} Coins and {Count(see.Points, "Skill Point")}. Upgrades are permanent.";
-            string said = Screen.Note ?? (see.Allowed ? cost : p.Points == 0 && !Screen.FreeOne ? NoPoints(p) : see.Problem);
-            Style.Words(side, 30, 362, 440, 78, said, 24, Screen.Note != null ? Screen.NoteTone : see.Allowed ? MenuTone.Plain : MenuTone.Soft);
+            // while UPGRADE can be tapped its price is always there; what just happened goes under it
+            if (see.Allowed) Style.Words(side, 30, 336, 440, 36, Screen.FreeOne ? "Free" : $"{see.Coins:n0} Coins and {Count(see.Points, "Skill Point")}", 27, MenuTone.Plain, TextAnchor.MiddleLeft, true);
+            string said = Screen.Note ?? (see.Allowed ? "Upgrades are permanent." : p.Points == 0 && !Screen.FreeOne ? NoPoints(p) : see.Problem);
+            Style.Words(side, 30, see.Allowed ? 372 : 350, 440, see.Allowed ? 62 : 84, said, 24, Screen.Note != null ? Screen.NoteTone : MenuTone.Soft);
             if (Screen.Buying) Style.Words(side, 30, 446, 440, 84, "Upgrading", 34, MenuTone.Soft, TextAnchor.MiddleCenter, true);
             else if (see.Allowed) Style.Button(side, 30, 446, 440, 84, "UPGRADE", MenuTone.Main, Screen.BuyUpgrade, 44);
             else Style.Button(side, 30, 446, 440, 84, p.Points == 0 ? "PLAY ONLINE" : "SUGGESTED UPGRADES", MenuTone.Plain, p.Points == 0 ? Screen.ShowPlay : (Action)Screen.ShowSuggested, 34);
@@ -100,11 +103,13 @@ namespace FootballGame.FranchiseUI
         protected override void Build()
         {
             Behind();
-            var list = Screen.Suggested;
-            Head("Suggested upgrades", $"{Count(Screen.Points, "Skill Point")} and {Team.Coins:n0} Coins to spend. What helps the team most for its Coins comes first.");
+            bool done = Screen.Bought != null;   // after UPGRADE ALL the list stays, as what was done
+            var list = done ? Screen.Bought : Screen.Suggested;
+            string left = $"{Count(Screen.Points, "Skill Point")} and {Team.Coins:n0} Coins";
+            Head(done ? "Upgrades done" : "Suggested upgrades", done ? left + " left" : left + " to spend. What helps the team most for its Coins comes first.");
             var box = Piece(Style.Panel(Stage, 0, 124, 860, 548));
             if (list.Count == 0)
-                Style.Words(box, 40, 170, 780, 130, Screen.Points == 0 ? "Nobody has a Skill Point left. Players earn one with every level, and online matches bring the XP." : "There's nothing to buy with the Coins you have. Every online win brings 100.", 30, MenuTone.Soft, TextAnchor.MiddleCenter);
+                Style.Words(box, 40, 170, 780, 130, Screen.Points == 0 ? "Nobody has a Skill Point left. Players earn one with every level, and online matches bring the XP." : "There's nothing to buy with the Coins you have.\nEvery online win brings 100 Coins.", 30, MenuTone.Soft, TextAnchor.MiddleCenter);
             int shown = Mathf.Min(list.Count, list.Count > Rows ? Rows - 1 : Rows);
             for (int i = 0; i < shown; i++)
             {
@@ -119,7 +124,16 @@ namespace FootballGame.FranchiseUI
             if (shown < list.Count) Style.Words(box, 30, 12 + shown * 44, 800, 41, $"and {list.Count - shown} more", 24, MenuTone.Soft);
 
             var side = Piece(Style.Panel(Stage, 880, 124, 460, 548));
-            if (list.Count > 0)
+            if (done)
+            {
+                Style.Words(side, 30, 20, 400, 34, "Team OVR", 26, MenuTone.Soft);
+                Style.Name(side, 30, 54, 400, $"{Screen.PowerWas:0.0} to {Team.Power:0.0}", 60, TextAnchor.MiddleLeft, MenuTone.Good);
+                int n = 0; foreach (var s in list) n += s.Buy.Times;
+                Style.Words(side, 30, 140, 400, 90, Count(n, "upgrade") + (n == 1 ? " is" : " are") + " on your players now.", 28);
+                if (Screen.Suggested.Count > 0) Style.Button(side, 30, 332, 400, 92, "MORE UPGRADES", MenuTone.Plain, Screen.ShowSuggested, 36);
+                Style.Button(side, 30, 436, 400, 92, "PLAY ONLINE", MenuTone.Main, Screen.ShowPlay, 44);
+            }
+            else if (list.Count > 0)
             {
                 var see = Team.Preview(list.ConvertAll(s => s.Buy).ToArray());
                 Style.Words(side, 30, 20, 400, 34, "Team OVR", 26, MenuTone.Soft);

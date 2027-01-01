@@ -36,7 +36,7 @@ namespace FootballGame.FranchiseUI
 
             Way(124, "Season", "Seven games against the computer's clubs, then playoffs", "NEXT GAME", () => Screen.ShowSeason());
             Way(309, "Friendly", "Any club, just for fun", "PICK A CLUB", Screen.ShowOpponents);
-            Way(494, "Upgrades", Screen.FreeOne ? "Your first one is free" : Screen.Points > 0 ? $"{Count(Screen.Points, "Skill Point")} to spend" : "Levels bring Skill Points", "UPGRADE", Screen.FreeOne ? Screen.ShowUpgrade : (Action)Screen.ShowSuggested);
+            Way(494, "Upgrades", Screen.FreeOne ? "Your first one is free" : Screen.Points > 0 ? $"{Count(Screen.Points, "Skill Point")} to spend" : "Levels bring Skill Points", "UPGRADE", Screen.FreeOne ? Screen.ShowFreeUpgrade : (Action)Screen.ShowSuggested);
         }
 
         void Pay(RectTransform p, float y, string what, string brings)

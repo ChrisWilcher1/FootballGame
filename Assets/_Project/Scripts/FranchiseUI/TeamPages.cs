@@ -107,7 +107,7 @@ namespace FootballGame.FranchiseUI
 
             var strip = Piece(Style.Panel(Stage, 0, 488, Width, 184));
             Style.Name(strip, 34, 14, 530, me.Template.Name, 50);
-            Style.Tint(Style.Words(strip, 35, 62, 530, 32, $"{me.Template.Rarity} {me.Template.Archetype.ToLowerInvariant()}, level {me.Owned.Level}", 26), MetalOf(me));
+            Style.Tint(Style.Words(strip, 35, 62, 530, 32, $"{me.Template.Rarity}, level {me.Owned.Level}. Style: {me.Template.Archetype}", 26), MetalOf(me));
             var keys = Team.KeyRatings(me.Job);
             for (int i = 0; i < keys.Length && i < 5; i++)   // the five that count most; DETAILS has them all
             {

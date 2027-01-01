@@ -43,6 +43,21 @@ namespace FootballGame.FranchiseUI
             _pages.Turn(new UpgradePage(this), 1);
         }
 
+        /// <summary>The free upgrade without a player picked: it opens on the one it helps the team most with.</summary>
+        public void ShowFreeUpgrade()
+        {
+            double best = double.MinValue;
+            foreach (var p in Team.Players())
+                if (p.Spot >= 0)
+                    foreach (var r in Team.Raisable(p))
+                    {
+                        if (p.Ratings[r] >= UpgradeRules.Ceiling(p.Template, r)) continue;
+                        double power = Team.Preview(Ask(p, r, 1, true)).PowerAfter;
+                        if (power > best) { best = power; _chosen = p.Id; Bench = false; Defense = p.Spot >= Lineup.PerSide; }
+                    }
+            ShowUpgrade();
+        }
+
         /// <summary>A request for what is on the page. With <paramref name="look"/> only to see what it would do.</summary>
         static Purchase Ask(PlayerInfo p, string rating, int times, bool free) => new Purchase { OwnedId = p.Id, Rating = rating, From = p.Ratings[rating], Times = free ? 1 : times, Free = free };
         public Purchase Wanted => Ask(Chosen, Rating, Times, FreeOne);
@@ -65,7 +80,7 @@ namespace FootballGame.FranchiseUI
             Buy(new[] { want }, () =>
             {
                 var now = Chosen;
-                Note = first ? $"{p.Template.Last}'s {TeamPage.RatingName(want.Rating).ToLowerInvariant()} is {now.Ratings[want.Rating]} now. That one was free; the next ones cost Coins and a Skill Point."
+                Note = first ? $"{p.Template.Last}'s {TeamPage.RatingName(want.Rating).ToLowerInvariant()} is {now.Ratings[want.Rating]} now. That one was free."
                     : $"{p.Template.Last}'s {TeamPage.RatingName(want.Rating).ToLowerInvariant()} is {now.Ratings[want.Rating]} now.";
                 Times = 1;
             });
@@ -74,12 +89,16 @@ namespace FootballGame.FranchiseUI
         // ------------------------------------------------------------------ suggested upgrades
 
         public List<Suggestion> Suggested { get; private set; }
-        public void ShowSuggested() { Note = null; Suggested = Team.Suggest(); _pages.Turn(new SuggestedPage(this), 1); }
+        public void ShowSuggested() { Note = null; Bought = null; Suggested = Team.Suggest(); _pages.Turn(new SuggestedPage(this), 1); }
+
+        /// <summary>What UPGRADE ALL just did, and the Team OVR before it. Null before the tap.</summary>
+        public List<Suggestion> Bought { get; private set; }
+        public double PowerWas { get; private set; }
 
         public void BuySuggested()
         {
-            var list = Suggested;
-            Buy(list.ConvertAll(s => s.Buy).ToArray(), () => Note = $"Done. Team OVR is {Team.Power:0.0} now.");
+            var list = Suggested; double was = Team.Power;
+            Buy(list.ConvertAll(s => s.Buy).ToArray(), () => { Bought = list; PowerWas = was; });
         }
 
         async void Buy(Purchase[] list, Action done)
