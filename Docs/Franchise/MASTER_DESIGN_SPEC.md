@@ -1,9 +1,9 @@
-<!-- Copy of https://claude.ai/artifact/Xg17hQekeeotbKN3KnWpMi (design approved December 27; each building step needs its own approval). The living version wins. -->
+<!-- Copy of https://claude.ai/artifact/Xg17hQekeeotbKN3KnWpMi (design approved December 27; later steps may go on since January 1, 2027). The living version wins. -->
 # Master design specification
 
 Dec 27, 2026
 
-My Team becomes a collection game built on real attributes: earn Coins by playing, raise the ratings you choose, collect 120 players, and turn copies into better ones. This follows the design brief of December 27 and the override and names that came after it. The design was approved on December 27 with every recommendation below. Each building step still needs its own approval.
+My Team becomes a collection game built on real attributes: earn Coins by playing, raise the ratings you choose, collect 120 players, and turn copies into better ones. This follows the design brief of December 27 and the override and names that came after it. The design was approved on December 27 with every recommendation below. Since January 1 the later steps may go on without asking about each one.
 
 ## 1. Conflicts and decisions
 
@@ -234,11 +234,13 @@ The 70 fictional players already written keep their people and ratings. Their ar
 | QB | 8.3 completions, 122 yards, 0.8 touchdowns | Completions 4, yards 0.25, touchdowns 30, scrambles 15; an interception costs 10 |
 | RB | 27 yards, 2.5 catches, 0.15 touchdowns | Yards 1.5, catches 8, touchdowns 40, broken tackles and moves 10 |
 | WR and TE | 2.9 catches, 51 yards, 0.3 touchdowns | Catches 12, yards 0.6, touchdowns 40, contested catches 15, tight end blocks 5 |
-| C and G | Nothing is counted yet | Blocks held, passes protected, runs opened; to be set once counted |
-| DT | 0.4 tackles, 0.2 sacks | Tackles 40, sacks 120, pressures and stuffed runs once counted |
+| C and G | 5 to 10 pass blocks held, 3 to 4 run blocks held, 1 run opened | Pass blocks held 5, run blocks held 6, runs opened 15 (proposed) |
+| DT | 0.5 tackles, 0.1 sacks, 2 pressures, 0.2 stuffed runs | Tackles 40, sacks 120, pressures 15, stuffed runs 40 (proposed) |
 | LB | 2.1 tackles, 0.2 sacks, 0.5 tackles for loss | Tackles 20, sacks 80, tackles for loss 20, breakups 30, interceptions 60 |
 | CB | 2 tackles, 1.2 breakups, 0.2 interceptions | Tackles 15, breakups 25, interceptions 80 |
 | S | 1.7 tackles, 0.4 breakups, 0.1 interceptions | Tackles 25, breakups 30, interceptions 90 |
+
+The counts for C, G and DT are from 210 computer games on January 1. The other rows are older, and computer passing is lower in today's game, so every row is set again when mastery is built.
 
 Every player also gets 15 for finishing the match.
 
@@ -626,7 +628,7 @@ Since January 1 the later steps may go on without asking about each one. Each st
 | 1 | The ratings build and tackle timing are played on the phone and approved, then brought together | Playtest |
 | 2 | New overall weights and the five attributes; quiet ratings get a job one at a time or stay hidden; then the weights are measured again | Step 1 |
 | 3 | My Team tutorial, styles and first season (written, paused) | Can go earlier, since it earns nothing |
-| 4 | Counters for blocks, pressures and moves | Step 1 |
+| 4 | Counters for blocks, pressures and moves (built January 1) | Step 1 |
 | 5 | Team account on a server | A choice of service and its cost |
 | 6 | Coins, XP and upgrades (built January 1, in the test area) | Steps 2 and 5 |
 | 7 | Goals and mastery | Steps 4 and 6 |

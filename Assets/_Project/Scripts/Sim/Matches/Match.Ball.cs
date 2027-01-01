@@ -47,6 +47,7 @@ namespace FootballGame.Sim.Matches
         {
             var pt = PThrow; PThrow = null;
             var r = pt.To;
+            WorkThrow();
             Thrown = true;
             Passer.B.Carrying = false;
             if (r == null)
@@ -256,6 +257,7 @@ namespace FootballGame.Sim.Matches
                 else { rec.SetAct(Act.Catch, 0.25); if (led) { rec.B.Vx *= LeadGather; rec.B.Vz *= LeadGather; } }
                 if (OffHuman) _ctrl[Poss] = rec;
                 StatCatch(rec, dfd ?? NearestTo(Def, rec));
+                if (contested) WorkContested(rec);
                 string how = human && cm == 1 && contested ? "HIGH-POINTED!" : contested ? "CONTESTED CATCH!" : human && cm == 3 ? "IN STRIDE!" : "CAUGHT";
                 Emit(EvKind.Catch, how, rec.B.X, rec.B.Z);
                 return;

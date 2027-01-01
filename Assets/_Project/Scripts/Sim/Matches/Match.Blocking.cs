@@ -311,6 +311,7 @@ namespace FootballGame.Sim.Matches
             PickMove(t, e);
             e.B.InContact = true; t.B.InContact = true; e.B.FaceAt = null;
             e.SetAct(Act.Block, 99);
+            WorkBlock(e);
             return true;
         }
 
@@ -366,6 +367,7 @@ namespace FootballGame.Sim.Matches
                 Emit(EvKind.Toast, "HE HELD ON", p.B.X, p.B.Z);
                 return;
             }
+            WorkBeaten(bl);
             Release(p);
             // off the block toward the ball, around the side he picked; the blocker goes the other way
             double vx = dir * Math.Max(0.5, dir * tx + 0.8), vz = tz, vm = Math.Max(1e-6, SimMath.Hypot(vx, vz));
@@ -415,6 +417,7 @@ namespace FootballGame.Sim.Matches
                 if (p.BlkWin >= 1)
                 {
                     bool rush = !p.Offense && p.Job.Type == JobType.Rush && !Handed && !Thrown && Play.Type == PlayType.Pass;
+                    WorkBeaten(bl);
                     Release(p);
                     double tx = g.X - p.B.X, tz = g.Z - p.B.Z, tm = Math.Max(1e-6, SimMath.Hypot(tx, tz));
                     if (!hum)
