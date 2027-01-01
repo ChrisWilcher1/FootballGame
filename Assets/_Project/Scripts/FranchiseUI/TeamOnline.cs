@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using FootballGame.Franchise;
 using FootballGame.Game;
 using FootballGame.Sim.Matches;
 using FootballGame.Sim.Net;
+using FootballGame.Sim.Players;
 
 namespace FootballGame.FranchiseUI
 {
@@ -25,8 +27,10 @@ namespace FootballGame.FranchiseUI
         /// <summary>Everyone with a team on this build who wants to play now.</summary>
         public static string QuickKey => "team-" + OnlineSession.BuildId().ToString("x8");
 
-        static Played _last;
-        public static Played TakeLast() { var l = _last; _last = null; return l; }
+        static List<Played> _played = new List<Played>();
+        /// <summary>The matches played over the last connection, once.</summary>
+        public static List<Played> TakePlayed() { var l = _played; _played = new List<Played>(); return l; }
+        static void Decided(MatchPay pay) { foreach (var p in _played) if (p.Note.Id == pay.Id) p.Pay = pay; }
 
         // ------------------------------------------------------------------ finding somebody and playing
 
@@ -51,13 +55,14 @@ namespace FootballGame.FranchiseUI
         /// <summary>The two phones are connected: everything the match needs, and the server is told that it begins.</summary>
         public static void Start(LanMatch lan, string account)
         {
+            _played.Clear();
+            if (TeamSession.Sync != null) { TeamSession.Sync.Decided -= Decided; TeamSession.Sync.Decided += Decided; }
             OnlineSession.Start(lan, true);
             var setup = lan.Peer.Session.Log.Setup;
             RosterSnapshot home = RosterWire.HomeOf(setup), away = RosterWire.AwayOf(setup);
             MatchNote note = null;
             void Begin(LockstepPeer peer)
             {
-                _last = null;
                 var s = peer.Session.Log.Setup; bool atHome = peer.Side == 0;
                 note = new MatchNote
                 {
@@ -77,7 +82,7 @@ namespace FootballGame.FranchiseUI
                         Id = note.Id, Account = note.Account, Opponent = note.Opponent, TheirRoster = note.TheirRoster,
                         Over = true, How = (MatchEnd)(int)how, Result = result, Us = us, Them = them, Game = game
                     };
-                    _last = new Played { Note = note, Them = (lan.Peer.Side == 0 ? away : home).Identity };
+                    _played.Add(new Played { Note = note, Them = (lan.Peer.Side == 0 ? away : home).Identity });
                     TeamSession.Report(note);
                 }
             };

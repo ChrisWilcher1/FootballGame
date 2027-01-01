@@ -36,7 +36,7 @@ namespace FootballGame.Tests
             Press("Btn COMPARE AND SWAP"); yield return Wait(0.9f);
             Press("Btn SWAP THESE TWO"); yield return Wait(0.9f); Shot("1_my_team");
             Press("Btn PLAY A MATCH"); yield return Wait(0.9f);
-            Press("Btn FRIENDLY"); yield return Wait(0.9f); Shot("2_opponents");
+            Shot("1b_play"); Press("Btn PICK A CLUB"); yield return Wait(0.9f); Shot("2_opponents");
 
             // kickoff
             MatchRunner.SeedOverride = 20261227;

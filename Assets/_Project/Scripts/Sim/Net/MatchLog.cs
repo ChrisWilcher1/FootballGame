@@ -71,8 +71,6 @@ namespace FootballGame.Sim.Net
                 w.Write(Rules);
                 w.Write(Setup.Seed); w.Write(Setup.Home); w.Write(Setup.Away); w.Write(Setup.HomeSeed); w.Write(Setup.AwaySeed);
                 w.Write((int)Setup.Difficulty); w.Write(Setup.Human); w.Write(Setup.Versus);
-                w.Write(Setup.OwnTeams);
-                if (Setup.OwnTeams) foreach (var t in new[] { Setup.HomeTeam, Setup.AwayTeam }) { w.Write(t.Length); w.Write(t); }
                 w.Write(Commands.Count);
                 var buf = new byte[InputCodec.Size];
                 foreach (var c in Commands)
@@ -84,6 +82,8 @@ namespace FootballGame.Sim.Net
                 w.Write(Checks.Count);
                 foreach (var (t, hsh) in Checks) { w.Write(t); w.Write(hsh); }
                 w.Write(EndTick); w.Write(EndHash);
+                w.Write(Setup.OwnTeams);   // at the end, so everything before it is where it was in version 4
+                if (Setup.OwnTeams) foreach (var t in new[] { Setup.HomeTeam, Setup.AwayTeam }) { w.Write(t.Length); w.Write(t); }
                 return ms.ToArray();
             }
         }
@@ -102,7 +102,6 @@ namespace FootballGame.Sim.Net
                     Difficulty = (Difficulty)r.ReadInt32(), Human = r.ReadInt32(),
                 };
                 if (v >= 2) log.Setup.Versus = r.ReadBoolean();
-                if (v >= 5 && r.ReadBoolean()) { log.Setup.HomeTeam = r.ReadBytes(r.ReadInt32()); log.Setup.AwayTeam = r.ReadBytes(r.ReadInt32()); }
                 int n = r.ReadInt32();
                 for (int i = 0; i < n; i++)
                 {
@@ -114,6 +113,7 @@ namespace FootballGame.Sim.Net
                 int k = r.ReadInt32();
                 for (int i = 0; i < k; i++) log.Checks.Add((r.ReadInt32(), r.ReadUInt64()));
                 log.EndTick = r.ReadInt32(); log.EndHash = r.ReadUInt64();
+                if (v >= 5 && r.ReadBoolean()) { log.Setup.HomeTeam = r.ReadBytes(r.ReadInt32()); log.Setup.AwayTeam = r.ReadBytes(r.ReadInt32()); }
                 return log;
             }
         }

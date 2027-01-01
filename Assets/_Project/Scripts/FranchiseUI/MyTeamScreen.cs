@@ -40,13 +40,15 @@ namespace FootballGame.FranchiseUI
             _pages = MenuPages.Open(transform, "MyTeamCanvas", 110);
             Team = TeamSession.Open();
             if (!Team.HasTeam) { _pages.Put(new NewerSavePage(this)); return; }
+            JustPlayed = TeamOnline.TakePlayed();
             GoOnline();
             var result = TeamGames.TakeResult();   // how the game just played ended
             if (result != null) { Note = result.Text; NoteTone = result.Won ? MenuTone.Good : MenuTone.Plain; }
             if (Team.Setup != SetupStep.Done) { ShowStep(Team.Setup, 1); return; }
             Film();
             _chosen = OnPage()[0].Id;
-            if (result != null && result.Kind != TeamGameKind.Friendly) ShowSeason(true);
+            if (JustPlayed.Count > 0) _pages.Put(new RewardsPage(this));
+            else if (result != null && result.Kind != TeamGameKind.Friendly) ShowSeason(true);
             else _pages.Put(new CardsPage(this));
         }
 

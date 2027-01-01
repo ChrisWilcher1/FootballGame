@@ -22,7 +22,7 @@ namespace FootballGame.FranchiseUI
 
         Text _city, _name, _letter;
         public override string Name => "Identity";
-        public override int Depth => 3;
+        public override int Depth => 4;
         public IdentityPage(MyTeamScreen screen) : base(screen) { }
         protected override void GoBack() { if (Screen.SettingUp) Screen.PreviousStep(); else Screen.ShowSeason(); }
 
@@ -99,7 +99,7 @@ namespace FootballGame.FranchiseUI
         readonly bool _defense;
         public RectTransform ChosenCard { get; private set; }
         public override string Name => "Styles";
-        public override int Depth => 3;
+        public override int Depth => 4;
         public StylePage(MyTeamScreen screen, bool defense) : base(screen) { _defense = defense; }
         protected override void GoBack() { if (Screen.SettingUp) Screen.PreviousStep(); else Screen.ShowSeason(); }
 
@@ -171,7 +171,7 @@ namespace FootballGame.FranchiseUI
     sealed class ControlsPage : TeamPage
     {
         public override string Name => "Controls";
-        public override int Depth => 3;
+        public override int Depth => 4;
         public ControlsPage(MyTeamScreen screen) : base(screen) { }
         protected override void GoBack() => Screen.PreviousStep();
 
@@ -203,7 +203,7 @@ namespace FootballGame.FranchiseUI
     sealed class FirstMatchPage : TeamPage
     {
         public override string Name => "FirstMatch";
-        public override int Depth => 3;
+        public override int Depth => 4;
         public FirstMatchPage(MyTeamScreen screen) : base(screen) { }
         protected override void GoBack() => Screen.PreviousStep();
 

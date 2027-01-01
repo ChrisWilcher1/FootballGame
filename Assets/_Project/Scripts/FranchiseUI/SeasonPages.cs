@@ -35,8 +35,9 @@ namespace FootballGame.FranchiseUI
     sealed class SeasonPage : SeasonPages
     {
         public override string Name => "Season";
-        public override int Depth => 2;
+        public override int Depth => 3;
         public SeasonPage(MyTeamScreen screen) : base(screen) { }
+        protected override void GoBack() => Screen.ShowPlay();
 
         protected override void Build()
         {
@@ -117,7 +118,7 @@ namespace FootballGame.FranchiseUI
     sealed class SchedulePage : SeasonPages
     {
         public override string Name => "Schedule";
-        public override int Depth => 3;
+        public override int Depth => 4;
         public SchedulePage(MyTeamScreen screen) : base(screen) { }
         protected override void GoBack() => Screen.ShowSeason();
 
@@ -172,9 +173,9 @@ namespace FootballGame.FranchiseUI
     sealed class OpponentsPage : TeamPage
     {
         public override string Name => "Opponents";
-        public override int Depth => 3;
+        public override int Depth => 4;
         public OpponentsPage(MyTeamScreen screen) : base(screen) { }
-        protected override void GoBack() => Screen.ShowSeason();
+        protected override void GoBack() => Screen.ShowPlay();
 
         protected override void Build()
         {

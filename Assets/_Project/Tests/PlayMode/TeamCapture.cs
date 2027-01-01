@@ -64,7 +64,7 @@ namespace FootballGame.Tests
         /// <summary>No team, no game to pick up, and the title screen comes next.</summary>
         void Fresh()
         {
-            foreach (var f in new[] { _save, _save + ".bak" }) if (File.Exists(f)) File.Delete(f);
+            foreach (var f in new[] { _save, _save + ".bak", _save + ".v2", _save + ".online", _save + ".matches" }) if (File.Exists(f)) File.Delete(f);
             ResumeStore.Clear();
             GameSetup.Started = false; GameSetup.TeamGame = null; GameSetup.Resume = false; TeamMode.Reopen = false;
         }

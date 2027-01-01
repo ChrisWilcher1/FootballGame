@@ -20,6 +20,8 @@ namespace FootballGame.FranchiseUI
         float _sendAt, _retryAt;
         bool _reopen, _asked;
 
+        public bool SavedOnline => _online != null && _online.State == SyncState.Saved && Team.Revision == _sentRevision;
+
         /// <summary>Whether the team is saved online, in a sentence; null when this build has no server.</summary>
         public string OnlineLine
         {
@@ -44,14 +46,16 @@ namespace FootballGame.FranchiseUI
         {
             _online = TeamSession.Sync;
             if (_online == null) return;
-            _online.Changed += OnlineChanged; _online.Replaced += OnlineReplaced;
+            _online.Changed += OnlineChanged; _online.Replaced += OnlineReplaced; _online.Brought += OnlineBrought; _online.Decided += MatchDecided;
+            _online.CloseLeftMatches();   // the game was closed in the middle of one
             Send();
         }
 
         void LeaveOnline()
         {
             if (_online == null) return;
-            _online.Changed -= OnlineChanged; _online.Replaced -= OnlineReplaced;
+            _online.Changed -= OnlineChanged; _online.Replaced -= OnlineReplaced; _online.Brought -= OnlineBrought; _online.Decided -= MatchDecided;
+            StopLooking(); _closing?.Dispose(); _closing = null;
             if (Team.HasTeam && Team.Revision != _sentRevision) TeamSession.SaveOnline();   // the last change doesn't wait for the next visit
             _online = null;
         }
@@ -61,14 +65,27 @@ namespace FootballGame.FranchiseUI
         void Update()
         {
             if (_online == null) return;
+            TickMatch();
+            if (_looking) return;   // looking for an opponent takes care of saving
             if (_reopen) { _reopen = false; ShowReplaced(); return; }
+            if (_refresh && !Buying) { _refresh = false; Refresh(); }
             float now = Time.unscaledTime;
             if (Team.Revision != _sentRevision) { if (_sendAt == 0) _sendAt = now + Settle; else if (now >= _sendAt) Send(); }
-            else if (_online.State == SyncState.Offline && now >= _retryAt) Send();
+            else if ((_online.State == SyncState.Offline || _online.Undecided.Length > 0) && now >= _retryAt) Send();
             if (!(_pages.Page is CardsPage page)) return;
             page.ShowOnlineLine();
             // one question for each visit, and never in the middle of something else
             if (_online.State == SyncState.Choose && !_asked && Team.Setup == SetupStep.Done) { _asked = true; ShowWhichTeam(); }
+        }
+
+        /// <summary>The page showing draws what arrived from the server.</summary>
+        void Refresh()
+        {
+            if (_pages.Page is CardsPage) _pages.Put(new CardsPage(this));
+            else if (_pages.Page is PlayPage) _pages.Put(new PlayPage(this));
+            else if (_pages.Page is RewardsPage) _pages.Put(new RewardsPage(this));
+            else if (_pages.Page is DetailsPage) _pages.Put(new DetailsPage(this));
+            else Redo();
         }
 
         void OnlineChanged()
@@ -80,7 +97,7 @@ namespace FootballGame.FranchiseUI
 
         void ShowReplaced()
         {
-            Team = TeamSession.Open(); _sentRevision = Team.Revision;
+            Team = TeamSession.Open(); _sentRevision = Team.Revision; _refresh = false;
             _chosen = OnPage()[0].Id; _other = null; Draft = null;
             Film();
             Note = "This is your team as it was saved online."; NoteTone = MenuTone.Good;

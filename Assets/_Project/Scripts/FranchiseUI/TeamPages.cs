@@ -20,6 +20,8 @@ namespace FootballGame.FranchiseUI
         protected TeamPage(MyTeamScreen screen) { Screen = screen; }
         protected override void GoBack() => Screen.ShowCards(Screen.Defense, Screen.Bench);
 
+        protected static string Count(int n, string one, string many = null) => $"{n:n0} {(n == 1 ? one : many ?? one + "s")}";
+
         protected static string JobName(PlayerInfo p) => p.Spot >= 0 ? Lineup.NameOf(p.Spot) : p.Template.Position;
 
         protected static CardMetal MetalOf(PlayerInfo p) => p.Template.Tier switch
@@ -55,7 +57,7 @@ namespace FootballGame.FranchiseUI
         }
 
         /// <summary>The engine's rating names in plain words. Jumping counts only when a person picks the high catch.</summary>
-        protected static string RatingName(string k) => k switch
+        internal static string RatingName(string k) => k switch
         {
             "ACC" => "Throw accuracy", "PWR" => "Throw power", "SPD" => "Speed", "ACL" => "Acceleration", "AGI" => "Agility",
             "AWR" => "Awareness", "STR" => "Strength", "CAR" => "Carrying", "BTK" => "Break tackle", "VIS" => "Vision",
@@ -81,13 +83,13 @@ namespace FootballGame.FranchiseUI
             var logo = At(UiKit.Img(Stage, "Badge", LogoPainter.Sprite(SnapshotToTeam.StyleOf(id), 256), Color.white), 0, 24, 84, 84);
             logo.GetComponent<Image>().preserveAspect = true; Piece(logo);
             Piece(Style.Title(Stage, 100, 20, 330, id.Name, 54));
-            Piece(Style.Words(Stage, 101, 72, 330, 32, Team.Setup != SetupStep.Done ? Screen.StepLine : $"Team OVR {Team.Power:0.0}", 26, MenuTone.Soft));
+            Piece(Style.Words(Stage, 101, 72, 330, 32, Team.Setup != SetupStep.Done ? Screen.StepLine : $"Team OVR {Team.Power:0.0}, {Team.Coins:n0} Coins", 26, MenuTone.Soft));
             Tab(0, "OFFENSE", !Screen.Bench && !Screen.Defense, false, false);
             Tab(1, "DEFENSE", !Screen.Bench && Screen.Defense, true, false);
             Tab(2, "RESERVES", Screen.Bench, Screen.Defense, true);
             bool setup = Team.Setup != SetupStep.Done;
             if (setup) Piece(Style.Button(Stage, 942, 24, 236, 84, "NEXT", MenuTone.Main, Screen.NextStep));
-            else Piece(Style.Button(Stage, 942, 24, 236, 84, "PLAY A MATCH", MenuTone.Main, () => Screen.ShowSeason()));
+            else Piece(Style.Button(Stage, 942, 24, 236, 84, "PLAY A MATCH", MenuTone.Main, Screen.ShowPlay));
             Piece(Style.Button(Stage, Width - 150, 24, 150, 84, "BACK", MenuTone.Plain, setup ? Screen.PreviousStep : (Action)Screen.Close));
 
             var players = Screen.OnPage();
@@ -104,14 +106,15 @@ namespace FootballGame.FranchiseUI
             ChosenCard.SetAsLastSibling();
 
             var strip = Piece(Style.Panel(Stage, 0, 488, Width, 184));
-            Style.Name(strip, 34, 14, 720, me.Template.Name, 50);
-            Style.Tint(Style.Words(strip, 35, 62, 720, 32, $"{me.Template.Rarity} {me.Template.Archetype.ToLowerInvariant()}, level {me.Owned.Level}", 26), MetalOf(me));
+            Style.Name(strip, 34, 14, 530, me.Template.Name, 50);
+            Style.Tint(Style.Words(strip, 35, 62, 530, 32, $"{me.Template.Rarity} {me.Template.Archetype.ToLowerInvariant()}, level {me.Owned.Level}", 26), MetalOf(me));
             var keys = Team.KeyRatings(me.Job);
             for (int i = 0; i < keys.Length && i < 5; i++)   // the five that count most; DETAILS has them all
             {
                 Style.Name(strip, 34 + i * 158, 102, 150, me.Ratings[keys[i]].ToString(), 38);
                 Style.Words(strip, 35 + i * 158, 137, 150, 28, RatingName(keys[i]), 23, MenuTone.Soft);
             }
+            if (!setup && Screen.CanUpgrade) Style.Button(strip, 572, 20, 190, 84, "UPGRADE", Screen.FreeOne || me.Points > 0 ? MenuTone.Chosen : MenuTone.Plain, Screen.ShowUpgrade);
             Style.Button(strip, 774, 20, 190, 84, "DETAILS", MenuTone.Plain, Screen.ShowDetails);
             CompareButton(strip, me, 976, 20, 330, 84, MenuTone.Plain);
             if (Screen.Note != null) Style.Words(strip, 836, 120, 470, 44, Screen.Note, 28, Screen.NoteTone, TextAnchor.MiddleRight, true);
@@ -119,7 +122,9 @@ namespace FootballGame.FranchiseUI
             else _online = Style.Words(strip, 836, 126, 470, 36, OnlineLine, 24, MenuTone.Soft, TextAnchor.MiddleRight);
         }
 
-        string OnlineLine => Screen.OnlineLine ?? "Upgrades come later";
+        /// <summary>What there is to spend comes first; a team that isn't saved says so instead.</summary>
+        string OnlineLine => !Screen.SavedOnline ? Screen.OnlineLine ?? "Saved on this device"
+            : Screen.FreeOne ? "You have a free upgrade. Pick a player and tap UPGRADE." : Screen.Points > 0 ? Count(Screen.Points, "Skill Point") + " to spend" : Screen.OnlineLine;
         /// <summary>Whether the team is saved online changes while the page is showing.</summary>
         public void ShowOnlineLine() { if (_online != null && _online.text != OnlineLine) _online.text = OnlineLine; }
 

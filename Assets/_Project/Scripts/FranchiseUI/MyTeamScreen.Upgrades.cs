@@ -1,0 +1,117 @@
+using System;
+using System.Collections.Generic;
+using FootballGame.Franchise;
+using FootballGame.Game.Menu;
+
+namespace FootballGame.FranchiseUI
+{
+    /// <summary>
+    /// Raising players. The pages show what an upgrade would do before anything is paid; the server does it, and the team
+    /// here changes when its answer arrives.
+    /// </summary>
+    public sealed partial class MyTeamScreen
+    {
+        /// <summary>The rating being looked at on the upgrade page, and how many upgrades at once.</summary>
+        public string Rating { get; private set; }
+        public int Times { get; private set; } = 1;
+        /// <summary>An upgrade is on its way to the server.</summary>
+        public bool Buying { get; private set; }
+
+        /// <summary>Upgrades need the server, and the team has to be saved there.</summary>
+        public bool CanUpgrade => _online != null && Team.Setup == SetupStep.Done;
+        /// <summary>A new owner's first upgrade costs nothing.</summary>
+        public bool FreeOne => Team.FreeUpgrades > 0;
+
+        /// <summary>Skill Points the whole team has left.</summary>
+        public int Points { get { int n = 0; foreach (var p in Team.Players()) n += p.Points; return n; } }
+
+        /// <summary>The page for raising the chosen player.</summary>
+        public void ShowUpgrade()
+        {
+            Note = null; Times = 1;
+            var p = Chosen; var open = Team.Raisable(p);
+            // start on the rating that helps the team most for its Coins
+            Rating = open[0]; double best = double.MinValue;
+            foreach (var r in open)
+            {
+                int now = p.Ratings[r];
+                if (now >= UpgradeRules.Ceiling(p.Template, r)) continue;
+                var s = Team.Preview(Ask(p, r, 1, FreeOne));
+                double worth = (s.PowerAfter - s.PowerBefore) / (FreeOne ? 1 : UpgradeRules.PriceAt(now));
+                if (worth > best) { best = worth; Rating = r; }
+            }
+            _pages.Turn(new UpgradePage(this), 1);
+        }
+
+        /// <summary>A request for what is on the page. With <paramref name="look"/> only to see what it would do.</summary>
+        static Purchase Ask(PlayerInfo p, string rating, int times, bool free) => new Purchase { OwnedId = p.Id, Rating = rating, From = p.Ratings[rating], Times = free ? 1 : times, Free = free };
+        public Purchase Wanted => Ask(Chosen, Rating, Times, FreeOne);
+
+        public void PickRating(string rating) { if (Buying) return; Rating = rating; Times = 1; Note = null; _pages.Put(new UpgradePage(this)); }
+
+        public void ChangeTimes(int by)
+        {
+            if (Buying || FreeOne) return;
+            int was = Times;
+            Times = Math.Max(1, Times + by); Note = null;
+            if (by > 0 && !Team.Preview(Wanted).Allowed) Times = was;
+            _pages.Put(new UpgradePage(this));
+        }
+
+        /// <summary>The one tap that pays.</summary>
+        public void BuyUpgrade()
+        {
+            var p = Chosen; bool first = FreeOne; var want = Wanted;
+            Buy(new[] { want }, () =>
+            {
+                var now = Chosen;
+                Note = first ? $"{p.Template.Last}'s {TeamPage.RatingName(want.Rating).ToLowerInvariant()} is {now.Ratings[want.Rating]} now. That one was free; the next ones cost Coins and a Skill Point."
+                    : $"{p.Template.Last}'s {TeamPage.RatingName(want.Rating).ToLowerInvariant()} is {now.Ratings[want.Rating]} now.";
+                Times = 1;
+            });
+        }
+
+        // ------------------------------------------------------------------ suggested upgrades
+
+        public List<Suggestion> Suggested { get; private set; }
+        public void ShowSuggested() { Note = null; Suggested = Team.Suggest(); _pages.Turn(new SuggestedPage(this), 1); }
+
+        public void BuySuggested()
+        {
+            var list = Suggested;
+            Buy(list.ConvertAll(s => s.Buy).ToArray(), () => Note = $"Done. Team OVR is {Team.Power:0.0} now.");
+        }
+
+        async void Buy(Purchase[] list, Action done)
+        {
+            if (Buying || _online == null) return;
+            Buying = true; Note = null;
+            Redo();
+            string problem;
+            try { problem = await _online.Buy(list); }
+            catch (Exception e) { UnityEngine.Debug.LogWarning("Upgrades: " + e); problem = "That didn't work. Nothing was paid; please try again."; }
+            if (this == null) return;   // the screen was closed meanwhile
+            Buying = false;
+            Note = problem; NoteTone = problem == null ? MenuTone.Good : MenuTone.Bad;
+            if (problem == null) done();
+            Redo();
+        }
+
+        /// <summary>The page for raising players is drawn again, if it is the one showing.</summary>
+        void Redo()
+        {
+            if (_pages.Page is UpgradePage) _pages.Put(new UpgradePage(this));
+            else if (_pages.Page is SuggestedPage) { if (!Buying) Suggested = Team.Suggest(); _pages.Put(new SuggestedPage(this)); }
+        }
+
+        /// <summary>Coins, XP or upgrades came from the server: the old copy must never be saved over them.</summary>
+        void OnlineBrought()
+        {
+            bool same = Team.Revision == _sentRevision;
+            Team = TeamSession.Open();
+            if (same) _sentRevision = Team.Revision;
+            _refresh = true;
+        }
+        bool _refresh;
+    }
+}

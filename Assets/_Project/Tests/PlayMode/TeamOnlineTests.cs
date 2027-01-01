@@ -45,7 +45,7 @@ namespace FootballGame.Tests
                 var server = new Pretend(); TeamSession.ServerOverride = server;
                 yield return Title(d, true);
                 Press("MyTeam"); yield return Portraits();
-                Assert.IsNotNull(server.Record, "saved as soon as the screen opens"); Assert.IsTrue(Shows("Saved online")); Shot("1_saved");
+                Assert.IsNotNull(server.Record, "saved as soon as the screen opens"); Assert.IsTrue(Screen.SavedOnline); Assert.IsTrue(Shows("You have a free upgrade. Pick a player and tap UPGRADE.")); Shot("1_saved");
 
                 server.Down = true;
                 Rename("Meteors"); yield return Until(() => Shows("Saved on this device, not online yet")); Shot("2_offline");
@@ -110,6 +110,48 @@ namespace FootballGame.Tests
                 log.AppendLine("made-up level ignored, impossible lineup refused: " + send.Result.Problem);
             }
             finally { Directory.CreateDirectory("Logs/team_online"); File.WriteAllText("Logs/team_online/server_report.txt", log.ToString()); }
+        }
+
+        /// <summary>Two new players on the real server: the free upgrade, one online match that pays both, and nothing for made-up reports.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheRealServerPaysAMatchAndUpgradesAPlayer()
+        {
+            if (!Environment.GetCommandLineArgs().Contains("-cloudEnvironment")) Assert.Ignore("needs -cloudEnvironment");
+            string dir = Path.Combine(Application.temporaryCachePath, "team_server_match"); if (Directory.Exists(dir)) Directory.Delete(dir, true); Directory.CreateDirectory(dir);
+            var log = new System.Text.StringBuilder(); var server = TeamSession.OnlineServer; Assert.IsNotNull(server);
+            yield return Done(server.Account());
+            var auth = AuthenticationService.Instance; string was = auth.Profile;
+            IEnumerator Be(string who, bool fresh) { auth.SignOut(); auth.SwitchProfile(who); if (fresh) auth.ClearSessionToken(); yield return Done(auth.SignInAnonymouslyAsync()); }
+            try
+            {
+                var phones = new TeamSync[2]; var ids = new string[2]; var pays = new System.Collections.Generic.List<MatchPay>();
+                for (int i = 0; i < 2; i++)
+                {
+                    string name = "p" + i; yield return Be("fgtest" + i, true); ids[i] = auth.PlayerId;
+                    Assert.IsNull(Open(dir, name).GoToStep(SetupStep.Done));
+                    phones[i] = new TeamSync(() => Open(dir, name), new SyncNotesFile(Path.Combine(dir, name + ".notes")), server, new MatchListFile(Path.Combine(dir, name + ".matches"))); phones[i].Decided += pays.Add;
+                    yield return Timed(phones[i].Run(), "save " + i, log); Assert.AreEqual(SyncState.Saved, phones[i].State, phones[i].Problem);
+                }
+                // the second player is signed in: the free upgrade, and no second one
+                Purchase First() { var t = Open(dir, "p1"); var p = t.Players()[0]; string r = t.Raisable(p)[0]; return new Purchase { OwnedId = p.Id, Rating = r, From = p.Ratings[r], Free = true }; }
+                var ask = First(); var buy = phones[1].Buy(new[] { ask }); yield return Timed(buy, "free upgrade", log); Assert.IsNull(buy.Result);
+                Assert.AreEqual(ask.From + 2, Open(dir, "p1").Players()[0].Ratings[ask.Rating]); Assert.AreEqual(1000, Open(dir, "p1").Coins);
+                buy = phones[1].Buy(new[] { First() }); yield return Done(buy); Assert.IsNotNull(buy.Result, "only one is free");
+
+                string id = Guid.NewGuid().ToString("N"); var codes = new[] { AccountRules.RosterCode(Open(dir, "p0").Snapshot()), AccountRules.RosterCode(Open(dir, "p1").Snapshot()) };
+                MatchNote Note(int me, bool over) => new MatchNote { Id = id, Account = ids[me], Opponent = ids[1 - me], TheirRoster = codes[1 - me], Over = over, Result = me == 0 ? 1 : -1, Us = me == 0 ? 21 : 14, Them = me == 0 ? 14 : 21, Game = over ? "test" : null };
+                yield return Timed(phones[1].Report(Note(1, false)), "kickoff 1", log);
+                yield return Be("fgtest0", false); Assert.AreEqual(ids[0], auth.PlayerId);
+                yield return Timed(phones[0].Report(Note(0, false)), "kickoff 0", log);
+                yield return Timed(phones[0].Report(Note(0, true)), "the winner's report", log); Assert.AreEqual(0, pays.Count, "one report alone pays nothing");
+                yield return Be("fgtest1", false); yield return Timed(phones[1].Report(Note(1, true)), "the loser's report", log);
+                Assert.AreEqual(1, pays.Count); Assert.AreEqual(0, pays[0].Coins); Assert.AreEqual(AccountRules.LossXp, pays[0].Xp);
+                yield return Be("fgtest0", false); yield return Timed(phones[0].Run(), "the winner is paid", log);
+                Assert.AreEqual(2, pays.Count); Assert.AreEqual(AccountRules.WinCoins, pays[1].Coins);
+                Assert.AreEqual(1100, Open(dir, "p0").Coins); Assert.AreEqual(AccountRules.WinXp, Open(dir, "p0").Players().First(p => p.Spot >= 0).Owned.Xp);
+                yield return Done(phones[0].Report(Note(0, true))); Assert.AreEqual(1100, Open(dir, "p0").Coins, "the same match never pays twice");
+            }
+            finally { Directory.CreateDirectory("Logs/team_online"); File.WriteAllText("Logs/team_online/server_match_report.txt", log.ToString()); auth.SignOut(); auth.SwitchProfile(was); }
         }
 
         static TeamService Open(string dir, string phone) { var t = new TeamService(TeamSession.LoadCatalog(), new SimRatingBook(), new TeamStore(Path.Combine(dir, phone + ".json")), new ClubBook()); t.Open(); return t; }
