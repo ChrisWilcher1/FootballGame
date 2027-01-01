@@ -11,6 +11,8 @@ namespace FootballGame.Franchise
         int Overall(System.Collections.Generic.IReadOnlyDictionary<string, int> ratings, Position job);
         /// <summary>The ratings that make up the overall for this job.</summary>
         string[] KeyRatings(Position job);
+        /// <summary>Each rating's share of the overall for this job, in percent, the biggest first.</summary>
+        System.Collections.Generic.IReadOnlyList<(string Rating, int Percent)> Weights(Position job);
         /// <summary>Is this one of the engine's ratings?</summary>
         bool Knows(string rating);
     }
@@ -22,7 +24,8 @@ namespace FootballGame.Franchise
     /// </summary>
     public static class TeamPower
     {
-        static double Weight(Position p) => p switch
+        /// <summary>How much one player at this job counts.</summary>
+        internal static double Weight(Position p) => p switch
         {
             Position.QB => 0.7, Position.RB => 1.6, Position.WR => 2.3 / 2, Position.C => 0.7 / 3, Position.G => 0.7 / 3,
             Position.DT => 0.9 / 2, Position.OLB => 1.4 / 2, Position.MLB => 1.4 / 2, Position.CB => 1.8 / 2, Position.S => 0.8,

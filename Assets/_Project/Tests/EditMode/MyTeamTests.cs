@@ -155,7 +155,7 @@ namespace FootballGame.Tests
         public void ASaveFromANewerVersionIsLeftAlone()
         {
             TeamSession.Open();
-            string newer = File.ReadAllText(Save).Replace("\"Version\":2", "\"Version\":3");
+            string newer = File.ReadAllText(Save).Replace($"\"Version\":{FranchiseState.CurrentVersion}", $"\"Version\":{FranchiseState.CurrentVersion + 1}");
             File.WriteAllText(Save, newer);
             var team = TeamSession.Open();
             Assert.AreEqual(LoadResult.NewerVersion, team.Opened); Assert.IsFalse(team.HasTeam);

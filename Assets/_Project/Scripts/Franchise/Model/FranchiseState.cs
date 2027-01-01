@@ -2,12 +2,33 @@ using System;
 
 namespace FootballGame.Franchise
 {
-    /// <summary>This owner's copy of a player. Two owners can develop the same template differently.</summary>
+    /// <summary>One rating of a player that has been raised.</summary>
+    [Serializable]
+    public sealed class RatingUp
+    {
+        public string Rating;
+        /// <summary>Upgrades bought, one Skill Point each, and what they added (the last one before a ceiling can add 1).</summary>
+        public int Times, Added;
+    }
+
+    /// <summary>This owner's copy of a player. Two owners can develop the same template differently. Upgrades are for good.</summary>
     [Serializable]
     public sealed class OwnedPlayer
     {
         public string OwnedId, TemplateId;
         public int Level = 1;
+        /// <summary>Earned since this level began.</summary>
+        public int Xp;
+        /// <summary>Skill Points given on top of the ones his levels bring.</summary>
+        public int Extra;
+        public RatingUp[] Ups = new RatingUp[0];
+
+        public OwnedPlayer Copy()
+        {
+            var c = (OwnedPlayer)MemberwiseClone();
+            c.Ups = Array.ConvertAll(Ups, u => new RatingUp { Rating = u.Rating, Times = u.Times, Added = u.Added });
+            return c;
+        }
     }
 
     [Serializable]
@@ -45,7 +66,7 @@ namespace FootballGame.Franchise
     [Serializable]
     public sealed class FranchiseState
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;   // 3: Coins, XP and upgrades
 
         public int Version = CurrentVersion;
         /// <summary>Goes up by one with every accepted change.</summary>
@@ -59,11 +80,31 @@ namespace FootballGame.Franchise
         public SetupStep Setup;
         public SeasonState Season = new SeasonState();
 
+        // earned in online matches and kept by the server (Account/AccountRules): the phone only shows its copy
+        public int Coins;
+        /// <summary>The team's own XP, which makes its Team Level.</summary>
+        public int Xp;
+        /// <summary>Upgrades that cost nothing: a new owner has one.</summary>
+        public int FreeUpgrades;
+        /// <summary>Online matches that counted.</summary>
+        public int Matches, Wins;
+
+        /// <summary>What every owner starts with. A team from before there were Coins starts with it too.</summary>
+        public void GiveStart() { Coins = UpgradeRules.StartCoins; FreeUpgrades = 1; }
+
+        /// <summary>Brings an older save up to date. What it lacks reads as zero.</summary>
+        public void BringUpToDate()
+        {
+            if (Version < 3) GiveStart();
+            if (Players != null) foreach (var p in Players) if (p != null && p.Ups == null) p.Ups = new RatingUp[0];
+            Version = CurrentVersion;
+        }
+
         public FranchiseState Copy()
         {
             var c = (FranchiseState)MemberwiseClone();
             c.Identity = Identity.Copy();
-            c.Players = Array.ConvertAll(Players, p => new OwnedPlayer { OwnedId = p.OwnedId, TemplateId = p.TemplateId, Level = p.Level });
+            c.Players = Array.ConvertAll(Players, p => p.Copy());
             c.Starters = (string[])Starters.Clone();
             c.Season = Season.Copy();
             return c;

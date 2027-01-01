@@ -58,15 +58,25 @@ namespace FootballGame.Server
             for (int i = 0; i < Tries; i++)
             {
                 var (now, writeLock) = await Load(context);
-                SyncReply reply; AccountRecord store;
-                try { reply = Rules.Value.Handle(now, ask, out store); }
+                SyncReply reply; AccountRecord store; MatchSide side = null;
+                try
+                {
+                    if (ask?.IsMatch == true && ask.Match != null)
+                    {
+                        var (mine, theirs) = await Sides(context, ask.Match);
+                        reply = Rules.Value.HandleMatch(now, ask, context.PlayerId!, mine, theirs, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out store, out side);
+                    }
+                    else reply = Rules.Value.Handle(now, ask, out store);
+                }
                 catch (Exception e) when (e is NullReferenceException || e is ArgumentException)
                 {
                     _log.LogWarning(e, "A team that can't be read");
                     return new SyncReply { Result = SyncResult.Refused, Problem = "parts are missing" };
                 }
+                // the account first: should the second write fail, the phone tells about the match again
+                if (store != null && !await Save(context, store, writeLock)) continue;   // another phone was faster: look again
+                if (side != null) await SaveSide(context, ask!.Match.Id, side);
                 if (store == null) return reply;
-                if (!await Save(context, store, writeLock)) continue;   // another phone was faster: look again
                 // Cloud Save has no lock on something new, so two phones could both have made the first one
                 if (now == null && (await Load(context)).Record?.LastRequest != store.LastRequest) continue;
                 return reply;
@@ -80,6 +90,21 @@ namespace FootballGame.Server
             var item = answer.Data.Results.FirstOrDefault();
             return item == null ? (null, null) : (JsonConvert.DeserializeObject<AccountRecord>(item.Value.ToString()!), item.WriteLock);
         }
+
+        /// <summary>
+        /// The two sides of a match, kept where no phone can read or write. Each player has an item of his own, so two
+        /// calls at the same moment never write over each other.
+        /// </summary>
+        async Task<(MatchSide Mine, MatchSide Theirs)> Sides(IExecutionContext c, MatchNote n)
+        {
+            if (!AccountRules.GoodId(n.Id) || !AccountRules.GoodId(n.Opponent)) return (null, null);   // the rules refuse it
+            var answer = await _api.CloudSaveData.GetPrivateCustomItemsAsync(c, c.ServiceToken, c.ProjectId, "match-" + n.Id, new List<string> { c.PlayerId!, n.Opponent });
+            MatchSide Of(string player) { var i = answer.Data.Results.FirstOrDefault(r => r.Key == player); return i == null ? null : JsonConvert.DeserializeObject<MatchSide>(i.Value.ToString()!); }
+            return (Of(c.PlayerId!), Of(n.Opponent));
+        }
+
+        Task SaveSide(IExecutionContext c, string match, MatchSide side) =>
+            _api.CloudSaveData.SetPrivateCustomItemAsync(c, c.ServiceToken, c.ProjectId, "match-" + match, new SetItemBody(c.PlayerId!, JsonConvert.SerializeObject(side)));
 
         /// <summary>False when the team changed since it was loaded; then nothing is written.</summary>
         async Task<bool> Save(IExecutionContext c, AccountRecord record, string writeLock)

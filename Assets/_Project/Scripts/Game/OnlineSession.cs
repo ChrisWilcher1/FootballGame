@@ -2,6 +2,23 @@ using FootballGame.Sim.Net;
 
 namespace FootballGame.Game
 {
+    /// <summary>How an online game ended, as this phone saw it.</summary>
+    public enum OnlineEnd { Played, Forfeit, Left, LostLine, OutOfStep }
+
+    /// <summary>
+    /// An online game between two players' own teams, filled in by the mode that owns them (this assembly can't see it).
+    /// </summary>
+    public sealed class OwnTeamsGame
+    {
+        public FootballGame.Sim.Teams.VenueStyle Venue;
+        /// <summary>Skin tones, by team, unit (0 offense) and slot.</summary>
+        public int[][,] Skin;
+        /// <summary>How it ended and who won (1 this phone, 0 nobody, -1 the other), this phone's score and theirs, and the final state's fingerprint. Once a game.</summary>
+        public System.Action<OnlineEnd, int, int, int, string> Ended;
+        /// <summary>A rematch begins over the same connection.</summary>
+        public System.Action<LockstepPeer> Again;
+    }
+
     /// <summary>The head-to-head connection, carried across the scene reload that starts the online game.</summary>
     public static class OnlineSession
     {
@@ -56,14 +73,16 @@ namespace FootballGame.Game
         /// <summary>A connected game is about to start.</summary>
         public static void Start(LanMatch lan, bool quick = false)
         {
-            Lan = lan; Quick = quick; _recorded = false;
+            Lan = lan; Quick = quick; _recorded = _told = false;
             Series[0] = Series[1] = 0;
             KeepAwake(true);
         }
 
         /// <summary>This game is a quick match against a stranger (no names, its own record).</summary>
         public static bool Quick { get; private set; }
-        static bool _recorded;
+        static bool _recorded, _told;
+        /// <summary>The game between own teams being played, or null for League teams.</summary>
+        public static OwnTeamsGame Own;
 
         /// <summary>The friend on the other phone, or null for a stranger or one who hasn't typed a name.</summary>
         public static string TheirName
@@ -86,12 +105,21 @@ namespace FootballGame.Game
         {
             if (_recorded || Lan == null) return;
             _recorded = true;
+            if (Own != null) return;   // the server keeps that record
             if (Quick) Rivals.RecordQuick(result, mine, theirs);
             else Rivals.Record(Lan.TheirId, Lan.TheirName, result, mine, theirs);
         }
 
         /// <summary>The next game over the same connection counts on its own.</summary>
-        public static void Again() => _recorded = false;
+        public static void Again() { _recorded = _told = false; Own?.Again?.Invoke(Peer); }
+
+        /// <summary>The game is over, whichever way. Only the first call for a game counts.</summary>
+        public static void Ended(OnlineEnd how, int result, int mine, int theirs, string game = "")
+        {
+            if (_told) return;
+            _told = true;
+            Own?.Ended?.Invoke(how, result, mine, theirs, game);
+        }
 
         /// <summary>
         /// While a code is out or a game is on, the phone must not lock itself: that cuts the connection, and a
@@ -114,7 +142,7 @@ namespace FootballGame.Game
         {
             KeepAwake(false);
             Lan?.Dispose();
-            Lan = null;
+            Lan = null; Own = null;
             GameSetup.Online = false;
         }
     }

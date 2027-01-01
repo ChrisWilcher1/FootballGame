@@ -23,6 +23,7 @@ namespace FootballGame.FranchiseUI
             TeamMode.Status = Status;
             TeamMode.Build = TeamGames.Build;
             TeamMode.Finished = TeamGames.Finish;
+            Sim.Net.MatchSetup.ReadTeam = RosterWire.Read;
         }
 
         /// <summary>The menu's line about the team. Only reads: a player who has never opened My Team gets no file from looking at the menu.</summary>
@@ -65,16 +66,26 @@ namespace FootballGame.FranchiseUI
                 if (_sync == null || _syncPath != FilePath || _syncServer != Server)
                 {
                     _syncPath = FilePath; _syncServer = Server;
-                    _sync = new TeamSync(Open, new SyncNotesFile(FilePath + ".online"), Server);
+                    _sync = new TeamSync(Open, new SyncNotesFile(FilePath + ".online"), Server, new MatchListFile(FilePath + ".matches"));
                 }
                 return _sync;
             }
         }
 
+        /// <summary>Who is signed in, for an online match; throws <see cref="ServerUnreachable"/>.</summary>
+        public static System.Threading.Tasks.Task<string> Account() => Server != null ? Server.Account() : throw new ServerUnreachable("no server");
+
         /// <summary>Starts bringing both sides together; the screen hears how it went from <see cref="Sync"/>.</summary>
         public static async void SaveOnline()
         {
             try { if (Sync != null) await Sync.Run(); }
+            catch (Exception e) { Debug.LogWarning("Team online: " + e); }
+        }
+
+        /// <summary>An online match began or ended: it is written down here at once and told to the server when that is possible.</summary>
+        public static async void Report(MatchNote note)
+        {
+            try { if (Sync != null) await Sync.Report(note); }
             catch (Exception e) { Debug.LogWarning("Team online: " + e); }
         }
 

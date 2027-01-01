@@ -30,6 +30,8 @@ namespace FootballGame.Franchise
         [NonSerialized] public Position[] Also;
         [NonSerialized] public Rarity Tier;
         [NonSerialized] public Dictionary<string, int> Base;
+        /// <summary>The same as his card shows them before any upgrade (<see cref="UpgradeRules.StartOf"/>).</summary>
+        [NonSerialized] public Dictionary<string, int> Start;
 
         public string Name => First + " " + Last;
     }

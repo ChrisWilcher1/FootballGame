@@ -126,7 +126,7 @@ namespace FootballGame.Game
                 // head-to-head: the match was built by the connection (the same game on both phones)
                 home = _peer.Match.Teams[0]; away = _peer.Match.Teams[1];
                 humanSide = _peer.Side;
-                _venue = Venues.ForTeam(_peer.Session.Log.Setup.Home);
+                _venue = OnlineSession.Own?.Venue ?? Venues.ForTeam(_peer.Session.Log.Setup.Home);
                 GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Practice = -1;
             }
             else if (!_attract && GameSetup.Started && GameSetup.Career && CareerSession.Load() != null && CareerRules.Next(CareerSession.Save) != null)
@@ -266,7 +266,7 @@ namespace FootballGame.Game
                         var team = t == 0 ? home : away;
                         var spot = unit == 0 ? team.Offense[slot] : team.Defense[slot];
                         float bulk = spot.Group == PositionGroup.OL || spot.Group == PositionGroup.DL ? 1.18f : spot.Group == PositionGroup.LB ? 1.06f : 1f;
-                        int tone = _career != null && spot == _mySpot ? _career.Player.Skin : _teamGame != null && t == _teamGame.Side ? _teamGame.Skin[unit, slot] : -1;
+                        int tone = _career != null && spot == _mySpot ? _career.Player.Skin : _teamGame != null && t == _teamGame.Side ? _teamGame.Skin[unit, slot] : _peer != null && OnlineSession.Own != null ? OnlineSession.Own.Skin[t][unit, slot] : -1;
                         var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk, t * 97 + unit * 13 + slot, tone, PlayerModelBuilder.BuildFor(spot.Group));
                         go.transform.SetParent(transform, false);
                         if (_career != null && tone >= 0 && _career.Player.Height > 0)
@@ -342,7 +342,7 @@ namespace FootballGame.Game
                 else if (_drill != null)
                     _hud.ShowMatchup(home.Style, away.Style, $"{MenuWords.Plain(_drill.Name)} drill, {_drill.Reps} reps. {_drill.Goal}");
                 else
-                    _hud.ShowMatchup(home.Style, away.Style, $"Live from {_venue.Name}{(_teamGame != null ? "" : ", " + home.Style.City)}. {level} level.{(_weather.Falling ? " " + MenuWords.Plain(_weather.Label) + "." : "")}");
+                    _hud.ShowMatchup(home.Style, away.Style, $"Live from {_venue.Name}{(_teamGame != null || string.IsNullOrEmpty(home.Style.City) ? "" : ", " + home.Style.City)}. {level} level.{(_weather.Falling ? " " + MenuWords.Plain(_weather.Label) + "." : "")}");
                 _flyT = FlyDur; _flyCut = true;
             }
             Tips.Suppressed = _drill == null || _tutLesson >= 0;   // Dec 28 (Chris): no tips in the middle of a game, only in practice
@@ -1139,6 +1139,7 @@ namespace FootballGame.Game
                         int won = _m.ForfeitSide >= 0 ? 1 - _m.ForfeitSide : _m.Score.H > _m.Score.A ? 0 : _m.Score.A > _m.Score.H ? 1 : -1;
                         if (won >= 0) OnlineSession.Series[won]++;
                         OnlineSession.Record(won < 0 ? 0 : won == me ? 1 : -1, us, them);
+                        OnlineSession.Ended(_m.ForfeitSide >= 0 ? OnlineEnd.Forfeit : OnlineEnd.Played, won < 0 ? 0 : won == me ? 1 : -1, us, them, _peer.Session.Log.EndHash.ToString("x16"));
                         string name = OnlineSession.TheirName;
                         if (name != null && _m.ForfeitSide < 0 && won >= 0)
                             _finalHead = (won == me ? "YOU BEAT " + name : name + " BEATS YOU") + (mercy ? " BY MERCY RULE" : "");
@@ -1356,8 +1357,8 @@ namespace FootballGame.Game
         }, id =>
         {
             if (id != "menu") { _hud.HideMenu(); return; }
-            if (_m.Phase != Phase.Final) RecordOnline(-1);
-            Leave("menu");
+            if (_m.Phase != Phase.Final) { RecordOnline(-1); EndedOnline(OnlineEnd.Left, -1); }
+            Leave(OnlineHome);
         });
 
         /// <summary>A game that ended with someone leaving, for the records: 1 this phone won, -1 it lost.</summary>
@@ -1366,6 +1367,16 @@ namespace FootballGame.Game
             bool home = _peer.Side == 0;
             OnlineSession.Record(result, home ? _m.Score.H : _m.Score.A, home ? _m.Score.A : _m.Score.H);
         }
+
+        void EndedOnline(OnlineEnd how, int result)
+        {
+            bool home = _peer.Side == 0;
+            OnlineSession.Ended(how, result, home ? _m.Score.H : _m.Score.A, home ? _m.Score.A : _m.Score.H);
+        }
+
+        /// <summary>Where an online game goes back to: the owner's team or the title screen.</summary>
+        static string OnlineHome => OnlineSession.Own != null ? "team" : "menu";
+        static CardItem HomeCard(string tag = null) => OnlineSession.Own != null ? new CardItem("MY TEAM", "Back to your team", "team", null, tag) : new CardItem("MAIN MENU", "Back to the title screen", "menu", null, tag);
 
         /// <summary>Between the two final scores, home first: every game against this friend, or this sitting's games against a stranger.</summary>
         string SeriesChip()
@@ -1393,10 +1404,10 @@ namespace FootballGame.Game
         /// <summary>The final stats; the games won so far sit between the two scores (a line under the header would run into them on iPhone).</summary>
         void ShowOnlineFinal(bool left = false)
         {
-            var items = left ? new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu", null, "OPPONENT LEFT") } : new List<CardItem>
+            var items = left ? new List<CardItem> { HomeCard("OPPONENT LEFT") } : new List<CardItem>
             {
                 new CardItem("REMATCH", _peer.TheyWantRematch ? "Your opponent is ready" : "Same teams, new game", "rematch", null, _peer.TheyWantRematch ? "THEY'RE READY" : null),
-                new CardItem("MAIN MENU", "Back to the title screen", "menu"),
+                HomeCard(),
             };
             _hud.ShowGameStats(_finalHead, null, _m, items, id =>
             {
@@ -1404,7 +1415,7 @@ namespace FootballGame.Game
                 _peer.AskRematch();
                 _hud.HideMenu();
                 if (!_peer.RematchReady)
-                    _hud.ShowCards(_finalHead, "Waiting for " + (OnlineSession.TheirName ?? "your opponent"), new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+                    _hud.ShowCards(_finalHead, "Waiting for " + (OnlineSession.TheirName ?? "your opponent"), new List<CardItem> { HomeCard() }, Leave);
             }, SeriesChip());
         }
 
@@ -1456,7 +1467,8 @@ namespace FootballGame.Game
             {
                 _onlineOver = true;
                 if (left) RecordOnline(1);
-                _hud.ShowCards(left ? $"YOU WIN BY FORFEIT  ·  {OnlineSession.TheirName ?? "Your opponent"} left" : why, left ? FinalStatLine() : away ? "Leaving the app ends an online game" : "This game doesn't count for either of you", new List<CardItem> { new CardItem("MAIN MENU", "Back to the title screen", "menu") }, Leave);
+                EndedOnline(left || away ? OnlineEnd.Left : _peer.DesyncTick >= 0 ? OnlineEnd.OutOfStep : OnlineEnd.LostLine, left ? 1 : away ? -1 : 0);
+                _hud.ShowCards(left ? $"YOU WIN BY FORFEIT  ·  {OnlineSession.TheirName ?? "Your opponent"} left" : why, left ? FinalStatLine() : away ? "Leaving the app ends an online game" : "This game doesn't count for either of you", new List<CardItem> { HomeCard() }, Leave);
                 return;
             }
             double clock = _m.CallClockLeft, idle = _m.IdleLeft(_peer.Side);

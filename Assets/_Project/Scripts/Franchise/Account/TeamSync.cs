@@ -34,6 +34,16 @@ namespace FootballGame.Franchise
         void Save(SyncNotes notes);
     }
 
+    /// <summary>The online matches of this phone that the server hasn't decided yet. Kept in a file: the game may be closed before it can be told.</summary>
+    [Serializable]
+    public sealed class MatchList { public MatchNote[] Matches = new MatchNote[0]; }
+
+    public interface IMatchListStore
+    {
+        MatchList Load();
+        void Save(MatchList list);
+    }
+
     public enum SyncState { Unknown, Working, Saved, Offline, Choose, Refused, UpdateGame }
 
     /// <summary>
@@ -41,13 +51,14 @@ namespace FootballGame.Franchise
     /// copy, and changes go up when there is a connection. When both sides changed, the owner picks one.
     /// Everything runs on the thread that calls it (Unity's main one).
     /// </summary>
-    public sealed class TeamSync
+    public sealed partial class TeamSync
     {
         const int MostUnanswered = 32;
 
         readonly Func<TeamService> _open;
         readonly ISyncNotesStore _store;
         readonly ITeamServer _server;
+        readonly IMatchListStore _matches;
         bool _running, _again;
 
         public SyncState State { get; private set; }
@@ -62,7 +73,7 @@ namespace FootballGame.Franchise
         public event Action Replaced;
 
         /// <param name="open">Opens the phone's team afresh.</param>
-        public TeamSync(Func<TeamService> open, ISyncNotesStore store, ITeamServer server) { _open = open; _store = store; _server = server; }
+        public TeamSync(Func<TeamService> open, ISyncNotesStore store, ITeamServer server, IMatchListStore matches = null) { _open = open; _store = store; _server = server; _matches = matches; }
 
         /// <summary>Bring both sides together. A call while one is running makes that one look again at the end.</summary>
         public Task Run() => Work(false);
@@ -82,7 +93,13 @@ namespace FootballGame.Franchise
             _running = true;
             try
             {
-                do { _again = false; } while (await Once(replace, take) | _again && State != SyncState.Choose);
+                bool more;
+                do
+                {
+                    _again = false;
+                    more = await Once(replace, take);
+                    if (!more) await TellMatches();
+                } while ((more || _again) && State != SyncState.Choose);
             }
             catch (ServerUnreachable e) { Problem = e.Message; Tell(SyncState.Offline); }
             finally { _running = false; }

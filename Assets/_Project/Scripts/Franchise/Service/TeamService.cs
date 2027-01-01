@@ -25,9 +25,10 @@ namespace FootballGame.Franchise
         /// <summary>The job he is shown at: his spot's, or his own position on the bench.</summary>
         public Position Job;
         public int Overall;
-        /// <summary>His ratings now. A copy of the template's until upgrades exist.</summary>
+        /// <summary>His ratings now, upgrades and all.</summary>
         public IReadOnlyDictionary<string, int> Ratings;
         public string Id => Owned.OwnedId;
+        public int Points => UpgradeRules.PointsLeft(Owned);
     }
 
     /// <summary>What a swap would do, before it is done.</summary>
@@ -43,7 +44,7 @@ namespace FootballGame.Franchise
     /// The owner's team: reads it, and changes it only through requests that the rules accept. A change is written to the
     /// store before it counts, so the screen never shows something that would be lost.
     /// </summary>
-    public sealed class TeamService
+    public sealed partial class TeamService
     {
         readonly Catalog _catalog;
         readonly IRatingBook _book;
@@ -67,8 +68,7 @@ namespace FootballGame.Franchise
         /// <summary>Open the saved team, or make a new owner's first one.</summary>
         public void Open()
         {
-            Opened = _store.Load(s => Check(s) == null, out _state);
-            if (_state != null) _state.Version = FranchiseState.CurrentVersion;   // what an older save lacks reads as its default
+            Opened = _store.Load(s => { s.BringUpToDate(); return Check(s) == null; }, out _state);
             if (Opened == LoadResult.Ok || Opened == LoadResult.NewerVersion) return;
             if (Opened == LoadResult.Damaged) _store.SetAside();
             var fresh = _catalog.NewTeam();
@@ -91,9 +91,12 @@ namespace FootballGame.Franchise
                 var t = _catalog.Find(p?.TemplateId);
                 if (t == null) return $"unknown player '{p?.TemplateId}'";
                 if (string.IsNullOrEmpty(p.OwnedId) || byId.ContainsKey(p.OwnedId) || !templates.Add(p.TemplateId)) return $"{t.Name} is there twice";
-                if (p.Level < 1) return $"{t.Name} has level {p.Level}";
+                if (p.Level < 1 || p.Xp < 0 || p.Extra < 0 || p.Ups == null) return $"{t.Name} has level {p.Level}";
+                foreach (var u in p.Ups) if (u?.Rating == null || !t.Start.ContainsKey(u.Rating) || u.Times < 1 || u.Added < 1 || u.Added > u.Times * UpgradeRules.Step) return $"{t.Name} has an upgrade that can't be";
+                if (UpgradeRules.PointsLeft(p) < 0) return $"{t.Name} has more upgrades than Skill Points";
                 byId[p.OwnedId] = t;
             }
+            if (s.Coins < 0 || s.Xp < 0 || s.FreeUpgrades < 0) return "less than nothing";
             var used = new HashSet<string>();
             for (int i = 0; i < Lineup.Starters; i++)
             {
@@ -123,12 +126,15 @@ namespace FootballGame.Franchise
             Lineup.FitAt(p.Template, job) == Fit.NotEligible ? (int?)null : _book.Overall(p.Ratings, job);
 
         /// <summary>The team as it takes the field now. A match gets this and nothing else.</summary>
-        public RosterSnapshot Snapshot()
+        public RosterSnapshot Snapshot() => SnapshotOf(_state);
+
+        internal RosterSnapshot SnapshotOf(FranchiseState s)
         {
-            var men = Players().GetRange(0, Lineup.Starters);
+            var men = new List<PlayerInfo>();
+            foreach (var id in s.Starters) men.Add(Info(s, id));
             return new RosterSnapshot
             {
-                Identity = _state.Identity.Copy(), Power = Power, OffenseStyle = OffenseStyle, DefenseStyle = DefenseStyle,
+                Identity = s.Identity.Copy(), Power = PowerOf(s), OffenseStyle = s.OffenseStyle, DefenseStyle = s.DefenseStyle,
                 Starters = men.ConvertAll(p => new SnapshotPlayer
                 {
                     OwnedId = p.Id, Name = p.Template.Name, Number = p.Template.Number, Skin = p.Template.Skin,
@@ -154,7 +160,8 @@ namespace FootballGame.Franchise
             var t = _catalog.Find(o.TemplateId);
             int spot = Array.IndexOf(s.Starters, ownedId);
             var job = spot >= 0 ? Lineup.PositionAt(spot) : t.Pos;
-            return new PlayerInfo { Owned = o, Template = t, Spot = spot, Job = job, Ratings = t.Base, Overall = _book.Overall(t.Base, job) };
+            var ratings = UpgradeRules.RatingsOf(t, o);
+            return new PlayerInfo { Owned = o, Template = t, Spot = spot, Job = job, Ratings = ratings, Overall = _book.Overall(ratings, job) };
         }
 
         double PowerOf(FranchiseState s)
@@ -196,7 +203,7 @@ namespace FootballGame.Franchise
             string wrong = Check(theirs);
             if (wrong != null) return wrong;
             var s = theirs.Copy();
-            s.Version = FranchiseState.CurrentVersion; s.Revision = _state.Revision;
+            s.BringUpToDate(); s.Revision = _state.Revision;
             return Keep(s);
         }
 

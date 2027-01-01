@@ -31,11 +31,18 @@ namespace FootballGame.Sim.Net
         public Difficulty Difficulty;
         public int Human;                 // the local human side (-1 CPU only)
         public bool Versus;               // both sides human (online head-to-head)
+        /// <summary>The players' own teams instead of League ones, as the mode that owns them wrote them down; null for League teams.</summary>
+        public byte[] HomeTeam, AwayTeam;
+        /// <summary>Reads such a team (filled in by that mode). The same bytes always make the same team; it throws FormatException when they are damaged.</summary>
+        public static Func<byte[], TeamInfo> ReadTeam;
+        public bool OwnTeams => HomeTeam != null && AwayTeam != null;
 
         public Match Build()
         {
-            return new Match(League.Build(Home, HomeSeed), League.Build(Away, AwaySeed), Seed, Difficulty, Versus && Human < 0 ? 0 : Human, Versus);
+            return new Match(OwnTeams ? Own(HomeTeam) : League.Build(Home, HomeSeed), OwnTeams ? Own(AwayTeam) : League.Build(Away, AwaySeed), Seed, Difficulty, Versus && Human < 0 ? 0 : Human, Versus);
         }
+
+        static TeamInfo Own(byte[] team) => ReadTeam != null ? ReadTeam(team) : throw new FormatException("this build can't read a player's own team");
     }
 
     /// <summary>
@@ -45,7 +52,7 @@ namespace FootballGame.Sim.Net
     /// </summary>
     public sealed class MatchLog
     {
-        public const int Version = 4;   // 2: two-player flag; 3: 18-byte inputs (catch, pick, select); 4: the rules version
+        public const int Version = 5;   // 5: the players' own teams; 2: two-player flag; 3: 18-byte inputs (catch, pick, select); 4: the rules version
         /// <summary>The simulation rules it was played under; <see cref="MatchSession.Replay"/> needs the same ones.</summary>
         public int Rules { get; private set; } = Match.RulesVersion;
         public const int CheckEvery = 60;
@@ -64,6 +71,8 @@ namespace FootballGame.Sim.Net
                 w.Write(Rules);
                 w.Write(Setup.Seed); w.Write(Setup.Home); w.Write(Setup.Away); w.Write(Setup.HomeSeed); w.Write(Setup.AwaySeed);
                 w.Write((int)Setup.Difficulty); w.Write(Setup.Human); w.Write(Setup.Versus);
+                w.Write(Setup.OwnTeams);
+                if (Setup.OwnTeams) foreach (var t in new[] { Setup.HomeTeam, Setup.AwayTeam }) { w.Write(t.Length); w.Write(t); }
                 w.Write(Commands.Count);
                 var buf = new byte[InputCodec.Size];
                 foreach (var c in Commands)
@@ -93,6 +102,7 @@ namespace FootballGame.Sim.Net
                     Difficulty = (Difficulty)r.ReadInt32(), Human = r.ReadInt32(),
                 };
                 if (v >= 2) log.Setup.Versus = r.ReadBoolean();
+                if (v >= 5 && r.ReadBoolean()) { log.Setup.HomeTeam = r.ReadBytes(r.ReadInt32()); log.Setup.AwayTeam = r.ReadBytes(r.ReadInt32()); }
                 int n = r.ReadInt32();
                 for (int i = 0; i < n; i++)
                 {

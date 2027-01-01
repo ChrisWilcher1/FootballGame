@@ -29,13 +29,22 @@ namespace FootballGame.FranchiseUI
                     var s = JsonUtility.FromJson<FranchiseState>(File.ReadAllText(path));
                     if (s == null) continue;
                     if (s.Version > FranchiseState.CurrentVersion) return LoadResult.NewerVersion;
-                    if (s.Version < 1 || !valid(s)) { Debug.LogWarning("Team save is not usable: " + path); continue; }
+                    int was = s.Version;
+                    if (was < 1 || !valid(s)) { Debug.LogWarning("Team save is not usable: " + path); continue; }
                     state = s;
+                    if (was < FranchiseState.CurrentVersion) KeepOld(path, was);
                     return LoadResult.Ok;
                 }
                 catch (Exception e) when (e is ArgumentException || e is IOException) { Debug.LogWarning("Team save could not be read: " + e.Message); }
             }
             return found ? LoadResult.Damaged : LoadResult.Missing;
+        }
+
+        /// <summary>A save from before an update stays beside the new one, as it was.</summary>
+        void KeepOld(string path, int version)
+        {
+            string old = _path + ".v" + version;
+            if (!File.Exists(old)) File.Copy(path, old);
         }
 
         public void Save(FranchiseState state)
@@ -56,6 +65,22 @@ namespace FootballGame.FranchiseUI
                 File.Move(path, aside);
             }
         }
+    }
+
+    /// <summary>Online matches the server hasn't decided yet, in a small file beside the team.</summary>
+    public sealed class MatchListFile : IMatchListStore
+    {
+        readonly string _path;
+        public MatchListFile(string path) { _path = path; }
+
+        public MatchList Load()
+        {
+            try { if (File.Exists(_path)) return JsonUtility.FromJson<MatchList>(File.ReadAllText(_path)) ?? new MatchList(); }
+            catch (Exception e) when (e is ArgumentException || e is IOException) { Debug.LogWarning("Online matches could not be read: " + e.Message); }
+            return new MatchList();
+        }
+
+        public void Save(MatchList list) => File.WriteAllText(_path, JsonUtility.ToJson(list));
     }
 
     /// <summary>What this phone knows about the team online, in a small file beside the team. Losing it only means asking the server again.</summary>

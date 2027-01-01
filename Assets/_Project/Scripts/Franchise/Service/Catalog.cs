@@ -25,6 +25,10 @@ namespace FootballGame.Franchise
                     p.Tier = Parse<Rarity>(p.Rarity);
                     p.Also = string.IsNullOrWhiteSpace(p.AlsoPlays) ? new Position[0] : Array.ConvertAll(p.AlsoPlays.Split(','), Parse<Position>);
                     p.Base = ParseRatings(p.Ratings, book);
+                    p.Start = UpgradeRules.StartOf(p.Pos, p.Base);
+                    var special = UpgradeRules.SpecialtiesOf(p);
+                    if (special == null) throw new FormatException($"'{p.Archetype}' is not a kind of {p.Pos}.");
+                    foreach (var k in special) if (!p.Start.ContainsKey(k)) throw new FormatException($"no {k}, the specialty of a {p.Archetype}.");
                 }
                 catch (FormatException e) { throw new FormatException($"{p.Id} {p.Name}: {e.Message}"); }
                 foreach (var a in p.Also)
@@ -41,6 +45,7 @@ namespace FootballGame.Franchise
         public FranchiseState NewTeam()
         {
             var s = new FranchiseState { Setup = SetupStep.Identity, OffenseStyle = OffenseStyle.Balanced, DefenseStyle = DefenseStyle.Balanced };
+            s.GiveStart();
             DrawRoster(s);
             return s;
         }
@@ -68,7 +73,7 @@ namespace FootballGame.Franchise
 
         static void CheckKeys(PlayerTemplate p, Position job, IRatingBook book)
         {
-            foreach (var k in book.KeyRatings(job)) if (!p.Base.ContainsKey(k)) throw new FormatException($"{p.Id} {p.Name}: no {k}, which counts at {job}.");
+            foreach (var k in book.KeyRatings(job)) if (!p.Start.ContainsKey(k)) throw new FormatException($"{p.Id} {p.Name}: no {k}, which counts at {job}.");
         }
 
         static T Parse<T>(string s) where T : struct
