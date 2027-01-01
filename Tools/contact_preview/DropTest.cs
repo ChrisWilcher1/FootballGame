@@ -5,10 +5,12 @@ using UnityEngine;
 /// <summary>One body on its own, thrown at the turf every which way: it must come to rest, lying down, and stay there.</summary>
 public static class DropTest
 {
-    public static void Run(int count)
+    public static void Run(int count) { foreach (int man in new[] { 0, 3, 5 }) Run(count, man); }   // lineman, middle, lean
+
+    static void Run(int count, int man)
     {
         var rng = new System.Random(5); int bad = 0; float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
-        var rig = new Stage(3).Views[0].Rig; var rot = rig.Pelvis.rotation; var pos = rig.Pelvis.position;
+        var rig = new Stage(3).Views[man].Rig; var rot = rig.Pelvis.rotation; var pos = rig.Pelvis.position;
         for (int n = 0; n < count; n++)
         {
             rig.Pelvis.rotation = Quaternion.Euler(R(-160, 160), R(0, 360), R(-60, 60)); rig.Pelvis.position = pos + Vector3.up * 0.4f;
@@ -24,6 +26,6 @@ public static class DropTest
             if (up || n < 4) Console.WriteLine(line + (up ? "  <- still up at 1.25 s" : ""));
         }
         rig.Pelvis.rotation = rot; rig.Pelvis.position = pos;
-        Console.WriteLine($"{bad} of {count} still up at 1.25 s (highest joint, m / speed, m/s, every quarter second)");
+        Console.WriteLine($"{(PlayerBuild)(man / 2)}: {bad} of {count} still up at 1.25 s (highest joint, m / speed, m/s, every quarter second)");
     }
 }

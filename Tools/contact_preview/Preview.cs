@@ -51,9 +51,10 @@ public sealed class Stage
         M.ChooseOffense(Clips[_clip].Play); M.ChooseDefense(Clips[_clip].Call);
     }
 
+    static readonly PlayerBuild[] Builds = "LLLMMNNLLMMNNN".Select(c => c == 'L' ? PlayerBuild.Line : c == 'M' ? PlayerBuild.Middle : PlayerBuild.Lean).ToArray();   // C LG RG QB RB X Z, DL DT2 OLBL LB CBX CBZ S
     static MatchPlayerView Make(int i)
     {
-        var a = PlayerMeshAsset.Get(); Vector3 J(string n) => a.Rest[a.Index(n)];
+        var a = PlayerMeshAsset.Get(Builds[i]); Vector3 J(string n) => a.Rest[a.Index(n)];
         Transform P(string n, Transform p, Vector3 at) { var t = new GameObject(n).transform; t.SetParent(p, false); t.localPosition = at; return t; }
         var go = new GameObject("p" + i); var r = go.AddComponent<PlayerRig>();
         Vector3 hips = J("Hips"), spine = J("Spine02"), neck = J("neck");
@@ -151,6 +152,7 @@ public static class Preview
         if (a[0] == "stats") { Stats.Run(seed, int.Parse(a[2])); return 0; }
         if (a[0] == "hold") { Stage.Hold = true; Wraps.Run(seed, int.Parse(a[2]), false); Console.WriteLine($"drawn again with no time passing: most any joint moved {Stage.HoldMoved:0.000} m ({Stage.HoldAny}), {Stage.HoldOver} joints over 0.05; in a wrap {Stage.HoldWrap:0.000} m ({Stage.HoldAt})"); return 0; }
         if (a[0] == "wraps") { Wraps.Run(seed, int.Parse(a[2]), a.Length > 3); return 0; }
+        if (a[0] == "numbers") { Numbers.Run(seed, float.Parse(a[2])); return 0; }
         bool clip = a[0] == "clip"; int at;
         if (clip)
         {

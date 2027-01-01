@@ -29,6 +29,7 @@ namespace FootballGame.EditorTools
             System.IO.Directory.CreateDirectory("Assets/_Project/Resources");
             CoverageMaterial.Ensure();   // the coach cam's transparent zones keep their shader variant
             PlayerMaterial.Ensure();     // the players' smoothness-from-alpha body material keeps its shader variant
+            PlayerMaterial.EnsureFolds();   // and the Dec 26 bodies' normal-mapped one
             PlayerMaterial.EnsureNumber();   // alpha-blended jersey digits keep theirs
             System.IO.File.WriteAllText("Assets/_Project/Resources/build_stamp.txt", "build " + stamp);
             AssetDatabase.ImportAsset("Assets/_Project/Resources/build_stamp.txt");

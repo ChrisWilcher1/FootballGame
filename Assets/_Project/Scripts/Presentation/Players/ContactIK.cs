@@ -10,7 +10,7 @@ namespace FootballGame.Presentation.Players
     /// </summary>
     public static class ContactIK
     {
-        public const float Forearm = 0.30f;     // elbow to wrist
+        public const float Forearm = 0.30f;     // elbow to wrist on the standard build (each rig has its own)
 
         /// <summary>Rotation whose up axis is exactly <paramref name="y"/> and whose forward is as close to <paramref name="zHint"/> as allowed.</summary>
         static Quaternion Basis(Vector3 y, Vector3 zHint)
@@ -30,7 +30,7 @@ namespace FootballGame.Presentation.Players
             if (weight <= 0.001f) return;
             Transform arm = left ? r.ArmL : r.ArmR, fore = left ? r.ForearmL : r.ForearmR;
             if (arm == null || fore == null) return;
-            float ua = Mathf.Max(0.2f, fore.localPosition.magnitude), fa = Forearm;
+            float ua = Mathf.Max(0.2f, fore.localPosition.magnitude), fa = r.Forearm;
             Vector3 s = arm.position, d = target - s;
             float len = Mathf.Clamp(d.magnitude, 0.08f, ua + fa - 0.01f);
             Vector3 dir = d.sqrMagnitude > 1e-8f ? d.normalized : Vector3.down;
@@ -52,16 +52,16 @@ namespace FootballGame.Presentation.Players
         }
 
         /// <summary>How far his wrist gets from his shoulder.</summary>
-        public static float Reach(PlayerRig r, bool left) => Mathf.Max(0.2f, (left ? r.ForearmL : r.ForearmR).localPosition.magnitude) + Forearm - 0.01f;
+        public static float Reach(PlayerRig r, bool left) => Mathf.Max(0.2f, (left ? r.ForearmL : r.ForearmR).localPosition.magnitude) + r.Forearm - 0.01f;
 
         /// <summary>Where <see cref="Arm"/> puts the elbow for this wrist and pole.</summary>
         public static Vector3 Elbow(PlayerRig r, bool left, Vector3 target, Vector3 pole)
         {
             Vector3 s = (left ? r.ArmL : r.ArmR).position, d = target - s;
-            float ua = Mathf.Max(0.2f, (left ? r.ForearmL : r.ForearmR).localPosition.magnitude), len = Mathf.Clamp(d.magnitude, 0.08f, ua + Forearm - 0.01f);
+            float ua = Mathf.Max(0.2f, (left ? r.ForearmL : r.ForearmR).localPosition.magnitude), len = Mathf.Clamp(d.magnitude, 0.08f, ua + r.Forearm - 0.01f);
             Vector3 dir = d.sqrMagnitude > 1e-8f ? d.normalized : Vector3.down, n = pole - dir * Vector3.Dot(pole, dir);
             n = n.sqrMagnitude < 1e-6f ? Vector3.down : n.normalized;
-            float cos = Mathf.Clamp((ua * ua + len * len - Forearm * Forearm) / (2f * ua * len), -1f, 1f);
+            float cos = Mathf.Clamp((ua * ua + len * len - r.Forearm * r.Forearm) / (2f * ua * len), -1f, 1f);
             return s + (dir * cos + n * Mathf.Sqrt(1f - cos * cos)) * ua;
         }
 
@@ -71,7 +71,7 @@ namespace FootballGame.Presentation.Players
         /// he has it there (inCrook 0: hit as he was about to throw) or with the arm stretched out, it's gripped in the hand and comes in with it.</summary>
         public static void Tucked(PlayerRig r, float inCrook, out Vector3 pos, out Quaternion rot)
         {
-            Vector3 elbow = r.ForearmR.position, hand = elbow + r.ForearmR.rotation * new Vector3(0f, -0.27f, 0f), along = hand - elbow;
+            Vector3 elbow = r.ForearmR.position, hand = elbow + r.ForearmR.rotation * new Vector3(0f, 0.03f - r.Forearm, 0f), along = hand - elbow;
             Vector3 chest = r.Torso.position + r.Torso.up * 0.2f;
             float outAt = Mathf.Max(1f - inCrook, Mathf.InverseLerp(0.48f, 0.6f, Vector3.Distance(hand, chest)));   // running with it his hand is 0.4 from his chest
             Vector3 palm = r.ForearmR.rotation * Vector3.left;   // the way his right palm faces
@@ -145,7 +145,7 @@ namespace FootballGame.Presentation.Players
         public static Vector3 Chest(PlayerRig r, float up, float outward)
         {
             Vector3 c = Vector3.Lerp(r.Pelvis.position, r.Head.position, up);
-            return c + r.Torso.forward * outward;
+            return c + r.Torso.forward * (outward + r.Girth);
         }
     }
 }

@@ -256,7 +256,7 @@ namespace FootballGame.Game
                         var spot = unit == 0 ? team.Offense[slot] : team.Defense[slot];
                         float bulk = spot.Group == PositionGroup.OL || spot.Group == PositionGroup.DL ? 1.18f : spot.Group == PositionGroup.LB ? 1.06f : 1f;
                         int tone = _career != null && spot == _mySpot ? _career.Player.Skin : -1;
-                        var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk, t * 97 + unit * 13 + slot, tone);
+                        var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk, t * 97 + unit * 13 + slot, tone, PlayerModelBuilder.BuildFor(spot.Group));
                         go.transform.SetParent(transform, false);
                         if (tone >= 0 && _career.Player.Height > 0)
                         {

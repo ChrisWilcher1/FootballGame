@@ -45,14 +45,14 @@ namespace FootballGame.Presentation.Players
         /// <summary>Where the match has him: the body settles within reach of it.</summary>
         public Vector3 Home; public float Leash = 1.3f;
 
-        static Vector3 Hand(Transform fore) => fore.position + fore.rotation * new Vector3(0f, -ContactIK.Forearm, 0f);
+        static Vector3 Hand(Transform fore, float length) => fore.position + fore.rotation * new Vector3(0f, -length, 0f);
 
         /// <summary>Joint positions of a posed rig.</summary>
         public static void Read(PlayerRig r, Vector3[] p)
         {
             p[HipL] = r.ThighL.position; p[HipR] = r.ThighR.position; p[Spine] = r.Torso.position;
             p[ShL] = r.ArmL.position; p[ShR] = r.ArmR.position; p[Neck] = r.Head.position; p[Head] = r.Head.position + r.Head.up * 0.18f;
-            p[ElL] = r.ForearmL.position; p[ElR] = r.ForearmR.position; p[HaL] = Hand(r.ForearmL); p[HaR] = Hand(r.ForearmR);
+            p[ElL] = r.ForearmL.position; p[ElR] = r.ForearmR.position; p[HaL] = Hand(r.ForearmL, r.Forearm); p[HaR] = Hand(r.ForearmR, r.Forearm);
             p[KnL] = r.ShinL.position; p[KnR] = r.ShinR.position; p[AnL] = ContactIK.Ankle(r, true); p[AnR] = ContactIK.Ankle(r, false);
         }
 
@@ -121,7 +121,7 @@ namespace FootballGame.Presentation.Players
                     case ShL: return t + r.ArmL.localPosition; case ShR: return t + r.ArmR.localPosition; case Neck: return t + r.Head.localPosition;
                     case Head: return t + r.Head.localPosition + Vector3.up * _headUp;
                     case ElL: return L(ShL) + r.ForearmL.localPosition; case ElR: return L(ShR) + r.ForearmR.localPosition;
-                    case HaL: return L(ElL) + Vector3.down * ContactIK.Forearm; case HaR: return L(ElR) + Vector3.down * ContactIK.Forearm;
+                    case HaL: return L(ElL) + Vector3.down * r.Forearm; case HaR: return L(ElR) + Vector3.down * r.Forearm;
                     case KnL: return L(HipL) + r.ShinL.localPosition; case KnR: return L(HipR) + r.ShinR.localPosition;
                     case AnL: return L(KnL) + Vector3.down * ContactIK.Shin; default: return L(KnR) + Vector3.down * ContactIK.Shin;
                 }

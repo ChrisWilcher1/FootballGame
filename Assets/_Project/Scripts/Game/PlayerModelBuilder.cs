@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using FootballGame.Game.Art;
 using FootballGame.Presentation.Players;
+using FootballGame.Sim.Players;
 using FootballGame.Sim.Teams;
 using UnityEngine;
 
@@ -109,7 +110,7 @@ namespace FootballGame.Game
         };
         static readonly Dictionary<int, Material> SkinMats = new Dictionary<int, Material>();
 
-        readonly Dictionary<int, Material> _body = new Dictionary<int, Material>();
+        readonly Dictionary<(PlayerMeshAsset, int), Material> _body = new Dictionary<(PlayerMeshAsset, int), Material>();
 
         /// <summary>Skin tone index for a roster seed.</summary>
         public static int ToneCount => SkinTones.Length;
@@ -129,10 +130,9 @@ namespace FootballGame.Game
         /// </summary>
         public Material BodyMaterial(PlayerMeshAsset a, int tone)
         {
-            if (_body.TryGetValue(tone, out var m) && m != null) return m;
-            var parts = a.Parts.GetPixels32(); var skin = a.Skin.GetPixels32();
-            var det = a.Detail != null && a.Detail.width == a.Parts.width && a.Detail.height == a.Parts.height ? a.Detail.GetPixels32() : null;
-            int W = a.Parts.width, H = a.Parts.height, w = W / 2, h = H / 2;
+            if (_body.TryGetValue((a, tone), out var m) && m != null) return m;
+            var parts = a.Parts; var skin = a.Skin; var det = a.Detail;
+            int W = a.MapSize, w = W / 2, h = w;
             Color t = SkinTones[tone];
             var src = new Color32(158, 94, 66, 255);   // mean of the model's skin texels
             float kr = t.r * 255f / src.r, kg = t.g * 255f / src.g, kb = t.b * 255f / src.b;
@@ -189,14 +189,16 @@ namespace FootballGame.Game
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "PlayerBody", wrapMode = TextureWrapMode.Clamp, anisoLevel = 2 };
             tex.SetPixels32(outPx);
             tex.Apply(true, true);
-            var saved = det != null ? Resources.Load<Material>("PlayerBody") : null;   // smoothness from alpha (keeps its shader variant on the phone)
+            var folds = det != null && a.Normal != null ? Resources.Load<Material>("PlayerBodyFolds") : null;   // the same with a normal map (Editor/PlayerMaterial)
+            var saved = folds != null ? folds : det != null ? Resources.Load<Material>("PlayerBody") : null;   // smoothness from alpha (keeps its shader variant on the phone)
             m = new Material(saved != null ? saved : Template);
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", saved != null ? 1f : 0.32f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
-            _body[tone] = m;
+            if (folds != null) m.SetTexture("_BumpMap", a.Normal);
+            _body[(a, tone)] = m;
             return m;
         }
 
@@ -220,10 +222,18 @@ namespace FootballGame.Game
         /// <summary>Use the rigged model when its files are present (false: always the procedural stand-in).</summary>
         public static bool UseRiggedModel = true;
 
-        /// <param name="tone">A fixed skin tone (career mode's created player), or -1 to vary it by roster seed.</param>
-        public static GameObject Create(string name, Uniform u, int number, float bulk = 1f, int skinSeed = 0, int tone = -1)
+        /// <summary>The body for a position: three builds cover the field (uniforms, numbers and skin tones are painted on).</summary>
+        public static PlayerBuild BuildFor(PositionGroup g) => g switch
         {
-            var asset = UseRiggedModel ? PlayerMeshAsset.Get() : null;
+            PositionGroup.OL => PlayerBuild.Line, PositionGroup.DL => PlayerBuild.Line,
+            PositionGroup.WR => PlayerBuild.Lean, PositionGroup.CB => PlayerBuild.Lean, PositionGroup.S => PlayerBuild.Lean,
+            _ => PlayerBuild.Middle
+        };
+
+        /// <param name="tone">A fixed skin tone (career mode's created player), or -1 to vary it by roster seed.</param>
+        public static GameObject Create(string name, Uniform u, int number, float bulk = 1f, int skinSeed = 0, int tone = -1, PlayerBuild build = PlayerBuild.Middle)
+        {
+            var asset = UseRiggedModel ? PlayerMeshAsset.Get(build) : null;
             if (asset != null) return CreateRigged(name, u, number, skinSeed, asset, tone);
             return CreateProcedural(name, u, number, bulk, skinSeed, tone);
         }
@@ -257,11 +267,32 @@ namespace FootballGame.Game
             rig.Head = Pivot("Head", rig.Torso, new Vector3(0, neck.y - spine.y, 0));
             rig.Tone = tone >= 0 ? tone % Uniform.ToneCount : Uniform.ToneFor(skinSeed * 31 + number);
             PlayerSkin.Build(go, rig, a, u.BodyMaterial(a, rig.Tone));
-            var chest = go.GetComponentInChildren<SkinnedMeshRenderer>().bones[a.Index("Spine01")];
+            var body = go.GetComponentInChildren<SkinnedMeshRenderer>();
+            var chest = body.bones[a.Index("Spine01")];
             float cy = J("Spine01").y;
-            Number(chest, u.NumberMaterial(number), new Vector3(0, 1.31f - cy, 0.152f), 180f, 0.22f);
-            Number(chest, u.NumberMaterial(number), new Vector3(0, 1.33f - cy, -0.178f), 0f, 0.26f);
+            if (a.Numbers != null)
+                foreach (var m in a.NumberMeshes()) SkinnedNumber(body, u.NumberMaterial(number), m);
+            else
+            {
+                Number(chest, u.NumberMaterial(number), new Vector3(0, 1.31f - cy, 0.152f), 180f, 0.22f);
+                Number(chest, u.NumberMaterial(number), new Vector3(0, 1.33f - cy, -0.178f), 0f, 0.26f);
+            }
             return go;
+        }
+
+        /// <summary>A number that bends with the jersey: the same bones as the body, its own small mesh.</summary>
+        static void SkinnedNumber(SkinnedMeshRenderer body, Material m, Mesh mesh)
+        {
+            var g = new GameObject("Number");
+            g.transform.SetParent(body.transform.parent, false);
+            var r = g.AddComponent<SkinnedMeshRenderer>();
+            r.sharedMesh = mesh;
+            r.bones = body.bones; r.rootBone = body.rootBone; r.localBounds = body.localBounds;
+            r.quality = body.quality;
+            r.updateWhenOffscreen = false;
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = true;
         }
 
         static GameObject CreateProcedural(string name, Uniform u, int number, float bulk, int skinSeed, int tone)
