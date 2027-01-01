@@ -146,8 +146,8 @@ namespace FootballGame.Sim.Matches
             LeaveBlocks();
             if (PlayT >= _planT) { PlanBlocks(); PlanPursuit(); _planT = PlayT + PlanEvery; }
             var car = Ball.Holder;
-            foreach (var p in Off) { if (IsHuman(p)) InSide(p.TeamIdx, () => HumanMove(p, dt)); else OffenseAI(p, dt); }
-            foreach (var d in Def) { if (IsHuman(d)) InSide(d.TeamIdx, () => HumanMove(d, dt)); else DefenseAI(d, dt); }
+            foreach (var p in Off) { if (Reeling(p, dt)) continue; if (IsHuman(p)) InSide(p.TeamIdx, () => HumanMove(p, dt)); else OffenseAI(p, dt); }
+            foreach (var d in Def) { if (Reeling(d, dt)) continue; if (IsHuman(d)) InSide(d.TeamIdx, () => HumanMove(d, dt)); else DefenseAI(d, dt); }
             Engagements(dt);
             SlideTick(dt);
             if (Phase != Phase.Live) return;
@@ -215,19 +215,20 @@ namespace FootballGame.Sim.Matches
             if (offenseSide && Ball.Fl != null && _in.Catch > 0) { _catchTs[CxSide] = PlayT; _catchModes[CxSide] = _in.Catch; }
             if (_in.Select > 0 && !offenseSide) SelectDefender(_in.Select - 1);
             else if (_in.Switch) SwitchPlayer();
-            if (_in.Pick && Ball.Fl != null && !offenseSide) _pickTs[CxSide] = PlayT;
+            bool took = _in.Flick && FlickAct(), tackle = _in.Action && !took;   // both in one tick: the flick decides
+            if (_in.Pick && !_in.Flick && Ball.Fl != null && !offenseSide) _pickTs[CxSide] = PlayT;
             // Dec 18 (Chris): DIVE on defense: lay out at the carrier. Get a hand on him and he goes down; miss and
             // you're on the turf, out of the play for a beat
             if (_in.Dive && !offenseSide && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense && !Ctrl.B.Down && !Ctrl.Lunge
                 && Ctrl.Eng == null && Ctrl.Wrapping == null && Ctrl.TackleCd <= 0 && !(Ball.Holder.SlideT >= 0 && !Ball.Holder.SlideLate))
                 StartLunge(Ctrl, Ball.Holder, true, true);
             // the same button with the ball carried: rip at the ball on the next tackle (or as the second man in)
-            if (_in.Pick && Ball.Fl == null && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense)
+            if (_in.Pick && Ball.Fl == null && Ball.Holder != null && Ball.Holder.Offense != Ctrl.Offense && (!_in.Flick || !took && Dist(Ctrl, Ball.Holder) < FlickStrip))
             {
                 _stripTs[CxSide] = PlayT;
                 _attempts[CxSide].Press(PlayT, Contact.TacklePress.Button.Strip);
             }
-            if (_in.Action)
+            if (tackle)
             {
                 _pressT = PlayT;
                 _hitStick = _in.HitStick;
@@ -248,6 +249,32 @@ namespace FootballGame.Sim.Matches
             }
             if (Ctrl.Lunge && !Ctrl.LayOut) { Ctrl.Press = _attempts[CxSide]; Ctrl.PressT = _pressT; Ctrl.PressHit = _hitStick; }
         }
+
+        /// <summary>How soon after his lunge began a flick down still turns it into a dive (seconds).</summary>
+        public const double FlickTurn = 0.3;
+        /// <summary>A sideways flick with the runner farther off than this isn't a STRIP (yards): it was meant for a blocker, and would stay live.</summary>
+        public const double FlickStrip = 6;
+
+        /// <summary>
+        /// Dec 28: a flick off TACKLE. The touch pressed TACKLE at once, so a plain tap is never late; the flick then takes
+        /// that press back when it means something else. (Sideways off a block: STRIP, which keeps the press and its timing.) True when the press is gone.
+        /// </summary>
+        bool FlickAct()
+        {
+            var c = Ctrl;
+            if (_in.Pick && IsBlocked(c)) { DropTackle(c); TryShed(c, _in.JukeDir < 0 ? -1 : 1); return true; }
+            if (_in.Dive && !c.Offense && !c.LayOut && c.Eng == null && Ball.Holder != null && Ball.Holder.Offense != c.Offense)
+            {
+                // the wrap he had just started becomes the dive, from the speed he was running. A wrap that is still going hasn't had
+                // its try: any wait on him is from reaching a runner who had just broken a tackle, and it goes with the wrap
+                if (c.Lunge && PlayT - c.LungeAt <= FlickTurn + 1e-9) { c.Lunge = false; c.Diving = false; c.TackleCd = 0; c.B.Vx = c.RunVx; c.B.Vz = c.RunVz; }
+                if (!c.Lunge) { DropTackle(c); return true; }
+            }
+            return false;
+        }
+
+        /// <summary>TACKLE wasn't what he meant: nothing of that press is left.</summary>
+        void DropTackle(Player c) { _pressT = -99; _hitStick = false; _attempts[CxSide].Clear(); c.Press.Clear(); }
 
         /// <summary>
         /// The human's man. The stick is in the offense frame (the camera sits behind the offense). With the stick

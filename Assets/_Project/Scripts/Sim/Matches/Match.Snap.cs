@@ -21,7 +21,7 @@ namespace FootballGame.Sim.Matches
             p.BlockOn = null; p.Eng = null; p.BlkWin = 0; p.BlkHold = 1; p.Shed = 0; p.BeatenBy = null; p.BeatenAt = -99; p.Beat = null; p.BeatAt = -99;
             p.Stun = 0; p.TackleCd = 0; p.Lunge = false; p.Diving = false; p.LayOut = false; p.Imm = 0; p.MoveCd = 0; p.MovesWon = 0;
             p.WrapBy = null; p.Wrapping = null; p.WrapT = 0; p.WrapDur = 0; p.WrapBreaks = false; p.WrapBehind = false; p.WrapMashed = false; p.WrapStrip = false;
-            p.SlideT = -1; p.SlideLate = false; p.DiveT = -1; p.JamBy = null; p.JamKind = 0; p.JamSide = 0; p.JamDur = 0;
+            p.StripT = 0; p.SlideT = -1; p.SlideLate = false; p.DiveT = -1; p.JamBy = null; p.JamKind = 0; p.JamSide = 0; p.JamDur = 0;
             p.SeenVx = 0; p.SeenVz = 0; p.FlightId = -1;
             p.BreakN = 0; p.BreakDa = 0; p.SeenBreakN = 0; p.BeatT = 0; p.BeatAntT = 0; p.BeatVx = 0; p.BeatVz = 0; p.ZoneTgt = null; p.ZoneSwT = -99; p.BiteRolled = false; p.TipT0 = -1; p.SawT0 = -1; p.BiteT = -1; p.LaneDone = false; p.LaneX = 0; p.Walked = false; p.Role = RunRole.Chase;
             p.Act = Act.None; p.ActT = 0;

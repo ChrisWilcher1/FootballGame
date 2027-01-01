@@ -478,7 +478,13 @@ namespace FootballGame.Game
                 case ControlMode.PreSnapDefense: Tips.Show(_hud, "defense4", "Tap any defender to take him, and move him with the stick before the snap. Hold ZOOM OUT to see every defender's job. Let go of the stick and he plays his assignment."); break;
                 case ControlMode.Kick: Tips.Show(_hud, "kick", "Pull back on KICK the way the arrow points to set the power, slide to aim, then let go. A quick tap kicks it for you."); break;
                 case ControlMode.Defense:
-                    if (!Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit. STRIP rips at the ball, but he breaks more tackles."))
+                    if (Controls.ControlSettings.DefenseFlicks)
+                    {
+                        if (!Tips.Show(_hud, "flicks", "Tap TACKLE when you're close. Flick it up for a big hit, down to dive, or sideways to STRIP the ball (you'll probably miss the tackle)."))
+                            Tips.Show(_hud, "shed", "Blocked? Flick TACKLE left or right, toward the ball, to SHED him. Go once, just after he gets his hands on you. Defenders with a high Block Shed rating (BSH) get off far more often.");
+                        break;
+                    }
+                    if (!Tips.Show(_hud, "tackle", "Get close and tap TACKLE. Flick up on TACKLE for a big hit. STRIP goes for the ball: it can pop loose, but you'll probably miss the tackle."))
                         Tips.Show(_hud, "divetackle", "DIVE lays out at the runner from a few yards away. Get a hand on him and he's down; miss and you're on the turf.");
                     break;
                 case ControlMode.Route: Tips.Show(_hud, "route", "You're on the field as yourself: your route runs on its own, steer to adjust it. Tap BALL! when you're open and the quarterback will throw it to you."); break;
@@ -584,14 +590,16 @@ namespace FootballGame.Game
                 float d = Mathf.DeltaAngle(BaseYaw, _cam.CurrentYaw);
                 if (Mathf.Abs(d) > 0.5f) { var v = Quaternion.Euler(0f, d, 0f) * new Vector3(s.x, 0f, s.y); s = new Vector2(v.x, v.z); }
             }
+            // so is a sideways flick: the camera facing the other way swaps its sides
+            float flick = _cam != null && Mathf.Abs(Mathf.DeltaAngle(BaseYaw, _cam.CurrentYaw)) > 90f ? -p.FlickDir : p.FlickDir;
             return new MatchInput
             {
                 MoveX = s.x, MoveZ = s.y, Turbo = _ctl.Turbo,
                 PassX = p.Pass1, PassZ = p.Pass2, PassRB = p.Pass3,
                 Action = p.Action, Spin = p.Spin, Switch = p.Switch,
                 PassBullet = p.PassBullet, BulletPower = p.BulletPower, AimX = p.AimX, AimZ = p.AimZ, ThrowAway = p.ThrowAway,
-                JukeDir = p.JukeDir, StiffArm = p.StiffArm, HitStick = p.HitStick,
-                Catch = p.Catch, Pick = p.Pick || p.Strip, Select = p.Select, Slide = p.Slide, Dive = p.Dive,
+                JukeDir = p.Flick ? flick : p.JukeDir, StiffArm = p.StiffArm, HitStick = p.HitStick,
+                Catch = p.Catch, Pick = p.Pick || p.Strip, Select = p.Select, Slide = p.Slide, Dive = p.Dive, Flick = p.Flick,
                 KickGo = p.KickGo, KickPower = p.KickPower, KickAim = p.KickAim * KickAimSign(),
                 Auto = _peer != null && OnlineAutopilot,
                 Snap = p.Snap || (_peer != null && OnlineAutopilot && _m.Phase == Phase.PreSnap && _m.PhaseT > 1.2)
@@ -1322,6 +1330,7 @@ namespace FootballGame.Game
                 new CardItem("Buttons on", null, "hand", null, Controls.ControlSettings.LeftHanded ? "LEFT" : "RIGHT"),
                 new CardItem("Vibration", null, "haptics", null, On(Controls.ControlSettings.HapticsOn)),
                 new CardItem("Swipe moves", null, "gestures", null, On(Controls.ControlSettings.Gestures)),
+                new CardItem("Defense flicks", null, "defenseflicks", null, On(Controls.ControlSettings.DefenseFlicks)),
                 new CardItem("GAME", null, null),
                 new CardItem("Instant replays", null, "replays", null, On(ReplaysOn)),
                 new CardItem("Coach tips", null, "tips", null, On(Tips.On)),
@@ -1340,6 +1349,7 @@ namespace FootballGame.Game
                     case "hand": Controls.ControlSettings.LeftHanded = !Controls.ControlSettings.LeftHanded; break;
                     case "haptics": Controls.ControlSettings.HapticsOn = !Controls.ControlSettings.HapticsOn; break;
                     case "gestures": Controls.ControlSettings.Gestures = !Controls.ControlSettings.Gestures; break;
+                    case "defenseflicks": Controls.ControlSettings.DefenseFlicks = !Controls.ControlSettings.DefenseFlicks; break;
                     case "replays": ReplaysOn = !ReplaysOn; break;
                     case "passtarget": PassTargetView.On = !PassTargetView.On; break;
                     case "simview": WatchLive = !WatchLive; break;
@@ -1756,6 +1766,7 @@ namespace FootballGame.Game
                     else mode = c.Offense ? ControlMode.OffenseNoBall : ControlMode.Defense;
                 }
             }
+            _ctl.Blocked = Match.IsBlocked(_m.Ctrl);
             bool aud = AudibleAllowed;
             if (mode != _ctl.Mode || aud != _ctl.AudibleOn)
             {

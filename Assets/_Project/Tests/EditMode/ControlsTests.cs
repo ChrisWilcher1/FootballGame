@@ -49,6 +49,20 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void Flicks_ARushedTapStaysATackle()
+        {
+            MatchControls.FlickWay F(float x, float y, bool all = true) => MatchControls.FlickOf(new Vector2(x, y), 28, 34, all);
+            for (int deg = 0; deg < 360; deg += 5)
+                Assert.AreEqual(MatchControls.FlickWay.None, F(24 * Mathf.Cos(deg * Mathf.Deg2Rad), 24 * Mathf.Sin(deg * Mathf.Deg2Rad)), $"a thumb that slips 24 points at {deg} degrees");
+            Assert.AreEqual(MatchControls.FlickWay.Up, F(3, 30)); Assert.AreEqual(MatchControls.FlickWay.Down, F(-6, -40));
+            Assert.AreEqual(MatchControls.FlickWay.Left, F(-40, 8)); Assert.AreEqual(MatchControls.FlickWay.Right, F(40, -8));
+            Assert.AreEqual(MatchControls.FlickWay.None, F(40, -36), "between two ways: still the tackle");
+            // the setting off: up, as before, and nothing else
+            Assert.AreEqual(MatchControls.FlickWay.Up, F(20, 30, false));
+            Assert.AreEqual(MatchControls.FlickWay.None, F(40, 0, false)); Assert.AreEqual(MatchControls.FlickWay.None, F(0, -40, false));
+        }
+
+        [Test]
         public void Stick_NoRoomOnlyTowardTheEdge()
         {
             Assert.IsTrue(MatchControls.NoRoom(new Vector2(5, 200), new Vector2(-50, 10), 14, 800, 400));

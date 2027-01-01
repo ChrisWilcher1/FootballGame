@@ -18,7 +18,7 @@ static class Probe
 {
     const double Dt = 1.0 / 60;
 
-    sealed class Try { public bool Made, Capped, Move; public double Tak, Btk, Approach; public double Age;
+    sealed class Try { public bool Made, Out, Capped, Move; public double Tak, Btk, Approach; public double Age;
         // raw odds, the ceiling, and what was rolled against; Flat: a hard limit or the cap itself decided it
         public double Raw, Ceiling, Final; public bool Over, Flat, Max; public string Type, Kind; }
     sealed class Kinds { public int Tries, Made, Loose, FellOn, Recovered, YacN; public double Yac; }
@@ -44,8 +44,8 @@ static class Probe
         var m = new Match(League.Build((int)(seed % 10), seed), League.Build((int)((seed + 3) % 10), seed + 5), seed, Difficulty.Pro, human: 0);
         (m.AssistStrength, m.HumanWrapReach, m.InputBuffer) = Level(level);
         var rng = new Random((int)seed); var hands = new Random((int)seed ^ 0x5bd1);
-        bool hs = pol.StartsWith("hit-"), strip = pol.StartsWith("strip-"), was = false, armed = true, mine = false;
-        string b = pol.Replace("hit-", "").Replace("strip-", "");
+        bool hs = pol.StartsWith("hit-"), strip = pol.StartsWith("strip-"), flickStrip = pol.StartsWith("flickstrip-"), flickDive = pol.StartsWith("flickdive-"), was = false, armed = true, mine = false;
+        string b = pol.Substring(pol.IndexOf('-') + 1); int flickAt = -1;
         string type = "", firstType = ""; double cd = 0, los = 0, contactZ = -1, off = 0, pressT = -99; Player last = null; int tick = 0, pressLag = 0;
         var wire = new Queue<Sent>();
         m.OnTackleTry = t =>
@@ -57,8 +57,9 @@ static class Probe
             bool soft = Get(t, "Soft") is true;
             string kind = (Get(t, "Timing") ?? "-").ToString(); type = Get(t, "LayOut") is true ? "layout" : t.Diving ? "short dive" : Get(t, "HitStick") is true ? "hit stick" : Get(t, "Strip") is true ? "strip" : "wrap";
             var ty = g.Of(type); ty.Tries++; if (t.Made) ty.Made++;
-            g.Tries.Add(new Try { Made = t.Made, Raw = t.P, Ceiling = cap, Final = final, Over = t.P > cap, Max = final >= 0.9695, Flat = soft ? final >= cap - 0.0005 : t.P >= cap - 1e-12, Type = type, Kind = kind, Capped = t.P >= cap - 1e-12, Move = c.IsAct(Act.Juke) || c.IsAct(Act.Spin) || c.IsAct(Act.StiffArm), Tak = t.Tak, Btk = t.Btk, Approach = a, Age = m.PlayT - pressT });
-            mine = t.Made; if (t.Made) g.Made++;
+            bool ripped = Get(t, "Stripped") is true;   // the ball came out before any tackle
+            g.Tries.Add(new Try { Made = t.Made, Out = ripped, Raw = t.P, Ceiling = cap, Final = final, Over = t.P > cap, Max = final >= 0.9695, Flat = soft ? final >= cap - 0.0005 : t.P >= cap - 1e-12, Type = type, Kind = kind, Capped = t.P >= cap - 1e-12, Move = c.IsAct(Act.Juke) || c.IsAct(Act.Spin) || c.IsAct(Act.StiffArm), Tak = t.Tak, Btk = t.Btk, Approach = a, Age = m.PlayT - pressT });
+            mine = t.Made || ripped; if (t.Made) g.Made++;
             armed = true;
             if (contactZ < 0 && c.Offense) { contactZ = c.B.Z; firstType = type; }
         };
@@ -109,7 +110,9 @@ static class Probe
                 {
                     if (strip) inp.Pick = true;
                     else { inp.Action = true; inp.HitStick = hs; }
+                    if (flickStrip || flickDive) flickAt = tick + 5;   // the touch, then the thumb takes about 80 ms to slide
                 }
+                if (tick == flickAt) { inp.Flick = true; if (flickStrip) { inp.Pick = true; inp.JukeDir = 1; } else inp.Dive = true; }
             }
             if (live && (delayMs > 0 || jitterMs > 0) && !inp.Auto)
             {
@@ -123,7 +126,7 @@ static class Probe
                 {
                     var w = wire.Dequeue().In;
                     if (!any) { now = w; any = true; }
-                    else { w.Action |= now.Action; w.HitStick |= now.HitStick; w.Pick |= now.Pick; w.Dive |= now.Dive; now = w; }
+                    else { w.Action |= now.Action; w.HitStick |= now.HitStick; w.Pick |= now.Pick; w.Dive |= now.Dive; if (now.Flick) { w.Flick = true; w.JukeDir = now.JukeDir; } now = w; }
                 }
                 inp = now;
             }
@@ -170,7 +173,7 @@ static class Probe
             var t = grp.ToList(); if (t.Count < 100) continue;
             double P(Func<Try, bool> f) => 100.0 * t.Count(f) / t.Count;
             var no = t.Where(x => !x.Move).ToList();
-            Console.WriteLine($"  {pol}: {grp.Key.Type} {grp.Key.Kind}|n {t.Count}|made% {P(x => x.Made):0.0}|over cap% {P(x => x.Over):0.0}|flat at a limit% {P(x => x.Flat):0.0}|at 97%% {P(x => x.Max):0.0}|96%+% {P(x => x.Final >= .96):0.0}" +
+            Console.WriteLine($"  {pol}: {grp.Key.Type} {grp.Key.Kind}|n {t.Count}|made% {P(x => x.Made):0.0}|ball out% {P(x => x.Out):0.0}|over cap% {P(x => x.Over):0.0}|flat at a limit% {P(x => x.Flat):0.0}|at 97%% {P(x => x.Max):0.0}|96%+% {P(x => x.Final >= .96):0.0}" +
                 $"|mean raw {100 * t.Average(x => x.Raw):0.0} cap {100 * t.Average(x => x.Ceiling):0.0} final {100 * t.Average(x => x.Final):0.0}" +
                 $"|final by tak-btk <-10/even/>10 {Odds(t.Where(x => x.Tak - x.Btk < -10).ToList())}/{Odds(t.Where(x => Math.Abs(x.Tak - x.Btk) <= 10).ToList())}/{Odds(t.Where(x => x.Tak - x.Btk > 10).ToList())}" +
                 $"|no move: final front/side/rear {Odds(no.Where(x => x.Approach > .25).ToList())}/{Odds(no.Where(x => x.Approach <= .25 && x.Approach >= -.3).ToList())}/{Odds(no.Where(x => x.Approach < -.3).ToList())}");
@@ -197,7 +200,7 @@ static class Probe
             Parallel.For(0, n, i => r[i] = Game((uint)(1000 + i * 37), pol, level, delay, jitter));
             var t = r.SelectMany(x => x.Tries).ToList(); double p = t.Count(x => x.Made) / (double)t.Count; int made = r.Sum(x => x.Made);
             var ages = t.Where(x => x.Age < 1.4).Select(x => x.Age).OrderBy(x => x).ToList(); string Q(double u) => ages.Count == 0 ? "-" : ages[(int)(u * (ages.Count - 1))].ToString("0.00");
-            Console.WriteLine($"{pol}|level={level} delay={delay} jitter={jitter}|games {n}|tries {t.Count}|made% {100 * p:0.0}|±{196 * Math.Sqrt(p * (1 - p) / t.Count):0.0}|missed/g {t.Count(x => !x.Made) / (double)n:0.00}|yac {r.Sum(x => x.Yac) / Math.Max(1, r.Sum(x => x.YacN)):0.00}|yd/play {r.Sum(x => x.Yards) / r.Sum(x => x.Plays):0.00}|allowed {r.Average(x => x.Points):0.00}" +
+            Console.WriteLine($"{pol}|level={level} delay={delay} jitter={jitter}|games {n}|tries {t.Count}|made% {100 * p:0.0}|±{196 * Math.Sqrt(p * (1 - p) / t.Count):0.0}|missed/g {t.Count(x => !x.Made && !x.Out) / (double)n:0.00}|ball out% {100.0 * t.Count(x => x.Out) / t.Count:0.0}|yac {r.Sum(x => x.Yac) / Math.Max(1, r.Sum(x => x.YacN)):0.00}|yd/play {r.Sum(x => x.Yards) / r.Sum(x => x.Plays):0.00}|allowed {r.Average(x => x.Points):0.00}" +
                 $"|capped% {100.0 * t.Count(x => x.Capped) / t.Count:0.0}|front {Pct(t.Where(x => x.Approach > .25))}|side {Pct(t.Where(x => x.Approach <= .25 && x.Approach >= -.3))}|rear {Pct(t.Where(x => x.Approach < -.3))}" +
                 $"|tak-btk<-10 {Pct(t.Where(x => x.Tak - x.Btk < -10))}|even {Pct(t.Where(x => Math.Abs(x.Tak - x.Btk) <= 10))}|>10 {Pct(t.Where(x => x.Tak - x.Btk > 10))}|vs move {Pct(t.Where(x => x.Move))}|no move {Pct(t.Where(x => !x.Move))}" +
                 $"|big hits {100.0 * r.Sum(x => x.Big) / made:0.0}% of made|loose fumbles {r.Sum(x => x.Fumbles)} = {100.0 * r.Sum(x => x.Fumbles) / made:0.00}% of made|recovered by defense {r.Sum(x => x.Recovered)}|fell on it {r.Sum(x => x.FellOn)}" +

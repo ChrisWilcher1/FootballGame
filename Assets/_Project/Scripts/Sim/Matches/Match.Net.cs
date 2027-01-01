@@ -26,8 +26,9 @@ namespace FootballGame.Sim.Matches
         /// 33: one timeout per half for each team (Dec 28).
         /// 34: every player has a Stamina rating, and turbo lasts as long as it says (Dec 28).
         /// 35: the simulation's own sine, exponential and the like (DetMath), the same on every device (Dec 28).
+        /// 36: flicks on defense: SHED, and STRIP is a gamble (Dec 28).
         /// </summary>
-        public const int RulesVersion = 35;
+        public const int RulesVersion = 36;
 
         /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position, velocity, turbo, block,
@@ -47,7 +48,7 @@ namespace FootballGame.Sim.Matches
             {
                 D(p.B.X); D(p.B.Z); D(p.B.Vx); D(p.B.Vz); D(p.B.Face); D(p.B.TurboEnergy); Mix((p.B.Down ? 1 : 0) | (p.B.TurboGassed ? 2 : 0) | (p.Lunge ? 4 : 0) | (p.Diving ? 8 : 0));
                 P(p.Eng); D(p.BlkWin); D(p.Shed); P(p.WrapBy); D(p.WrapT); Mix(p.Ri); D(p.SeenVx); D(p.SeenVz);
-                Mix((int)p.Act); D(p.ActT); D(p.Stun); D(p.TackleCd); D(p.Imm); D(p.MoveCd);
+                Mix((int)p.Act); D(p.ActT); D(p.Stun); D(p.TackleCd); D(p.Imm); D(p.MoveCd); D(p.BlkAt); D(p.ShedNext); Mix(p.ShedTries); D(p.StripT);
             }
             D(Ball.X); D(Ball.Y); D(Ball.Z); D(Ball.Vx); D(Ball.Vy); D(Ball.Vz);
             Mix(Ball.Holder != null ? Ball.Holder.B.Id : -1);
