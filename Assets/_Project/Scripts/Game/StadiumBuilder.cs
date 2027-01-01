@@ -100,7 +100,9 @@ namespace FootballGame.Game
             bool horseshoe = v.Bowl == BowlKind.Horseshoe;
 
             // four sides: center, outward direction, half-length
-            float sideHalf = (EndZ1 - EndZ0) * 0.5f + 30f, endHalf = sideX + 30f;
+            // the stands run on into the corners and cross there; one deck is only this deep, so any longer would stick out past the outer wall
+            float corner = one ? outer : 30f;
+            float sideHalf = (EndZ1 - EndZ0) * 0.5f + corner, endHalf = sideX + corner;
             var sides = new[]
             {
                 (c: new Vector3(sideX, 0, 50), d: Vector3.right, half: sideHalf, open: false),

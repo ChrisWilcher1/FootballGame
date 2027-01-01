@@ -1,0 +1,17 @@
+{
+    "name": "FootballGame.FranchiseMatch",
+    "rootNamespace": "FootballGame.FranchiseMatch",
+    "references": [
+        "FootballGame.Franchise",
+        "FootballGame.Sim"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

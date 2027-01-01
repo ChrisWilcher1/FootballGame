@@ -1,335 +1,265 @@
-using FootballGame.Game.Art;
-using FootballGame.Sim.Players;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using FootballGame.Game.Menu;
 using FootballGame.Sim.Teams;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace FootballGame.Game
 {
     /// <summary>
-    /// Title and team select, drawn over a CPU-vs-CPU game running in the stadium behind it. Pick your team and
-    /// the opponent from the league (arrows or swipe on a card), choose a difficulty and tap PLAY; the scene
-    /// reloads into the real game with those choices (<see cref="GameSetup"/>).
+    /// The menus before a game: an opening screen when the app is freshly opened, the main menu, and a page each for the
+    /// matchup, training and settings. It keeps the way back and moves between pages; what is on a page is in the page
+    /// itself (Game/Menu). Career, My Team, head-to-head, rosters and the account have screens of their own, which slide in
+    /// over the page they were opened from. A game starts by reloading the scene with the choices in <see cref="GameSetup"/>.
     /// </summary>
     public sealed class FrontEnd : MonoBehaviour
     {
-        static readonly Color Gold = new Color(1f, 0.8f, 0.18f);
-        static readonly Color Ink = new Color(0.035f, 0.045f, 0.075f, 0.94f);
+        /// <summary>The opening screen has been shown since the app was opened (it never comes back after a game).</summary>
+        public static bool Opened;
+        static bool _choicesRead;
+        const string HomeKey = "fg.menu.home", AwayKey = "fg.menu.away", LevelKey = "fg.menu.level";
 
-        Canvas _canvas;
-        Sprite _round, _slant, _fade, _circle;
-        readonly TeamCard[] _cards = new TeamCard[2];
-        readonly Image[] _diff = new Image[3];
-        RectTransform _root, _play;
-        Text _half;
-        float _t;
+        MenuStyle _style;
+        RectTransform _canvas;
+        CanvasGroup _touch;
+        MenuPage _page;
+        readonly Stack<MenuPage> _back = new Stack<MenuPage>();
+        MenuPage _leaving;
+        Coroutine _turn;
+        bool _starting;
 
-        sealed class TeamCard
-        {
-            public RectTransform Root;
-            public Image Bg, Logo, Stripe;
-            public Text City, Name, Ovr, Role;
-            public int Index;
-        }
+        /// <summary>The page being shown, by name (tests).</summary>
+        public string PageName => _page != null ? _page.Name : "";
+        public bool Moving => _turn != null;
 
         void Start()
         {
-            var go = new GameObject("FrontEndCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            ReadChoices();
+            _style = new MenuStyle();
+            var go = new GameObject("FrontEndCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup));
             go.transform.SetParent(transform, false);
-            _canvas = go.GetComponent<Canvas>();
-            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _canvas.sortingOrder = 90;
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 90;
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 1f;
-            _round = UiKit.RoundRect(64, 16); _slant = UiKit.Slant(512, 96, 0.35f); _fade = UiKit.Fade(64, false); _circle = UiKit.Circle(64);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            _touch = go.GetComponent<CanvasGroup>();
+            _canvas = go.GetComponent<RectTransform>();
+            UiKit.Fill(UiKit.Img(_canvas, "Night", null, new Color(0.027f, 0.031f, 0.039f)));   // behind a moving page
 
-            _root = go.GetComponent<RectTransform>();
-            var dim = Img(_root, "Dim", _fade, new Color(0.01f, 0.02f, 0.04f, 0.9f)); UiKit.Fill(dim);
-            var dim2 = Img(_root, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.45f)); UiKit.Fill(dim2);
-            _root = UiKit.SetupCanvas(go);   // everything else stays inside the safe area
+            bool first = !Opened && !CareerSession.OpenHub && !TeamMode.Reopen && !GameSetup.OpenTutorial;
+            Opened = true;
+            if (first) { Show(new OpeningPage(), false); return; }
+            Show(new MainMenuPage(), false);
+            Arrive();
+        }
 
-            // title
-            var title = Txt(_root, new Vector2(0.5f, 1f), new Vector2(0, -105), new Vector2(1200, 150), 140, FontStyle.BoldAndItalic);
-            title.text = "7 ON 7";
-            title.GetComponent<Shadow>().effectDistance = new Vector2(6, -6);
-            var bar = Img(_root, "TitleBar", _slant, Gold); UiKit.Place(bar, new Vector2(0.5f, 1f), new Vector2(0, -190), new Vector2(560, 14));
-            var sub = Txt(_root, new Vector2(0.5f, 1f), new Vector2(0, -228), new Vector2(1000, 50), 36, FontStyle.BoldAndItalic);
-            sub.text = "ARCADE  FOOTBALL"; sub.color = new Color(0.82f, 0.88f, 1f);
-
-            _cards[0] = MakeCard(new Vector2(-430, -5), "YOU", GameSetup.Home);
-            _cards[1] = MakeCard(new Vector2(430, -5), "CPU", GameSetup.Away);
-            var vs = Txt(_root, new Vector2(0.5f, 0.5f), new Vector2(0, -5), new Vector2(200, 140), 96, FontStyle.BoldAndItalic);
-            vs.text = "VS"; vs.color = Gold;
-
-            // difficulty: the opponent's level, named so nobody takes it for a setting of their own
-            var dl = Txt(_root, new Vector2(0.5f, 0f), new Vector2(-480, 215), new Vector2(190, 56), 28, FontStyle.BoldAndItalic); dl.text = "DIFFICULTY";
-            string[] names = { "ROOKIE", "PRO", "ALL-PRO" };
-            for (int i = 0; i < 3; i++)
-            {
-                int k = i;
-                var b = Img(_root, "Diff" + i, _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
-                UiKit.Place(b, new Vector2(0.5f, 0f), new Vector2(-65 + (i - 1) * 210, 215), new Vector2(200, 66));   // one centered row with HALF
-                var img = b.GetComponent<Image>(); img.raycastTarget = true;
-                b.gameObject.AddComponent<Button>().onClick.AddListener(() => { GameSetup.Difficulty = (Difficulty)k; Refresh(); });
-                var t = Txt(b, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(184, 56), 30, FontStyle.BoldAndItalic); t.text = names[i];
-                _diff[i] = img;
-            }
-            // half length for quick games (O5)
-            var half = Img(_root, "Half", _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
-            UiKit.Place(half, new Vector2(0.5f, 0f), new Vector2(425, 215), new Vector2(300, 66));
-            half.GetComponent<Image>().raycastTarget = true;
-            _half = Txt(half, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280, 56), 26, FontStyle.BoldAndItalic);
-            half.gameObject.AddComponent<Button>().onClick.AddListener(() =>
-            {
-                GameSetup.HalfSec = GameSetup.HalfSec <= 120 ? 180 : GameSetup.HalfSec <= 180 ? 300 : 120;
-                PlayerPrefs.SetInt("fg.halfsec", GameSetup.HalfSec); Refresh();
-            });
-            GameSetup.HalfSec = PlayerPrefs.GetInt("fg.halfsec", GameSetup.HalfSec);
-            // a quick game the app closed in the middle of (O2): top right, under the account pill
-            var ri = ResumeStore.Has ? ResumeStore.Peek() : null;
-            if (ri != null && !ri.Career)
-            {
-                var res = Img(_root, "Resume", _slant, Gold);
-                UiKit.Place(res, new Vector2(1f, 1f), new Vector2(-250, Accounts.Open != null ? -165 : -70), new Vector2(400, 84));
-                res.GetComponent<Image>().raycastTarget = true;
-                res.gameObject.AddComponent<Button>().onClick.AddListener(() =>
-                {
-                    if (ResumeStore.Arm()) LoadingScreen.Load(gameObject.scene.name);
-                });
-                var rt = Txt(res, new Vector2(0.5f, 0.5f), new Vector2(0, 12), new Vector2(370, 40), 30, FontStyle.BoldAndItalic); rt.text = "RESUME GAME"; rt.color = Ink;
-                rt.GetComponent<Shadow>().enabled = false;
-                var rl = Txt(res, new Vector2(0.5f, 0.5f), new Vector2(0, -20), new Vector2(370, 28), 18, FontStyle.Bold); rl.text = (ri.Line ?? "").ToUpperInvariant(); rl.color = Ink;
-                rl.GetComponent<Shadow>().enabled = false;
-            }
-            // play
-            _play = Img(_root, "Play", _slant, Gold);
-            UiKit.Place(_play, new Vector2(0.5f, 0f), new Vector2(-470, 105), new Vector2(440, 110));
-            _play.GetComponent<Image>().raycastTarget = true;
-            _play.gameObject.AddComponent<Button>().onClick.AddListener(Play);
-            var pt = Txt(_play, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(400, 96), 72, FontStyle.BoldAndItalic); pt.text = "PLAY"; pt.color = Ink;
-            pt.GetComponent<Shadow>().enabled = false;
-            // career mode: create a player and climb from the local league to the pros
-            var career = Img(_root, "Career", _slant, new Color(0.16f, 0.32f, 0.78f, 0.97f));
-            UiKit.Place(career, new Vector2(0.5f, 0f), new Vector2(0, 105), new Vector2(440, 110));
-            career.GetComponent<Image>().raycastTarget = true;
-            career.gameObject.AddComponent<Button>().onClick.AddListener(OpenCareer);
-            var ct = Txt(career, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(400, 96), 64, FontStyle.BoldAndItalic);
-            ct.text = CareerSession.HasSave ? "CAREER" : "NEW CAREER";
-            // head-to-head against a friend's phone on the same Wi-Fi
-            var online = Img(_root, "Online", _slant, new Color(0.62f, 0.16f, 0.2f, 0.97f));
-            UiKit.Place(online, new Vector2(0.5f, 0f), new Vector2(470, 105), new Vector2(440, 110));
-            online.GetComponent<Image>().raycastTarget = true;
-            online.gameObject.AddComponent<Button>().onClick.AddListener(OpenOnline);
-            var ot = Txt(online, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(400, 96), 64, FontStyle.BoldAndItalic);
-            ot.text = "HEAD-TO-HEAD";
-            // the player's account (Game Center, Apple, Google, Facebook, Unity): top right
-            if (Accounts.Open != null)
-            {
-                var acct = Img(_root, "Account", _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
-                UiKit.Place(acct, new Vector2(1f, 1f), new Vector2(-250, -70), new Vector2(400, 76));
-                acct.GetComponent<Image>().raycastTarget = true;
-                acct.gameObject.AddComponent<Button>().onClick.AddListener(OpenAccount);
-                _account = Txt(acct, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(370, 60), 26, FontStyle.BoldAndItalic);
-                _account.text = "ACCOUNT";
-            }
-            // practice drills and the tutorial (Dec 21): top left, side by side (narrower so they clear the title on an iPad)
-            var prac = Img(_root, "Practice", _slant, new Color(0.1f, 0.5f, 0.36f, 0.97f));   // green, so it stands out from the account pill
-            UiKit.Place(prac, new Vector2(0f, 1f), new Vector2(190, -70), new Vector2(290, 76));
-            prac.GetComponent<Image>().raycastTarget = true;
-            prac.gameObject.AddComponent<Button>().onClick.AddListener(OpenPractice);
-            Txt(prac, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(260, 60), 30, FontStyle.BoldAndItalic).text = "PRACTICE";
-            var tut = Img(_root, "Tutorial", _slant, new Color(0.85f, 0.55f, 0.08f, 0.97f));   // amber: the first stop for a new player
-            UiKit.Place(tut, new Vector2(0f, 1f), new Vector2(495, -70), new Vector2(290, 76));
-            tut.GetComponent<Image>().raycastTarget = true;
-            tut.gameObject.AddComponent<Button>().onClick.AddListener(OpenTutorial);
-            Txt(tut, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(260, 60), 30, FontStyle.BoldAndItalic).text = "TUTORIAL";
-            // every team's roster and ratings (Dec 18): top left, under PRACTICE
-            var rost = Img(_root, "Rosters", _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f));
-            UiKit.Place(rost, new Vector2(0f, 1f), new Vector2(250, -160), new Vector2(400, 76));
-            rost.GetComponent<Image>().raycastTarget = true;
-            rost.gameObject.AddComponent<Button>().onClick.AddListener(OpenRosters);
-            Txt(rost, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(370, 60), 30, FontStyle.BoldAndItalic).text = "ROSTERS";
-            var stampAsset = Resources.Load<TextAsset>("build_stamp");
-            var ver = Txt(_root, new Vector2(1f, 0f), new Vector2(-90, 32), new Vector2(260, 30), 18, FontStyle.Normal);
-            ver.text = stampAsset != null ? stampAsset.text.Trim().ToUpperInvariant() : "DEV BUILD";
-            ver.color = new Color(1, 1, 1, 0.45f);
-            Refresh();
+        /// <summary>What happens on reaching the main menu: back into the career or the lessons, or the offer to a new player.</summary>
+        void Arrive()
+        {
             if (CareerSession.OpenHub) { CareerSession.OpenHub = false; OpenCareer(); }
-            else if (GameSetup.OpenTutorial) { GameSetup.OpenTutorial = false; OpenTutorial(); }
+            else if (TeamMode.Reopen) { TeamMode.Reopen = false; if (TeamMode.Open != null) OpenTeam(); }
+            else if (GameSetup.OpenTutorial) { GameSetup.OpenTutorial = false; OpenTraining(); }
             else if (!Tutorial.Offered && !Tutorial.AnyDone) OfferTutorial();
         }
 
-        void OpenTutorial()
-        {
-            _root.parent.gameObject.SetActive(false);
-            var ts = gameObject.AddComponent<TutorialScreen>();
-            ts.Home = _cards[0].Index; ts.Away = _cards[1].Index;
-            ts.OnClose = () => { if (_root != null) _root.parent.gameObject.SetActive(true); };
-        }
-
-        /// <summary>First launch: a new player is offered the tutorial once (it stays on the title screen either way).</summary>
-        void OfferTutorial()
-        {
-            Tutorial.Offered = true;
-            var shade = Img(_root.parent, "TutorialOffer", null, new Color(0.01f, 0.02f, 0.04f, 0.82f)); UiKit.Bleed(shade);
-            shade.GetComponent<Image>().raycastTarget = true;   // the title underneath waits for an answer
-            var box = Img(shade, "Box", _round, new Color(0.06f, 0.075f, 0.12f, 0.98f));
-            UiKit.Place(box, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000, 470));
-            var edge = Img(box, "Edge", _round, Gold); UiKit.Place(edge, new Vector2(0.5f, 1f), new Vector2(0, -3), new Vector2(1000, 8));
-            var head = Txt(box, new Vector2(0.5f, 1f), new Vector2(0, -80), new Vector2(900, 90), 72, FontStyle.BoldAndItalic); head.text = "NEW HERE?";
-            var body = Txt(box, new Vector2(0.5f, 1f), new Vector2(0, -190), new Vector2(880, 110), 32, FontStyle.Bold);
-            body.text = "Learn to pass, run, tackle and kick in four quick lessons on the field.\nYou can find the tutorial on the title screen any time.";
-            body.color = new Color(0.82f, 0.88f, 1f);
-            void Close() => Destroy(shade.gameObject);
-            var go = Img(box, "Start", _slant, Gold); UiKit.Place(go, new Vector2(0.5f, 0f), new Vector2(-220, 85), new Vector2(400, 100));
-            go.GetComponent<Image>().raycastTarget = true;
-            go.gameObject.AddComponent<Button>().onClick.AddListener(() => Tutorial.Begin(0, _cards[0].Index, _cards[1].Index));
-            var gt = Txt(go, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(370, 86), 42, FontStyle.BoldAndItalic); gt.text = "START TUTORIAL"; gt.color = Ink;
-            gt.GetComponent<Shadow>().enabled = false;
-            var no = Img(box, "Later", _slant, new Color(0.12f, 0.15f, 0.22f, 0.95f)); UiKit.Place(no, new Vector2(0.5f, 0f), new Vector2(220, 85), new Vector2(400, 100));
-            no.GetComponent<Image>().raycastTarget = true;
-            no.gameObject.AddComponent<Button>().onClick.AddListener(Close);
-            Txt(no, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(370, 86), 42, FontStyle.BoldAndItalic).text = "NOT NOW";
-        }
-
-        void OpenCareer()
-        {
-            _root.parent.gameObject.SetActive(false);
-            var cs = gameObject.AddComponent<CareerScreen>();
-            cs.OnClose = () => { if (_root != null) _root.parent.gameObject.SetActive(true); };
-        }
-
-        Text _account;
-
-        void OpenAccount()
-        {
-            _root.parent.gameObject.SetActive(false);
-            Accounts.Open(gameObject, () => { if (_root != null) _root.parent.gameObject.SetActive(true); });
-        }
-
-        void OpenPractice()
-        {
-            _root.parent.gameObject.SetActive(false);
-            var ps = gameObject.AddComponent<PracticeScreen>();
-            ps.Home = _cards[0].Index; ps.Away = _cards[1].Index;
-            ps.OnClose = () => { if (_root != null) _root.parent.gameObject.SetActive(true); };
-        }
-
-        void OpenRosters()
-        {
-            _root.parent.gameObject.SetActive(false);
-            var rs = gameObject.AddComponent<RosterScreen>();
-            rs.Build = i => League.Build(i, 0); rs.Count = League.Teams.Length; rs.Index = _cards[0].Index;
-            rs.OnClose = () => { if (_root != null) _root.parent.gameObject.SetActive(true); };
-        }
-
-        void OpenOnline()
-        {
-            _root.parent.gameObject.SetActive(false);
-            var os = gameObject.AddComponent<OnlineScreen>();
-            os.Home = _cards[0].Index; os.Away = _cards[1].Index;
-            os.OnClose = () =>
-            {
-                if (_root == null) return;
-                _root.parent.gameObject.SetActive(true);
-                _cards[0].Index = os.Home;   // the team can be changed on the online screen too
-                if (_cards[1].Index == os.Home) Cycle(_cards[1], 1); else Refresh();
-            };
-        }
-
-        TeamCard MakeCard(Vector2 pos, string role, int index)
-        {
-            var c = new TeamCard { Index = index };
-            c.Root = Img(_root, "Team" + role, _round, Ink);
-            UiKit.Place(c.Root, new Vector2(0.5f, 0.5f), pos, new Vector2(620, 520));   // clears the subtitle on an iPhone's safe area
-            var bg = Img(c.Root, "Bg", _round, Color.blue); UiKit.Fill(bg, 8, 8, 8, 8); c.Bg = bg.GetComponent<Image>();
-            var sheen = Img(bg, "Sheen", UiKit.Fade(64, true), new Color(1, 1, 1, 0.14f)); UiKit.Fill(sheen, 0, 300, 0, 0);
-            var shade = Img(bg, "Shade", UiKit.Fade(64, false), new Color(0, 0, 0, 0.55f)); UiKit.Fill(shade, 0, 0, 0, 260);
-            var roleTag = Img(c.Root, "Role", _slant, Gold); UiKit.Place(roleTag, new Vector2(0.5f, 1f), new Vector2(0, 0), new Vector2(170, 48));
-            c.Role = Txt(roleTag, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(150, 40), 30, FontStyle.BoldAndItalic); c.Role.text = role; c.Role.color = Ink;
-            c.Role.GetComponent<Shadow>().enabled = false;
-            var logo = Img(c.Root, "Logo", null, Color.white); UiKit.Place(logo, new Vector2(0.5f, 1f), new Vector2(0, -178), new Vector2(256, 256));
-            c.Logo = logo.GetComponent<Image>(); c.Logo.preserveAspect = true;
-            c.City = Txt(c.Root, new Vector2(0.5f, 0f), new Vector2(0, 170), new Vector2(560, 44), 34, FontStyle.Bold); c.City.color = new Color(1, 1, 1, 0.85f);
-            c.Name = Txt(c.Root, new Vector2(0.5f, 0f), new Vector2(0, 118), new Vector2(560, 74), 66, FontStyle.BoldAndItalic);
-            var stripe = Img(c.Root, "Stripe", _slant, Color.white); UiKit.Place(stripe, new Vector2(0.5f, 0f), new Vector2(0, 74), new Vector2(330, 8)); c.Stripe = stripe.GetComponent<Image>();
-            c.Ovr = Txt(c.Root, new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(480, 44), 28, FontStyle.Bold);
-            for (int d = -1; d <= 1; d += 2)
-            {
-                int dir = d;
-                var arrow = Img(c.Root, d < 0 ? "Prev" : "Next", _circle, new Color(0, 0, 0, 0.5f));
-                UiKit.Place(arrow, new Vector2(d < 0 ? 0f : 1f, 0.5f), new Vector2(d * -2, 40), new Vector2(96, 96));
-                arrow.GetComponent<Image>().raycastTarget = true;
-                arrow.gameObject.AddComponent<Button>().onClick.AddListener(() => Cycle(c, dir));
-                var at = Txt(arrow, new Vector2(0.5f, 0.5f), new Vector2(0, 4), new Vector2(80, 80), 64, FontStyle.Bold); at.text = d < 0 ? "<" : ">";
-            }
-            return c;
-        }
-
-        void Cycle(TeamCard c, int dir)
-        {
-            int n = League.Teams.Length;
-            var other = c == _cards[0] ? _cards[1] : _cards[0];
-            do c.Index = (c.Index + dir + n) % n; while (c.Index == other.Index);
-            Refresh();
-        }
-
-        void Refresh()
-        {
-            foreach (var c in _cards)
-            {
-                var s = League.Teams[c.Index];
-                Color p = LogoPainter.C(s.Primary);
-                c.Bg.color = LogoPainter.Luma(p) < 0.12f ? Color.Lerp(p, Color.white, 0.1f) : p;
-                c.Logo.sprite = LogoPainter.Sprite(s, 256);
-                c.City.text = s.City.ToUpperInvariant();
-                c.Name.text = s.Name.ToUpperInvariant();
-                c.Stripe.color = LogoPainter.Contrast(p, LogoPainter.C(s.Secondary), LogoPainter.C(s.Accent));
-                var g = League.Grades(c.Index);
-                c.Ovr.text = $"OVR {g.Ovr}   ·   OFF {g.Off}   DEF {g.Def}";
-            }
-            for (int i = 0; i < 3; i++)
-                _diff[i].color = (int)GameSetup.Difficulty == i ? new Color(0.25f, 0.5f, 1f, 0.98f) : new Color(0.12f, 0.15f, 0.22f, 0.95f);
-            if (_half != null) _half.text = (GameSetup.HalfSec / 60) + " MIN HALVES";
-        }
+        // ------------------------------------------------------------------ pages
 
         void Update()
         {
-            _t += Time.unscaledDeltaTime;
-            if (_account != null && Accounts.Status != null) _account.text = Accounts.Status();
-            if (_play != null) _play.localScale = Vector3.one * (1f + 0.035f * Mathf.Sin(_t * 4f));
-            // gently bob the logos
-            for (int i = 0; i < 2; i++)
-                if (_cards[i] != null) _cards[i].Logo.rectTransform.anchoredPosition = new Vector2(0, -200 + 6f * Mathf.Sin(_t * 2f + i * 1.7f));
+            if (_page != null && _turn == null) _page.Tick(MenuMotion.Step);   // the first frame carries the whole load, which must not eat the opening screen
         }
 
-        void Play()
+        T Make<T>(T page) where T : MenuPage { page.Create(this, _canvas, _style); page.Refresh(); return page; }
+
+        /// <summary>Puts up a page; with <paramref name="keep"/>, BACK returns to the one before.</summary>
+        void Show(MenuPage page, bool keep)
         {
-            GameSetup.Home = _cards[0].Index;
-            GameSetup.Away = _cards[1].Index;
-            GameSetup.Started = true;
-            GameSetup.Career = false;
-            GameSetup.Practice = -1; GameSetup.Tutorial = -1;
-            ResumeStore.Clear();   // a new game replaces the one left unfinished
-            LoadingScreen.Load(gameObject.scene.name);
+            if (_starting) return;
+            FinishTurn();
+            var from = _page;
+            if (keep && from != null) _back.Push(from);
+            _page = Make(page);
+            if (from != null) TurnTo(from, _page, 1, !keep);
         }
 
-        static RectTransform Img(Transform parent, string name, Sprite sprite, Color c)
+        public void Back()
         {
-            var rt = UiKit.Img(parent, name, sprite, c);
-            var img = rt.GetComponent<Image>();
-            if (sprite != null && sprite.border != Vector4.zero) img.type = Image.Type.Sliced;
-            return rt;
+            if (_starting || _back.Count == 0) return;
+            FinishTurn();
+            var from = _page;
+            _page = _back.Pop();
+            _page.Root.gameObject.SetActive(true);
+            _page.Refresh();
+            TurnTo(from, _page, -1, true);
         }
 
-        static Text Txt(RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, int fontSize, FontStyle style)
+        void TurnTo(MenuPage from, MenuPage to, int dir, bool drop)
         {
-            var holder = new GameObject("Text", typeof(RectTransform)).GetComponent<RectTransform>();
-            holder.SetParent(parent, false);
-            UiKit.Place(holder, anchor, pos, size);
-            return UiKit.Label(holder, "", fontSize, Color.white, TextAnchor.MiddleCenter, style);
+            _leaving = from; _dropLeaving = drop;
+            _touch.blocksRaycasts = false;
+            _turn = StartCoroutine(Run(_style.Motion.Turn(from, to, dir)));
+        }
+        bool _dropLeaving;
+
+        IEnumerator Run(IEnumerator move) { yield return move; _turn = null; EndTurn(); }
+
+        /// <summary>A new move while one is still going: the old one jumps to its end.</summary>
+        void FinishTurn()
+        {
+            if (_turn == null) return;
+            StopCoroutine(_turn); _turn = null;
+            EndTurn();
+        }
+
+        void EndTurn()
+        {
+            _touch.blocksRaycasts = true;
+            MenuMotion.Settle(_page);
+            if (_leaving == null) return;
+            if (_dropLeaving) Destroy(_leaving.Root.gameObject);
+            else { MenuMotion.Settle(_leaving); _leaving.Root.gameObject.SetActive(false); }
+            _leaving = null;
+        }
+
+        public void ShowMain() { if (_page is OpeningPage && _turn == null) { Show(new MainMenuPage(), false); Arrive(); } }
+        public void ShowMatchup() => Show(new MatchupPage(), true);
+        public void ShowSettings() => Show(new SettingsPage(), true);
+        public void OpenTraining() => Show(new TrainingPage(), true);
+
+        // ------------------------------------------------------------------ screens with a canvas of their own
+
+        public void OpenCareer() => Open(done => gameObject.AddComponent<CareerScreen>().OnClose = done);
+        public void OpenTeam() => Open(done => TeamMode.Open(gameObject, done), true);
+        public void OpenAccount() => Open(done => Accounts.Open(gameObject, done));
+
+        public void OpenRosters() => Open(done =>
+        {
+            var rs = gameObject.AddComponent<RosterScreen>();
+            rs.Build = i => League.Build(i, 0); rs.Count = League.Teams.Length; rs.Index = GameSetup.Home;
+            rs.OnClose = done;
+        });
+
+        public void OpenOnline() => Open(done =>
+        {
+            var os = gameObject.AddComponent<OnlineScreen>();
+            os.Home = GameSetup.Home; os.Away = GameSetup.Away;
+            os.OnClose = () =>
+            {
+                GameSetup.Home = os.Home;   // the team can be changed on the online screen too
+                if (GameSetup.Away == GameSetup.Home) GameSetup.Away = (GameSetup.Away + 1) % League.Teams.Length;
+                done();
+            };
+        });
+
+        /// <summary>
+        /// Opens another screen over this one and slides it in while the page slides out; the page slides back when it
+        /// closes. <paramref name="rebuild"/> makes the page afresh then, for what it shows about that screen.
+        /// </summary>
+        void Open(Action<Action> open, bool rebuild = false)
+        {
+            if (_starting) return;
+            FinishTurn();
+            bool closed = false;
+            open(() =>
+            {
+                if (closed || this == null || _canvas == null) return;
+                closed = true;
+                if (_slide != null) { StopCoroutine(_slide); _slide = null; }
+                _canvas.gameObject.SetActive(true);
+                _touch.blocksRaycasts = true;
+                if (rebuild) { var old = _page; _page = Make((MenuPage)Activator.CreateInstance(old.GetType())); Destroy(old.Root.gameObject); }
+                else { MenuMotion.Settle(_page); _page.Refresh(); }
+                TurnTo(null, _page, -1, false);
+            });
+            _touch.blocksRaycasts = false;
+            _slide = StartCoroutine(SlideIn());
+        }
+        Coroutine _slide;
+
+        IEnumerator SlideIn()
+        {
+            yield return null;   // the new screen builds itself in its Start
+            Canvas top = null;
+            foreach (var c in GetComponentsInChildren<Canvas>())
+                if (c.isRootCanvas && c.transform != _canvas && (top == null || c.sortingOrder > top.sortingOrder) && c.GetComponentInChildren<SafeFrame>() != null) top = c;
+            if (top != null)
+            {
+                var group = top.gameObject.GetComponent<CanvasGroup>(); if (group == null) group = top.gameObject.AddComponent<CanvasGroup>();
+                var body = (RectTransform)top.GetComponentInChildren<SafeFrame>().transform;
+                var move = _style.Motion.Turn(_page, null, 1);
+                const float time = 0.42f;
+                for (float t = 0f; t < time && body != null; t += MenuMotion.Step)
+                {
+                    move.MoveNext();
+                    float k = MenuMotion.EaseOut(t / time);
+                    group.alpha = Mathf.Clamp01(t / time * 2f);
+                    body.anchoredPosition = new Vector2(620f * (1f - k), 0f);
+                    yield return null;
+                }
+                if (body != null) { group.alpha = 1f; body.anchoredPosition = Vector2.zero; }
+            }
+            _slide = null;
+            _canvas.gameObject.SetActive(false);
+        }
+
+        // ------------------------------------------------------------------ starting a game
+
+        /// <summary>The teams and level of the last game, once each time the app is opened.</summary>
+        static void ReadChoices()
+        {
+            if (_choicesRead) return;
+            _choicesRead = true;
+            int n = League.Teams.Length, h = PlayerPrefs.GetInt(HomeKey, GameSetup.Home), a = PlayerPrefs.GetInt(AwayKey, GameSetup.Away);
+            if (h >= 0 && h < n && a >= 0 && a < n && h != a) { GameSetup.Home = h; GameSetup.Away = a; }
+            GameSetup.Difficulty = (Sim.Players.Difficulty)Mathf.Clamp(PlayerPrefs.GetInt(LevelKey, (int)GameSetup.Difficulty), 0, 2);
+            GameSetup.HalfSec = PlayerPrefs.GetInt("fg.halfsec", GameSetup.HalfSec);
+        }
+
+        public void KickOff()
+        {
+            if (_starting) return;
+            PlayerPrefs.SetInt(HomeKey, GameSetup.Home); PlayerPrefs.SetInt(AwayKey, GameSetup.Away); PlayerPrefs.SetInt(LevelKey, (int)GameSetup.Difficulty);
+            PlayerPrefs.Save();
+            StartGame("KICK OFF", League.Teams[GameSetup.Home], League.Teams[GameSetup.Away], () =>
+            {
+                GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Online = false; GameSetup.TeamGame = null;
+                GameSetup.Practice = -1; GameSetup.Tutorial = -1;
+                ResumeStore.Clear();   // a new game replaces the one left unfinished
+                return true;
+            });
+        }
+
+        public void ResumeGame() { if (!_starting) StartGame("GAME ON", null, null, ResumeStore.Arm); }
+
+        void StartGame(string words, TeamStyle home, TeamStyle away, Func<bool> set)
+        {
+            FinishTurn();
+            _starting = true; _touch.blocksRaycasts = false;
+            // set() says no when the saved game turns out to be from another version: then the page stays
+            KickoffDoors.Run(_style, words, home, away, gameObject.scene.name, set, () => { _starting = false; _touch.blocksRaycasts = true; });
+        }
+
+        // ------------------------------------------------------------------ first launch
+
+        /// <summary>First launch: a new player is offered the lessons once (they stay under TRAINING either way).</summary>
+        void OfferTutorial()
+        {
+            Tutorial.Offered = true;
+            var shade = UiKit.Fill(UiKit.Img(_canvas, "TutorialOffer", null, new Color(0.01f, 0.02f, 0.04f, 0.88f)));
+            shade.GetComponent<Image>().raycastTarget = true;   // the menu underneath waits for an answer
+            var stage = MenuPage.NewRect(UiKit.SafeChild(shade), "Stage");
+            stage.gameObject.AddComponent<MenuStage>().Apply();
+            var box = _style.Panel(stage, 270, 150, 800, 380);
+            _style.Title(box, 40, 44, 720, "NEW HERE?", 66, TextAnchor.MiddleCenter);
+            _style.Words(box, 60, 126, 680, 110, "Learn to pass, run, tackle and kick in four quick lessons on the field. You can find them under TRAINING any time.", 28, MenuTone.Soft, TextAnchor.MiddleCenter);
+            _style.Button(box, 60, 260, 330, 88, "START LESSONS", MenuTone.Main, () => Tutorial.Begin(0, GameSetup.Home, GameSetup.Away)).name = "Start";
+            _style.Button(box, 410, 260, 330, 88, "NOT NOW", MenuTone.Plain, () => Destroy(shade.gameObject)).name = "Later";
         }
     }
 }

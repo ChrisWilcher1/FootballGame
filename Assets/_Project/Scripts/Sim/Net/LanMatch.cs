@@ -189,7 +189,7 @@ namespace FootballGame.Sim.Net
     public sealed class LanMatch : IDisposable
     {
         public const int Port = 47777;
-        public const int ProtocolVersion = 4;   // 2: the guest's team in Hello, rematches; 3: the build in Hello; 4: the player's id and name
+        public const int ProtocolVersion = 5;   // 5: players' own teams; 2: the guest's team in Hello, rematches; 3: the build in Hello; 4: the player's id and name
         /// <summary>
         /// Which build this phone runs (set by the game from its build stamp; 0 = unknown). Two builds can play the
         /// same inputs differently, so a game between them would fall out of sync: the handshake says so up front.
@@ -197,7 +197,7 @@ namespace FootballGame.Sim.Net
         public static int BuildId;
         /// <summary><see cref="IMatchLink.Error"/> when the other phone closed the game itself (not a dropped connection).</summary>
         public const string LeftError = "the other phone left";
-        const byte PHello = (byte)'V', PPing = (byte)'P', PPong = (byte)'Q', PStart = (byte)'S';
+        const byte PHello = (byte)'V', PPing = (byte)'P', PPong = (byte)'Q', PStart = (byte)'S', PTeam = (byte)'T';
         const int Pings = 6;
 
         public enum State { Hosting, Connecting, Handshake, Ready, Failed }
@@ -209,6 +209,18 @@ namespace FootballGame.Sim.Net
         public bool IsHost { get; private set; }
         /// <summary>The team this phone's player picked (the guest's goes to the host in Hello; -1 = whatever the host set).</summary>
         public int MyTeam = -1;
+        /// <summary>
+        /// This player's own team, written down (<see cref="MatchSetup.ReadTeam"/>), when the game is between own teams
+        /// instead of League ones. Both phones must bring one. With it goes the account, so the server can pair the reports.
+        /// </summary>
+        public byte[] MyOwnTeam;
+        public string MyAccount = "";
+        public byte[] TheirOwnTeam { get; private set; }
+        public string TheirAccount { get; private set; } = "";
+        byte[][] _theirParts;
+        /// <summary>A few hundred bytes a packet: the relay takes no large ones.</summary>
+        const int PartSize = 700, MostParts = 40, OwnTeamMark = 254;
+
         /// <summary>What the other phone is told about this player: a name and an id for the record between them (0 = a stranger, tell nothing).</summary>
         public string MyName = "";
         public ulong MyId;
@@ -287,7 +299,7 @@ namespace FootballGame.Sim.Net
         {
             if (Now == State.Failed) { link.Dispose(); return; }
             _link = link;
-            Send(Hello());
+            Introduce();
             Now = State.Handshake; Status = "CONNECTED · CHECKING THE LINE";
             if (IsHost) SendPing();
         }
@@ -307,7 +319,7 @@ namespace FootballGame.Sim.Net
                     {
                         _link = new TcpLink(_listener.AcceptTcpClient());
                         _listener.Stop(); _listener = null;
-                        Send(Hello());
+                        Introduce();
                         Now = State.Handshake; Status = "CONNECTED · CHECKING THE LINE";
                         SendPing();
                     }
@@ -318,7 +330,7 @@ namespace FootballGame.Sim.Net
                     {
                         _client.EndConnect(_connecting);
                         _link = new TcpLink(_client);
-                        Send(Hello());
+                        Introduce();
                         Now = State.Handshake; Status = "CONNECTED · CHECKING THE LINE";
                     }
                     else if (_clock.ElapsedMilliseconds > 8000) Fail("No game found at that code");
@@ -330,12 +342,45 @@ namespace FootballGame.Sim.Net
             }
         }
 
+        void Introduce()
+        {
+            Send(Hello());
+            if (MyOwnTeam == null) return;
+            var id = System.Text.Encoding.UTF8.GetBytes(MyAccount ?? "");
+            int idLen = Math.Min(id.Length, 64), parts = (MyOwnTeam.Length + PartSize - 1) / PartSize;
+            for (int i = 0; i < parts; i++)
+            {
+                int n = Math.Min(PartSize, MyOwnTeam.Length - i * PartSize);
+                var b = new byte[4 + idLen + n];
+                b[0] = PTeam; b[1] = (byte)i; b[2] = (byte)parts; b[3] = (byte)idLen;
+                Array.Copy(id, 0, b, 4, idLen); Array.Copy(MyOwnTeam, i * PartSize, b, 4 + idLen, n);
+                Send(b);
+            }
+        }
+
+        void ReadPart(byte[] p)
+        {
+            int i = p.Length > 4 ? p[1] : 255, parts = p.Length > 4 ? p[2] : 0, idLen = p.Length > 4 ? p[3] : 0;
+            if (MyOwnTeam == null || TheirOwnTeam != null || parts == 0 || parts > MostParts || i >= parts || 4 + idLen >= p.Length || p.Length > 4 + idLen + PartSize) { Fail("The other phone's team could not be read"); return; }
+            if (_theirParts == null) _theirParts = new byte[parts][];
+            if (_theirParts.Length != parts) { Fail("The other phone's team could not be read"); return; }
+            _theirParts[i] = new byte[p.Length - 4 - idLen];
+            Array.Copy(p, 4 + idLen, _theirParts[i], 0, _theirParts[i].Length);
+            if (Array.Exists(_theirParts, x => x == null)) return;
+            var all = new List<byte>(); foreach (var x in _theirParts) all.AddRange(x);
+            try { if (MatchSetup.ReadTeam?.Invoke(all.ToArray()) == null) throw new FormatException("nothing reads it"); }
+            catch (FormatException) { Fail("The other phone's team could not be read"); return; }
+            TheirAccount = System.Text.Encoding.UTF8.GetString(p, 4, idLen);
+            TheirOwnTeam = all.ToArray();
+            if (_waiting) Go();
+        }
+
         byte[] Hello()
         {
             var name = System.Text.Encoding.UTF8.GetBytes(MyId == 0 ? "" : MyName ?? "");
             int n = Math.Min(name.Length, 48);
             var b = new byte[16 + n];
-            b[0] = PHello; b[1] = ProtocolVersion; b[2] = (byte)(MyTeam < 0 ? 255 : MyTeam);
+            b[0] = PHello; b[1] = ProtocolVersion; b[2] = (byte)(MyOwnTeam != null ? OwnTeamMark : MyTeam < 0 ? 255 : MyTeam);
             BitConverter.GetBytes(BuildId).CopyTo(b, 3);
             BitConverter.GetBytes(MyId).CopyTo(b, 7);
             b[15] = (byte)n; Array.Copy(name, 0, b, 16, n);
@@ -355,6 +400,7 @@ namespace FootballGame.Sim.Net
                         Fail("The two phones have different versions of the game · Update both", false);
                         break;
                     }
+                    if ((p[2] == OwnTeamMark) != (MyOwnTeam != null)) { Fail("One of you is playing My Team and the other isn't", false); break; }
                     if (p.Length >= 16)
                     {
                         TheirId = BitConverter.ToUInt64(p, 7);
@@ -363,6 +409,7 @@ namespace FootballGame.Sim.Net
                     // the guest plays the team they picked, unless it's the host's own
                     if (IsHost && p.Length >= 3 && p[2] < FootballGame.Sim.Teams.League.Teams.Length && p[2] != _setup.Home) _setup.Away = p[2];
                     break;
+                case PTeam: ReadPart(p); break;
                 case PPing: Send(new[] { PPong }); break;
                 case PPong:
                     if (!IsHost || _pingSent < 0) break;
@@ -370,17 +417,30 @@ namespace FootballGame.Sim.Net
                     if (_rtts.Count < Pings) { SendPing(); break; }
                     _rtts.Sort();
                     RttMs = (int)_rtts[_rtts.Count / 2];
-                    int delay = DelayFor(RttMs);
-                    Send(StartPacket(_setup, delay));
-                    Begin(_setup, 0, delay);
+                    if (MyOwnTeam != null && TheirOwnTeam == null) _waiting = true; else Go();
                     break;
                 case PStart:
                     if (IsHost) break;
                     var (setup, d, rtt) = ReadStart(p);
                     RttMs = rtt;
+                    if (MyOwnTeam != null)
+                    {
+                        if (TheirOwnTeam == null) { Fail("The other phone's team could not be read"); break; }
+                        setup.HomeTeam = TheirOwnTeam; setup.AwayTeam = MyOwnTeam;
+                    }
                     Begin(setup, 1, d);
                     break;
             }
+        }
+
+        bool _waiting;   // the line is measured, and the guest's team is still on its way
+        void Go()
+        {
+            _waiting = false;
+            if (MyOwnTeam != null) { _setup.HomeTeam = MyOwnTeam; _setup.AwayTeam = TheirOwnTeam; }
+            int delay = DelayFor(RttMs);
+            Send(StartPacket(_setup, delay));
+            Begin(_setup, 0, delay);
         }
 
         /// <summary>Input delay in ticks for a round trip: one way plus a margin, never under 3 or over 12 (200 ms).</summary>

@@ -52,7 +52,7 @@ namespace FootballGame.Game
                 m.Disc = Prim(PrimitiveType.Cylinder, "Zone" + i, baseMat, out m.DiscMat);
                 m.Plate = UiKit.Img(_canvas.transform, "JobTag" + i, null, new Color(0f, 0f, 0f, 0.62f));
                 m.PlateImg = m.Plate.GetComponent<Image>();
-                m.Text = UiKit.Label(m.Plate, "", 26, Color.white);
+                m.Text = Menu.MenuStyle.Dress(UiKit.Label(m.Plate, "", 26, Color.white), FontStyle.Bold);
                 _marks[i] = m;
             }
             // the colour key, small, down the left edge (the coach tip box sat on top of the defense)
@@ -61,7 +61,7 @@ namespace FootballGame.Game
             {
                 var dot = UiKit.Img(_legend, "Dot", UiKit.Circle(32), col);
                 var lab = UiKit.Img(_legend, "Key", null, new Color(0, 0, 0, 0));
-                var t = UiKit.Label(lab, txt, 20, Color.white, TextAnchor.MiddleLeft);
+                var t = Menu.MenuStyle.Dress(UiKit.Label(lab, txt, 20, Color.white, TextAnchor.MiddleLeft), FontStyle.Bold);
                 _legendRows.Add((dot, t));
             }
             // Dec 21: _shown starts false, so a plain Show(false) returned early and left everything up: seven unscaled

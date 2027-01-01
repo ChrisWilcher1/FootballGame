@@ -265,7 +265,7 @@ namespace FootballGame.Sim.Matches
                 // off a block: a fraction of the odds, and a miss is only a hand on him (no stagger, no broken tackle)
                 final *= BlockMath.ArmShare(d.BlkWin);
                 if (_blockRng.Next() >= final) return false;
-                Release(d); ArmTackles++;
+                WorkBeaten(d.Eng); Release(d); ArmTackles++;
             }
             double stripP = strip && !arm ? StripOdds(d, car, qt, rear) : 0;
             bool stripped = stripP > 0 && Rng.Next() < stripP;
@@ -328,7 +328,7 @@ namespace FootballGame.Sim.Matches
                 cb.Vx *= keep; cb.Vz *= keep;
             }
             if (mv != CarrierMove.None) car.MovesWon++;
-            StatMissedTackle(d);
+            StatMissedTackle(d); WorkEscape(car, mv != CarrierMove.None);
             Emit(EvKind.Toast, txt, cb.X, cb.Z);
             return false;
         }

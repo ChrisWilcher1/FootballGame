@@ -41,6 +41,7 @@ namespace FootballGame.Tests
             foreach (var f in Directory.GetFiles(Dir)) File.Delete(f);
             float oldVolume = AudioListener.volume;
             AudioListener.volume = 0f;
+            FootballGame.Game.Menu.MenuPages.Moving = false;   // only finished pages
             string clipboard = GUIUtility.systemCopyBuffer;
             int oldHome = GameSetup.Home, oldAway = GameSetup.Away;
             bool offered = Tutorial.Offered;
@@ -59,7 +60,7 @@ namespace FootballGame.Tests
                 _guest?.Dispose(); _guest = null;
                 OnlineSession.End();
                 Time.timeScale = 1f;
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 GUIUtility.systemCopyBuffer = clipboard;
                 Tutorial.Offered = offered;
                 PlayerPrefs.SetString("fg.online.rivals", book); Rivals.Reload(); Rivals.MyName = name;
@@ -91,18 +92,21 @@ namespace FootballGame.Tests
             var screen = Object.FindFirstObjectByType<OnlineScreen>();
             Assert.IsNotNull(screen);
             Shot("1_choose");
+            Call(screen, "ShowJoin", new object[] { null });
+            yield return Wait(0.3f);
+            Shot("1b_join");
             int team = screen.Home;
             Call(screen, "ChangeTeam", 1);
             Assert.AreNotEqual(team, screen.Home, "the arrows change the team");
             GUIUtility.systemCopyBuffer = "see you at eight";
             Call(screen, "PasteAndJoin");
             yield return Wait(0.4f);
-            Assert.IsTrue(Showing("NO CODE TO PASTE"), "says there was no code");
+            Assert.IsTrue(Showing("No code to paste"), "says there was no code");
             Shot("2_nothing_to_paste");
 
             Call(screen, "ShowRivals", 0);
             yield return Wait(0.4f);
-            Assert.IsTrue(Showing("YOU LEAD 4 - 3"));
+            Assert.IsTrue(Showing("You lead 4 - 3"));
             Shot("2b_rivals");
             Call(screen, "PlayRival", Rivals.Find(Dave));
             yield return Wait(0.4f);
@@ -134,7 +138,7 @@ namespace FootballGame.Tests
             while (_guest.Now != LanMatch.State.Ready && _guest.Now != LanMatch.State.Failed && t < 10f) { _guest.Poll(); yield return Frame(); t += Time.unscaledDeltaTime; }
             Assert.AreEqual(LanMatch.State.Ready, _guest.Now, _guest.Status);
             yield return Wait(1.2f);
-            Assert.IsTrue(Showing("YOU LEAD 4 - 3"), "the versus screen says what's at stake");
+            Assert.IsTrue(Showing("You lead 4 - 3"), "the versus screen says what's at stake");
             Shot("4b_versus");
             yield return Wait(3f);
             var runner = Object.FindFirstObjectByType<MatchRunner>();
@@ -161,7 +165,7 @@ namespace FootballGame.Tests
             _guest.Dispose(); _guest = null;
             yield return Wait(0.8f);
             Assert.IsTrue(Showing("OPPONENT LEFT"), "the friend leaving shows");
-            Assert.IsTrue(Showing("TEAM STATS"), "the stats stay up");
+            Assert.IsTrue(Showing("Total yards"), "the stats stay up");
             Shot("8_opponent_left");
             OnlineSession.End();
         }

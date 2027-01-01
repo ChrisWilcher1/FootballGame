@@ -45,6 +45,8 @@ namespace FootballGame.Game
         public sealed class Lesson
         {
             public string Name, Blurb;
+            /// <summary>What to do in the playbook, which covers the coach card: the title of its page says it instead.</summary>
+            public string Pick;
             public DrillKind Kind;
             public double Los;
             public Step[] Steps;
@@ -57,7 +59,7 @@ namespace FootballGame.Game
         {
             new Lesson
             {
-                Name = "PASSING", Blurb = "SNAP IT, THROW IT,\nCATCH IT AND RUN", Kind = DrillKind.Pass, Los = 35,
+                Name = "PASSING", Pick = "PICK ANY PLAY", Blurb = "SNAP IT, THROW IT,\nCATCH IT AND RUN", Kind = DrillKind.Pass, Los = 35,
                 Steps = new[]
                 {
                     new Step { Head = "SNAP THE BALL", Text = "Pick any play from the playbook, then tap SNAP to start it.", Ring = new[] { "snap" },
@@ -76,7 +78,7 @@ namespace FootballGame.Game
             },
             new Lesson
             {
-                Name = "RUNNING", Blurb = "HIT THE HOLE AND\nMAKE THEM MISS", Kind = DrillKind.Run, Los = 35,
+                Name = "RUNNING", Pick = "PICK A RUN PLAY", Blurb = "HIT THE HOLE AND\nMAKE THEM MISS", Kind = DrillKind.Run, Los = 35,
                 Steps = new[]
                 {
                     new Step { Head = "TAKE THE HANDOFF", Text = "Pick a run play and tap SNAP. The quarterback hands it to your back and you take over.", Ring = new[] { "snap" },
@@ -95,7 +97,7 @@ namespace FootballGame.Game
             },
             new Lesson
             {
-                Name = "DEFENSE", Blurb = "PICK YOUR MAN,\nREAD IT, BRING HIM DOWN", Kind = DrillKind.Tackle, Los = 35,
+                Name = "DEFENSE", Pick = "PICK ANY DEFENSE", Blurb = "PICK YOUR MAN,\nREAD IT, BRING HIM DOWN", Kind = DrillKind.Tackle, Los = 35,
                 Steps = new[]
                 {
                     new Step { Head = "PICK YOUR MAN", Text = "Pick any defense, then tap any defender on the field to play him (SWITCH works too). The stick moves him before the snap. The ring shows who you are.", Ring = new[] { "switch" },
@@ -115,7 +117,7 @@ namespace FootballGame.Game
             },
             new Lesson
             {
-                Name = "KICKING", Blurb = "POWER, AIM AND\nSPLIT THE UPRIGHTS", Kind = DrillKind.Kick, Los = 82,
+                Name = "KICKING", Pick = "PICK FIELD GOAL", Blurb = "POWER, AIM AND\nSPLIT THE UPRIGHTS", Kind = DrillKind.Kick, Los = 82,
                 Steps = new[]
                 {
                     new Step { Head = "SET THE POWER", Text = "Pick FIELD GOAL, then put your thumb on KICK and pull back the way the arrow points. The further you pull, the harder the kick.", Ring = new[] { "kick" },
@@ -127,6 +129,28 @@ namespace FootballGame.Game
                 }
             },
         };
+
+        static Lesson Short(int of, string blurb, params int[] steps) =>
+            new Lesson { Name = Lessons[of].Name, Blurb = blurb, Pick = Lessons[of].Pick, Kind = Lessons[of].Kind, Los = Lessons[of].Los, Steps = Array.ConvertAll(steps, i => Lessons[of].Steps[i]) };
+
+        /// <summary>
+        /// The same moves, only the ones a first match needs: a new owner plays these with the new team before its first
+        /// match (My Team). Their numbers follow on from <see cref="Lessons"/>.
+        /// </summary>
+        public static readonly Lesson[] TeamLessons =
+        {
+            Short(0, "Snap it, throw it, catch it and run", 0, 1, 2, 3),
+            Short(1, "Take the handoff, sprint and juke", 0, 1, 2),
+            Short(2, "Pick your man, switch and tackle", 0, 2, 3),
+        };
+
+        public static int Total => Lessons.Length + TeamLessons.Length;
+        public static bool IsTeam(int lesson) => lesson >= Lessons.Length;
+        static Lesson[] SetOf(int lesson) => IsTeam(lesson) ? TeamLessons : Lessons;
+        /// <summary>Where a lesson stands in its set, from 0.</summary>
+        public static int Place(int lesson) => IsTeam(lesson) ? lesson - Lessons.Length : lesson;
+        public static int CountIn(int lesson) => SetOf(lesson).Length;
+        public static Lesson Get(int lesson) => SetOf(lesson)[Place(lesson)];
 
         const string DoneKey = "fg.tutorial.done.", OfferedKey = "fg.tutorial.offered";
         public static bool IsDone(int lesson) => PlayerPrefs.GetInt(DoneKey + lesson, 0) == 1;
@@ -141,7 +165,7 @@ namespace FootballGame.Game
             GameSetup.Home = home; GameSetup.Away = away;
             GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Online = false;
             GameSetup.Practice = -1; GameSetup.Resume = false;
-            GameSetup.Tutorial = Mathf.Clamp(lesson, 0, Lessons.Length - 1);
+            GameSetup.Tutorial = Mathf.Clamp(lesson, 0, Total - 1);
             LoadingScreen.Load(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
         }
     }
@@ -173,7 +197,7 @@ namespace FootballGame.Game
         readonly RectTransform[] _rings = new RectTransform[3];
         Text _head, _text, _count;
         Image[] _dots;
-        Image _edge;
+        Graphic _edge;
         int _goodAtStep;
         bool _rebase;
         float _held, _flashT, _t;
@@ -181,13 +205,16 @@ namespace FootballGame.Game
 
         public void Init(int lesson, Match m, MatchControls ctl)
         {
-            LessonIndex = lesson; Lesson = Tutorial.Lessons[lesson]; _m = m; _ctl = ctl;
+            LessonIndex = lesson; Lesson = Tutorial.Get(lesson); _m = m; _ctl = ctl;
             _goodAtStep = m.Drill != null ? m.Drill.Good : 0;
             Build();
             ShowStep();
         }
 
         public Tutorial.Step Current => Complete ? null : Lesson.Steps[StepIndex];
+
+        /// <summary>Under the playbook's title: the lesson, and the move that comes once a play is picked.</summary>
+        public string NextUp => $"Lesson {Tutorial.Place(LessonIndex) + 1} of {Tutorial.CountIn(LessonIndex)}. Next: {Menu.MenuWords.Inside(Lesson.Steps[StepIndex].Head)}.";
 
         /// <summary>Feeds the coach what the player did since the last frame's read.</summary>
         public void Observe(ControlPresses presses)
@@ -243,7 +270,6 @@ namespace FootballGame.Game
             _canvas.sortingOrder = 92;   // over the touch controls (90), so the ring shows around a button
             _root = go.GetComponent<RectTransform>();
             var safe = UiKit.SetupCanvas(go);
-            var round = UiKit.RoundRect(64, 14);
             var ring = RingSprite();
             for (int i = 0; i < _rings.Length; i++)
             {
@@ -252,15 +278,14 @@ namespace FootballGame.Game
                 _rings[i].gameObject.SetActive(false);
             }
 
-            _panel = UiKit.Img(safe, "CoachCard", round, Panel);
-            _panel.GetComponent<Image>().type = Image.Type.Sliced;
+            _panel = Menu.MenuStyle.Steel(safe, "CoachCard", 20, 3);
             UiKit.Place(_panel, new Vector2(0f, 1f), new Vector2(36, -30), new Vector2(640, 214), new Vector2(0f, 1f));
-            _edge = UiKit.Img(_panel, "Edge", round, Gold).GetComponent<Image>();
-            UiKit.Place(_edge.rectTransform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(10, 214), new Vector2(0f, 0.5f));
+            _edge = Menu.MenuStyle.Chip(_panel, "Edge", Gold, 0).GetComponent<Graphic>();
+            UiKit.Place(_edge.rectTransform, new Vector2(0f, 0.5f), new Vector2(3, 0), new Vector2(8, 170), new Vector2(0f, 0.5f));
             _count = Label(_panel, new Vector2(0f, 1f), new Vector2(30, -12), new Vector2(590, 30), 22, TextAnchor.UpperLeft, Soft, FontStyle.BoldAndItalic);
             _head = Label(_panel, new Vector2(0f, 1f), new Vector2(30, -42), new Vector2(590, 44), 36, TextAnchor.UpperLeft, Gold, FontStyle.BoldAndItalic);
             _text = Label(_panel, new Vector2(0f, 1f), new Vector2(30, -90), new Vector2(590, 92), 26, TextAnchor.UpperLeft, Color.white, FontStyle.Bold);
-            _text.resizeTextForBestFit = true; _text.resizeTextMinSize = 18; _text.resizeTextMaxSize = 26;
+            _text.resizeTextForBestFit = true; _text.resizeTextMinSize = 18;
             _dots = new Image[Lesson.Steps.Length];
             var circle = UiKit.Circle(32);
             for (int i = 0; i < _dots.Length; i++)
@@ -270,16 +295,14 @@ namespace FootballGame.Game
                 _dots[i] = d.GetComponent<Image>();
             }
             // SKIP: a step you can't get to happen (or already know) shouldn't hold the lesson up
-            var skip = UiKit.Img(_panel, "Skip", round, new Color(1f, 1f, 1f, 0.12f));
-            skip.GetComponent<Image>().type = Image.Type.Sliced;
+            var skip = Menu.MenuStyle.Chip(_panel, "Skip", new Color(1f, 1f, 1f, 0.12f));
             UiKit.Place(skip, new Vector2(1f, 0f), new Vector2(-14, 12), new Vector2(150, 44), new Vector2(1f, 0f));
-            skip.GetComponent<Image>().raycastTarget = true;
+            skip.GetComponent<Graphic>().raycastTarget = true;
             skip.gameObject.AddComponent<Button>().onClick.AddListener(() => Advance(true));
             Label(skip, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(140, 40), 22, TextAnchor.MiddleCenter, Soft, FontStyle.BoldAndItalic).text = "SKIP STEP";
             ((RectTransform)_text.rectTransform.parent).sizeDelta = new Vector2(430, 92);   // clear of SKIP (the label fills its holder)
 
-            _doneFlash = UiKit.Img(safe, "Nice", round, new Color(Green.r * 0.6f, Green.g * 0.6f, Green.b * 0.6f, 0.95f));
-            _doneFlash.GetComponent<Image>().type = Image.Type.Sliced;
+            _doneFlash = Menu.MenuStyle.Chip(safe, "Nice", new Color(Green.r * 0.6f, Green.g * 0.6f, Green.b * 0.6f, 0.95f), 14);
             UiKit.Place(_doneFlash, new Vector2(0f, 1f), new Vector2(36, -256), new Vector2(360, 60), new Vector2(0f, 1f));
             Label(_doneFlash, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(340, 54), 32, TextAnchor.MiddleCenter, Color.white, FontStyle.BoldAndItalic).name = "NiceText";
             _doneFlash.gameObject.SetActive(false);
@@ -288,7 +311,7 @@ namespace FootballGame.Game
         void ShowStep()
         {
             var s = Lesson.Steps[StepIndex];
-            _count.text = $"TUTORIAL  ·  LESSON {LessonIndex + 1} OF {Tutorial.Lessons.Length}  ·  {Lesson.Name}";
+            _count.text = $"TUTORIAL  ·  LESSON {Tutorial.Place(LessonIndex) + 1} OF {Tutorial.CountIn(LessonIndex)}  ·  {Lesson.Name}";
             if (Complete)
             {
                 _head.text = "LESSON COMPLETE!"; _head.color = Green;
@@ -370,7 +393,7 @@ namespace FootballGame.Game
             var holder = new GameObject("Text", typeof(RectTransform)).GetComponent<RectTransform>();
             holder.SetParent(parent, false);
             UiKit.Place(holder, anchor, pos, size, anchor);
-            return UiKit.Label(holder, "", fontSize, color, align, style);
+            return Menu.MenuStyle.Dress(UiKit.Label(holder, "", fontSize, color, align, style), style);
         }
     }
 }

@@ -7,6 +7,7 @@ using FootballGame.Game;
 using Unity.Services.Authentication;
 using Unity.Services.Authentication.PlayerAccounts;
 using Unity.Services.Core;
+using Unity.Services.Core.Environments;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -71,7 +72,7 @@ namespace FootballGame.Online
         {
             try
             {
-                if (UnityServices.State != ServicesInitializationState.Initialized) await UnityServices.InitializeAsync();
+                if (UnityServices.State != ServicesInitializationState.Initialized) await UnityServices.InitializeAsync(Where());
                 var auth = AuthenticationService.Instance;
                 if (!auth.IsSignedIn)
                 {
@@ -89,6 +90,25 @@ namespace FootballGame.Online
                 Debug.LogWarning("Accounts: " + e);
             }
             Changed?.Invoke();
+        }
+
+        /// <summary>The part of the Unity Cloud project this editor was told to use, with a player of its own; null for the one players are in.</summary>
+        public static string TestEnvironment { get; private set; }
+
+        /// <summary>Everybody plays in the project's usual environment. An editor started with "-cloudEnvironment name" uses that one instead.</summary>
+        static InitializationOptions Where()
+        {
+            var options = new InitializationOptions();
+#if UNITY_EDITOR
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, "-cloudEnvironment");
+            if (i >= 0 && i + 1 < args.Length)
+            {
+                TestEnvironment = args[i + 1];
+                options.SetEnvironmentName(TestEnvironment).SetProfile("test");
+            }
+#endif
+            return options;
         }
 
         static bool _notSetUp;

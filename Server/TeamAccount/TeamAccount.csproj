@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unity Cloud Code module. It compiles the game's own rules, so the server and the phone can't disagree. See README.md. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9</LangVersion>
+    <AssemblyName>TeamAccount</AssemblyName>
+    <RootNamespace>FootballGame.Server</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <DebugType>none</DebugType>
+    <NoWarn>CS0649;CS0414;CS0169;CS0067;CS0108;CS0660;CS0661</NoWarn>
+    <Game>../../Assets/_Project</Game>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="$(Game)/Scripts/Franchise/**/*.cs;$(Game)/Scripts/FranchiseMatch/**/*.cs;$(Game)/Scripts/Sim/**/*.cs" LinkBase="Game" />
+    <EmbeddedResource Include="$(Game)/Resources/Franchise/players.json" LogicalName="players.json" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
+    <PackageReference Include="Com.Unity.Services.CloudCode.Core" Version="0.0.9" />
+    <PackageReference Include="Com.Unity.Services.CloudCode.Apis" Version="0.0.29" />
+  </ItemGroup>
+</Project>

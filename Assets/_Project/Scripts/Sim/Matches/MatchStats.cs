@@ -78,5 +78,15 @@ namespace FootballGame.Sim.Matches
         }
 
         public IEnumerable<KeyValuePair<RosterSpot, StatLine>> All => _lines;
+
+        readonly Dictionary<RosterSpot, WorkLine> _work = new Dictionary<RosterSpot, WorkLine>();
+
+        /// <summary>His blocks, pressures and the rest that the box score leaves out.</summary>
+        public WorkLine WorkOf(RosterSpot s)
+        {
+            if (s == null) return new WorkLine();
+            if (!_work.TryGetValue(s, out var w)) { w = new WorkLine(); _work[s] = w; }
+            return w;
+        }
     }
 }

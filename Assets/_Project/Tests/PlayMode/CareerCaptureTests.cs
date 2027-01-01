@@ -25,6 +25,7 @@ namespace FootballGame.Tests
             Directory.CreateDirectory("Logs/career");
             float oldVolume = AudioListener.volume;
             AudioListener.volume = 0f;
+            FootballGame.Game.Menu.MenuPages.Moving = false;   // only finished pages
             CareerSession.PathOverride = Path.Combine(Application.temporaryCachePath, "career_capture_test.json");
             CareerSession.Delete(); ResumeStore.Clear();   // a game left over from an earlier run would turn PLAY into RESUME
             var log = new System.Text.StringBuilder();
@@ -167,6 +168,7 @@ namespace FootballGame.Tests
                 Shot("5_hub_story");
                 yield return Wait(1.2f); Shot("5a_level_up_settled");   // the reveal's big number counts up and pops in
                 log.AppendLine($"story: {CareerSession.Save.Story.Text} [{CareerSession.Save.Story.ALabel} / {CareerSession.Save.Story.BLabel}]");
+                hub.Refresh(); yield return Wait(0.3f); Shot("5c_story");
                 hub.AnswerStory(0);
                 yield return Wait(0.3f);
                 Assert.IsFalse(CareerSession.Save.HasStory);
@@ -230,7 +232,7 @@ namespace FootballGame.Tests
                 GameSetup.Started = false; GameSetup.Career = false; GameSetup.Drill = false; CareerSession.OpenHub = false;
                 CareerSession.Delete(); ResumeStore.Clear();
                 CareerSession.PathOverride = null;
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 File.WriteAllText("Logs/career/career_report.txt", log.ToString());
             }
         }
@@ -244,7 +246,7 @@ namespace FootballGame.Tests
         static IEnumerator Wait(float seconds)
         {
             float t = 0f;
-            while (t < seconds) { yield return null; t += Time.unscaledDeltaTime; }
+            while (t < seconds) { yield return null; t += FootballGame.Game.Menu.MenuMotion.Step; }
         }
 
         /// <summary>Renders the main camera with every overlay canvas drawn into it (overlay UI isn't part of a camera render).</summary>

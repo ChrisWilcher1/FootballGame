@@ -15,11 +15,14 @@ namespace FootballGame.Game
     public sealed class StadiumDressing : MonoBehaviour
     {
         const float Y = PlayerView.YardsToMeters;
+        /// <summary>Yards behind each goal line where the end zone boards stand.</summary>
+        const float EndBoardZ = 33f;
         Transform _downPole, _stickA, _stickB;
         Material _downMat;
         int _shownDown = -1;
         Material _template;
         readonly Text[] _boardScore = new Text[6], _boardClock = new Text[6], _boardDown = new Text[6];
+        readonly GameObject[] _endBoards = new GameObject[2];
         readonly Image[] _boardPossH = new Image[6], _boardPossA = new Image[6];
 
         Material _glow;
@@ -73,8 +76,8 @@ namespace FootballGame.Game
             _stickA = Stick(poleMat); _stickB = Stick(poleMat);
 
             // end zone video boards (high above each end, facing the field)
-            Board(0, new Vector3(0, 38f, -33f), 0f, home, away);
-            Board(1, new Vector3(0, 38f, 133f), 180f, home, away);
+            Board(0, new Vector3(0, 38f, -EndBoardZ), 0f, home, away);
+            Board(1, new Vector3(0, 38f, 100f + EndBoardZ), 180f, home, away);
         }
 
         /// <summary>
@@ -219,6 +222,19 @@ namespace FootballGame.Game
         }
 
         /// <summary>
+        /// An end zone board seen from behind is a black wall over the field (the opening shot starts back there), so it
+        /// only stands while the camera is on its screen side.
+        /// </summary>
+        void LateUpdate()
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            float z = transform.InverseTransformPoint(cam.transform.position).z / Y;
+            Stand(_endBoards[0], z > -EndBoardZ); Stand(_endBoards[1], z < 100f + EndBoardZ);
+        }
+        static void Stand(GameObject g, bool on) { if (g != null && g.activeSelf != on) g.SetActive(on); }
+
+        /// <summary>
         /// A center-hung "halo" over midfield: four boards in a 44-yard square, one facing each side of the bowl,
         /// showing the same score, clock and down as the end zone boards, hung on cables from the roof.
         /// </summary>
@@ -252,15 +268,18 @@ namespace FootballGame.Game
 
         void Board(int i, Vector3 posYd, float yaw, TeamStyle home, TeamStyle away, bool legs = true)
         {
-            var frame = Box("BoardFrame", posYd, new Vector3(44f, 16f, 1.5f), Mat(new Color(0.05f, 0.05f, 0.06f), 0.4f));
+            var board = new GameObject("Board" + i).transform;
+            board.SetParent(transform, false);
+            if (i < _endBoards.Length) _endBoards[i] = board.gameObject;
+            var frame = Box("BoardFrame", posYd, new Vector3(44f, 16f, 1.5f), Mat(new Color(0.05f, 0.05f, 0.06f), 0.4f), board);
             frame.transform.localRotation = Quaternion.Euler(0, yaw, 0);
             // supports
             if (legs)
                 foreach (float sx in new[] { -14f, 14f })
-                    Box("BoardLeg", new Vector3(posYd.x + sx, posYd.y * 0.5f - 4f, posYd.z + (yaw == 0 ? -1f : 1f)), new Vector3(1.2f, posYd.y - 8f, 1.2f), Mat(new Color(0.15f, 0.15f, 0.17f), 0.3f));
+                    Box("BoardLeg", new Vector3(posYd.x + sx, posYd.y * 0.5f - 4f, posYd.z + (yaw == 0 ? -1f : 1f)), new Vector3(1.2f, posYd.y - 8f, 1.2f), Mat(new Color(0.15f, 0.15f, 0.17f), 0.3f), board);
 
             var go = new GameObject("VideoBoard", typeof(Canvas));
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(board, false);
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             var rt = go.GetComponent<RectTransform>();

@@ -10,7 +10,7 @@ namespace FootballGame.Sim.Teams
         public int Number;
         public PositionGroup Group;
         public Athlete Athlete;
-        /// <summary>Position overall: the average of the ratings that matter at his position.</summary>
+        /// <summary>Position overall: the ratings that win games at his position, each by its share.</summary>
         public int Overall;
     }
 
@@ -185,24 +185,67 @@ namespace FootballGame.Sim.Teams
             return new RosterSpot { Name = nm, Number = num, Group = g, Athlete = a, Overall = PositionOverall(a.Ratings, g) };
         }
 
-        /// <summary>The ratings that matter most at each position (used for his overall and his rating card).</summary>
-        public static Rating[] KeyRatings(PositionGroup g) => g switch
+        // ------------------------------------------------------------------ overall
+        // Dec 29: an overall counts what wins games at the position. Each weight is that rating's share of the points a game
+        // it was worth in 41,500 computer games with random ratings (rules 34), so a point of overall is worth about the same
+        // however it was bought. A rating without a measurable effect has no weight until it gets a job: awareness for passers
+        // and linemen, routes and high catches for receivers, catching for defenders. The safety's coverage is the exception:
+        // it keeps a small share. Play never reads an overall. Measure again after every change in play:
+        // project files, footballgame/ratings/refit_dec29.
+
+        /// <summary>What counts at a position, in percent. Level moves the total so that an average man rates the same at every position.</summary>
+        sealed class Formula
         {
-            PositionGroup.QB => new[] { Rating.ACC, Rating.PWR, Rating.AWR, Rating.CMP, Rating.SPD },
-            PositionGroup.RB => new[] { Rating.SPD, Rating.ACL, Rating.AGI, Rating.BTK, Rating.CAR },
-            PositionGroup.WR => new[] { Rating.SPD, Rating.CTH, Rating.RTE, Rating.AGI, Rating.JMP },
-            PositionGroup.OL => new[] { Rating.STR, Rating.PBK, Rating.RBK, Rating.AWR },
-            PositionGroup.DL => new[] { Rating.STR, Rating.PRS, Rating.BSH, Rating.TAK, Rating.ACL },
-            PositionGroup.LB => new[] { Rating.TAK, Rating.SPD, Rating.ZCV, Rating.AWR, Rating.BSH },
-            PositionGroup.CB => new[] { Rating.SPD, Rating.MCV, Rating.ZCV, Rating.AGI, Rating.CTH },
-            _ => new[] { Rating.SPD, Rating.ZCV, Rating.TAK, Rating.AWR, Rating.MCV },
+            public readonly Rating[] Ratings, Keys; public readonly int[] Weights; public readonly int Level;
+            public Formula(int level, params (Rating R, int W)[] parts)
+            {
+                Level = level;
+                Ratings = Array.ConvertAll(parts, p => p.R); Weights = Array.ConvertAll(parts, p => p.W);
+                var keys = new System.Collections.Generic.List<Rating>();
+                foreach (var p in parts) { var k = CarriedAs(p.R); if (!keys.Contains(k)) keys.Add(k); }
+                Keys = keys.ToArray();
+            }
+        }
+
+        /// <summary>The rating on the card that stands for one that was split off and that nobody carries yet.</summary>
+        static Rating CarriedAs(Rating r) => r switch
+        {
+            Rating.SAC => Rating.ACC, Rating.MAC => Rating.ACC, Rating.DAC => Rating.ACC, Rating.TOR => Rating.AGI, Rating.CIT => Rating.CTH, _ => r
         };
+
+        static readonly Formula Qb = new Formula(-2, (Rating.DAC, 48), (Rating.MAC, 9), (Rating.SAC, 3), (Rating.PWR, 13), (Rating.TOR, 12), (Rating.CMP, 10), (Rating.SPD, 5));
+        static readonly Formula Rb = new Formula(-3, (Rating.SPD, 43), (Rating.ACL, 16), (Rating.BTK, 14), (Rating.AGI, 11), (Rating.STR, 6), (Rating.STA, 6), (Rating.CAR, 4));
+        static readonly Formula Wr = new Formula(2, (Rating.CIT, 16), (Rating.CTH, 10), (Rating.SPD, 22), (Rating.BTK, 20), (Rating.ACL, 11), (Rating.AGI, 7), (Rating.STA, 7), (Rating.REL, 7));
+        // not measured: no formation has a tight end yet
+        static readonly Formula Te = new Formula(0, (Rating.CTH, 30), (Rating.RBK, 20), (Rating.STR, 15), (Rating.RTE, 15), (Rating.SPD, 10), (Rating.BTK, 10));
+        static readonly Formula Ol = new Formula(-1, (Rating.PBK, 52), (Rating.RBK, 26), (Rating.STR, 22));
+        static readonly Formula Dl = new Formula(2, (Rating.PRS, 29), (Rating.ACL, 20), (Rating.STR, 19), (Rating.SPD, 16), (Rating.BSH, 10), (Rating.AWR, 6));
+        static readonly Formula Lb = new Formula(0, (Rating.SPD, 30), (Rating.ACL, 15), (Rating.AWR, 13), (Rating.MCV, 9), (Rating.PRS, 7), (Rating.AGI, 7), (Rating.BSH, 6), (Rating.ZCV, 5), (Rating.TAK, 4), (Rating.STA, 4));
+        static readonly Formula Cb = new Formula(0, (Rating.SPD, 23), (Rating.STR, 19), (Rating.TAK, 16), (Rating.AGI, 11), (Rating.AWR, 11), (Rating.ACL, 10), (Rating.MCV, 5), (Rating.STA, 5));
+        static readonly Formula Sf = new Formula(-8, (Rating.SPD, 44), (Rating.AGI, 14), (Rating.TAK, 14), (Rating.ACL, 11), (Rating.AWR, 8), (Rating.MCV, 5), (Rating.ZCV, 4));
+
+        static Formula FormulaOf(PositionGroup g) => g switch
+        {
+            PositionGroup.QB => Qb, PositionGroup.RB => Rb, PositionGroup.WR => Wr, PositionGroup.TE => Te, PositionGroup.OL => Ol,
+            PositionGroup.DL => Dl, PositionGroup.LB => Lb, PositionGroup.CB => Cb, _ => Sf
+        };
+
+        /// <summary>The ratings that make his overall at a position, the ones that count most first. Don't change the array.</summary>
+        public static Rating[] KeyRatings(PositionGroup g) => FormulaOf(g).Keys;
+
+        /// <summary>Each rating's share of the overall in percent, with the split-off ratings by themselves.</summary>
+        public static (Rating Rating, int Percent)[] OverallWeights(PositionGroup g)
+        {
+            var f = FormulaOf(g); var w = new (Rating, int)[f.Ratings.Length];
+            for (int i = 0; i < w.Length; i++) w[i] = (f.Ratings[i], f.Weights[i]);
+            return w;
+        }
 
         public static int PositionOverall(PlayerRatings r, PositionGroup g)
         {
-            var k = KeyRatings(g); double s = 0;
-            foreach (var x in k) s += r.Get(x) ?? 60;
-            return (int)Math.Round(s / k.Length);
+            var f = FormulaOf(g); double s = 0;
+            for (int i = 0; i < f.Ratings.Length; i++) s += f.Weights[i] * (r.Get(f.Ratings[i]) ?? r.Get(CarriedAs(f.Ratings[i])) ?? 60);
+            return (int)SimMath.Clamp(Math.Round(s / 100 + f.Level), 35, 99);
         }
     }
 }

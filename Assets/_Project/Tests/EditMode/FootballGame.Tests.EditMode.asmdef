@@ -5,6 +5,9 @@
         "FootballGame.Sim",
         "FootballGame.Game",
         "FootballGame.Presentation",
+        "FootballGame.Franchise",
+        "FootballGame.FranchiseMatch",
+        "FootballGame.FranchiseUI",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

@@ -396,7 +396,7 @@ namespace FootballGame.Sim.Matches
                 car.Imm = 0.5;
                 car.B.Vx = car.WrapVx * 1.6; car.B.Vz = car.WrapVz * 1.6;
                 car.SetAct(Act.Stumble, 0.3, Rng.Next() < 0.5 ? -1 : 1);
-                StatMissedTackle(d);
+                StatMissedTackle(d); WorkEscape(car, false);
                 Emit(EvKind.Toast, "BROKE FREE!", car.B.X, car.B.Z);
                 return;
             }

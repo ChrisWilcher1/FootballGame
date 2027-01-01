@@ -20,7 +20,7 @@ namespace FootballGame.Sim.Matches
         bool StatsOn => Kick == KickKind.None && Conv == ConvType.None;
         StatLine S(Player p) => Stats.For(p?.Spot);
 
-        void StatsReset() { _stThrower = _stCatcher = _stRusher = _stCover = _stPicker = null; _stFumbled = false; }
+        void StatsReset() { _stThrower = _stCatcher = _stRusher = _stCover = _stPicker = null; _stFumbled = false; WorkReset(); }
 
         void StatThrow(Player qb, Player target)
         {
@@ -65,7 +65,7 @@ namespace FootballGame.Sim.Matches
         void StatTackle(Player d, Player car, bool sack)
         {
             if (!StatsOn || d == null || car == null) return;
-            S(d).Tkl++;
+            S(d).Tkl++; WorkTackle(d, car, sack);
             if (!car.Offense) return;   // tackling the man who picked it off: just a tackle
             if (sack) { S(d).Sack++; S(car).Sacked++; }
             else if (car.B.Z < Los - 0.2) S(d).Tfl++;
@@ -117,10 +117,11 @@ namespace FootballGame.Sim.Matches
             if (!StatsOn) { StatsReset(); return; }
             if (kind == End.DefTouchdown && _stPicker != null) S(_stPicker).DefTd++;
             bool offenseKept = kind == End.Tackled || kind == End.OutOfBounds || kind == End.Touchdown || kind == End.Safety;
+            double spot = kind == End.Touchdown ? 100 : Math.Max(0, Math.Min(100, z));
+            int yd = (int)Math.Round(spot - Los, MidpointRounding.AwayFromZero);
+            WorkEnd(offenseKept, yd);
             if (offenseKept && !_stFumbled)
             {
-                double spot = kind == End.Touchdown ? 100 : Math.Max(0, Math.Min(100, z));
-                int yd = (int)Math.Round(spot - Los, MidpointRounding.AwayFromZero);
                 bool td = kind == End.Touchdown;
                 if (_stCatcher != null)
                 {

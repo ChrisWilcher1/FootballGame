@@ -55,8 +55,10 @@ namespace FootballGame.Tests
             var none = new AttrContext();
             var cpu = new AttrContext { Cpu = true };
             var list = new System.Collections.Generic.List<double>(100);
-            foreach (Rating k in Enum.GetValues(typeof(Rating))) list.Add(A.Raw(p, k));
-            foreach (Rating k in Enum.GetValues(typeof(Rating))) list.Add(A.Eff(p, k, none));
+            // the reference knows the ratings up to CMP; the ones split off after it are checked in OverallTests
+            var ratings = Array.FindAll((Rating[])Enum.GetValues(typeof(Rating)), k => k <= Rating.CMP);
+            foreach (Rating k in ratings) list.Add(A.Raw(p, k));
+            foreach (Rating k in ratings) list.Add(A.Eff(p, k, none));
             list.Add(A.TopSpeed(p)); list.Add(A.TopSpeed(p, new AttrContext { Carrying = true })); list.Add(A.AccelMult(p)); list.Add(A.Accel(p)); list.Add(A.Decel(p));
             list.Add(A.TurnRate(p, 0)); list.Add(A.TurnRate(p, 5)); list.Add(A.CutKeep(p, Math.PI / 2)); list.Add(A.CutKeep(p, Math.PI / 4)); list.Add(A.LateralShare(p)); list.Add(A.BackpedalShare(p));
             list.Add(A.Recognize(p, none)); list.Add(A.Recognize(p, cpu)); list.Add(A.React(p, none)); list.Add(A.ZoneReact(p, none)); list.Add(A.ZoneRange(p, none));

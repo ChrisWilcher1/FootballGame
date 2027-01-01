@@ -32,14 +32,23 @@ namespace FootballGame.Game
         /// <summary>Loads the game that <see cref="GameSetup"/> describes. Lessons and drills coach on the field, so they get no tip.</summary>
         public static void Load(string scene)
         {
+            Begin(true);
+            SceneManager.LoadScene(scene);
+        }
+
+        /// <summary>Kick-off doors hide this load themselves: only the tip, which they open on.</summary>
+        public static void TipBehindDoors() => Begin(false);
+
+        static void Begin(bool cover)
+        {
             if (_live != null) Destroy(_live.gameObject);
             Tip = GameSetup.Tutorial >= 0 || GameSetup.Practice >= 0 || GameSetup.Drill ? null : Tips.NextForLoading(Playing());
             var go = new GameObject("LoadingScreen");
             DontDestroyOnLoad(go);
             _live = go.AddComponent<LoadingScreen>();
             _live.Build(Tip);
+            if (!cover) { _live._cover.alpha = 0f; _live._cover.blocksRaycasts = false; }
             SceneManager.sceneLoaded += _live.OnLoaded;
-            SceneManager.LoadScene(scene);
         }
 
         /// <summary>The match is built: uncover it. The tip stays while <paramref name="keepTip"/> says so.</summary>

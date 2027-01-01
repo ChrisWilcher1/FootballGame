@@ -16,6 +16,7 @@
 .idea/
 *.csproj
 !/Tools/**/*.csproj
+!/Server/**/*.csproj
 *.sln
 *.suo
 *.user

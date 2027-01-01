@@ -12,11 +12,13 @@ namespace FootballGame.Game
         public static bool Career;
         /// <summary>With <see cref="Career"/>: this week's practice drill instead of the game.</summary>
         public static bool Drill;
+        /// <summary>A game with the owner's own team (<see cref="TeamMode.Build"/> reads it), or null.</summary>
+        public static string TeamGame;
         /// <summary>A head-to-head game against another phone (<see cref="OnlineSession"/>).</summary>
         public static bool Online;
         /// <summary>A practice drill from the title screen (a <see cref="FootballGame.Sim.Matches.DrillKind"/>), or -1.</summary>
         public static int Practice = -1;
-        /// <summary>A tutorial lesson (index into <see cref="Tutorial.Lessons"/>), or -1.</summary>
+        /// <summary>A tutorial lesson (<see cref="FootballGame.Game.Tutorial.Get"/>), or -1.</summary>
         public static int Tutorial = -1;
         /// <summary>The title screen opens the tutorial's lesson list (ALL LESSONS after a lesson).</summary>
         public static bool OpenTutorial;

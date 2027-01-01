@@ -26,7 +26,7 @@ namespace FootballGame.Tests
         static readonly BindingFlags NP = BindingFlags.NonPublic | BindingFlags.Instance;
         static readonly FieldInfo PField = typeof(MatchControls).GetField("_p", NP);
         static T Get<T>(object o, string f) => (T)o.GetType().GetField(f, NP).GetValue(o);
-        static object Call(object o, string m, params object[] a) => o.GetType().GetMethod(m, NP).Invoke(o, a);
+        static object Call(object o, string m, params object[] a) => o.GetType().GetMethod(m, NP | BindingFlags.Public).Invoke(o, a);
         static int W => Mathf.Max(64, Screen.width);
         static int H => Mathf.Max(64, Screen.height);
         readonly StringBuilder _log = new StringBuilder();
@@ -55,7 +55,7 @@ namespace FootballGame.Tests
             foreach (var f in Directory.GetFiles(Dir)) File.Delete(f);
             Time.timeScale = 1f;
             float oldVolume = AudioListener.volume;
-            AudioListener.volume = 0f;
+            AudioListener.volume = 0f; FootballGame.Game.Menu.MenuPages.Moving = false;
             bool oldReplays = MatchRunner.ReplaysOn;
             MatchRunner.ReplaysOn = false;
             int n = Tutorial.Lessons.Length;
@@ -72,7 +72,7 @@ namespace FootballGame.Tests
                 PhoneSize();
                 // the title screen: the first-launch offer, then the TUTORIAL button and the lesson list
                 MatchRunner.Autoplay = false; GameSetup.Started = false; GameSetup.Career = false; GameSetup.Practice = -1; GameSetup.Tutorial = -1;
-                MatchRunner.SeedOverride = 24680;
+                MatchRunner.SeedOverride = 24680; FrontEnd.Opened = true;
                 yield return SceneManager.LoadSceneAsync("Match");
                 yield return Wait(1.2f);
                 _log.AppendLine($"screen {Screen.width}x{Screen.height}");
@@ -84,9 +84,9 @@ namespace FootballGame.Tests
                 Object.Destroy(offer);
                 yield return Wait(0.3f);
                 Shot("0b_title_with_tutorial_button");
-                Call(fe, "OpenTutorial");
-                yield return Wait(0.3f);
-                Assert.IsNotNull(Object.FindFirstObjectByType<TutorialScreen>(), "TUTORIAL opens the lesson list");
+                fe.OpenTraining();
+                yield return Wait(1.2f);
+                Assert.AreEqual("Training", fe.PageName, "TRAINING opens the lesson list");
                 Shot("0c_lesson_list");
 
                 for (int k = 0; k < n; k++)
@@ -107,14 +107,14 @@ namespace FootballGame.Tests
                 // back to the list: every lesson ticked
                 GameSetup.Started = false; GameSetup.OpenTutorial = true;
                 yield return SceneManager.LoadSceneAsync("Match");
-                yield return Wait(1.2f);
+                yield return Wait(2f);
                 Shot("9_lesson_list_all_done");
                 _log.AppendLine($"all lessons in {Time.realtimeSinceStartup - tAll:0}s");
             }
             finally
             {
                 Time.timeScale = 1f;
-                AudioListener.volume = oldVolume;
+                AudioListener.volume = oldVolume; FootballGame.Game.Menu.MenuPages.Moving = true;
                 MatchRunner.ReplaysOn = oldReplays;
                 ControlSettings.DefenseFlicks = oldFlicks;
                 MatchRunner.Autoplay = false; MatchRunner.SeedOverride = 0;

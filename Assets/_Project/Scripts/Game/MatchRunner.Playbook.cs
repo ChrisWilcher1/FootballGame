@@ -87,7 +87,7 @@ namespace FootballGame.Game
                     if (p.Fake == FakeKind.Punt ? _m.CanPunt : _m.CanFieldGoal) stTab.Items.Add(PlayCard(p, null, "FAKE"));
                 tabs.Add(stTab);
             }
-            _hud.ShowPlaybook("OFFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), tabs, tab, OnOffensePick, "FLIP", _flip, on => { _flip = on; ShowOffenseBook(_hud.CurrentTab); });
+            _hud.ShowPlaybook("OFFENSE  ·  " + (_tutorial != null ? _tutorial.Lesson.Pick : _m.DownText() + "  ·  " + _m.SpotText()), _tutorial != null ? _tutorial.NextUp : Situation(), tabs, tab, OnOffensePick, "FLIP", _flip, on => { _flip = on; ShowOffenseBook(_hud.CurrentTab); });
             Tips.Show(_hud, "playcall", "COACH'S PICKS fit the down and distance. The tabs hold the whole playbook; FLIP runs a play to the other side.");
         }
 
@@ -129,7 +129,7 @@ namespace FootballGame.Game
                 foreach (var c in StCalls()) t.Items.Add(StCard(c));
                 if (t.Items.Count > 0) tabs.Add(t);
             }
-            _hud.ShowPlaybook("DEFENSE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), Situation(), tabs, tab, id => { CallDefense(id); _menuShown = false; _hud.HideMenu(); });
+            _hud.ShowPlaybook("DEFENSE  ·  " + (_tutorial != null ? _tutorial.Lesson.Pick : _m.DownText() + "  ·  " + _m.SpotText()), _tutorial != null ? _tutorial.NextUp : Situation(), tabs, tab, id => { CallDefense(id); _menuShown = false; _hud.HideMenu(); });
             Tips.Show(_hud, "defcall", "COACH'S PICKS read the situation. ZONE drops into areas, MAN follows a receiver, BLITZ sends extra rushers.");
         }
     
@@ -195,7 +195,7 @@ namespace FootballGame.Game
             foreach (var c in AudibleChoices())
                 tab.Items.Add(new CardItem(c.Name, c.Desc, c.Id, Art.PlayArt.Defense(c), c.Cat));
             _audibleOpen = true;
-            _hud.ShowPlaybook("AUDIBLE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), "YOUR CALL: " + cur.Name + "  ·  PICK A NEW ONE OR KEEP IT",
+            _hud.ShowPlaybook("AUDIBLE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), "Your call is " + cur.Name + ". Pick a new one or keep it.",
                 new List<MatchHud.Tab> { tab }, 0, id =>
                 {
                     CloseAudible();
@@ -227,7 +227,7 @@ namespace FootballGame.Game
                 if (tab.Items.Count >= 5) break;
             }
             _audibleOpen = true;
-            _hud.ShowPlaybook("AUDIBLE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), "YOUR PLAY: " + cur.Name + "  ·  CHECK INTO ANOTHER OR KEEP IT",
+            _hud.ShowPlaybook("AUDIBLE  ·  " + _m.DownText() + "  ·  " + _m.SpotText(), "Your play is " + cur.Name + ". Pick another or keep it.",
                 new List<MatchHud.Tab> { tab }, 0, id =>
                 {
                     CloseAudible();

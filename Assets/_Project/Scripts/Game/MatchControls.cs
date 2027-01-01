@@ -690,7 +690,7 @@ namespace FootballGame.Game
                 b.Rt.anchoredPosition = new Vector2(x, _safe.yMin + o.y);
                 b.Rt.sizeDelta = Vector2.one * size;
                 // labels scale with the button (a fixed pixel size read tiny on a 3x phone) and keep clear of the rim
-                int fs = Mathf.Max(12, Mathf.RoundToInt(size * (b.Label.text.Contains("\n") ? 0.2f : 0.24f)));
+                int fs = Mathf.Max(12, Mathf.RoundToInt(size * (b.Label.text.Contains("\n") ? 0.25f : 0.29f)));
                 b.Label.resizeTextMaxSize = fs; b.Label.fontSize = fs;
                 var lr = b.Label.rectTransform; lr.anchorMin = new Vector2(0.08f, lr.anchorMin.y); lr.anchorMax = new Vector2(0.92f, lr.anchorMax.y);
                 b.Glow.anchoredPosition = b.Rt.anchoredPosition;
@@ -774,6 +774,7 @@ namespace FootballGame.Game
             var tagRt = UiKit.Img(_canvas.transform, "TurboTag", null, new Color(0, 0, 0, 0));
             tagRt.sizeDelta = new Vector2(220, 40);
             _turboTag = UiKit.Label(tagRt, "TURBO", 20, new Color(1, 1, 1, 0.5f));
+            Menu.MenuStyle.Dress(_turboTag, FontStyle.Bold);
 
             Add("snap", "SNAP", new Color(0.2f, 0.8f, 0.35f), Slot.A, ControlArt.Circle);
             Add("kick", "KICK", new Color(0.2f, 0.8f, 0.35f), Slot.A, ControlArt.Circle);
@@ -845,7 +846,7 @@ namespace FootballGame.Game
         {
             var glow = UiKit.Img(_canvas.transform, key + "Glow", ControlArt.Glow, new Color(c.r, c.g, c.b, 0));
             var rt = UiKit.Img(_canvas.transform, key, shape, c);
-            var t = UiKit.Label(rt, label, 30, Color.white);
+            var t = Menu.MenuStyle.Dress(UiKit.Label(rt, label, 30, Color.white), FontStyle.BoldAndItalic);
             _btn[key] = new Btn { Key = key, Slot = slot, Rt = rt, Img = rt.GetComponent<Image>(), Glow = glow, GlowImg = glow.GetComponent<Image>(), Label = t, Color = c };
         }
 
@@ -1046,7 +1047,7 @@ namespace FootballGame.Game
             }
             _kickHintTag = UiKit.Img(_canvas.transform, "KickHintTag", null, new Color(0, 0, 0, 0));
             _kickHintTag.sizeDelta = new Vector2(200, 40);
-            _kickHintText = UiKit.Label(_kickHintTag, "PULL BACK", 22, new Color(1, 1, 1, 0));
+            _kickHintText = Menu.MenuStyle.Dress(UiKit.Label(_kickHintTag, "PULL BACK", 22, new Color(1, 1, 1, 0)), FontStyle.Bold);
             _kickHintTag.gameObject.SetActive(false);
         }
 
@@ -1065,7 +1066,7 @@ namespace FootballGame.Game
             else
             {
                 lr.anchorMin = new Vector2(lr.anchorMin.x, 0.56f); lr.anchorMax = new Vector2(lr.anchorMax.x, 0.9f);
-                int fs = Mathf.Max(10, Mathf.RoundToInt(size * 0.17f));
+                int fs = Mathf.Max(10, Mathf.RoundToInt(size * 0.2f));
                 kb.Label.resizeTextMaxSize = fs; kb.Label.fontSize = fs;
             }
             float now = Time.unscaledTime;

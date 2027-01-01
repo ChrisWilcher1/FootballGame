@@ -178,6 +178,15 @@ namespace FootballGame.Tests
             return Rect.MinMaxRect(a.x, a.y, b.x, b.y);
         }
 
+        /// <summary>Where the words themselves are; their box can be much wider.</summary>
+        static Rect Words(Text t)
+        {
+            var r = Px(t.rectTransform);
+            float w = Mathf.Min(r.width, t.preferredWidth * r.width / t.rectTransform.rect.width);
+            float x = t.alignment == TextAnchor.MiddleRight ? r.xMax - w : t.alignment == TextAnchor.MiddleCenter ? r.center.x - w / 2 : r.xMin;
+            return new Rect(x, r.y, w, r.height);
+        }
+
         /// <summary>The button is on the safe part of the screen and covers nothing else he can press or needs to read.</summary>
         void Clear(MatchHud hud, MatchControls ctl)
         {
@@ -188,8 +197,11 @@ namespace FootballGame.Tests
             Assert.GreaterOrEqual(r.xMin, s.xMin * _w - 1); Assert.LessOrEqual(r.yMax, s.yMax * _h + 1);
             Assert.IsFalse(r.Overlaps(Px((RectTransform)typeof(MatchHud).GetField("_pauseBtn", NP).GetValue(hud))), "clear of pause");
             if (hud.MenuOpen)
-                foreach (var g in new[] { "Header", "SubPlate" })
-                    Assert.IsFalse(r.Overlaps(Px((RectTransform)((RectTransform)typeof(MatchHud).GetField("_menu", NP).GetValue(hud)).Find(g))), "clear of the playbook's " + g);
+            {
+                var page = ((FootballGame.Game.Menu.MenuPages)typeof(MatchHud).GetField("_menus", NP).GetValue(hud)).Page;
+                foreach (var b in page.Root.GetComponentsInChildren<Button>()) Assert.IsFalse(r.Overlaps(Px((RectTransform)b.transform)), "clear of the playbook's " + b.name);
+                foreach (var t in page.Root.GetComponentsInChildren<Text>()) Assert.IsFalse(r.Overlaps(Words(t)), "clear of the playbook's words: " + t.text);
+            }
             var others = new System.Collections.Generic.List<Rect>(); ctl.VisibleButtonRects(others);
             foreach (var o in others) Assert.IsFalse(r.Overlaps(o), "clear of the thumb buttons");
         }

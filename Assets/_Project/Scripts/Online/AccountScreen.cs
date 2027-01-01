@@ -1,92 +1,96 @@
 using System;
+using System.Collections.Generic;
 using FootballGame.Game;
+using FootballGame.Game.Menu;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace FootballGame.Online
 {
     /// <summary>
-    /// ACCOUNT on the title screen: who you're playing as, and one row per way to sign in (Game Center, Apple,
-    /// Google, Facebook, Unity account) with SIGN IN or REMOVE, plus SIGN OUT. Rows that need setup outside the
-    /// game say what they need instead of a button.
+    /// The profile page: who you're playing as and how you're doing, and a button per way to sign in (Game Center, Apple,
+    /// Google, Facebook, Unity account), which becomes REMOVE once it is linked. A way that needs setup outside the game
+    /// says so when it is tapped.
     /// </summary>
     public sealed class AccountScreen : MonoBehaviour
     {
-        static readonly Color Gold = new Color(1f, 0.8f, 0.18f);
-        static readonly Color Ink = new Color(0.035f, 0.045f, 0.075f, 0.94f);
-        static readonly Color Panel = new Color(0.06f, 0.075f, 0.12f, 0.97f);
-        static readonly Color Btn = new Color(0.12f, 0.15f, 0.22f, 0.95f);
-        static readonly Color Soft = new Color(0.78f, 0.84f, 0.95f);
-        static readonly Color Green = new Color(0.3f, 0.85f, 0.45f);
-
         public Action OnClose;
-        Canvas _canvas;
-        RectTransform _root, _page;
-        Sprite _round, _slant, _fade;
-        bool _dirty = true;
+        MenuPages _pages;
+        bool _dirty;
 
-        public static void Open(GameObject host, Action onClose)
-        {
-            var s = host.AddComponent<AccountScreen>();
-            s.OnClose = onClose;
-        }
+        public static void Open(GameObject host, Action onClose) => host.AddComponent<AccountScreen>().OnClose = onClose;
 
         void Start()
         {
-            var go = new GameObject("AccountCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            go.transform.SetParent(transform, false);
-            _canvas = go.GetComponent<Canvas>();
-            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _canvas.sortingOrder = 96;
-            var scaler = go.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 1f;
-            _round = UiKit.RoundRect(64, 16); _slant = UiKit.Slant(512, 96, 0.35f); _fade = UiKit.Fade(64, false);
-            _root = go.GetComponent<RectTransform>();
-            UiKit.Fill(Img(_root, "Dim", _fade, new Color(0.01f, 0.02f, 0.04f, 0.95f)));
-            UiKit.Fill(Img(_root, "Dim2", null, new Color(0.01f, 0.02f, 0.04f, 0.6f)));
-            _root = UiKit.SetupCanvas(go);   // everything else stays inside the safe area
+            _pages = MenuPages.Open(transform, "AccountCanvas", 96);
             AccountService.Changed += MarkDirty;
+            Show();
         }
 
         void OnDestroy() => AccountService.Changed -= MarkDirty;
         void MarkDirty() => _dirty = true;
+        void Update() { if (_dirty) Show(); }
 
-        void Update()
+        void Show()
         {
-            if (!_dirty) return;
             _dirty = false;
-            Build();
+            _pages.Go(new MenuSheet("Profile", 1, Build, Close));
         }
 
-        void Build()
+        static bool SignedIn => AccountService.Ready && AccountService.LinkedCount > 0;
+
+        void Build(MenuSheet p)
         {
-            if (_page != null) Destroy(_page.gameObject);
-            _page = new GameObject("Page", typeof(RectTransform)).GetComponent<RectTransform>();
-            _page.SetParent(_root, false);
-            UiKit.Fill(_page);
+            var style = p.Style;
+            p.Head("PROFILE");
+            var you = p.Box(0, 124, 480, 548);
+            style.Figure(you, 5, 5, 470, 538);
+            style.Name(you, 32, 398, 420, Rivals.MyName.Length > 0 ? Rivals.MyName : SignedIn ? "PLAYER" : "GUEST PLAYER", 54);
+            style.Words(you, 33, 454, 420, 34, SignedIn ? "Your player follows you to any phone" : "Your team and career live on this phone only", 25, MenuTone.Soft);
+            if (AccountService.Ready) style.Words(you, 33, 490, 420, 30, "Player ID " + Short(AccountService.PlayerId), 22, MenuTone.Dim);
 
-            Label(_page, new Vector2(0.5f, 1f), new Vector2(0, -95), new Vector2(1400, 120), 96, "ACCOUNT", Color.white, FontStyle.BoldAndItalic);
-            var bar = Img(_page, "Bar", _slant, Gold); UiKit.Place(bar, new Vector2(0.5f, 1f), new Vector2(0, -160), new Vector2(520, 8));
-            string who = AccountService.Problem != null ? "OFFLINE RIGHT NOW  ·  EVERYTHING ELSE STILL WORKS"
-                : !AccountService.Ready ? "CONNECTING…"
-                : AccountService.LinkedCount == 0 ? "PLAYING AS A GUEST  ·  SIGN IN TO KEEP YOUR PLAYER ON ANY PHONE"
-                : "SIGNED IN  ·  YOUR PLAYER FOLLOWS YOU TO ANY PHONE";
-            Label(_page, new Vector2(0.5f, 1f), new Vector2(0, -196), new Vector2(1600, 40), 28, who, Soft, FontStyle.BoldAndItalic);
+            var box = p.Box(504, 124, 836, 412);
+            style.Name(box, 32, 22, 560, SignedIn ? "SIGNED IN" : "KEEP YOUR PROGRESS", 44);
+            style.Words(box, 33, 66, 770, 32, Line(out var tone), 25, tone);
+            if (SignedIn) style.Button(box, 634, 14, 180, 60, "SIGN OUT", MenuTone.Plain, AccountService.SignOut, 28);
 
-            // one branded button per way to sign in, available ones first
-            var providers = new System.Collections.Generic.List<Provider>((Provider[])Enum.GetValues(typeof(Provider)));
+            // the ways that work here come first, the first of them the widest
+            var providers = new List<Provider>((Provider[])Enum.GetValues(typeof(Provider)));
             providers.Sort((x, y) => Rank(x).CompareTo(Rank(y)));
-            for (int i = 0; i < providers.Count; i++) Row(_page, providers[i], i);
+            for (int i = 0; i < providers.Count; i++)
+                if (i == 0) Way(p, box, providers[i], 32, 112, 772, 88);
+                else Way(p, box, providers[i], 32 + (i - 1) % 2 * 392, 212 + (i - 1) / 2 * 90, 380, 80);
 
-            if (!string.IsNullOrEmpty(AccountService.LastMessage))
-                Label(_page, new Vector2(0.5f, 0f), new Vector2(0, 190), new Vector2(1500, 40), 28, AccountService.LastMessage, AccountService.Busy ? Soft : Gold);
-            Button(_page, new Vector2(0f, 0f), new Vector2(230, 72), new Vector2(300, 84), "BACK", 38, Btn, Close);
-            if (AccountService.Ready && AccountService.LinkedCount > 0)
-                Button(_page, new Vector2(0.5f, 0f), new Vector2(0, 72), new Vector2(340, 84), "SIGN OUT", 36, new Color(0.45f, 0.14f, 0.16f, 0.95f), AccountService.SignOut);
-            if (AccountService.Ready)
-                Label(_page, new Vector2(1f, 0f), new Vector2(-220, 40), new Vector2(380, 30), 18, "PLAYER ID " + Short(AccountService.PlayerId), new Color(1, 1, 1, 0.35f), FontStyle.Normal);
+            Fact(p, 0, "Head-to-head", Record());
+            var career = CareerSession.Load();
+            Fact(p, 1, "Career", career != null ? "SEASON " + career.Season : "NOT STARTED");
+            string power = TeamMode.Status?.Invoke();
+            Fact(p, 2, "Team OVR", power != null ? power.Replace("Team OVR ", "") : "NO TEAM YET");
+        }
+
+        /// <summary>What just happened, or how things stand.</summary>
+        static string Line(out MenuTone tone)
+        {
+            tone = MenuTone.Soft;
+            if (!string.IsNullOrEmpty(AccountService.LastMessage)) { if (!AccountService.Busy) tone = MenuTone.Plain; return MenuWords.Plain(AccountService.LastMessage); }
+            return AccountService.Problem != null ? "Offline right now. Everything else still works."
+                : !AccountService.Ready ? "Connecting…"
+                : SignedIn ? "Add another way to sign in, or remove one."
+                : "Sign in to link this player to you, not just to this phone.";
+        }
+
+        /// <summary>Every head-to-head game, against friends and strangers.</summary>
+        static string Record()
+        {
+            int w = Rivals.All.Quick.W, l = Rivals.All.Quick.L, t = Rivals.All.Quick.T;
+            foreach (var r in Rivals.All.List) { w += r.W; l += r.L; t += r.T; }
+            return w + l + t == 0 ? "NO GAMES YET" : $"{w}-{l}" + (t > 0 ? $"-{t}" : "");
+        }
+
+        void Fact(MenuSheet p, int i, string what, string value)
+        {
+            var b = p.Box(504 + i * 284, 552, 268, 120);
+            p.Style.Words(b, 24, 16, 220, 32, what, 25, MenuTone.Soft);
+            p.Style.Name(b, 23, 54, 224, value, 42);
         }
 
         static int Rank(Provider p) => (AccountService.Unavailable(p) == null || AccountService.IsLinked(p) ? 0 : 10) + (int)p;
@@ -97,60 +101,32 @@ namespace FootballGame.Online
         static Color Words(Provider p) => p == Provider.Google || p == Provider.GameCenter ? new Color(0.12f, 0.12f, 0.12f) : Color.white;
         static string Verb(Provider p) => p == Provider.Facebook ? "Continue with Facebook" : p == Provider.GameCenter ? "Sign in with Game Center"
             : p == Provider.Apple ? "Sign in with Apple" : p == Provider.Google ? "Sign in with Google" : "Sign in with Unity";
-        static string LogoName(Provider p) => p == Provider.GameCenter ? "gamecenter" : p.ToString().ToLowerInvariant();
 
-        static readonly System.Collections.Generic.Dictionary<string, Sprite> _logos = new System.Collections.Generic.Dictionary<string, Sprite>();
+        static readonly Dictionary<Provider, Sprite> _logos = new Dictionary<Provider, Sprite>();
         static Sprite Logo(Provider p)
         {
-            string n = LogoName(p);
-            if (_logos.TryGetValue(n, out var s)) return s;
-            var t = Resources.Load<Texture2D>("SignIn/" + n);
-            s = t != null ? Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100) : null;
-            _logos[n] = s;
-            return s;
+            if (_logos.TryGetValue(p, out var s) && s != null) return s;
+            var t = Resources.Load<Texture2D>("SignIn/" + p.ToString().ToLowerInvariant());
+            return _logos[p] = t != null ? Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100) : null;
         }
 
-        void Row(RectTransform page, Provider p, int i)
+        void Way(MenuSheet page, RectTransform box, Provider p, float x, float y, float w, float h)
         {
-            bool linked = AccountService.IsLinked(p);
             string why = AccountService.Unavailable(p);
-            bool can = why == null && !linked && AccountService.Ready && !AccountService.Busy;
-            bool soon = why != null && !linked;
-            float y = -270 - i * 112;
-            var btn = Img(page, "Sign" + p, _round, Face(p));
-            UiKit.Place(btn, new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(820, 96));
-            if (soon) btn.GetComponent<Image>().color = Color.Lerp(Face(p), new Color(0.06f, 0.075f, 0.12f), Face(p).grayscale > 0.5f ? 0.8f : 0.55f);   // light faces dim further so the dimmed white words stay readable
-            var lg = Logo(p);
-            if (lg != null)
+            if (AccountService.IsLinked(p))
             {
-                var li = Img(btn, "Logo", lg, soon ? new Color(1, 1, 1, 0.45f) : Color.white);
-                UiKit.Place(li, new Vector2(0f, 0.5f), new Vector2(64, 0), new Vector2(56, 56));
-                li.GetComponent<Image>().preserveAspect = true;
+                bool can = AccountService.Ready && !AccountService.Busy;
+                page.Style.Brand(box, x, y, w - 136, h, MenuWords.Plain(AccountService.Name(p)), Logo(p), Face(p), Words(p), true, () => { });
+                page.Style.Button(box, x + w - 128, y, 128, h, "REMOVE", can ? MenuTone.Plain : MenuTone.Dim, () => { if (can) AccountService.Unlink(p); }, 26);
+                return;
             }
-            var words = soon ? new Color(1, 1, 1, 0.5f) : Words(p);
-            var t = Label(btn, new Vector2(0.5f, 0.5f), new Vector2(-20, 0), new Vector2(560, 60), 34, Verb(p), words, FontStyle.Bold, TextAnchor.MiddleCenter);
-            t.GetComponent<Shadow>().enabled = false;
-            if (linked)
+            bool ready = why == null && AccountService.Ready && !AccountService.Busy;
+            page.Style.Brand(box, x, y, w, h, Verb(p), Logo(p), Face(p), Words(p), why == null, () =>
             {
-                var tag = Img(btn, "Linked", _round, new Color(0.18f, 0.6f, 0.3f)); UiKit.Place(tag, new Vector2(1f, 0.5f), new Vector2(-90, 0), new Vector2(140, 44));
-                Label(tag, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(130, 40), 20, "SIGNED IN", Color.white, FontStyle.BoldAndItalic);
-                if (AccountService.Ready && !AccountService.Busy)
-                    Button(page, new Vector2(0.5f, 1f), new Vector2(560, y), new Vector2(220, 88), "REMOVE", 28, Btn, () => AccountService.Unlink(p));
-            }
-            else if (soon)
-            {
-                var tag = Img(btn, "Soon", _round, new Color(1, 1, 1, 0.12f)); UiKit.Place(tag, new Vector2(1f, 0.5f), new Vector2(-100, 0), new Vector2(170, 44));
-                Label(tag, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(160, 40), 20, why == "IPHONE ONLY" ? "ON IPHONE" : "COMING SOON", new Color(1, 1, 1, 0.7f), FontStyle.BoldAndItalic);
-            }
-            if (can || soon)
-            {
-                var img = btn.GetComponent<Image>(); img.raycastTarget = true;
-                btn.gameObject.AddComponent<UnityEngine.UI.Button>().onClick.AddListener(() =>
-                {
-                    if (can) AccountService.Use(p);
-                    else AccountService.Say(why == "IPHONE ONLY" ? AccountService.Name(p) + " SIGN-IN WORKS ON IPHONE AND IPAD" : AccountService.Name(p) + " SIGN-IN IS COMING IN A LATER UPDATE");
-                });
-            }
+                string name = MenuWords.Plain(AccountService.Name(p));
+                if (ready) AccountService.Use(p);
+                else if (why != null) AccountService.Say(why == "IPHONE ONLY" ? name + " sign-in works on iPhone and iPad." : name + " sign-in is coming in a later update.");
+            });
         }
 
         static string Short(string id) => string.IsNullOrEmpty(id) ? "—" : id.Length > 8 ? id.Substring(0, 8).ToUpperInvariant() : id.ToUpperInvariant();
@@ -158,36 +134,8 @@ namespace FootballGame.Online
         void Close()
         {
             OnClose?.Invoke();
-            Destroy(_canvas.gameObject);
+            Destroy(_pages.gameObject);
             Destroy(this);
-        }
-
-        // ------------------------------------------------------------------ widgets
-
-        RectTransform Button(RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, string text, int fontSize, Color bg, Action click, Color? fg = null)
-        {
-            var b = Img(parent, "Btn", _slant, bg);
-            UiKit.Place(b, anchor, pos, size);
-            var img = b.GetComponent<Image>(); img.raycastTarget = true;
-            b.gameObject.AddComponent<UnityEngine.UI.Button>().onClick.AddListener(() => click());
-            Label(b, new Vector2(0.5f, 0.5f), new Vector2(0, 2), size - new Vector2(30, 10), fontSize, text, fg ?? Color.white, FontStyle.BoldAndItalic);
-            return b;
-        }
-
-        static RectTransform Img(Transform parent, string name, Sprite sprite, Color c)
-        {
-            var rt = UiKit.Img(parent, name, sprite, c);
-            var img = rt.GetComponent<Image>();
-            if (sprite != null && sprite.border != Vector4.zero) img.type = Image.Type.Sliced;
-            return rt;
-        }
-
-        static Text Label(RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, int fontSize, string text, Color color, FontStyle style = FontStyle.Bold, TextAnchor align = TextAnchor.MiddleCenter)
-        {
-            var holder = new GameObject("Text", typeof(RectTransform)).GetComponent<RectTransform>();
-            holder.SetParent(parent, false);
-            UiKit.Place(holder, anchor, pos, size);
-            return UiKit.Label(holder, text, fontSize, color, align, style);
         }
     }
 }
