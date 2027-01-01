@@ -159,8 +159,8 @@ namespace FootballGame.Game
                 if (i == _scorer || m.All[i].TeamIdx != sc.TeamIdx || views[i] == null) continue;
                 var v = views[i];
                 if ((v.transform.position - c).magnitude > 45f) continue;
-                // a loose ring in front of and around him, leaving the camera's side open
-                float ang = (-110f + 44f * k) * Mathf.Deg2Rad;
+                // a loose ring beside and behind him, open toward the camera (in front of him, a little to his right): his face and theirs show
+                float ang = (46f + 44f * k) * Mathf.Deg2Rad;
                 float rad = 1.15f + 0.2f * (k % 2);
                 v.PuppetTarget = c + look * new Vector3(Mathf.Sin(ang), 0f, Mathf.Cos(ang)) * rad;
                 v.PuppetFace = c;

@@ -305,6 +305,7 @@ namespace FootballGame.Presentation.Players
         Vector3 _hipsRest, _pelvisRest;
         Transform _footL, _footR, _toeL, _toeR;
         Transform _padL, _padR, _armL, _armR, _shoulderL, _shoulderR;
+        Vector3 _restL, _restR;   // which way the upper arms hang on the model
         /// <summary>Knee to ankle on this body, meters.</summary>
         public float ShinLength { get; private set; }
         /// <summary>Ankle to the ground standing flat, meters.</summary>
@@ -367,6 +368,7 @@ namespace FootballGame.Presentation.Players
             L("RightUpLeg", rig.ThighR, null, 0, tR); L("RightLeg", rig.ShinR, null, 0, sR); L("RightFoot", rig.ShinR);
             Transform T(string n) { int i = a.Index(n); return i < 0 ? null : bones[i]; }
             s._padL = T("LeftPad"); s._armL = T("LeftArm"); s._shoulderL = T("LeftShoulder");
+            s._restL = (R("LeftForeArm") - R("LeftArm")).normalized; s._restR = (R("RightForeArm") - R("RightArm")).normalized;
             s._padR = T("RightPad"); s._armR = T("RightArm"); s._shoulderR = T("RightShoulder");
             s._footL = bones[a.Index("LeftFoot")]; s._footR = bones[a.Index("RightFoot")];
             int tl = a.Index("LeftToeBase"), tr = a.Index("RightToeBase");
@@ -398,9 +400,29 @@ namespace FootballGame.Presentation.Players
                 if (k.B != null) q = Quaternion.Slerp(q, inv * k.B.rotation, k.Blend);
                 k.Bone.rotation = root.rotation * q * k.Align;
             }
-            if (_padL != null) _padL.rotation = Quaternion.Slerp(_shoulderL.rotation, _armL.rotation, 0.5f);
-            if (_padR != null) _padR.rotation = Quaternion.Slerp(_shoulderR.rotation, _armR.rotation, 0.5f);
+            if (_padL != null) _padL.rotation = _shoulderL.rotation * HalfTurn(Quaternion.Inverse(_shoulderL.rotation) * _armL.rotation, _restL);
+            if (_padR != null) _padR.rotation = _shoulderR.rotation * HalfTurn(Quaternion.Inverse(_shoulderR.rotation) * _armR.rotation, _restR);
             Ankle(_footL, _toeL, _rig.AnkleL, _rig.ToeL); Ankle(_footR, _toeR, _rig.AnkleR, _rig.ToeR);
+        }
+
+        /// <summary>
+        /// Half the arm's turn from hanging, as a shoulder makes it: forward and out to the side. An arm straight up has two halfway
+        /// points, and the nearer one can be behind his back (and change from frame to frame), so the side is chosen here.
+        /// </summary>
+        public static Quaternion HalfTurn(Quaternion arm, Vector3 hang)
+        {
+            if (arm.w < 0f) arm = new Quaternion(-arm.x, -arm.y, -arm.z, -arm.w);
+            float side = Mathf.Sign(hang.x);
+            var half = new Quaternion(arm.x, arm.y, arm.z, arm.w + 1f).normalized;
+            Vector3 mid = half * hang;
+            if (arm.w < 0.5f && mid.z + mid.x * side < 0f)
+            {
+                half = new Quaternion(-arm.x, -arm.y, -arm.z, 1f - arm.w).normalized;
+                mid = half * hang;
+            }
+            // and lifted out to the side a little as the arm goes up, like the shoulder of a pad
+            Vector3 lifted = mid + new Vector3(side * 0.25f * (1f - Vector3.Dot(hang, arm * hang)), 0f, 0f);
+            return Quaternion.FromToRotation(mid, lifted) * half;
         }
 
         static void Ankle(Transform foot, Transform toe, float ankle, float bend)

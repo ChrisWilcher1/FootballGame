@@ -107,6 +107,24 @@ namespace FootballGame.Tests
         }
 
         [Test]
+        public void ShouldersNeverSnapAsAnArmPassesOverhead()
+        {
+            foreach (float side in new[] { -1f, 1f })
+                foreach (float roll in new[] { 0f, 20f, 40f })
+                {
+                    Vector3 hang = new Vector3(side * 0.25f, -1f, 0f).normalized;
+                    var last = Quaternion.identity;
+                    for (float lift = 0f; lift <= 200f; lift += 2f)
+                    {
+                        var half = PlayerSkin.HalfTurn(Quaternion.Euler(-lift, 0f, side * roll), hang);
+                        if (lift > 0f) Assert.Less(Quaternion.Angle(last, half), 12f, $"roll {roll}, arm lifted {lift}");
+                        Assert.Greater((half * hang).z + (half * hang).x * side, -0.01f, $"roll {roll}, arm lifted {lift}: the shoulder goes behind his back");
+                        last = half;
+                    }
+                }
+        }
+
+        [Test]
         public void SleevesStayOnRaisedArms()
         {
             foreach (PlayerBuild b in new[] { PlayerBuild.Line, PlayerBuild.Middle, PlayerBuild.Lean })
@@ -114,7 +132,7 @@ namespace FootballGame.Tests
                 var a = PlayerMeshAsset.Get(b);
                 int arm = a.Index("LeftArm"), pad = a.Index("LeftPad"), fore = a.Index("LeftForeArm");
                 Assert.Greater(pad, 0);
-                var up = Quaternion.Euler(-168f, 0f, -20f); var half = Quaternion.Slerp(Quaternion.identity, up, 0.5f);
+                var up = Quaternion.Euler(-168f, 0f, -20f); var half = PlayerSkin.HalfTurn(up, (a.Rest[fore] - a.Rest[arm]).normalized);
                 var v = a.Mesh.vertices; var w = a.Mesh.boneWeights; Vector3 joint = a.Rest[arm];
                 int sleeve = 0;
                 for (int i = 0; i < v.Length; i++)
