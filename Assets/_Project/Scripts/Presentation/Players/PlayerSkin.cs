@@ -74,6 +74,7 @@ namespace FootballGame.Presentation.Players
             if (a.Detail != null && a.Detail.Length != a.Parts.Length) a.Detail = null;
             var normal = Resources.Load<TextAsset>(file + "_normal");
             if (normal != null) a.Normal = Drawn(normal.bytes);
+            a.AddPads();
             a.Face = FaceShape.Load(file);
             a.Face?.Fit(a.Mesh, a.Index("Head"));
             return _cached[k] = a;
@@ -152,6 +153,42 @@ namespace FootballGame.Presentation.Players
                 }
             }
             return a;
+        }
+
+        /// <summary>
+        /// Two more bones, one at each shoulder joint, that turn half as far as the arm. Cloth that hangs partly on the shoulder and
+        /// partly on the arm goes with them; without them it folds in on itself when the arm goes up and the cuff drops off the arm.
+        /// </summary>
+        void AddPads()
+        {
+            int n = Names.Length;
+            var names = new List<string>(Names); var parents = new List<int>(Parents); var rest = new List<Vector3>(Rest);
+            var bind = new List<Matrix4x4>(Mesh.bindposes); var weights = Mesh.boneWeights;
+            var w = new float[n + 2]; var used = new List<int>();
+            for (int k = 0; k < 2; k++)
+            {
+                string side = k == 0 ? "Left" : "Right";
+                int arm = Index(side + "Arm"), fore = Index(side + "ForeArm"), hand = Index(side + "Hand"), pad = n + k;
+                names.Add(side + "Pad"); parents.Add(Parents[arm]); rest.Add(Rest[arm]); bind.Add(Matrix4x4.Translate(-Rest[arm]));
+                for (int i = 0; i < weights.Length; i++)
+                {
+                    var b = weights[i];
+                    System.Array.Clear(w, 0, w.Length); used.Clear();
+                    void Add(int bone, float v) { if (v <= 0f) return; if (w[bone] == 0f) used.Add(bone); w[bone] += v; }
+                    Add(b.boneIndex0, b.weight0); Add(b.boneIndex1, b.weight1); Add(b.boneIndex2, b.weight2); Add(b.boneIndex3, b.weight3);
+                    float upper = w[arm], limb = upper + w[fore] + w[hand], body = 1f - limb, half = Mathf.Min(upper, body);
+                    if (half < 0.002f) continue;
+                    foreach (int j in used) if (j != arm && j != fore && j != hand) w[j] *= 1f - half / body;
+                    w[arm] -= half; Add(pad, 2f * half);
+                    used.Sort((x, y) => w[y].CompareTo(w[x]));
+                    float sum = 0f; for (int j = 0; j < used.Count && j < 4; j++) sum += w[used[j]];
+                    int B(int j) => j < used.Count ? used[j] : 0;
+                    float W(int j) => j < used.Count ? w[used[j]] / sum : 0f;
+                    weights[i] = new BoneWeight { boneIndex0 = B(0), boneIndex1 = B(1), boneIndex2 = B(2), boneIndex3 = B(3), weight0 = W(0), weight1 = W(1), weight2 = W(2), weight3 = W(3) };
+                }
+            }
+            Names = names.ToArray(); Parents = parents.ToArray(); Rest = rest.ToArray();
+            Mesh.bindposes = bind.ToArray(); Mesh.boneWeights = weights;
         }
 
         public int Index(string name) => System.Array.IndexOf(Names, name);
@@ -267,6 +304,7 @@ namespace FootballGame.Presentation.Players
         Transform _hips;
         Vector3 _hipsRest, _pelvisRest;
         Transform _footL, _footR, _toeL, _toeR;
+        Transform _padL, _padR, _armL, _armR, _shoulderL, _shoulderR;
         /// <summary>Knee to ankle on this body, meters.</summary>
         public float ShinLength { get; private set; }
         /// <summary>Ankle to the ground standing flat, meters.</summary>
@@ -327,6 +365,9 @@ namespace FootballGame.Presentation.Players
             var sL = Down("LeftLeg", "LeftFoot"); var sR = Down("RightLeg", "RightFoot");
             L("LeftUpLeg", rig.ThighL, null, 0, tL); L("LeftLeg", rig.ShinL, null, 0, sL); L("LeftFoot", rig.ShinL);
             L("RightUpLeg", rig.ThighR, null, 0, tR); L("RightLeg", rig.ShinR, null, 0, sR); L("RightFoot", rig.ShinR);
+            Transform T(string n) { int i = a.Index(n); return i < 0 ? null : bones[i]; }
+            s._padL = T("LeftPad"); s._armL = T("LeftArm"); s._shoulderL = T("LeftShoulder");
+            s._padR = T("RightPad"); s._armR = T("RightArm"); s._shoulderR = T("RightShoulder");
             s._footL = bones[a.Index("LeftFoot")]; s._footR = bones[a.Index("RightFoot")];
             int tl = a.Index("LeftToeBase"), tr = a.Index("RightToeBase");
             if (tl >= 0 && tr >= 0) { s._toeL = bones[tl]; s._toeR = bones[tr]; }
@@ -357,6 +398,8 @@ namespace FootballGame.Presentation.Players
                 if (k.B != null) q = Quaternion.Slerp(q, inv * k.B.rotation, k.Blend);
                 k.Bone.rotation = root.rotation * q * k.Align;
             }
+            if (_padL != null) _padL.rotation = Quaternion.Slerp(_shoulderL.rotation, _armL.rotation, 0.5f);
+            if (_padR != null) _padR.rotation = Quaternion.Slerp(_shoulderR.rotation, _armR.rotation, 0.5f);
             Ankle(_footL, _toeL, _rig.AnkleL, _rig.ToeL); Ankle(_footR, _toeR, _rig.AnkleR, _rig.ToeR);
         }
 

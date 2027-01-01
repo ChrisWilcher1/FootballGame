@@ -31,6 +31,21 @@ def rigid(n):
         W[i]=[w/t for w,_ in q];J[i]=[j for _,j in q]
     path=D+n+'_fgs.bytes';r=bytearray(open(path,'rb').read());a=b['at'];r[a:a+len(P)*20]=J.astype('u1').tobytes()+W.astype('<f4').tobytes();open(path,'wb').write(r)
     print(n,'points that turn with the head',int((k>=1).sum()),'bending',int(((k>0)&(k<1)).sum()))
+def sleeves(n,rounds=10):
+    """Meshy's weights jump from point to point round the shoulder, which tears the sleeve when an arm goes up: even them out."""
+    b=load(n);N=b['names'];P,T=b['P'],b['T'];_,inv=np.unique(P.round(4),axis=0,return_inverse=True);inv=inv.ravel();m=inv.max()+1
+    full=np.zeros((len(P),len(N)))
+    for c in range(4):np.add.at(full,(np.arange(len(P)),b['B'][:,c]),b['W'][:,c])
+    cnt=np.bincount(inv,minlength=m);Q=np.zeros((m,3));F=np.zeros((m,len(N)));np.add.at(Q,inv,P);np.add.at(F,inv,full);Q/=cnt[:,None];F/=cnt[:,None];F0=F.copy()
+    e=inv[np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]])];e=e[e[:,0]!=e[:,1]];e=np.unique(np.sort(e,1),axis=0);deg=np.bincount(e.ravel(),minlength=m).clip(1)
+    k=np.zeros(m)
+    for s in('Left','Right'):k=np.maximum(k,1-ss(.11,.19,np.linalg.norm(Q-b['rest'][N.index(s+'Arm')],axis=1)))
+    for _ in range(rounds):
+        A=np.zeros_like(F);np.add.at(A,e[:,0],F[e[:,1]]);np.add.at(A,e[:,1],F[e[:,0]]);F+=(.6*k)[:,None]*(A/deg[:,None]-F)
+    hit=(abs(F-F0).sum(1)>1e-4)[inv];W,J=b['W'].astype(float),b['B'].copy();G=F[inv]
+    o=np.argsort(-G,1)[:,:4];w=np.take_along_axis(G,o,1);w[w<1e-4]=0;w/=w.sum(1,keepdims=True);W[hit]=w[hit];J[hit]=np.where(w>0,o,0)[hit]
+    path=D+n+'_fgs.bytes';r=bytearray(open(path,'rb').read());a=b['at'];r[a:a+len(P)*20]=J.astype('u1').tobytes()+W.astype('<f4').tobytes();open(path,'wb').write(r)
+    print(n,'points evened out round the shoulders',int(hit.sum()))
 # canonical rows of the face maps (0 top, 1 chin)
 EYE,NOSE,MO,CH=.42,.62,.75,1.
 ROWS=dict(calm=(.745,.755),smile=(.735,.775),yell=(.725,.835))
@@ -215,4 +230,4 @@ def gear_only(n,b,stray):
 if __name__=='__main__':
     only=sys.argv[2] if len(sys.argv)>2 else ''
     if only!='bodies':maps(sys.argv[1])
-    if only!='maps':[rigid(n) for n in BD];[patch(n) for n in('line','middle','lean')]
+    if only!='maps':[(sleeves(n),rigid(n)) for n in BD];[patch(n) for n in('line','middle','lean')]

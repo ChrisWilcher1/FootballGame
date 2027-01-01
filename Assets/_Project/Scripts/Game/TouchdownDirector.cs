@@ -74,11 +74,11 @@ namespace FootballGame.Game
         /// <summary>Everyone back to the sim and back in the picture: a replay or the next play is about to be drawn.</summary>
         public void Clear() { Stop(); Release(); }
 
-        /// <summary>The look of the close-up: on his head, wherever the jump has taken it, without following every bounce.</summary>
+        /// <summary>The look of the close-up: on his head, wherever the jump has taken it, a touch behind it.</summary>
         Vector3 OnFace(MatchPlayerView v, float dt, bool cut)
         {
             Vector3 head = v.Rig.Head != null ? v.Rig.Head.position + v.Rig.Head.up * 0.1f : v.transform.position + Dances.FaceLook;
-            return _face = cut ? head : Vector3.Lerp(_face, head, 1f - Mathf.Exp(-9f * dt));
+            return _face = cut ? head : Vector3.Lerp(_face, head, 1f - Mathf.Exp(-28f * dt));
         }
 
         static float Lens(BroadcastCamera cam, float g) => Mathf.Lerp(Dances.FaceLens, cam.FieldOfView, g);

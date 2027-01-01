@@ -18,3 +18,6 @@ generated people, nobody real; keep it that way. They are not in this repository
 
 In the game: `PlayerFace.cs` picks the man by skin tone and changes expression, `Shaders/Face.shader` fades the pictures,
 `TouchdownDirector.cs` opens each celebration on the scorer's face. Film it with `PlayerFacesCaptureTests`.
+
+`sleeves` evens out the bone weights round the shoulders before `rigid` stiffens the helmet. The game then adds a bone at each shoulder
+that turns half as far as the arm (`PlayerMeshAsset.AddPads`), so the cuff stays round a raised arm.
