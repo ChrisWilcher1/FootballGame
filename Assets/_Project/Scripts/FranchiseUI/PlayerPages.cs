@@ -207,7 +207,7 @@ namespace FootballGame.FranchiseUI
             for (int i = 0; i < MyTeamScreen.BookPages.Length; i++)
             {
                 int k = i;
-                Piece(Style.Button(Stage, i * 168.5f, 124, 160, 60, MyTeamScreen.BookPages[i].Name, i == Screen.BookAt ? MenuTone.Chosen : MenuTone.Plain, () => Screen.ShowBook(k), 30));
+                Piece(Style.Button(Stage, i * 149.8f, 124, 141, 60, MyTeamScreen.BookPages[i].Name, i == Screen.BookAt ? MenuTone.Chosen : MenuTone.Plain, () => Screen.ShowBook(k), 30));
             }
             var list = Screen.OnBookPage(Screen.BookAt);
             for (int i = 0; i < list.Count; i++)

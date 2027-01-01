@@ -224,8 +224,9 @@ namespace FootballGame.Sim.Teams
         static readonly Formula Qb = new Formula(-2, (Rating.DAC, 48), (Rating.MAC, 9), (Rating.SAC, 3), (Rating.PWR, 13), (Rating.TOR, 12), (Rating.CMP, 10), (Rating.SPD, 5));
         static readonly Formula Rb = new Formula(-3, (Rating.SPD, 43), (Rating.ACL, 16), (Rating.BTK, 14), (Rating.AGI, 11), (Rating.STR, 6), (Rating.STA, 6), (Rating.CAR, 4));
         static readonly Formula Wr = new Formula(2, (Rating.CIT, 16), (Rating.CTH, 10), (Rating.SPD, 22), (Rating.BTK, 20), (Rating.ACL, 11), (Rating.AGI, 7), (Rating.STA, 7), (Rating.REL, 7));
-        // not measured: no formation has a tight end yet
-        static readonly Formula Te = new Formula(0, (Rating.CTH, 30), (Rating.RBK, 20), (Rating.STR, 15), (Rating.RTE, 15), (Rating.SPD, 10), (Rating.BTK, 10));
+        // Jan 2027: from 920,000 of his own plays, each weighed by how often computers call it (rules 37). Routes count for him,
+        // because on the bootleg he turns in front of his man
+        static readonly Formula Te = new Formula(2, (Rating.SPD, 20), (Rating.BTK, 20), (Rating.CTH, 16), (Rating.STR, 10), (Rating.ACL, 9), (Rating.CIT, 6), (Rating.RTE, 6), (Rating.CAR, 5), (Rating.RBK, 5), (Rating.AGI, 3));
         static readonly Formula Ol = new Formula(-1, (Rating.PBK, 52), (Rating.RBK, 26), (Rating.STR, 22));
         static readonly Formula Dl = new Formula(2, (Rating.PRS, 29), (Rating.ACL, 20), (Rating.STR, 19), (Rating.SPD, 16), (Rating.BSH, 10), (Rating.AWR, 6));
         static readonly Formula Lb = new Formula(0, (Rating.SPD, 30), (Rating.ACL, 15), (Rating.AWR, 13), (Rating.MCV, 9), (Rating.PRS, 7), (Rating.AGI, 7), (Rating.BSH, 6), (Rating.ZCV, 5), (Rating.TAK, 4), (Rating.STA, 4));

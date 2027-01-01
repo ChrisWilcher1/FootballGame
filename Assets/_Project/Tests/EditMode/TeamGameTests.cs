@@ -37,7 +37,7 @@ namespace FootballGame.Tests
             Directory.Delete(Dir, true);
         }
 
-        static RosterSpot[] Spots(TeamInfo t) => t.Offense.Concat(t.Defense).ToArray();
+        static RosterSpot[] Spots(TeamInfo t) => t.Offense.Concat(t.Defense).Append(t.TightEnd).ToArray();
         static PlayerInfo Named(TeamService t, string last) => t.Players().Single(p => p.Template.Last == last);
 
         static TeamGame Arm(TeamService team, string club = "copperbay")
@@ -58,7 +58,7 @@ namespace FootballGame.Tests
                 var p = team.Players()[i];
                 Assert.AreEqual(p.Template.Name, spots[i].Name); Assert.AreEqual(p.Template.Number, spots[i].Number);
                 Assert.AreEqual(p.Overall, spots[i].Overall, p.Template.Name);
-                Assert.AreEqual(p.Template.Skin, game.Skin[i / 7, i % 7]);
+                Assert.AreEqual(p.Template.Skin, game.Skin[Lineup.UnitOf(i), i == Lineup.TightEnd ? 7 : i % 7]);
                 Assert.AreEqual(usual[i].Group, spots[i].Group, "the job the engine expects in that spot");
                 Assert.AreEqual(usual[i].Athlete.Weight, spots[i].Athlete.Weight);
                 foreach (Rating r in Enum.GetValues(typeof(Rating)))
@@ -111,7 +111,7 @@ namespace FootballGame.Tests
             foreach (var o in Opponents.All)
             {
                 var men = Spots(o.Build());
-                Assert.AreEqual(14, men.Select(m => m.Name).Distinct().Count(), o.Id);
+                Assert.AreEqual(Lineup.Starters, men.Select(m => m.Name).Distinct().Count(), o.Id);
                 CollectionAssert.AreEqual(men.Select(m => m.Name + m.Overall), Spots(o.Build()).Select(m => m.Name + m.Overall), "the same men every time");
                 Assert.AreEqual(-1, League.IndexOf(o.Style));
             }

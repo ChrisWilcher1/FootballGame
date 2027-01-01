@@ -115,7 +115,7 @@ namespace FootballGame.Franchise
         public SyncReply HandleMatch(AccountRecord now, SyncRequest ask, string me, MatchSide mine, MatchSide theirs, long utc, out AccountRecord store, out MatchSide side)
         {
             store = null; side = null;
-            now?.Team.BringUpToDate();
+            if (now != null) _catalog.BringUpToDate(now.Team);
             if (now != null && now.Chosen == 0) now.Chosen = now.Revision;
             var n = ask.Match;
             if (now == null) return new SyncReply { Result = SyncResult.NoTeam };

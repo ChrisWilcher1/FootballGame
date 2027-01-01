@@ -50,11 +50,11 @@ namespace FootballGame.Tests
         }
 
         [Test]
-        public void ThereAre120PlayersAndNoStyleStartsAhead()
+        public void ThereAre128PlayersAndNoStyleStartsAhead()
         {
             var catalog = TeamSession.LoadCatalog(); var book = new SimRatingBook();
-            Assert.AreEqual(new[] { 49, 39, 22, 10 }, Enum.GetValues(typeof(Rarity)).Cast<Rarity>().Select(r => Of(r).Length).ToArray());
-            Assert.AreEqual(120, catalog.Players.Select(p => p.Name).Distinct().Count());
+            Assert.AreEqual(new[] { 52, 41, 24, 11 }, Enum.GetValues(typeof(Rarity)).Cast<Rarity>().Select(r => Of(r).Length).ToArray());
+            Assert.AreEqual(128, catalog.Players.Select(p => p.Name).Distinct().Count());
             double Average(Rarity r) => Of(r).Average(p => book.Overall(p.Start, p.Pos));
             Assert.Less(Average(Rarity.Common), Average(Rarity.Rare)); Assert.AreEqual(64.3, Average(Rarity.Rare), 0.7); Assert.AreEqual(65.7, Average(Rarity.Elite), 0.7);
             foreach (Rarity r in Enum.GetValues(typeof(Rarity))) Assert.Greater(PackRules.PoolOf(catalog, r).Count, PackRules.Shown);
@@ -71,8 +71,8 @@ namespace FootballGame.Tests
             Assert.IsNotNull(_a.Collect(Collect.OpenFirst)); Assert.AreEqual(0, Team.FirstPacks); Assert.IsNotNull(_a.Collect(Collect.BuyRecruit)); Assert.AreEqual(1000, Team.Coins);
             Ready(); Assert.AreEqual(1, Team.FirstPacks);
             Assert.IsNull(_a.Collect(Collect.OpenFirst)); Assert.AreEqual(2, _a.Came.Length); Assert.GreaterOrEqual((int)Team.Template(_a.Came[0].TemplateId).Tier, (int)Rarity.Uncommon);
-            Assert.AreEqual(0, Team.FirstPacks); Assert.IsNotNull(_a.Collect(Collect.OpenFirst)); Assert.AreEqual(20 + _a_new(), Team.Players().Count);
-            int _a_new() => Team.BookCount() - 20;
+            Assert.AreEqual(0, Team.FirstPacks); Assert.IsNotNull(_a.Collect(Collect.OpenFirst)); Assert.AreEqual(Lineup.Roster + _a_new(), Team.Players().Count);
+            int _a_new() => Team.BookCount() - Lineup.Roster;
         }
 
         [Test]
@@ -106,7 +106,7 @@ namespace FootballGame.Tests
             Assert.AreEqual(4 * PackRules.CopyValue(Rarity.Uncommon), PackRules.ChoicePrice(Rarity.Rare)); Assert.AreEqual(4 * PackRules.CopyValue(Rarity.Rare), PackRules.ChoicePrice(Rarity.Elite));
             // everybody is in the book already: a pack can only bring copies or players who were let go
             Ready(); Set(r => { r.Team.Collection.Waiting = TeamSession.LoadCatalog().Players.Select(p => p.Id).Where(id => !r.Team.Players.Any(p => p.TemplateId == id)).ToArray(); r.Team.Collection.BookPaid = 5; });
-            Assert.IsNull(_a.Collect(Collect.BuyRecruit)); Assert.AreEqual(20, Team.Players().Count); Assert.AreEqual(_a.Came.Sum(c => c.Fragments), Team.Fragments);
+            Assert.IsNull(_a.Collect(Collect.BuyRecruit)); Assert.AreEqual(Lineup.Roster, Team.Players().Count); Assert.AreEqual(_a.Came.Sum(c => c.Fragments), Team.Fragments);
             foreach (var c in _a.Came) Assert.AreEqual(PackRules.CopyValue(Team.Template(c.TemplateId).Tier), c.Fragments);
         }
 
@@ -150,7 +150,7 @@ namespace FootballGame.Tests
         {
             Ready(0, 1000); var p = Team.Players()[3];
             for (int i = 0; i < 3; i++) Assert.IsNull(_a.Collect(Collect.BuyPoint, p.Id)); Assert.IsNotNull(_a.Collect(Collect.BuyPoint, p.Id)); Assert.AreEqual(820, Team.Fragments); Assert.AreEqual(3, Team.Find(p.Id).Points);
-            foreach (var t in Of(Rarity.Common).Where(t => Team.OwnerOf(t.Id) == null).Take(5)) Assert.IsNull(_a.Collect(Collect.BuyNamed, t.Id));
+            foreach (var t in Of(Rarity.Common).Where(t => Team.OwnerOf(t.Id) == null).Take(25 - Lineup.Roster)) Assert.IsNull(_a.Collect(Collect.BuyNamed, t.Id));
             Assert.AreEqual(25, Team.BookCount()); Assert.AreEqual(250, Team.Coins); Assert.AreEqual(1, Team.BookPaid);
         }
 
@@ -158,7 +158,7 @@ namespace FootballGame.Tests
         public void APhoneCannotGiveItselfPlayersAndAThousandRequestsKeepTheTeamLegal()
         {
             Ready(20_000, 3000); var cheat = Team.Saved(); cheat.Players = cheat.Players.Append(new OwnedPlayer { OwnedId = "n9", TemplateId = Of(Rarity.Elite)[0].Id, Level = 60 }).ToArray(); cheat.Fragments = 99_999; cheat.Collection.First = -1;
-            var a = JsonUtility.FromJson<SyncReply>(_server.Answer(Ann, JsonUtility.ToJson(new SyncRequest { Id = "c", Replace = true, Team = cheat }))); Assert.AreEqual(20, a.Team.Players.Length); Assert.AreEqual(3000, a.Team.Fragments); _a.Run();
+            var a = JsonUtility.FromJson<SyncReply>(_server.Answer(Ann, JsonUtility.ToJson(new SyncRequest { Id = "c", Replace = true, Team = cheat }))); Assert.AreEqual(Lineup.Roster, a.Team.Players.Length); Assert.AreEqual(3000, a.Team.Fragments); _a.Run();
             var rnd = new System.Random(3); var everybody = TeamSession.LoadCatalog().Players; int done = 0;
             for (int i = 0; i < 1000; i++)
             {

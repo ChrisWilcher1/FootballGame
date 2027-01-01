@@ -13,7 +13,7 @@ namespace FootballGame.FranchiseMatch
         {
             Position.QB => PositionGroup.QB, Position.RB => PositionGroup.RB, Position.WR => PositionGroup.WR,
             Position.C => PositionGroup.OL, Position.G => PositionGroup.OL, Position.DT => PositionGroup.DL,
-            Position.OLB => PositionGroup.LB, Position.MLB => PositionGroup.LB, Position.CB => PositionGroup.CB, Position.S => PositionGroup.S,
+            Position.OLB => PositionGroup.LB, Position.MLB => PositionGroup.LB, Position.CB => PositionGroup.CB, Position.S => PositionGroup.S, Position.TE => PositionGroup.TE,
             _ => throw new ArgumentOutOfRangeException(nameof(p))
         };
 

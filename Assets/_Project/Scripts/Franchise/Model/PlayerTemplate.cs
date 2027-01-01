@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace FootballGame.Franchise
 {
     /// <summary>A job on the field. New ones go at the end, so saves and the catalog keep their meaning.</summary>
-    public enum Position { QB, RB, WR, C, G, DT, OLB, MLB, CB, S }
+    public enum Position { QB, RB, WR, C, G, DT, OLB, MLB, CB, S, TE }
 
     public enum Rarity { Common, Uncommon, Rare, Elite }
 
@@ -54,5 +54,7 @@ namespace FootballGame.Franchise
         /// <summary>The <see cref="OffenseStyle"/> or <see cref="DefenseStyle"/> they suit.</summary>
         public string Style;
         public string[] Starters, Reserves;
+        /// <summary>The offense's tight end.</summary>
+        public string TightEnd;
     }
 }

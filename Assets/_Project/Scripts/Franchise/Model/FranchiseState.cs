@@ -70,14 +70,14 @@ namespace FootballGame.Franchise
     [Serializable]
     public sealed class FranchiseState
     {
-        public const int CurrentVersion = 3;   // 3: Coins, XP and upgrades
+        public const int CurrentVersion = 4;   // 3: Coins, XP and upgrades. 4: a tight end
 
         public int Version = CurrentVersion;
         /// <summary>Goes up by one with every accepted change.</summary>
         public int Revision;
         public TeamIdentity Identity = new TeamIdentity();
         public OwnedPlayer[] Players = new OwnedPlayer[0];
-        /// <summary>OwnedId in each of the 14 starting spots (<see cref="Lineup"/>). Everybody else is a reserve.</summary>
+        /// <summary>OwnedId in each of the 15 starting spots (<see cref="Lineup"/>). Everybody else is a reserve.</summary>
         public string[] Starters = new string[0];
         public OffenseStyle OffenseStyle;
         public DefenseStyle DefenseStyle;
@@ -102,8 +102,8 @@ namespace FootballGame.Franchise
         /// <summary>What every owner starts with. A team from before there were Coins starts with it too.</summary>
         public void GiveStart() { Coins = UpgradeRules.StartCoins; FreeUpgrades = 1; }
 
-        /// <summary>Brings an older save up to date. What it lacks reads as zero.</summary>
-        public void BringUpToDate()
+        /// <summary>Brings an older save up to date. What it lacks reads as zero. <see cref="Catalog.BringUpToDate"/> does this and finds the players it lacks.</summary>
+        internal void BringUpToDate()
         {
             if (Version < 3) GiveStart();
             if (Goals == null || !Goals.Whole) Goals = new GoalState();   // from before there were goals

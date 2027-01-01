@@ -189,6 +189,37 @@ namespace FootballGame.Tests
             p.Run(); var r = _server.Of("old"); r.Team.Version = 2; r.Team.Coins = 0; r.Team.FreeUpgrades = 0; r.Chosen = 0; _server.Accounts["old"] = JsonUtility.ToJson(r);
             Assert.IsNull(p.Buy(One(At(p.Open(), Position.QB), "DAC", free: true))); Assert.AreEqual(1000, _server.Of("old").Team.Coins);
         }
+
+        [Test]
+        public void AnOlderTeamGetsTheSameTightEndOnThePhoneAndOnTheServer()
+        {
+            foreach (OffenseStyle style in Enum.GetValues(typeof(OffenseStyle)))
+            {
+                string who = "old" + style, file = Path.Combine(_dir, who + ".json"); var p = new Phone(_server, file, who); var t = p.Open();
+                Assert.IsNull(t.SetStyles(style, DefenseStyle.Pressure)); Assert.IsNull(t.GoToStep(SetupStep.Done)); p.Run();
+                string first = p.Open().Find("te1").Template.Id;
+                void Before(FranchiseState s) { s.Version = 3; s.Players = s.Players.Where(x => x.OwnedId != "te1").ToArray(); s.Starters = s.Starters.Take(Lineup.TightEnd).ToArray(); s.OffenseStyle = OffenseStyle.Balanced; }
+                // both as they were before there were tight ends, with another style chosen since
+                var old = JsonUtility.FromJson<FranchiseState>(File.ReadAllText(file)); Before(old); File.WriteAllText(file, JsonUtility.ToJson(old));
+                var r = _server.Of(who); Before(r.Team); int coins = r.Team.Coins; _server.Accounts[who] = JsonUtility.ToJson(r);
+                p.Restart(); t = p.Open(); Assert.AreEqual(LoadResult.Ok, t.Opened); Assert.AreEqual(Lineup.Roster, t.Players().Count);
+                Assert.AreEqual(first, t.Find("te1").Template.Id, "the man this offense begins with"); Assert.AreEqual(Lineup.TightEnd, t.Find("te1").Spot);
+                Assert.IsNull(t.SetStyles(style, DefenseStyle.Coverage)); p.Run();
+                var now = _server.Of(who); Assert.AreEqual(Lineup.Starters, now.Team.Starters.Length); Assert.AreEqual(coins, now.Team.Coins); Assert.AreEqual(4, now.Team.Version);
+                Assert.IsTrue(AccountRules.Same(p.Open().Saved(), now.Team), style.ToString());
+            }
+        }
+
+        [Test]
+        public void TheTightEndPlaysForYourTeam()
+        {
+            var p = Owner("ann"); var t = p.Open(); var te = t.Players()[Lineup.TightEnd];
+            Assert.AreEqual(Position.TE, te.Job); Assert.IsFalse(Lineup.IsDefense(te.Job)); Assert.AreEqual(0, Lineup.UnitOf(te.Spot));
+            var team = SnapshotToTeam.Build(t.Snapshot());
+            Assert.AreEqual(te.Template.Name, team.TightEnd.Name); Assert.AreEqual(te.Overall, team.TightEnd.Overall);
+            Assert.IsNotNull(t.Swap(te.Id, "o6"), "a receiver isn't a tight end");
+            foreach (var job in new[] { "AWR", "REL", "PBK" }) Assert.IsFalse(t.Raisable(te).Contains(job)); Assert.IsTrue(t.Raisable(te).Contains("RTE"));
+        }
         [Serializable] sealed class Before { public int Version, Revision; public TeamIdentity Identity; public Man[] Players; public string[] Starters; public OffenseStyle OffenseStyle; public DefenseStyle DefenseStyle; public SetupStep Setup; public SeasonState Season; }
         [Serializable] sealed class Man { public string OwnedId, TemplateId; public int Level; }
 
@@ -225,7 +256,7 @@ namespace FootballGame.Tests
         {
             Phone a = null, b = null;
             for (int i = 0; i < 3; i++) { MatchNote na, nb; (a, b, na, nb) = Kickoff("m" + i, a, b); b.Report(End(nb, MatchEnd.Played, 0, 7)); a.Report(End(na, MatchEnd.Played, 7, 0)); }
-            Assert.AreEqual(14, a.Paid[2].LevelUps.Length); Assert.AreEqual(2, a.Open().TeamLevel); Assert.AreEqual((1, 2), (a.Paid[2].TeamLevelBefore, a.Paid[2].TeamLevel));
+            Assert.AreEqual(Lineup.Starters, a.Paid[2].LevelUps.Length); Assert.AreEqual(2, a.Open().TeamLevel); Assert.AreEqual((1, 2), (a.Paid[2].TeamLevelBefore, a.Paid[2].TeamLevel));
             var qb = At(a.Open(), Position.QB); Assert.AreEqual(2, qb.Owned.Level); Assert.AreEqual(1, qb.Points); Assert.IsNull(a.Buy(One(qb, "DAC")));
         }
 
@@ -313,7 +344,7 @@ namespace FootballGame.Tests
         {
             string s = Sheet(l => { l[3][0] = 12; l[3][1] = 140; l[4][4] = -3; l[13][(int)Stat.Scrambles] = 1; });
             var back = StatSheet.Read(s); Assert.AreEqual(12, back[3][0]); Assert.AreEqual(140, back[3][1]); Assert.AreEqual(-3, back[4][4]); Assert.AreEqual(1, back[13][StatSheet.Stats - 1]); Assert.AreEqual(s, StatSheet.Write(back));
-            foreach (var bad in new[] { null, "", "1;2", new string(';', 13) + "x", new string(';', 13) + "99999", new string(';', 13) + new string(',', StatSheet.Stats), new string(';', 14) }) Assert.IsNull(StatSheet.Read(bad), bad);
+            foreach (var bad in new[] { null, "", "1;2", new string(';', 14) + "x", new string(';', 14) + "99999", new string(';', 14) + new string(',', StatSheet.Stats), new string(';', 13), new string(';', 15) }) Assert.IsNull(StatSheet.Read(bad), bad);
         }
 
         [Test]

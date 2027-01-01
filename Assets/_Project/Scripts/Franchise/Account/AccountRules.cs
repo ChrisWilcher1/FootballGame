@@ -24,7 +24,7 @@ namespace FootballGame.Franchise
         public SyncReply Handle(AccountRecord now, SyncRequest ask, out AccountRecord store, long utc = 0)
         {
             store = null;
-            now?.Team.BringUpToDate();
+            if (now != null) _catalog.BringUpToDate(now.Team);
             if (now != null && now.Chosen == 0) now.Chosen = now.Revision;   // from before earnings had revisions of their own
             if (ask == null) return new SyncReply { Result = SyncResult.Refused, Problem = "nothing was sent" };
             if (ask.Format > AccountRecord.CurrentFormat || ask.SaveVersion > FranchiseState.CurrentVersion) return new SyncReply { Result = SyncResult.ServerBehind };
@@ -133,7 +133,7 @@ namespace FootballGame.Franchise
                     foreach (DefenseStyle d in Enum.GetValues(typeof(DefenseStyle)))
                     {
                         s.OffenseStyle = o; s.DefenseStyle = d; _catalog.DrawRoster(s);
-                        if (Array.TrueForAll(s.Players, p => Array.Exists(sent.Players, q => q != null && q.OwnedId == p.OwnedId && q.TemplateId == p.TemplateId))) return s;
+                        if (Array.TrueForAll(s.Players, p => p.OwnedId == Catalog.TightEndId || Array.Exists(sent.Players, q => q != null && q.OwnedId == p.OwnedId && q.TemplateId == p.TemplateId))) return s;
                     }
             s.OffenseStyle = Enum.IsDefined(typeof(OffenseStyle), sent.OffenseStyle) ? sent.OffenseStyle : OffenseStyle.Balanced;
             s.DefenseStyle = Enum.IsDefined(typeof(DefenseStyle), sent.DefenseStyle) ? sent.DefenseStyle : DefenseStyle.Balanced;

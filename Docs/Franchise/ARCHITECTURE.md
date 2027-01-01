@@ -160,7 +160,7 @@ Two people can own the same template and develop it differently. Final ratings a
 
 ### Positions and roster
 
-The roster holds 20 players: 14 starters and 6 reserves. Players belong to offense or defense, never both.
+The roster holds 21 players: 15 starters, the tight end last, and 6 reserves. Players belong to offense or defense, never both.
 
 - **Offense positions:** QB, RB, FB, WR, TE, C and G.
 - **Defense positions:** DT, OLB, MLB, CB and S.
@@ -276,8 +276,8 @@ With fullbacks and tight ends also allowed to block the defensive front, both ro
 ### Rules
 
 - Players change only between plays. An audible may move to another formation only if the same seven people are already on the field.
-- The owner sets one lineup for each formation. Standard decides the 14 starters.
-- Replays, resumed games and online matches carry all 20 players and the formation of every play.
+- The owner sets one lineup for each formation. Standard decides 14 starters; the tight end comes in for his own plays.
+- Replays, resumed games and online matches carry all 21 players and the formation of every play.
 - Each new formation raises the engine’s rules version, as every gameplay change does today.
 
 ## 7. Saves and persistence

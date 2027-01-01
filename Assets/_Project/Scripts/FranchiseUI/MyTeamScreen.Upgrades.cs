@@ -54,7 +54,7 @@ namespace FootballGame.FranchiseUI
                     {
                         if (p.Ratings[r] >= UpgradeRules.Ceiling(p.Template, r)) continue;
                         double power = Team.Preview(Ask(p, r, 1, true)).PowerAfter;
-                        if (power > best) { best = power; _chosen = p.Id; Bench = false; Defense = p.Spot >= Lineup.PerSide; }
+                        if (power > best) { best = power; _chosen = p.Id; Bench = false; Defense = Lineup.UnitOf(p.Spot) == 1; }
                     }
             ShowUpgrade();
         }

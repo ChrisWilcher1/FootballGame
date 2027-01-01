@@ -35,6 +35,17 @@ namespace FootballGame.FranchiseMatch
         static OffScheme SchemeOf(OffenseStyle s) => s == OffenseStyle.PassHeavy ? OffScheme.AirRaid : s == OffenseStyle.RunHeavy ? OffScheme.Ground : OffScheme.Balanced;
         static DefScheme SchemeOf(DefenseStyle s) => s == DefenseStyle.Pressure ? DefScheme.Pressure : s == DefenseStyle.Coverage ? DefScheme.Zone : DefScheme.Balanced;
 
+        /// <summary>The man at one of the starting spots (<see cref="Lineup"/>) of a team in the match engine.</summary>
+        public static RosterSpot SpotAt(TeamInfo t, int spot) => spot == Lineup.TightEnd ? t.TightEnd : spot < Lineup.PerSide ? t.Offense[spot] : t.Defense[spot - Lineup.PerSide];
+
+        /// <summary>Skin tones by unit (0 offense) and slot, the tight end after the other seven.</summary>
+        public static int[,] Skins(RosterSnapshot s)
+        {
+            var skin = new int[2, Lineup.PerSide + 1];
+            for (int i = 0; i < Lineup.Starters; i++) skin[Lineup.UnitOf(i), i == Lineup.TightEnd ? Lineup.PerSide : i % Lineup.PerSide] = s.Starters[i].Skin;
+            return skin;
+        }
+
         /// <summary>A new playable team each time, always the same one. Throws FormatException when the snapshot is damaged.</summary>
         public static TeamInfo Build(RosterSnapshot s)
         {
@@ -48,7 +59,7 @@ namespace FootballGame.FranchiseMatch
             for (int i = 0; i < Lineup.Starters; i++)
             {
                 var p = s.Starters[i];
-                var spot = i < Lineup.PerSide ? t.Offense[i] : t.Defense[i - Lineup.PerSide];
+                var spot = SpotAt(t, i);
                 spot.Name = p.Name; spot.Number = p.Number;
                 spot.Athlete.Ratings = Read(p.Ratings);
                 spot.Overall = RosterFactory.PositionOverall(spot.Athlete.Ratings, spot.Group);

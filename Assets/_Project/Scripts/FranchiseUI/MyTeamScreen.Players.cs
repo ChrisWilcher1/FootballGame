@@ -55,7 +55,7 @@ namespace FootballGame.FranchiseUI
         /// <summary>The positions of the book's pages.</summary>
         public static readonly (string Name, Position[] Jobs)[] BookPages =
         {
-            ("QB", new[] { Position.QB }), ("RB", new[] { Position.RB }), ("WR", new[] { Position.WR }), ("LINE", new[] { Position.C, Position.G }),
+            ("QB", new[] { Position.QB }), ("RB", new[] { Position.RB }), ("WR", new[] { Position.WR }), ("TE", new[] { Position.TE }), ("LINE", new[] { Position.C, Position.G }),
             ("DT", new[] { Position.DT }), ("LB", new[] { Position.OLB, Position.MLB }), ("CB", new[] { Position.CB }), ("S", new[] { Position.S })
         };
         public int BookAt { get; private set; }
@@ -72,7 +72,7 @@ namespace FootballGame.FranchiseUI
         public void ShowBook(int page = 0) { bool here = _pages.Page is BookPage; BookAt = page; BookChosen = OnBookPage(page)[0].Id; Note = null; foreach (var t in OnBookPage(page)) FilmToo(t.Id, true); if (here) { _pages.Put(new BookPage(this)); _pages.Play(_pages.Style.Motion.Deal(_pages.Page, 1)); } else _pages.Turn(new BookPage(this), 1); }
         public void ChooseInBook(string template) { if (Buying) return; BookChosen = template; Note = null; _pages.Put(new BookPage(this)); }
         public void TradeForChosen() { Opening = null; Ask(Collect.BuyNamed, BookChosen, ShowCame); }
-        public void SeeChosen() { _chosen = Team.OwnerOf(BookChosen).Id; var p = Chosen; Bench = p.Spot < 0; Defense = p.Spot >= Lineup.PerSide; BenchFrom = 0; if (Bench) BenchFrom = Math.Max(0, Reserves().FindIndex(x => x.Id == p.Id)) / BenchAtOnce * BenchAtOnce; ShowDetails(); }
+        public void SeeChosen() { _chosen = Team.OwnerOf(BookChosen).Id; var p = Chosen; Bench = p.Spot < 0; Defense = Lineup.UnitOf(p.Spot) == 1; BenchFrom = 0; if (Bench) BenchFrom = Math.Max(0, Reserves().FindIndex(x => x.Id == p.Id)) / BenchAtOnce * BenchAtOnce; ShowDetails(); }
 
         // ------------------------------------------------------------------ letting go
 

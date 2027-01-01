@@ -9,7 +9,7 @@ using UnityEngine;
 namespace FootballGame.FranchiseUI
 {
     /// <summary>
-    /// MY TEAM: the owner's 20 players as cards, the season, and the steps that set a new team up. It keeps what is chosen
+    /// MY TEAM: the owner's players as cards, the season, and the steps that set a new team up. It keeps what is chosen
     /// and moves between its pages, which look and move like the rest of the menus. It shows data and sends requests to
     /// <see cref="TeamService"/>; it holds no rules of its own.
     /// </summary>
@@ -119,7 +119,7 @@ namespace FootballGame.FranchiseUI
             if (problem != null) { Note = problem; NoteTone = MenuTone.Bad; _pages.Put(new ComparePage(this)); return; }
             // follow the man who now starts
             _chosen = Team.Find(a.Id).Spot >= 0 ? a.Id : b.Id;
-            Defense = Chosen.Spot >= Lineup.PerSide; Bench = false;
+            Defense = Lineup.UnitOf(Chosen.Spot) == 1; Bench = false;
             Note = $"{b.Template.Name} and {a.Template.Name} traded places. Saved."; NoteTone = MenuTone.Good;
             _pages.Turn(new CardsPage(this), -1);
         }
@@ -150,7 +150,7 @@ namespace FootballGame.FranchiseUI
 
         public List<PlayerInfo> OnPage()
         {
-            if (!Bench) return Team.Players().FindAll(p => p.Spot >= 0 && p.Spot >= Lineup.PerSide == Defense);
+            if (!Bench) return Team.Players().FindAll(p => p.Spot >= 0 && Lineup.UnitOf(p.Spot) == 1 == Defense);
             var all = Reserves();
             if (all.Count <= Lineup.PerSide) return all;
             if (BenchFrom >= all.Count) BenchFrom = 0;

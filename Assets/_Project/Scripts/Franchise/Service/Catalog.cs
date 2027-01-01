@@ -37,7 +37,7 @@ namespace FootballGame.Franchise
                 foreach (var a in p.Also) CheckKeys(p, a, book);
                 _byId[p.Id] = p;
             }
-            foreach (OffenseStyle o in Enum.GetValues(typeof(OffenseStyle))) First(file.Offense, o.ToString());
+            foreach (OffenseStyle o in Enum.GetValues(typeof(OffenseStyle))) if (Find(First(file.Offense, o.ToString()).TightEnd)?.Pos != Position.TE) throw new FormatException($"The first players for {o} need a tight end.");
             foreach (DefenseStyle d in Enum.GetValues(typeof(DefenseStyle))) First(file.Defense, d.ToString());
         }
 
@@ -56,12 +56,32 @@ namespace FootballGame.Franchise
             var o = First(_file.Offense, s.OffenseStyle.ToString()); var d = First(_file.Defense, s.DefenseStyle.ToString());
             var ids = new List<string>(Lineup.Roster);
             ids.AddRange(o.Starters); ids.AddRange(d.Starters); ids.AddRange(o.Reserves); ids.AddRange(d.Reserves);
-            s.Players = new OwnedPlayer[Lineup.Roster]; s.Starters = new string[Lineup.Starters];
-            for (int i = 0; i < Lineup.Roster; i++)
+            s.Players = new OwnedPlayer[ids.Count]; s.Starters = new string[Lineup.TightEnd];
+            for (int i = 0; i < ids.Count; i++)
             {
                 s.Players[i] = new OwnedPlayer { OwnedId = "o" + (i + 1), TemplateId = ids[i] };
-                if (i < Lineup.Starters) s.Starters[i] = s.Players[i].OwnedId;
+                if (i < s.Starters.Length) s.Starters[i] = s.Players[i].OwnedId;
             }
+            AddTightEnd(s, o);
+        }
+
+        /// <summary>The first tight end's place on every team, so the phone and the server give an older team the same man.</summary>
+        internal const string TightEndId = "te1";
+
+        static void AddTightEnd(FranchiseState s, FirstPlayers offense)
+        {
+            Array.Resize(ref s.Players, s.Players.Length + 1); Array.Resize(ref s.Starters, Lineup.Starters);
+            s.Players[s.Players.Length - 1] = new OwnedPlayer { OwnedId = TightEndId, TemplateId = offense.TightEnd };
+            s.Starters[Lineup.TightEnd] = TightEndId;
+        }
+
+        /// <summary>Brings an older team up to date. One from before there were tight ends gets the one of the offense it began with.</summary>
+        public void BringUpToDate(FranchiseState s)
+        {
+            s.BringUpToDate();
+            if (s.Players == null || s.Starters?.Length != Lineup.TightEnd) return;
+            var center = Array.Find(s.Players, p => p?.OwnedId == "o1");
+            AddTightEnd(s, Array.Find(_file.Offense, f => f.Starters[0] == center?.TemplateId) ?? _file.Offense[0]);
         }
 
         static FirstPlayers First(FirstPlayers[] side, string style)

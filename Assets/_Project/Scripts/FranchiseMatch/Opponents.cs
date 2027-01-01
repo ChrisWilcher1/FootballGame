@@ -36,7 +36,7 @@ namespace FootballGame.FranchiseMatch
         int[] Overalls()
         {
             var t = Build(); var o = new int[Lineup.Starters];
-            for (int i = 0; i < o.Length; i++) o[i] = (i < Lineup.PerSide ? t.Offense[i] : t.Defense[i - Lineup.PerSide]).Overall;
+            for (int i = 0; i < o.Length; i++) o[i] = SnapshotToTeam.SpotAt(t, i).Overall;
             return o;
         }
     }

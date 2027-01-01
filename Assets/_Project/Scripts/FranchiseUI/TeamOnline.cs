@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FootballGame.Franchise;
+using FootballGame.FranchiseMatch;
 using FootballGame.Game;
 using FootballGame.Sim.Matches;
 using FootballGame.Sim.Net;
@@ -74,7 +75,7 @@ namespace FootballGame.FranchiseUI
             }
             OnlineSession.Own = new OwnTeamsGame
             {
-                Venue = TeamGames.Ground(home.Identity), Skin = new[] { Skins(home), Skins(away) },
+                Venue = TeamGames.Ground(home.Identity), Skin = new[] { SnapshotToTeam.Skins(home), SnapshotToTeam.Skins(away) },
                 Again = Begin,
                 Ended = (how, result, us, them, game) =>
                 {
@@ -92,13 +93,6 @@ namespace FootballGame.FranchiseUI
             GameSetup.TeamGame = null;
             GameSetup.Online = true; GameSetup.Started = true; GameSetup.Career = false; GameSetup.Drill = false; GameSetup.Resume = false;
             GameSetup.Practice = -1; GameSetup.Tutorial = -1;
-        }
-
-        static int[,] Skins(RosterSnapshot s)
-        {
-            var skin = new int[2, Lineup.PerSide];
-            for (int i = 0; i < Lineup.Starters; i++) skin[i / Lineup.PerSide, i % Lineup.PerSide] = s.Starters[i].Skin;
-            return skin;
         }
     }
 }

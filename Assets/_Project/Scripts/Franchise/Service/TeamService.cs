@@ -68,7 +68,7 @@ namespace FootballGame.Franchise
         /// <summary>Open the saved team, or make a new owner's first one.</summary>
         public void Open()
         {
-            Opened = _store.Load(s => { s.BringUpToDate(); return Check(s) == null; }, out _state);
+            Opened = _store.Load(s => { _catalog.BringUpToDate(s); return Check(s) == null; }, out _state);
             if (Opened == LoadResult.Ok || Opened == LoadResult.NewerVersion) return;
             if (Opened == LoadResult.Damaged) _store.SetAside();
             var fresh = _catalog.NewTeam();
@@ -112,7 +112,7 @@ namespace FootballGame.Franchise
 
         // ------------------------------------------------------------------ reading
 
-        /// <summary>The 14 starters in lineup order, then the reserves.</summary>
+        /// <summary>The 15 starters in lineup order, then the reserves.</summary>
         public List<PlayerInfo> Players()
         {
             var list = new List<PlayerInfo>(Lineup.Roster);
@@ -202,10 +202,12 @@ namespace FootballGame.Franchise
         /// <summary>The team the server has becomes the team here. Null when that is done and saved; otherwise why not.</summary>
         public string Take(FranchiseState theirs)
         {
-            string wrong = Check(theirs);
-            if (wrong != null) return wrong;
+            if (theirs?.Players == null || theirs.Starters == null) return Check(theirs);
             var s = theirs.Copy();
-            s.BringUpToDate(); s.Revision = _state.Revision;
+            _catalog.BringUpToDate(s);
+            string wrong = Check(s);
+            if (wrong != null) return wrong;
+            s.Revision = _state.Revision;
             return Keep(s);
         }
 

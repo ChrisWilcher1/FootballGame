@@ -66,10 +66,10 @@ namespace FootballGame.Tests
                     var team = TeamSession.Open();
                     Assert.IsNull(team.SetStyles(o, d));
                     var all = team.Players(); string who = o + " " + d;
-                    Assert.AreEqual(62.0, all.Take(14).Average(p => p.Overall), 1e-9, who);
+                    Assert.AreEqual(62.0, all.Take(Lineup.Starters).Average(p => p.Overall), 1e-9, who);
                     Assert.AreEqual(62.0, team.Power, 1.0, who);
-                    Assert.AreEqual(20, all.Select(p => p.Template.Number).Distinct().Count(), who + ": nobody shares a number");
-                    Assert.AreEqual(20, all.Select(p => p.Template.Name).Distinct().Count(), who);
+                    Assert.AreEqual(Lineup.Roster, all.Select(p => p.Template.Number).Distinct().Count(), who + ": nobody shares a number");
+                    Assert.AreEqual(Lineup.Roster, all.Select(p => p.Template.Name).Distinct().Count(), who);
                 }
         }
 
@@ -130,7 +130,7 @@ namespace FootballGame.Tests
             string old = JsonUtility.ToJson(new OldTeam
             {
                 Version = 1, Revision = 9, Identity = new OldIdentity { Name = "Your Team", Mono = "Y", Primary = 0x12294D, Secondary = 0xFFC93C, Accent = 0xFFFFFF },
-                Players = team.Players().Select(p => new OwnedPlayer { OwnedId = p.Id, TemplateId = p.Template.Id }).ToArray(), Starters = team.Players().Take(14).Select(p => p.Id).ToArray()
+                Players = team.Players().Where(p => p.Template.Pos != Position.TE).Select(p => new OwnedPlayer { OwnedId = p.Id, TemplateId = p.Template.Id }).ToArray(), Starters = team.Players().Take(Lineup.TightEnd).Select(p => p.Id).ToArray()
             });
             File.WriteAllText(Save, old);
             var now = TeamSession.Open();

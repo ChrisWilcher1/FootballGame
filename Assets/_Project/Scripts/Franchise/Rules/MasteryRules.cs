@@ -5,6 +5,7 @@ namespace FootballGame.Franchise
     /// <summary>
     /// A player masters his job by doing it (design specification, section 5). An average match is worth about 100 points at
     /// every position; the numbers were set again on January 1, 2027 from 210 computer games by a starting team.
+    /// The tight end is only out there for his own plays, so each thing he does counts for more.
     /// </summary>
     public static class MasteryRules
     {
@@ -34,6 +35,7 @@ namespace FootballGame.Franchise
                 case Position.QB: p = 6 * N(Stat.Completions) + 0.4 * Math.Max(0, N(Stat.PassYards)) + 40 * N(Stat.PassTds) + 15 * N(Stat.Scrambles) - 10 * N(Stat.Thrown); break;
                 case Position.RB: p = 1.5 * Math.Max(0, N(Stat.RushYards) + N(Stat.CatchYards)) + 8 * N(Stat.Catches) + 40 * (N(Stat.RushTds) + N(Stat.CatchTds)) + 10 * (N(Stat.Broken) + N(Stat.Moves)) + 5 * (N(Stat.PassHeld) + N(Stat.RunHeld)); break;
                 case Position.WR: p = Math.Max(0, N(Stat.RushYards) + N(Stat.CatchYards)) + 15 * N(Stat.Catches) + 40 * (N(Stat.RushTds) + N(Stat.CatchTds)) + 15 * N(Stat.Contested) + 5 * N(Stat.RunHeld); break;
+                case Position.TE: p = 2.5 * Math.Max(0, N(Stat.RushYards) + N(Stat.CatchYards)) + 30 * N(Stat.Catches) + 40 * (N(Stat.RushTds) + N(Stat.CatchTds)) + 15 * N(Stat.Contested) + 30 * N(Stat.RunHeld) + 40 * N(Stat.Opened); break;
                 case Position.C: case Position.G: p = 6 * N(Stat.PassHeld) + 7 * N(Stat.RunHeld) + 15 * N(Stat.Opened); break;
                 case Position.DT: p = 40 * N(Stat.Tackles) + 120 * N(Stat.Sacks) + 18 * N(Stat.Pressures) + 40 * N(Stat.Stuffs); break;
                 case Position.OLB: case Position.MLB: p = 20 * N(Stat.Tackles) + 80 * N(Stat.Sacks) + 20 * N(Stat.ForLoss) + 30 * N(Stat.Breakups) + 60 * N(Stat.Picks) + 10 * N(Stat.Pressures); break;
@@ -49,6 +51,7 @@ namespace FootballGame.Franchise
             Position.QB => "Completions, passing yards, touchdowns and scrambles. An interception costs points.",
             Position.RB => "Yards, catches, touchdowns, tackles he beats and blocks he holds.",
             Position.WR => "Catches, yards, touchdowns, catches in traffic and blocks he holds.",
+            Position.TE => "Catches, yards, touchdowns, run blocks he holds and runs he opens.",
             Position.C => "Pass and run blocks he holds, and runs he opens.",
             Position.G => "Pass and run blocks he holds, and runs he opens.",
             Position.DT => "Pressures, sacks, tackles and runs he stuffs.",

@@ -3,7 +3,7 @@
 
 Dec 27, 2026
 
-My Team becomes a collection game built on real attributes: earn Coins by playing, raise the ratings you choose, collect 120 players, and turn copies into better ones. This follows the design brief of December 27 and the override and names that came after it. The design was approved on December 27 with every recommendation below. Since January 1 the later steps may go on without asking about each one.
+My Team becomes a collection game built on real attributes: earn Coins by playing, raise the ratings you choose, collect 128 players, and turn copies into better ones. This follows the design brief of December 27 and the override and names that came after it. The design was approved on December 27 with every recommendation below. Since January 1 the later steps may go on without asking about each one.
 
 ## 1. Conflicts and decisions
 
@@ -67,7 +67,7 @@ With 30 upgrades each, all-round players won 69% and specialists won 92.5%, both
 | 6 | Unlock pace, with Ranked at about match 11 | Yes. By then a new owner has upgraded, recruited and seen a first copy. |
 | 7 | Reserves count for nothing in Team OVR and show as Depth | Yes |
 | 8 | Counters for blocks, pressures, moves and scrambles | Yes. They record play and never affect it. |
-| 9 | 120 players at launch, 40 places on a team | Yes |
+| 9 | 128 players at launch, 40 places on a team | Yes |
 | 10 | Two ability slots per player | Yes |
 | 11 | Coaches stay | Yes |
 | 12 | Tight end and fullback formations | One approval each, as agreed before |
@@ -123,7 +123,7 @@ Position speed limits always apply. An Elite receiver or corner can reach 99, wh
 | Exchange | See below | Fragments |
 | Daily offer | A named player at a fixed price: Common 400, Uncommon 1,000, Rare 3,000. No Elites. | Coins; shares the one purchase a day with the Recruit Pack |
 
-- The book holds 49 Common, 39 Uncommon, 22 Rare and 10 Elite players. Each side’s starting list has three Uncommon players among its ten.
+- The book holds 52 Common, 41 Uncommon, 24 Rare and 11 Elite players. Each side’s starting list has three Uncommon players among its ten.
 - A full position (or a full team of 40) makes a new player wait until somebody is released.
 - The odds sit on the pack before it is opened. Cash never buys a pack or a player.
 - A new player joins two levels behind your best player, with his Skill Points waiting. A good recruit is usable at once and costs only Coins to raise.
@@ -146,7 +146,7 @@ Position speed limits always apply. An Elite receiver or corner can reach 99, wh
 
 ### The collection book
 
-It shows all 120 players, owned or in silhouette, by position and rarity. A player stays in the book after he is released. Reaching 25, 35, 50, 70 and 100 different players pays 250, 500, 1,000, 2,000 and 4,000 Coins.
+It shows all 128 players, owned or in silhouette, by position and rarity. A player stays in the book after he is released. Reaching 25, 35, 50, 70 and 100 different players pays 250, 500, 1,000, 2,000 and 4,000 Coins.
 
 ### Places on the team
 
@@ -156,7 +156,7 @@ My Team holds 40 players. When it is full, a new player waits until there is roo
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 3 | 5 | 6 | 4 | 7 | 5 | 5 | 5 | 3 |
 
-These are the most of each. They add up to 43, so an owner chooses where to be deep. The match roster stays 20: 14 starters and 6 reserves.
+These are the most of each. They add up to 43, so an owner chooses where to be deep. The match roster is 21: 15 starters, with the tight end as the fifteenth, and 6 reserves.
 
 ## 4. Raising a player
 
@@ -339,7 +339,7 @@ The model’s owner always buys the most overall for each Coin. One who only buy
 - **Paid speed-ups would decide Ranked.** An owner who paid for double XP and Coins would stand at 84 after 100 matches instead of 77. Measured games put a gap that size above an 80% win rate. That is why Cash buys looks only.
 - **Strong winners still pile up Coins.** Packs hold a regular owner’s balance near 15,000 after 1,000 matches, but someone who wins 60% has about 100,000. Looks bought with Coins and higher cup fees are the next things to try.
 - **Waiting Skill Points.** After 500 matches about 60 are unused, mostly on players at their ceiling. New recruits are the use for that stage.
-- **The collection runs dry.** A regular owner has about 110 of 120 players after 1,000 matches, so new players must be added over time.
+- **The collection runs dry.** A regular owner has about 110 of 128 players after 1,000 matches, so new players must be added over time.
 - **Copy chains can’t create value.** Each rarity gives back less than its own exchange costs, so repeated trading always shrinks.
 - **Many accounts and arranged losses.** Friend matches pay nothing, repeated opponents stop paying, and quitting counts as a loss without XP.
 - **Not modeled yet:** the split accuracy ratings, tight ends, season track, cup and event rewards beyond Coins, the extra Skill Point for Fragments, coaches, looks bought with Coins, and owners who stop and return.
@@ -350,7 +350,7 @@ The model’s owner always buys the most overall for each Coin. One who only buy
 
 |  | Team OVR | Competitive Rating |
 | --- | --- | --- |
-| Made from | The 14 starters’ attributes, abilities and coach | Ranked results and how strong the opponent was |
+| Made from | The 15 starters’ attributes, abilities and coach | Ranked results and how strong the opponent was |
 | Starts at | 62 | 1,000 |
 | Changes when | An upgrade, a lineup change, a new player | A Ranked match ends |
 | Used for | Comparing rosters, building a team, fair pairing | Pairing, leagues, leaderboards, cup seeding |

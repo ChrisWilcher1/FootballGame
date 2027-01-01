@@ -75,7 +75,7 @@ namespace FootballGame.Franchise
         {
             ("quarterbacks", 3, new[] { Position.QB }), ("running backs", 5, new[] { Position.RB }), ("receivers", 6, new[] { Position.WR }),
             ("offensive linemen", 7, new[] { Position.C, Position.G }), ("defensive tackles", 5, new[] { Position.DT }), ("linebackers", 5, new[] { Position.OLB, Position.MLB }),
-            ("cornerbacks", 5, new[] { Position.CB }), ("safeties", 3, new[] { Position.S })
+            ("cornerbacks", 5, new[] { Position.CB }), ("safeties", 3, new[] { Position.S }), ("tight ends", 4, new[] { Position.TE })
         };
         /// <summary>The most players a team can have of this kind, and what they are called.</summary>
         public static (string Name, int Most, Position[] Jobs) PlaceOf(Position p) => Array.Find(Places, x => Array.IndexOf(x.Jobs, p) >= 0);

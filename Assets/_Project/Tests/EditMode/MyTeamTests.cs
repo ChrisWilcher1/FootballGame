@@ -32,17 +32,17 @@ namespace FootballGame.Tests
         }
 
         [Test]
-        public void TheFirstTeamIsTwentyPlayersWithStartersAt62()
+        public void TheFirstTeamIsTwentyOnePlayersWithStartersAt62()
         {
             var team = TeamSession.Open();
             Assert.AreEqual(LoadResult.Missing, team.Opened);
             var all = team.Players();
-            Assert.AreEqual(20, all.Count);
-            Assert.AreEqual(14, all.Count(p => p.Spot >= 0));
-            Assert.AreEqual(62.0, all.Take(14).Average(p => p.Overall), 1e-9, "starters' average overall");
+            Assert.AreEqual(Lineup.Roster, all.Count);
+            Assert.AreEqual(Lineup.Starters, all.Count(p => p.Spot >= 0));
+            Assert.AreEqual(62.0, all.Take(Lineup.Starters).Average(p => p.Overall), 1e-9, "starters' average overall");
             Assert.AreEqual(62.0, team.Power, 0.5, "Team Power");
-            Assert.AreEqual(20, all.Select(p => p.Template.Number).Distinct().Count(), "nobody shares a number");
-            Assert.AreEqual(20, all.Select(p => p.Template.Name).Distinct().Count());
+            Assert.AreEqual(Lineup.Roster, all.Select(p => p.Template.Number).Distinct().Count(), "nobody shares a number");
+            Assert.AreEqual(Lineup.Roster, all.Select(p => p.Template.Name).Distinct().Count());
             foreach (var p in all) Assert.That(p.Template.Skin, Is.InRange(0, 6), p.Template.Name);
         }
 
@@ -65,7 +65,7 @@ namespace FootballGame.Tests
             var league = League.Build(0, 0);
             foreach (var p in TeamSession.LoadCatalog().Players)
             {
-                var spot = league.Offense.Concat(league.Defense).First(s => s.Group == SimRatingBook.GroupOf(p.Pos));
+                var spot = league.Offense.Concat(league.Defense).Append(league.TightEnd).First(s => s.Group == SimRatingBook.GroupOf(p.Pos));
                 var has = ((Rating[])Enum.GetValues(typeof(Rating))).Where(spot.Athlete.Ratings.Has).Select(r => r.ToString());
                 CollectionAssert.AreEquivalent(has, p.Base.Keys, p.Name);
             }
@@ -147,7 +147,7 @@ namespace FootballGame.Tests
             File.WriteAllText(Save, "not a team");
             var team = TeamSession.Open();
             Assert.AreEqual(LoadResult.Damaged, team.Opened);
-            Assert.AreEqual(20, team.Players().Count);
+            Assert.AreEqual(Lineup.Roster, team.Players().Count);
             Assert.AreEqual("not a team", File.ReadAllText(Save + ".damaged"));
         }
 

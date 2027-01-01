@@ -24,7 +24,7 @@ namespace FootballGame.Franchise
         /// <summary>What the coach's suggested plays lean toward.</summary>
         public OffenseStyle OffenseStyle;
         public DefenseStyle DefenseStyle;
-        /// <summary>The 14 starters in lineup order (<see cref="Lineup"/>).</summary>
+        /// <summary>The 15 starters in lineup order (<see cref="Lineup"/>).</summary>
         public SnapshotPlayer[] Starters;
     }
 }

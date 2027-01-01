@@ -29,23 +29,25 @@ namespace FootballGame.FranchiseUI
         public static TeamInfo Read(byte[] data)
         {
             var t = SnapshotToTeam.Build(Roster(data));
-            foreach (var unit in new[] { t.Offense, t.Defense })
-                foreach (var spot in unit)
-                    foreach (Rating r in Enum.GetValues(typeof(Rating)))
-                        if (spot.Athlete.Ratings.Get(r) is double v && (v < 20 || v > 99)) throw new FormatException("a rating that can't be");
+            for (int i = 0; i < Lineup.Starters; i++)
+            {
+                var spot = SnapshotToTeam.SpotAt(t, i);
+                foreach (Rating r in Enum.GetValues(typeof(Rating)))
+                    if (spot.Athlete.Ratings.Get(r) is double v && (v < 20 || v > 99)) throw new FormatException("a rating that can't be");
+            }
             return t;
         }
 
         public static RosterSnapshot HomeOf(MatchSetup s) => Roster(s.HomeTeam);
         public static RosterSnapshot AwayOf(MatchSetup s) => Roster(s.AwayTeam);
 
-        /// <summary>What this side's 14 starters did, for the server (<see cref="StatSheet"/>).</summary>
+        /// <summary>What this side's 15 starters did, for the server (<see cref="StatSheet"/>).</summary>
         public static string Sheet(Match m, int side)
         {
             var lines = new int[Lineup.Starters][];
             for (int i = 0; i < lines.Length; i++)
             {
-                var spot = i < Lineup.PerSide ? m.Teams[side].Offense[i] : m.Teams[side].Defense[i - Lineup.PerSide];
+                var spot = SnapshotToTeam.SpotAt(m.Teams[side], i);
                 var b = m.Stats.For(spot); var w = m.Stats.WorkOf(spot);
                 // in the order of Stat
                 lines[i] = new[]

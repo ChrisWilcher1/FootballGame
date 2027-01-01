@@ -104,13 +104,10 @@ namespace FootballGame.FranchiseUI
                 var club = Opponents.Find(s?.Opponent);
                 if (club == null) throw new FormatException("unknown club '" + s?.Opponent + "'");
                 SnapshotToTeam.Build(s.Team);   // a damaged roster stops here, not at kickoff
-                var skin = new int[2, Lineup.PerSide];
-                for (int i = 0; i < Lineup.Starters; i++) skin[i / Lineup.PerSide, i % Lineup.PerSide] = s.Team.Starters[i].Skin;
-                // your team has no tight end yet, so the other one leaves theirs at home
-                Func<TeamInfo> yours = () => SnapshotToTeam.Build(s.Team), theirs = () => { var t = club.Build(); t.TightEnd = null; return t; };
+                Func<TeamInfo> yours = () => SnapshotToTeam.Build(s.Team), theirs = club.Build;
                 return new TeamGame
                 {
-                    Setup = text, Home = s.Away ? theirs : yours, Away = s.Away ? yours : theirs, Side = s.Away ? 1 : 0, Skin = skin,
+                    Setup = text, Home = s.Away ? theirs : yours, Away = s.Away ? yours : theirs, Side = s.Away ? 1 : 0, Skin = SnapshotToTeam.Skins(s.Team),
                     Venue = s.Away ? club.Ground : Ground(s.Team.Identity), HalfSec = s.HalfSec, Counts = s.Kind == TeamGameKind.Season || s.Kind == TeamGameKind.First
                 };
             }

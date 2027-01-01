@@ -13,7 +13,7 @@ namespace FootballGame.Franchise
     }
 
     /// <summary>
-    /// What a team's 14 starters did in one match, as text both phones send to the server. Both play the same match, so
+    /// What a team's 15 starters did in one match, as text both phones send to the server. Both play the same match, so
     /// both write the same two sheets, and the server believes a sheet only when it gets it from both.
     /// </summary>
     public static class StatSheet

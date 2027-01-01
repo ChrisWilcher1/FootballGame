@@ -99,8 +99,9 @@ namespace FootballGame.FranchiseUI
 
             var players = Screen.OnPage();
             var me = Screen.Chosen;
-            const float w = 184, gap = 8.666f, y = 136, h = 326;
+            const float gap = 8.666f, y = 136, h = 326;
             int more = Screen.Bench ? Screen.Reserves().Count : 0; bool pages = more > players.Count; int places = pages ? Lineup.PerSide : players.Count;
+            float w = places > Lineup.PerSide ? 159.9f : 184f;   // the offense has the tight end too
             float left = (Width - places * w - (places - 1) * gap) * 0.5f;
             for (int i = 0; i < players.Count; i++)
             {

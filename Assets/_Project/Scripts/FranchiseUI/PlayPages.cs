@@ -30,7 +30,7 @@ namespace FootballGame.FranchiseUI
             Style.Image(p, 520, 30, 230, 230, LogoPainter.Sprite(me, 256));
             Pay(p, 206, "A win", $"{AccountRules.WinCoins} Coins and {AccountRules.WinXp} XP");
             Pay(p, 250, "A loss or a tie", $"{AccountRules.LossXp} XP");
-            Style.Words(p, 36, 304, 700, 66, $"The XP goes to each of your 14 starters. The first {AccountRules.PaidWinsADay} wins a day pay Coins. Leaving early counts as a loss and brings nothing.", 24);
+            Style.Words(p, 36, 304, 700, 66, $"The XP goes to each of your {Lineup.Starters} starters. The first {AccountRules.PaidWinsADay} wins a day pay Coins. Leaving early counts as a loss and brings nothing.", 24);
             if (Screen.OnlineOpen) Style.Button(p, 32, 404, 440, 108, "FIND A MATCH", MenuTone.Main, Screen.FindMatch, 50);
             string said = Screen.Note ?? (!Screen.OnlineOpen ? "Online matches aren't available in this version." : Team.Matches == 0 ? "Your first online match" : $"{Team.Wins} {(Team.Wins == 1 ? "win" : "wins")} in {Count(Team.Matches, "match", "matches")}");
             Style.Words(p, Screen.OnlineOpen ? 494 : 36, 404, Screen.OnlineOpen ? 256 : 700, 108, said, 25, MenuTone.Plain, TextAnchor.MiddleLeft, Screen.Note != null);
@@ -102,7 +102,7 @@ namespace FootballGame.FranchiseUI
             for (int i = 0; i < Lineup.Starters; i++)
             {
                 var t = known.Everybody.FirstOrDefault(x => x.Name == team.Starters[i].Name);
-                if (t != null) all.Add(new Star { Template = t, Job = Lineup.NameOf(i), Overall = (i < Lineup.PerSide ? built.Offense[i] : built.Defense[i - Lineup.PerSide]).Overall });
+                if (t != null) all.Add(new Star { Template = t, Job = Lineup.NameOf(i), Overall = SnapshotToTeam.SpotAt(built, i).Overall });
             }
             return all.OrderByDescending(x => x.Overall).ThenByDescending(x => x.Template.Tier).Take(3).ToList();
         }
@@ -168,7 +168,7 @@ namespace FootballGame.FranchiseUI
             if (extras.Count > 0) { Reached(right, extras, ups.Count); Buttons(); return; }
             Style.Words(right, 30, 92, 600, 36, ups.Count == 0 ? waiting ? "" : "Nobody reached a new level this time. Your starters' progress:" : "New levels, and a Skill Point for each:", 25, MenuTone.Soft);
             var rows = ups.Count > 0 ? ups : Team.Players().Where(p => p.Spot >= 0).OrderByDescending(p => p.Owned.Xp / (float)UpgradeRules.XpForNext(p.Owned.Level)).Take(5).ToList();
-            bool two = rows.Count > 7;   // all 14 can reach a level together
+            bool two = rows.Count > 7;   // all of them can reach a level together
             for (int i = 0; i < rows.Count; i++)
             {
                 var p = rows[i]; int next = UpgradeRules.XpForNext(p.Owned.Level);

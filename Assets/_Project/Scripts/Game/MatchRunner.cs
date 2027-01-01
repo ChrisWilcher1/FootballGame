@@ -268,7 +268,7 @@ namespace FootballGame.Game
                         if (tightEnd && (unit == 1 || team.TightEnd == null || System.Array.IndexOf(team.Offense, team.TightEnd) >= 0)) continue;
                         var spot = tightEnd ? team.TightEnd : unit == 0 ? team.Offense[slot] : team.Defense[slot];
                         float bulk = spot.Group == PositionGroup.OL || spot.Group == PositionGroup.DL ? 1.18f : spot.Group == PositionGroup.LB ? 1.06f : 1f;
-                        int tone = _career != null && spot == _mySpot ? _career.Player.Skin : tightEnd ? -1 : _teamGame != null && t == _teamGame.Side ? _teamGame.Skin[unit, slot] : _peer != null && OnlineSession.Own != null ? OnlineSession.Own.Skin[t][unit, slot] : -1;
+                        int tone = _career != null && spot == _mySpot ? _career.Player.Skin : _teamGame != null && t == _teamGame.Side ? _teamGame.Skin[unit, slot] : _peer != null && OnlineSession.Own != null ? OnlineSession.Own.Skin[t][unit, slot] : -1;
                         var go = PlayerModelBuilder.Create($"{team.Abbr} {spot.Number}", uniforms[t], spot.Number, bulk, t * 97 + unit * 13 + slot, tone, PlayerModelBuilder.BuildFor(spot.Group));
                         go.transform.SetParent(transform, false);
                         if (_career != null && tone >= 0 && _career.Player.Height > 0)

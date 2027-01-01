@@ -56,6 +56,7 @@ namespace FootballGame.Franchise
         {
             [Position.QB] = new[] { ("SAC", "ACC"), ("MAC", "ACC"), ("DAC", "ACC"), ("TOR", "AGI") },
             [Position.WR] = new[] { ("CIT", "CTH") },
+            [Position.TE] = new[] { ("CIT", "CTH") },
         };
 
         /// <summary>A player's ratings before any upgrade, as his card shows them.</summary>
@@ -91,6 +92,7 @@ namespace FootballGame.Franchise
             ["LB Coverage"] = new[] { "MCV", "ZCV" }, ["LB Pass Rush"] = new[] { "PRS", "ACL" }, ["LB Run Stopper"] = new[] { "TAK", "BSH" },
             ["CB Man"] = new[] { "MCV", "SPD" }, ["CB Zone"] = new[] { "ZCV", "AWR" }, ["CB Press"] = new[] { "STR", "MCV" },
             ["S Ball Hawk"] = new[] { "ZCV", "SPD" }, ["S Coverage"] = new[] { "MCV", "AGI" }, ["S Physical"] = new[] { "TAK", "STR" },
+            ["TE Receiving"] = new[] { "CTH", "RTE" }, ["TE Vertical"] = new[] { "SPD", "ACL" }, ["TE Blocking"] = new[] { "RBK", "STR" },
         };
 
         static string GroupOf(Position p) => p == Position.C || p == Position.G ? "OL" : p == Position.OLB || p == Position.MLB ? "LB" : p.ToString();
@@ -102,7 +104,7 @@ namespace FootballGame.Franchise
 
         static int SpeedLimit(PlayerTemplate t) => t.Pos switch
         {
-            Position.WR => 98, Position.CB => 97, Position.RB => 96, Position.S => 93, Position.OLB => 89, Position.MLB => 89,
+            Position.WR => 98, Position.CB => 97, Position.RB => 96, Position.S => 93, Position.OLB => 89, Position.MLB => 89, Position.TE => 90,
             Position.DT => 80, Position.QB => t.Archetype == "Dual Threat" ? 90 : 78, _ => 64
         };
 
@@ -123,6 +125,8 @@ namespace FootballGame.Franchise
         /// </summary>
         public static bool HasJob(Position pos, string rating)
         {
+            // a tight end is never pressed, and nobody asks him to hold up a rusher
+            if (pos == Position.TE) return !(rating == "AWR" || rating == "REL" || rating == "PBK" || rating == "JMP" || rating == "VIS");
             switch (rating)
             {
                 case "RTE": case "JMP": case "VIS": return false;
