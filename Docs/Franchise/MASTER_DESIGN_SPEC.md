@@ -190,6 +190,15 @@ Prices follow the rating, not the overall gained. I tried the second as well: it
 
 **A regular owner makes about five upgrades a match in the first 50 matches.** That is still a lot of tapping. The upgrade screen therefore needs a “suggested upgrades” button that shows the whole list first, follows each player’s archetype and asks once.
 
+### As built on January 1, 2027
+
+- Prices, XP and ceilings are the proposed ones above. A new owner, and every team that exists already, gets 1,000 Coins and one free upgrade.
+- Only the server changes Coins, XP, levels and ratings. The phone shows what an upgrade would do, and its team changes when the answer arrives. Without a connection nothing is bought.
+- Routes, high catches, vision, a passer's and a lineman's awareness and a defender's catching are not for sale, because they change next to nothing in a match today.
+- **Online My Team matches pay.** A win brings 100 Coins and 100 XP for each starter, a loss or a tie 60 XP. Ten wins a day pay Coins, and three matches a day against the same opponent count. Leaving is a loss without XP. A lost connection counts for nobody.
+- Both phones report each match, and it counts when the two reports agree and each side had the team it showed.
+- **Growth is slower until packs exist.** Without packs, goals and milestones a regular owner reaches 68 at 50 matches, 72 at 100 and 74 at 150, because Common players stop near 85. The table in section 6 includes all of those.
+
 ### Archetypes
 
 An archetype sets the two specialty ratings, the starting shape and the suggested upgrades. It never forbids another rating.
@@ -610,7 +619,7 @@ What was run for this specification: the economy above, and about 9,400 computer
 
 ## 14. Building order
 
-Each step needs its own approval, runs all existing tests, and is played before the next begins.
+Since January 1 the later steps may go on without asking about each one. Each still runs all existing tests. Merging into main, installing on the phone, spending money, and putting the server where players are each need their own yes.
 
 | Step | What | Needs first |
 | --- | --- | --- |
@@ -619,7 +628,7 @@ Each step needs its own approval, runs all existing tests, and is played before 
 | 3 | My Team tutorial, styles and first season (written, paused) | Can go earlier, since it earns nothing |
 | 4 | Counters for blocks, pressures and moves | Step 1 |
 | 5 | Team account on a server | A choice of service and its cost |
-| 6 | Coins, XP and upgrades | Steps 2 and 5 |
+| 6 | Coins, XP and upgrades (built January 1, in the test area) | Steps 2 and 5 |
 | 7 | Goals and mastery | Steps 4 and 6 |
 | 8 | Packs, collection and exchange, with the other 50 players | Step 6 |
 | 9 | One tight end, two tight ends, I-Formation, each with its defense | Step 2, one approval each |

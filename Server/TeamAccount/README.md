@@ -2,10 +2,12 @@
 
 My Team's server: one Unity Cloud Code module with one function, `Sync`. A phone sends its team and gets the server's
 answer. The rules are the game's own (`Assets/_Project/Scripts/Franchise/Account`), compiled into the module, so they are
-tested without a server in `TeamAccountTests`.
+tested without a server in `TeamAccountTests` and `TeamUpgradeTests`.
 
 - The team is private player data in Cloud Save (key `team`). Only this module can read or write it.
-- The server owns the players and their levels. The owner's choices (name, colors, styles, lineup, season) come from the
+- The server owns the players, their levels and upgrades, and the Coins. Upgrades are bought here, all of a list or none.
+- Each online match has a private custom item `match-<id>` with one key per player. Both phones report; a player is paid on
+  his own call once the two reports agree (`MatchRules`). The owner's choices (name, colors, styles, lineup, season) come from the
   phone and are checked. A season earns nothing.
 - `Franchise` changes that alter the saved team or the player list need a new deployment before a game that has them.
 
