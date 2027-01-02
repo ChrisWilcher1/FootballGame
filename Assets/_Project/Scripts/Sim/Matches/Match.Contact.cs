@@ -276,6 +276,8 @@ namespace FootballGame.Sim.Matches
         /// StripFumbleK: a second man ripping at a runner who is already held.
         /// </summary>
         public const double StripFumbleK = 3.0, StripTackleK = 0.33;
+        /// <summary>Share of those tackle odds a strip from straight behind gives up: the ball comes out more often from there, and he still most likely misses.</summary>
+        public double StripTackleBack = 0.15;
         /// <summary>Odds the ball comes out at an even matchup, timed right.</summary>
         public double StripBase = 0.22;
         /// <summary>Share of the runner's speed the loose ball loses when it is ripped out (a fumble in a tackle starts with half of it).</summary>

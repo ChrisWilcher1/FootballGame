@@ -28,8 +28,10 @@ namespace FootballGame.Sim.Matches
         /// 35: the simulation's own sine, exponential and the like (DetMath), the same on every device (Dec 28).
         /// 36: flicks on defense: SHED, and STRIP is a gamble (Dec 28).
         /// 37: a formation with a tight end (Jan 2027).
+        /// 38: a strip from behind misses the tackle more often, as it does from the front (Jan 1).
+        /// 39: 37 and 38 together.
         /// </summary>
-        public const int RulesVersion = 37;
+        public const int RulesVersion = 39;
 
         /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position, velocity, turbo, block,
