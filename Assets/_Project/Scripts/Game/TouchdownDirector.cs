@@ -24,6 +24,8 @@ namespace FootballGame.Game
         readonly System.Collections.Generic.List<(MatchPlayerView v, Renderer r)> _aside = new System.Collections.Generic.List<(MatchPlayerView, Renderer)>();
         readonly System.Collections.Generic.List<Renderer> _parts = new System.Collections.Generic.List<Renderer>();
 
+        readonly System.Collections.Generic.List<(float ang, MatchPlayerView v)> _gather = new System.Collections.Generic.List<(float, MatchPlayerView)>();
+
         public bool Active => _scorer >= 0;
 
         /// <summary>True while the sim's dead-ball time should wait for the celebration to finish.</summary>
@@ -72,6 +74,9 @@ namespace FootballGame.Game
         /// <summary>Teammates run about 6.5 m/s: from further than this they'd reach him after the camera has pulled back on a man alone.</summary>
         const float RallyReach = 15f;
 
+        /// <summary>Where the camera ends up in a rally, from the scorer and the way he faces.</summary>
+        static readonly Vector3 RallyWide = new Vector3(-3f, 3.3f, 6.8f);
+
         /// <summary>A rally needs company: three teammates who can be with him by the time the picture opens up.</summary>
         static bool CanRally(Match m, MatchPlayerView[] views, int scorer)
         {
@@ -91,21 +96,26 @@ namespace FootballGame.Game
         /// <summary>The look of the close-up: on his head, wherever the jump has taken it, a touch behind it.</summary>
         Vector3 OnFace(MatchPlayerView v, float dt, bool cut)
         {
-            Vector3 head = v.Rig.Head != null ? v.Rig.Head.position + v.Rig.Head.up * 0.1f : v.transform.position + Dances.FaceLook;
+            Vector3 head = v.Rig.Head != null ? v.Rig.Head.position + v.Rig.Head.up * 0.13f : v.transform.position + Dances.FaceLook;
             return _face = cut ? head : Vector3.Lerp(_face, head, 1f - Mathf.Exp(-28f * dt));
         }
 
         static float Lens(BroadcastCamera cam, float g) => Mathf.Lerp(Dances.FaceLens, cam.FieldOfView, g);
 
-        /// <summary>The rally is his team's: men of the other team standing where it gathers are left out of the picture on the cut.</summary>
+        /// <summary>
+        /// The rally is his team's: men of the other team standing where it gathers, or between it and where the camera ends up, are left
+        /// out of the picture on the cut.
+        /// </summary>
         void ClearRing(Match m, MatchPlayerView[] views)
         {
             for (int i = 0; i < views.Length && i < m.All.Count; i++)
             {
                 var v = views[i];
                 if (v == null || v.Rig == null || m.All[i].TeamIdx == m.All[_scorer].TeamIdx || IsAside(v)) continue;
-                Vector3 d = v.transform.position - views[_scorer].transform.position; d.y = 0f;
-                if (d.magnitude < 3.4f) Aside(v);
+                Vector3 d = Quaternion.Inverse(_facing) * (v.transform.position - views[_scorer].transform.position); d.y = 0f;
+                Vector3 lane = new Vector3(RallyWide.x, 0f, RallyWide.z);
+                float along = Mathf.Clamp01(Vector3.Dot(d, lane) / lane.sqrMagnitude);
+                if (d.magnitude < 3.4f || (d - lane * along).magnitude < 3f) Aside(v);
             }
         }
 
@@ -167,12 +177,25 @@ namespace FootballGame.Game
             Vector3 fwd = _facing * Vector3.forward; fwd.y = 0f;
             if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
             var look = Quaternion.LookRotation(fwd);
-            int k = 0;
+            _gather.Clear();
             for (int i = 0; i < m.All.Count; i++)
             {
                 if (i == _scorer || m.All[i].TeamIdx != sc.TeamIdx || views[i] == null) continue;
                 var v = views[i];
-                if ((v.transform.position - c).magnitude > 45f) continue;
+                Vector3 off = Quaternion.Inverse(look) * (v.transform.position - c); off.y = 0f;
+                if (off.magnitude > 45f) continue;
+                // the picture cuts here, so a man who stood on the camera's side starts behind the scorer: he comes into the shot, not through it
+                if (off.z > -2f)
+                {
+                    off.z = -Mathf.Clamp(Mathf.Abs(off.z), 2.5f, 9f);
+                    v.transform.position = c + look * off + Vector3.up * (v.transform.position.y - c.y);
+                }
+                _gather.Add((Mathf.Repeat(Mathf.Atan2(off.x, off.z) * Mathf.Rad2Deg, 360f), v));
+            }
+            _gather.Sort((p, q) => p.ang.CompareTo(q.ang));   // places in the ring go round in the order they stand, so nobody runs across him
+            int k = 0;
+            foreach (var (_, v) in _gather)
+            {
                 // a loose ring beside and behind him, open toward the camera (in front of him, a little to his right): his face and theirs show
                 float ang = (46f + 44f * k) * Mathf.Deg2Rad;
                 float rad = 1.15f + 0.2f * (k % 2);
@@ -208,7 +231,7 @@ namespace FootballGame.Game
                 {
                     // his face first, then up and back as the team piles in
                     float g = Dances.Open(_t), e = Mathf.SmoothStep(0f, 1f, (_t - 0.5f) / 2.5f);
-                    Vector3 cp = new Vector3(-1.2f - 1.8f * e, 1.7f + 1.6f * e, 3.2f + 3.6f * e);
+                    Vector3 cp = Vector3.Lerp(new Vector3(-1.2f, 1.7f, 3.2f), RallyWide, e);
                     Vector3 from = at + _facing * Vector3.Lerp(Dances.Face, cp, g);
                     ClearShot(views, from, pos, prev < 0f);
                     cam.Shot(from, Vector3.Lerp(OnFace(v, dt, prev < 0f), at + Vector3.up * (1.3f - 0.3f * e), g), prev < 0f, Lens(cam, g));
