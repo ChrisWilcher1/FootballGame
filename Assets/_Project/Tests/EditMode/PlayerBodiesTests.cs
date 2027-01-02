@@ -105,5 +105,48 @@ namespace FootballGame.Tests
                     for (int n = 10; n < 80; n += 7)
                         Assert.GreaterOrEqual(Enumerable.Range(0, 7).Select(s => Uniform.ToneFor((t * 97 + unit * 13 + s) * 31 + n + s * 3)).Distinct().Count(), 3);
         }
+
+        [Test]
+        public void ShouldersNeverSnapAsAnArmPassesOverhead()
+        {
+            foreach (float side in new[] { -1f, 1f })
+                foreach (float roll in new[] { 0f, 20f, 40f })
+                {
+                    Vector3 hang = new Vector3(side * 0.25f, -1f, 0f).normalized;
+                    var last = Quaternion.identity;
+                    for (float lift = 0f; lift <= 200f; lift += 2f)
+                    {
+                        var half = PlayerSkin.HalfTurn(Quaternion.Euler(-lift, 0f, side * roll), hang);
+                        if (lift > 0f) Assert.Less(Quaternion.Angle(last, half), 12f, $"roll {roll}, arm lifted {lift}");
+                        Assert.Greater((half * hang).z + (half * hang).x * side, -0.01f, $"roll {roll}, arm lifted {lift}: the shoulder goes behind his back");
+                        last = half;
+                    }
+                }
+        }
+
+        [Test]
+        public void SleevesStayOnRaisedArms()
+        {
+            foreach (PlayerBuild b in new[] { PlayerBuild.Line, PlayerBuild.Middle, PlayerBuild.Lean })
+            {
+                var a = PlayerMeshAsset.Get(b);
+                int arm = a.Index("LeftArm"), pad = a.Index("LeftPad"), fore = a.Index("LeftForeArm");
+                Assert.Greater(pad, 0);
+                var up = Quaternion.Euler(-168f, 0f, -20f); var half = PlayerSkin.HalfTurn(up, (a.Rest[fore] - a.Rest[arm]).normalized);
+                var v = a.Mesh.vertices; var w = a.Mesh.boneWeights; Vector3 joint = a.Rest[arm];
+                int sleeve = 0;
+                for (int i = 0; i < v.Length; i++)
+                {
+                    float Of(int bone) => (w[i].boneIndex0 == bone ? w[i].weight0 : 0f) + (w[i].boneIndex1 == bone ? w[i].weight1 : 0f) + (w[i].boneIndex2 == bone ? w[i].weight2 : 0f) + (w[i].boneIndex3 == bone ? w[i].weight3 : 0f);
+                    Vector3 d = v[i] - joint;
+                    if (Of(pad) < 0.5f || Of(fore) > 0.01f || d.magnitude < 0.04f) continue;
+                    sleeve++;
+                    float body = 1f - Of(arm) - Of(pad);
+                    Vector3 moved = up * d * Of(arm) + half * d * Of(pad) + d * body;
+                    Assert.Greater(moved.magnitude, 0.6f * d.magnitude, $"{b}: cloth at {v[i]} folds into the shoulder");
+                }
+                Assert.Greater(sleeve, 100, b + " has a sleeve on the shoulder bone");
+            }
+        }
     }
 }

@@ -775,6 +775,9 @@ namespace FootballGame.Game
             tagRt.sizeDelta = new Vector2(220, 40);
             _turboTag = UiKit.Label(tagRt, "TURBO", 20, new Color(1, 1, 1, 0.5f));
             Menu.MenuStyle.Dress(_turboTag, FontStyle.Bold);
+            // white letters vanished where the tag crossed a white yard line
+            var edge = _turboTag.gameObject.AddComponent<Outline>();
+            edge.effectColor = new Color(0.02f, 0.06f, 0.04f, 0.9f); edge.effectDistance = new Vector2(1.5f, -1.5f);
 
             Add("snap", "SNAP", new Color(0.2f, 0.8f, 0.35f), Slot.A, ControlArt.Circle);
             Add("kick", "KICK", new Color(0.2f, 0.8f, 0.35f), Slot.A, ControlArt.Circle);
@@ -912,7 +915,7 @@ namespace FootballGame.Game
             // the long "push to edge" line ran into the scoreboard; the coach tip teaches it
             _turboTag.text = burning ? "TURBO!" : dry ? "GASSED" : TurboGassed ? "RECOVERING" : low ? "TURBO LOW" : "TURBO";
             _turboTag.color = burning ? new Color(1f, 0.7f, 0.2f, 1f) : dry ? new Color(1f, 0.35f, 0.3f, 1f)
-                : new Color(1, 1, 1, (arcade && !active ? 0.6f : 0.4f) * a);
+                : new Color(1, 1, 1, (arcade && !active ? 0.85f : 0.7f) * a);
             float tagK = tag.localScale.x;
             var (tagX, shrink) = TagPlace(tag.anchoredPosition.x, _turboTag.preferredWidth * tagK, tag.anchoredPosition.y, 24 * tagK, TurboTagAvoid, _safe, 4 * _pt);
             tag.anchoredPosition = new Vector2(tagX, tag.anchoredPosition.y); tag.localScale = Vector3.one * (tagK * shrink);

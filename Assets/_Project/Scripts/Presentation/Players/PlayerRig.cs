@@ -22,6 +22,7 @@ namespace FootballGame.Presentation.Players
         /// <summary>Elbow to wrist, and how much deeper than the standard build the chest and belly are, meters.</summary>
         public float Forearm = ContactIK.Forearm, Girth;
         public PlayerSkin Skin;     // the rigged body that follows these pivots (null for the procedural body)
+        public PlayerFace Face;     // expressions; null on the old body and the stand-in
         public int Tone = -1;       // skin tone index (0..6, see Uniform.SkinTones); picks the player's voice
     }
 
@@ -372,9 +373,9 @@ namespace FootballGame.Presentation.Players
             armL = Mathf.Lerp(armL, -40f, rising); elbowL = Mathf.Lerp(elbowL, 20f, rising);
             // celebrate: both arms up (the scorer points at the sky)
             float wave = Mathf.Sin(_idleT * 6f + vr * 3f) * 12f;
-            armL = Mathf.Lerp(armL, -170f + wave, _cele); armR = Mathf.Lerp(armR, -165f - wave, _cele);
-            elbowL = Mathf.Lerp(elbowL, 15f, _cele); elbowR = Mathf.Lerp(elbowR, 15f, _cele);
-            rollL = Mathf.Lerp(rollL, -20f, _cele); rollR = Mathf.Lerp(rollR, 20f, _cele);
+            armL = Mathf.Lerp(armL, -95f + wave, _cele); armR = Mathf.Lerp(armR, -92f - wave, _cele);
+            elbowL = Mathf.Lerp(elbowL, 70f, _cele); elbowR = Mathf.Lerp(elbowR, 70f, _cele);
+            rollL = Mathf.Lerp(rollL, -40f, _cele); rollR = Mathf.Lerp(rollR, 40f, _cele);
             // play-action fake. The passer rides the ball out with both hands into the back's belly (on his right)
             // and pulls it back to the chest; the back forms the pocket, one arm over, one under, and closes on air.
             if (_fake > 0.001f)
