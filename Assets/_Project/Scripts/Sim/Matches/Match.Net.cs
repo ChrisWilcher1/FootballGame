@@ -26,9 +26,10 @@ namespace FootballGame.Sim.Matches
         /// 33: one timeout per half for each team (Dec 28).
         /// 34: every player has a Stamina rating, and turbo lasts as long as it says (Dec 28).
         /// 35: the simulation's own sine, exponential and the like (DetMath), the same on every device (Dec 28).
-        /// 36: flicks on defense: SHED, and STRIP is a gamble (Dec 28).
+        /// 36: flicks on defense: SHED, and STRIP is a gamble (Dec 28). 37: another branch.
+        /// 38: a strip from behind misses the tackle more often, as it does from the front (Jan 1).
         /// </summary>
-        public const int RulesVersion = 36;
+        public const int RulesVersion = 38;
 
         /// <summary>
         /// A fingerprint of the whole game state (phase, score, clock, downs, every player's position, velocity, turbo, block,

@@ -252,7 +252,7 @@ namespace FootballGame.Sim.Matches
             if (!hs) p += BehindAssist * rear + TackleLift * (1 - rear / 2) * (timed ? earned : 1);
             if (car.SlideT >= 0) p += 0.15;   // a late slide: he's already going down
             if (timed && !hs && !diving && mv == CarrierMove.None) p = TackleTiming.Soften(p);
-            if (strip) p *= StripTackleK;
+            if (strip) p *= StripTackleK * (1 - StripTackleBack * rear);
             double cap = ContactMath.TackleCeiling(btk, diving && !hs);
             // a human's standing wrap or strip: timing lifts the ceiling, and the odds bend toward it instead of being cut off.
             // Dives, hit sticks and every CPU tackle keep the hard limit

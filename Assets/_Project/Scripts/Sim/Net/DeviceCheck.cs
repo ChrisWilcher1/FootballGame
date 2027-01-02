@@ -16,15 +16,15 @@ namespace FootballGame.Sim.Net
         public const int Count = 40;
 
         // When the rules change, run DeterminismTests: it prints the new numbers to put here.
-        public const int Rules = 36;
+        public const int Rules = 38;
         static readonly ulong[] Expected =
         {
             0x71b1ecab7c0ad08e, 0x8f053f9c7b042792, 0xc161dd888593ebed, 0x902353c2628c7104,
-            0xb3547b62339c55ee, 0x4ccfaab4d9ce29ef, 0x35bde7efb6842cef, 0xd7a66acfe6196fc5,
+            0xb3547b62339c55ee, 0xf3c64531e97f53db, 0x35bde7efb6842cef, 0xd7a66acfe6196fc5,
             0x2e7b0fdf3cf45ad0, 0xba34528945cd9e8f, 0x22e8703b632feabd, 0xb1de5e24b9adf253,
             0xe7332dea9d73cf5a, 0x9ec6273ba2314738, 0x27af75ab4d48b937, 0xddccc06418708141,
             0xcd0708f15a17e5ef, 0xf0f1112bdb9a9665, 0x61f39325db9a204c, 0x8f319bf7bf5ce2f0,
-            0x5fd2bde4a7b07fed, 0xc48ae6f2b8d1a7b6, 0x22d5665700f258aa, 0x75523dd7e1095ce6,
+            0x5fd2bde4a7b07fed, 0xc48ae6f2b8d1a7b6, 0x22d5665700f258aa, 0xd93482c01c0fd2ae,
             0x670b43bc3b997c96, 0xa49ad4343d82acec, 0xabfcdc00aac0fbd9, 0xd334d4f2db269a78,
             0xa626b35cb22f87aa, 0x0ab362ae784ae40a, 0x5cd498ba9904f08b, 0x6db48ef5768a864b,
             0x4a75b1511c9c4292, 0xe90c8d1da8580c9d, 0x9211db1386dc6c6f, 0x97f180318d39e33d,
