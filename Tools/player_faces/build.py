@@ -63,14 +63,18 @@ def cuffs(n):
     """The part map runs the jersey down the inside of the arm, where it lay against the chest: past the cuff an arm is skin."""
     b=load(n);N=b['names'];P,T=b['P'],b['T'];f=np.zeros((len(P),len(N)))
     for c in range(4):np.add.at(f,(np.arange(len(f)),b['B'][:,c]),b['W'][:,c])
-    pa,da=(f'{D}{n}_{k}.bytes' for k in('parts','detail'));a=np.asarray(Image.open(pa).convert('RGB')).copy();d=np.asarray(Image.open(da).convert('RGBA')).copy();c=0
+    pa,da,na=(f'{D}{n}_{k}.bytes' for k in('parts','detail','normal'));m=np.asarray(Image.open(na).convert('RGB')).copy();a=np.asarray(Image.open(pa).convert('RGB')).copy();d=np.asarray(Image.open(da).convert('RGBA')).copy();c=0
     for s in('Left','Right'):
         J,E=(b['rest'][N.index(s+k)] for k in('Arm','ForeArm'));u=(E-J)/np.linalg.norm(E-J);L=sum(f[:,N.index(s+k)] for k in('Arm','ForeArm','Hand'))
         x,y,t,w,_=texels(b,(L[T].max(1)>.3)&(np.linalg.norm(P[T].mean(1)-J,axis=1)<.3),a.shape[0])
         q=np.einsum('ij,ijk->ik',w,P[T[t]])-J;h=q@u;r=np.linalg.norm(q-h[:,None]*u,axis=1);l=(w*L[T[t]]).sum(1)
         o=(q-h[:,None]*u)[:,0]*np.sign(J[0])/np.maximum(r,1e-6)   # 1 outside of the arm, -1 against the chest: the hem rides up there
-        k=(l>np.where(r<.095,.42,.5))&(h>CUFF[n]-RIDE[n]*np.clip((.25-o)/.4,0,1))&(r<.115)&((h>CUFF[n])|(d[y,x,1]<8));x,y=x[k],y[k];k=a[y,x,0]//32==1;x,y=x[k],y[k];a[y,x]=(16,255,0);d[y,x,1]=0;c+=len(x)
-    Image.fromarray(a).save(pa,'PNG',optimize=True);Image.fromarray(d).save(da,'PNG',optimize=True);print(n,'jersey on the arm past the cuff, painted skin',c,'texels')
+        k=(l>np.where(r<.095,np.interp(o,(-.75,-.45),(.42,.5)),.5))&(h>CUFF[n]-RIDE[n]*np.clip((.25-o)/.4,0,1))&(r<.115)&((h>CUFF[n])|(d[y,x,1]<8));x,y=x[k],y[k];k=a[y,x,0]//32==1;x,y=x[k],y[k];a[y,x]=(16,255,0);d[y,x,1]=0;c+=len(x)
+        m[y,x]=(128,128,255);d[y,x,0]=np.maximum(d[y,x,0],200)
+        q=P-J;h=q@u;R=q-h[:,None]*u;r=np.linalg.norm(R,axis=1);o=R[:,0]*np.sign(J[0])/np.maximum(r,1e-6);k=(L>.42)&(h>CUFF[n]-.02)&(h<.26)&(r<.115)&(o<.3)   # crumpled where it met the chest: light it as a round arm
+        g=(np.interp(o,(-.2,.3),(1,0))*np.interp(h,(.18,.26),(1,0))*np.interp(L,(.42,.5),(.5,1)))[k,None];v=b['N'][k]*(1-g)+R[k]/r[k,None]*g;b['N'][k]=v/np.linalg.norm(v,axis=1,keepdims=True)
+    path=D+n+'_fgs.bytes';e=bytearray(open(path,'rb').read());w0=b['at']-len(P)*20;e[w0:w0+len(P)*12]=b['N'].astype('<f4').tobytes();open(path,'wb').write(e)
+    Image.fromarray(m).save(na,'PNG',optimize=True);Image.fromarray(a).save(pa,'PNG',optimize=True);Image.fromarray(d).save(da,'PNG',optimize=True);print(n,'jersey on the arm past the cuff, painted skin',c,'texels')
 # canonical rows of the face maps (0 top, 1 chin)
 EYE,NOSE,MO,CH=.42,.62,.75,1.
 ROWS=dict(calm=(.745,.755),smile=(.735,.775),yell=(.725,.835))

@@ -23,5 +23,6 @@ In the game: `PlayerFace.cs` picks the man by skin tone and changes expression, 
 that turns half as far as the arm (`PlayerMeshAsset.AddPads`), so the cuff stays round a raised arm.
 
 `cuffs` runs last. Meshy painted jersey down the inside of the arms, where they lay against the chest, and it hung off a raised arm
-like a loose flap. Past the end of the sleeve (`CUFF`, metres from the shoulder joint) an arm is skin. It rewrites `<build>_parts.bytes`
-and `<build>_detail.bytes`, so start from the originals of both when you rebuild.
+like a loose flap. Past the end of the sleeve (`CUFF`, metres from the shoulder joint) an arm is skin. It also lights that part as
+a round arm, because the mesh is crumpled there. It rewrites the `_parts`, `_detail`, `_normal` and `_fgs` files of each body, so start
+from the originals of all four when you rebuild.
