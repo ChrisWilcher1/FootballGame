@@ -108,7 +108,9 @@ namespace FootballGame.Tests
         }
 
         /// <summary>The leftmost button of this name. A page that is on its way out doesn't count: nobody can tap it any more.</summary>
-        protected static Button Find(string name) => Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(b => b.name == name && !Leaving(b)).OrderBy(b => b.transform.position.x).FirstOrDefault();
+        protected static Button Find(string name) => Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(b => b.name == name && !Leaving(b)).OrderBy(Across).FirstOrDefault();
+        /// <summary>How far to the right it is on its own canvas: the canvases turn with the camera here, so the world's x won't do.</summary>
+        static float Across(Button b) { var c = b.GetComponentInParent<Canvas>(); return c == null ? 0f : c.rootCanvas.transform.InverseTransformPoint(b.transform.position).x; }
         static bool Leaving(Button b)
         {
             var pages = b.GetComponentInParent<FootballGame.Game.Menu.MenuPages>();
