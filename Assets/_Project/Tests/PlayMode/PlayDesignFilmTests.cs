@@ -5,6 +5,7 @@ using System.Text;
 using FootballGame.Game;
 using FootballGame.Presentation.Players;
 using FootballGame.Sim.Matches;
+using FootballGame.Sim.Teams;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -33,11 +34,22 @@ namespace FootballGame.Tests
             ("reverse", "cover1"), ("dblreverse", "cover2"), ("hbpass", "cover1"), ("flicker", "cover2"), ("wrpass", "cover1")
         };
 
+        static readonly (string Play, string Call)[] TightEnd =
+        {
+            ("teoff", "cover1"), ("teweak", "cover2"), ("testick", "cover1"), ("tecorner", "cover2"), ("teseam", "cover1"), ("teboot", "cover1")
+        };
+
         static T Get<T>(object o, string f) => (T)typeof(MatchRunner).GetField(f, NP).GetValue(o);
         static object Call(object o, string m, params object[] a) => typeof(MatchRunner).GetMethod(m, NP).Invoke(o, a);
 
         [UnityTest, Timeout(1800000)]
-        public IEnumerator FilmTheDesigns()
+        public IEnumerator FilmTheDesigns() => Film(Dir, Clips, 3);
+
+        /// <summary>Jan 2027: the six tight end plays. He has his own model, number and stance, and must be the one on the field.</summary>
+        [UnityTest, Timeout(1800000)]
+        public IEnumerator FilmTheTightEnd() => Film("Logs/tightend", TightEnd, 1);
+
+        IEnumerator Film(string Dir, (string Play, string Call)[] Clips, int leastThrows)
         {
             Directory.CreateDirectory(Dir);
             float volume = AudioListener.volume, wall = Time.realtimeSinceStartup;
@@ -89,6 +101,15 @@ namespace FootballGame.Tests
                     if (m.Phase == Phase.Dead && m.PhaseT >= 0.8)
                     {
                         ended = true; done++;
+                        if (Playbook.NeedsTe(m.Play))
+                        {
+                            var te = m.All.FindIndex(p => p.Spot != null && p.Spot == m.OffTeam.TightEnd);
+                            Assert.GreaterOrEqual(te, 0, m.Play.Id + ": the tight end is on the field");
+                            var v = Get<MatchPlayerView[]>(runner, "_views")[te];
+                            Assert.IsTrue(v != null && v.gameObject.activeInHierarchy, m.Play.Id + ": and he is drawn");
+                            Assert.AreSame(Get<MatchPlayerView[,,]>(runner, "_models")[m.All[te].TeamIdx, 0, 7], v, m.Play.Id + ": with his own model");
+                            StringAssert.EndsWith(" " + m.OffTeam.TightEnd.Number, v.name, m.Play.Id);
+                        }
                         _log.AppendLine($"{clip + 1:00} {m.Play.Id} v {m.Call.Id}: {m.ResultText}; {m.PlayT:0.00} s, {shot} frames");
                     }
                 }
@@ -101,7 +122,7 @@ namespace FootballGame.Tests
                 File.WriteAllText(Dir + "/report.txt", $"rules {Match.RulesVersion}\n{_log}");
             }
             Assert.AreEqual(Clips.Length, done, "every snap was filmed");
-            Assert.Greater(throws, 2, "some passes were thrown");
+            Assert.GreaterOrEqual(throws, leastThrows, "some passes were thrown");
             Assert.AreEqual(0, backward, "nobody throws with his back to his receivers");
         }
 
