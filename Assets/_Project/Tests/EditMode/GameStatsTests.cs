@@ -30,9 +30,12 @@ namespace FootballGame.Tests
                     top += t.Top; firstDowns += t.FirstDowns;
                     TestContext.WriteLine($"game {g} side {s}: {t.Pts[0]}+{t.Pts[1]}+{t.Pts[2]}={m.Score[s]}  1D {t.FirstDowns}  3rd {t.ThirdConv}-{t.ThirdAtt}  4th {t.FourthConv}-{t.FourthAtt}  plays {t.Plays}  TOP {t.Top:F0}s");
                 }
+                int tds = 0;
+                foreach (var l in m.Stats.All) tds += l.Value.Tds;
+                Assert.GreaterOrEqual(m.Totals[0].FirstDowns + m.Totals[1].FirstDowns, tds, "a touchdown from scrimmage is a first down too");
                 Assert.That(top, Is.InRange(m.PeriodSec * 2 * 0.95, m.PeriodSec * 2 + 0.5), "possession time covers both halves");
             }
-            // over the four games: about one game in fifty really has none (a touchdown is not counted as a first down)
+            // over the four games: about one game in fifty has none besides its touchdowns
             Assert.Greater(firstDowns, 3, "first downs counted");
         }
     }

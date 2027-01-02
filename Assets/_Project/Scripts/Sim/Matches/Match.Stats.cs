@@ -106,7 +106,7 @@ namespace FootballGame.Sim.Matches
             var t = Totals[off & 1];
             t.Plays++;
             bool made = td || spot >= FirstDown;
-            if (made && !td) t.FirstDowns++;
+            if (made) t.FirstDowns++;   // a touchdown counts as one too, as in the official rules
             if (Down == 3) { t.ThirdAtt++; if (made) t.ThirdConv++; }
             else if (Down == 4) { t.FourthAtt++; if (made) t.FourthConv++; }
         }
