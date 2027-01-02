@@ -113,7 +113,8 @@ namespace FootballGame.FranchiseUI
             {
                 var c = all[i]; var p = Team.CardOf(c.TemplateId); float x = left + i * (w + gap);
                 var card = Card(p, x, 124, w, 400, true);
-                var says = Piece(Style.Words(Stage, x - 30, 530, w + 60, 36, c.Fragments > 0 ? $"A copy: {c.Fragments} Fragments" : c.Waits ? "New, but there's no room yet" : "New on your team", 27, c.Fragments > 0 ? MenuTone.Star : c.Waits ? MenuTone.Plain : MenuTone.Good, TextAnchor.MiddleCenter, true));
+                var says = Piece(Style.Panel(Stage, x, 530, w, 44));   // a plate of its own: the light behind the card is as bright as the words
+                Style.Words(says, 0, 0, w, 44, c.Fragments > 0 ? $"A copy: {c.Fragments} Fragments" : c.Waits ? "New, but there's no room yet" : "New on your team", 27, c.Fragments > 0 ? MenuTone.Star : c.Waits ? MenuTone.Plain : MenuTone.Good, TextAnchor.MiddleCenter, true);
                 Reveal.Card(i, card, says);
             }
             foreach (var head in Pieces.FindAll(q => q.Kind == PieceKind.Panel && q.Home.y > -120f)) Reveal.After(head.Rect);
