@@ -173,7 +173,8 @@ namespace FootballGame.Tests
                             {
                                 hud.SelectTab(k);
                                 if (hud.CurrentTab != k) break;
-                                yield return null; ScreenShot($"book_tab{k}");
+                                for (int i = 0; i < 50; i++) yield return null;   // the cards have come in
+                                ScreenShot($"book_tab{k}", 1560, 720);
                             }
                         }
                         Call(runner, "OnOffensePick", plays[next]);
@@ -231,8 +232,9 @@ namespace FootballGame.Tests
             Object.Destroy(tex);
         }
 
-        void ScreenShot(string name)
+        void ScreenShot(string name, int w = 0, int h = 0)
         {
+            if (w == 0) { w = ScreenW; h = ScreenH; }
             var cam = Camera.main;
             if (cam == null) { _log.AppendLine("no camera for " + name); return; }
             var canvases = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None);
@@ -245,16 +247,16 @@ namespace FootballGame.Tests
                 canvases[i].worldCamera = cam;
                 canvases[i].planeDistance = cam.nearClipPlane + 0.1f;
             }
-            var rt = RenderTexture.GetTemporary(ScreenW, ScreenH, 24);
+            var rt = RenderTexture.GetTemporary(w, h, 24);
             var old = cam.targetTexture;
-            cam.targetTexture = rt; cam.aspect = ScreenW / (float)ScreenH;
+            cam.targetTexture = rt; cam.aspect = w / (float)h;
             Canvas.ForceUpdateCanvases();
             cam.Render();
             cam.targetTexture = old; cam.ResetAspect();
             var prev = RenderTexture.active;
             RenderTexture.active = rt;
-            var tex = new Texture2D(ScreenW, ScreenH, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, ScreenW, ScreenH), 0, 0); tex.Apply();
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply();
             RenderTexture.active = prev;
             RenderTexture.ReleaseTemporary(rt);
             for (int i = 0; i < canvases.Length; i++)

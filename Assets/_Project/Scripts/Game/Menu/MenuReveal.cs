@@ -91,7 +91,7 @@ namespace FootballGame.Game.Menu
             for (float t = 0f; t < fly; t += MenuMotion.Step)
             {
                 float k = MenuMotion.EaseOut(t / fly);
-                if (_pack != null) { float s = 1.12f + 0.8f * k; Put(_pack, middle, s, s); _flash.alpha = 1f - Mathf.Clamp01(t / 0.34f); _packed.alpha = 1f - Mathf.Clamp01(t / 0.16f); }
+                if (_pack != null) { float s = 1.12f + 0.8f * k; Put(_pack, middle, s, s); _flash.alpha = 0.45f * (1f - Mathf.Clamp01(t / 0.34f)); _packed.alpha = 1f - Mathf.Clamp01(t / 0.16f); }
                 foreach (var o in _all) { float s = Mathf.Lerp(_pack != null ? 0.5f : 0.9f, 1f, k); Put(o.Back, Vector2.Lerp(_pack != null ? middle : o.Home + new Vector2(0f, -620f), o.Home, k), s, s); }
                 yield return null;
             }
@@ -118,7 +118,7 @@ namespace FootballGame.Game.Menu
                     float k = t / land, s = 1f + (0.1f + 0.05f * rank) * (1f - MenuMotion.EaseOut(k));
                     Put(o.Card, o.Home, s * Mathf.Lerp(0.05f, 1f, Mathf.Clamp01(t / half)), s);
                     o.Light.alpha = Mathf.Min(1f, 4f * k); o.Burst.localScale = Vector3.one * Mathf.LerpUnclamped(0.6f, 1f, MenuMotion.Bounce(k));
-                    if (rank == 3) _flash.alpha = 0.55f * (1f - k);
+                    if (rank == 3) _flash.alpha = 0.3f * (1f - k);
                     foreach (var l in o.Labels) l.alpha = k;
                     yield return null;
                 }

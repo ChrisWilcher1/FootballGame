@@ -107,7 +107,13 @@ namespace FootballGame.Tests
             yield return Wait(0.9f);
         }
 
-        protected static Button Find(string name) => Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b => b.name == name);
+        /// <summary>The leftmost button of this name. A page that is on its way out doesn't count: nobody can tap it any more.</summary>
+        protected static Button Find(string name) => Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(b => b.name == name && !Leaving(b)).OrderBy(b => b.transform.position.x).FirstOrDefault();
+        static bool Leaving(Button b)
+        {
+            var pages = b.GetComponentInParent<FootballGame.Game.Menu.MenuPages>();
+            return pages != null && pages.Page != null && !b.transform.IsChildOf(pages.Page.Root);
+        }
 
         protected static void Press(Button b) => b.onClick.Invoke();
         protected static void Press(string name)

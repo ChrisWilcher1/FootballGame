@@ -128,10 +128,11 @@ namespace FootballGame.Tests
 
             // new players: the first pack, a week's Scout Pick, the book, and somebody who goes
             server.Record.Team.Coins = 3000; server.Record.Team.Fragments = 200; server.Record.Team.Goals.Weeks = 1; server.Record.Revision++; server.Record.Chosen = server.Record.Revision;
-            TeamSession.SaveOnline(); yield return Until(() => Screen.Team.Coins == 3000);
-            Press("Btn BACK"); yield return Wait(0.9f); Shot("14b_play_packs"); Press("Btn SEE PLAYERS"); yield return Portraits(); yield return Wait(0.9f); Shot("14c_new_players");
+            TeamSession.SaveOnline(); yield return Until(() => Screen.Team.Coins == 3000 && !Screen.Moving);   // the team that came opens on its cards
+            Press("Btn PLAY A MATCH"); yield return Wait(0.9f); Shot("14b_play_packs"); Press("Btn SEE PLAYERS"); yield return Portraits(); yield return Wait(0.9f); Shot("14c_new_players");
             Assert.AreEqual(1, Screen.Team.FirstPacks); int had = Screen.Team.Players().Count;
-            server.Lucky(); Press("Btn OPEN"); yield return Until(() => !Screen.Buying); Assert.IsTrue(Screen.Moving, "the pack opens");
+            server.Lucky(); Press("Btn OPEN");   // the pack on the left, not the Scout Pick
+            yield return Until(() => !Screen.Buying); Assert.IsTrue(Screen.Moving, "the pack opens");
             for (int i = 0; i < 14 && Screen.Moving; i++) { Shot("14d_opening_" + i.ToString("00")); yield return Wait(0.3f); }
             yield return Until(() => !Screen.Moving); yield return Portraits(); yield return Wait(0.3f); Shot("14d_pack"); Assert.AreEqual("Elite", Screen.Team.Template(Screen.Came[0].TemplateId).Rarity); Assert.AreEqual(0, Screen.Team.FirstPacks); Assert.AreEqual(2, Screen.Came.Length);
             Assert.AreEqual(had + Screen.Came.Count(c => c.Fragments == 0 && !c.Waits), Screen.Team.Players().Count);
